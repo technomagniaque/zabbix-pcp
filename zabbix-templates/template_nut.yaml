@@ -1,0 +1,343 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: 66db0d93f7db49df82795b7c84e6595e
+      template: Template_NUT
+      name: Template_NUT
+      groups:
+        - name: Templates
+      items:
+        - uuid: 37cd3fb868f1495d94eb1fae15e4720c
+          name: 'NUT JSON'
+          key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: Application
+              value: 'NUT Raw'
+      discovery_rules:
+        - uuid: 756cd95a82c142c6a31a8cb822ad15bb
+          name: 'Discover UPS'
+          type: DEPENDENT
+          key: nut.discovery
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_NEVER
+          item_prototypes:
+            - uuid: 814dfff7e0a849d99dc9bb72909c516d
+              name: '{#UPS_NAME} - Battery Charge'
+              type: DEPENDENT
+              key: 'nut.battery.charge["{#UPS_NAME}"]'
+              value_type: FLOAT
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vars[''{#UPS_NAME}''][''battery.charge'']'
+              master_item:
+                key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+              tags:
+                - tag: Application
+                  value: NUT
+              trigger_prototypes:
+                - uuid: 592a30a96cba45258655bc2d2d7c13c8
+                  expression: 'last(/Template_NUT/nut.battery.charge["{#UPS_NAME}"])<{$NUT_CHARGE_CRIT}'
+                  name: 'UPS "{#UPS_NAME}" charge is critical: {ITEM.LASTVALUE}'
+                  priority: HIGH
+                - uuid: a0a6165848f14a83a50491593a76cc51
+                  expression: 'last(/Template_NUT/nut.battery.charge["{#UPS_NAME}"])<{$NUT_CHARGE_LOW}'
+                  name: 'UPS "{#UPS_NAME}" charge is low: {ITEM.LASTVALUE}'
+                  priority: HIGH
+            - uuid: cb072d43a2de4beda1172b0ba8c9ec2a
+              name: '{#UPS_NAME} - Battery Voltage'
+              type: DEPENDENT
+              key: 'nut.battery.voltage["{#UPS_NAME}"]'
+              value_type: FLOAT
+              units: V
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vars[''{#UPS_NAME}''][''battery.voltage'']'
+              master_item:
+                key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+              tags:
+                - tag: Application
+                  value: NUT
+            - uuid: 364dc79a4cae49a1b2a6c3d627aa38e9
+              name: 'NUT "{#UPS_NAME}": Input current'
+              type: DEPENDENT
+              key: 'nut.input.current["{#UPS_NAME}"]'
+              history: 365d
+              value_type: FLOAT
+              trends: 1095d
+              units: A
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vars[''{#UPS_NAME}''][''input.current'']'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+            - uuid: 1a5b06b7cc524feb8ff4367c55ebc2bf
+              name: '{#UPS_NAME} - Input Frequency'
+              type: DEPENDENT
+              key: 'nut.input.freq["{#UPS_NAME}"]'
+              value_type: FLOAT
+              units: Hz
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vars[''{#UPS_NAME}''][''input.frequency'']'
+              master_item:
+                key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+              tags:
+                - tag: Application
+                  value: NUT
+            - uuid: c2ca49006397432db02520f91dc103f2
+              name: '{#UPS_NAME} - Input Voltage'
+              type: DEPENDENT
+              key: 'nut.input.voltage["{#UPS_NAME}"]'
+              value_type: FLOAT
+              units: V
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vars[''{#UPS_NAME}''][''input.voltage'']'
+              master_item:
+                key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+              tags:
+                - tag: Application
+                  value: NUT
+              trigger_prototypes:
+                - uuid: 4376fdf85d41472086f0a211febbb396
+                  expression: 'min(/Template_NUT/nut.input.voltage["{#UPS_NAME}"],120s)>={$NUT_VOLTAGE_HIGH} or max(/Template_NUT/nut.input.voltage["{#UPS_NAME}"],120s)<={$NUT_VOLTAGE_LOW}'
+                  name: 'UPS "{#UPS_NAME}" voltage is out of bounds: {ITEM.LASTVALUE}'
+                  priority: AVERAGE
+            - uuid: 12742ae255134ff0a229cb0b10a5e85c
+              name: '{#UPS_NAME} - Load'
+              type: DEPENDENT
+              key: 'nut.load["{#UPS_NAME}"]'
+              value_type: FLOAT
+              units: '%'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vars[''{#UPS_NAME}''][''ups.load'']'
+              master_item:
+                key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+              tags:
+                - tag: Application
+                  value: NUT
+              trigger_prototypes:
+                - uuid: 15a04d5550864adea70a4dc4c2ec9f57
+                  expression: 'last(/Template_NUT/nut.load["{#UPS_NAME}"])>{$NUT_LOAD_CRIT}'
+                  name: 'UPS "{#UPS_NAME}" load is critical: {ITEM.LASTVALUE}'
+                  priority: HIGH
+                - uuid: f6a6136a4eb9493ca7b01965c2c727f6
+                  expression: 'last(/Template_NUT/nut.load["{#UPS_NAME}"])>{$NUT_LOAD_HIGH}'
+                  name: 'UPS "{#UPS_NAME}" load is high: {ITEM.LASTVALUE}'
+                  priority: HIGH
+            - uuid: 460294a4d84440958082dd3d518b284c
+              name: '{#UPS_NAME} - Output Voltage'
+              type: DEPENDENT
+              key: 'nut.output.voltage["{#UPS_NAME}"]'
+              value_type: FLOAT
+              units: V
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vars[''{#UPS_NAME}''][''output.voltage'']'
+              master_item:
+                key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+              tags:
+                - tag: Application
+                  value: NUT
+            - uuid: 556136f8f8124ed8a790a5b0f8527399
+              name: 'NUT "{#UPS_NAME}": Real power'
+              type: DEPENDENT
+              key: 'nut.realpower["{#UPS_NAME}"]'
+              history: 365d
+              value_type: FLOAT
+              trends: 1095d
+              units: W
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vars[''{#UPS_NAME}''][''ups.realpower'']'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+            - uuid: b4c0abe536ce48e181accdf589fb6757
+              name: '{#UPS_NAME} - Status'
+              type: DEPENDENT
+              key: 'nut.status["{#UPS_NAME}"]'
+              history: 7d
+              value_type: CHAR
+              valuemap:
+                name: 'NUT UPS Status'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.vars[''{#UPS_NAME}''][''ups.status'']'
+              master_item:
+                key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+              tags:
+                - tag: Application
+                  value: NUT
+              trigger_prototypes:
+                - uuid: ce6cc6926c764a04aaf0ed3f5d5428a0
+                  expression: 'last(/Template_NUT/nut.status["{#UPS_NAME}"])="CAL"'
+                  name: 'UPS "{#UPS_NAME}" status is calibrating'
+                  priority: INFO
+                - uuid: 34bf3478cfb34346bca179fcab7febb1
+                  expression: 'last(/Template_NUT/nut.status["{#UPS_NAME}"])="CHRG"'
+                  name: 'UPS "{#UPS_NAME}" status is charging'
+                  priority: INFO
+                - uuid: 75728ef685fd4a24951efc682f98684a
+                  expression: 'last(/Template_NUT/nut.status["{#UPS_NAME}"])="BYPASS"'
+                  name: 'UPS "{#UPS_NAME}" status is in bypass'
+                  priority: WARNING
+                - uuid: 12165f3dcae44374a715dd0d51e27dcd
+                  expression: 'find(/Template_NUT/nut.status["{#UPS_NAME}"],,"regexp","{$NUT_STATUS_OK}")=0'
+                  name: 'UPS "{#UPS_NAME}" status is not healthy: {ITEM.LASTVALUE}'
+                  priority: HIGH
+                - uuid: adc0538efc8546c8ae254bddeda180f4
+                  expression: 'last(/Template_NUT/nut.status["{#UPS_NAME}"])="OB"'
+                  name: 'UPS "{#UPS_NAME}" status is on battery'
+                  priority: AVERAGE
+          graph_prototypes:
+            - uuid: 5d43ab4038aa4d5baf0bccd4943951c5
+              name: 'NUT {#UPS_NAME} — Charge (%)'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 1A7C11
+                  item:
+                    host: Template_NUT
+                    key: 'nut.load["{#UPS_NAME}"]'
+                - sortorder: '1'
+                  drawtype: BOLD_LINE
+                  color: 2774A4
+                  item:
+                    host: Template_NUT
+                    key: 'nut.battery.charge["{#UPS_NAME}"]'
+            - uuid: 16657739d9be447cb219cebb1dae62f3
+              name: 'NUT {#UPS_NAME} — Courant (A)'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: E57300
+                  item:
+                    host: Template_NUT
+                    key: 'nut.input.current["{#UPS_NAME}"]'
+            - uuid: 8f4ce9d33df846c6beb2189d697d5781
+              name: 'NUT {#UPS_NAME} — Puissance réelle (W)'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 8E24AA
+                  item:
+                    host: Template_NUT
+                    key: 'nut.realpower["{#UPS_NAME}"]'
+            - uuid: e0cf89422d9b438b92acec12627146f4
+              name: 'NUT {#UPS_NAME} — Tension (V)'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 1A7C11
+                  item:
+                    host: Template_NUT
+                    key: 'nut.input.voltage["{#UPS_NAME}"]'
+                - sortorder: '1'
+                  drawtype: BOLD_LINE
+                  color: 2774A4
+                  item:
+                    host: Template_NUT
+                    key: 'nut.output.voltage["{#UPS_NAME}"]'
+                - sortorder: '2'
+                  drawtype: BOLD_LINE
+                  color: F63100
+                  item:
+                    host: Template_NUT
+                    key: 'nut.battery.voltage["{#UPS_NAME}"]'
+          master_item:
+            key: 'nut["{$NUT_HOST}", "{$NUT_PORT}", "{$NUT_USERNAME}", "{$NUT_PASSWORD}"]'
+          lld_macro_paths:
+            - lld_macro: '{#UPS_NAME}'
+              path: $.name
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.list.*'
+      macros:
+        - macro: '{$NUT_CHARGE_CRIT}'
+          value: '10'
+          description: 'Battery charge crit low threshold'
+        - macro: '{$NUT_CHARGE_LOW}'
+          value: '30'
+          description: 'Battery charge low threshold'
+        - macro: '{$NUT_HOST}'
+          value: 127.0.0.1
+          description: 'Host to query'
+        - macro: '{$NUT_LOAD_CRIT}'
+          value: '90'
+          description: 'UPS load crit threshold'
+        - macro: '{$NUT_LOAD_HIGH}'
+          value: '70'
+          description: 'UPS load high threshold'
+        - macro: '{$NUT_PASSWORD}'
+          description: 'Password to use'
+        - macro: '{$NUT_PORT}'
+          value: '3493'
+          description: 'Port to query'
+        - macro: '{$NUT_STATUS_OK}'
+          value: ^OL|OB|CHRG|TRIM|BOOST|CAL$
+          description: 'Regex of statuses which are considered healthy'
+        - macro: '{$NUT_TEMP_CRIT}'
+          value: '50'
+          description: 'Temperature crit threshold'
+        - macro: '{$NUT_TEMP_HIGH}'
+          value: '40'
+          description: 'Temperature high threshold'
+        - macro: '{$NUT_USERNAME}'
+          description: 'Username to use (leave empty to disable auth)'
+        - macro: '{$NUT_VOLTAGE_HIGH}'
+          value: '250'
+          description: 'High voltage bound'
+        - macro: '{$NUT_VOLTAGE_LOW}'
+          value: '50'
+          description: 'Low voltage bound'
+      valuemaps:
+        - uuid: b8fa834c9ee94fb78e6894efab359ec6
+          name: 'NUT UPS Status'
+          mappings:
+            - value: BOOST
+              newvalue: 'Boosting Voltage'
+            - value: BYPASS
+              newvalue: Bypass
+            - value: CAL
+              newvalue: Calibrating
+            - value: CHRG
+              newvalue: Charging
+            - value: CP
+              newvalue: 'Cable Power'
+            - value: DISCHRG
+              newvalue: Discharging
+            - value: FSD
+              newvalue: 'Forced Shutdown'
+            - value: LB
+              newvalue: 'Low Battery'
+            - value: none
+              newvalue: Unknown
+            - value: OB
+              newvalue: 'On Battery'
+            - value: 'OFF'
+              newvalue: 'Load Off'
+            - value: OL
+              newvalue: Online
+            - value: OVER
+              newvalue: Overloaded
+            - value: RB
+              newvalue: 'Replace Battery'
+            - value: SD
+              newvalue: 'Shutdown Load'
+            - value: TRIM
+              newvalue: 'Trimming Voltage'

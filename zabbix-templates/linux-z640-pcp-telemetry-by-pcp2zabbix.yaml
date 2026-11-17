@@ -1,0 +1,429 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 846977d1dfed4968bc5f8bdb363285bc
+      name: 'Templates/Operating systems'
+  templates:
+    - uuid: b13ce7c072bc471cad927e85c17d5b2d
+      template: 'Linux Z640 PCP Telemetry by pcp2zabbix'
+      name: 'Linux Z640 PCP Telemetry by pcp2zabbix'
+      description: 'Télémétrie noyau, mémoire slab/dirty/zswap, ext4 jbd2, softnet, NUMA et NVMe SMART via Performance Co-Pilot (pcp2zabbix en connexion TCP persistante, 1s/30s).'
+      groups:
+        - name: 'Templates/Operating systems'
+      items:
+        - uuid: bf248dc10735410592909fd11376549b
+          name: 'PCP jbd2 (1s): avg transaction run time (nvme0n1p4-8)'
+          type: TRAP
+          key: 'pcp.jbd2.transaction.average.time.running[nvme0n1p4-8]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms
+        - uuid: d938539a96b24e54a4f25fff4d5a4cdf
+          name: 'PCP jbd2 (1s): transactions/s (nvme0n1p4-8)'
+          type: TRAP
+          key: 'pcp.jbd2.transaction.count[nvme0n1p4-8]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 5563d9f17fd14a768728705f4d8ec504
+          name: 'PCP (1s): Kernel blocked tasks'
+          type: TRAP
+          key: pcp.kernel.all.blocked
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: bac2fa1a441f43ff92013097b40c7fdb
+          name: 'PCP (1s): Context switches/s'
+          type: TRAP
+          key: pcp.kernel.all.pswitch
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 1c7f1dd673774ef4bbec35adafc8d7e2
+          name: 'PCP (1s): Kernel runnable tasks'
+          type: TRAP
+          key: pcp.kernel.all.runnable
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: 19c9956db2bc4e5dac69fdeb59a7303d
+          name: 'PCP (1s): Process forks/s'
+          type: TRAP
+          key: pcp.kernel.all.sysfork
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 276dc783879246b9a36fe1274ff1e383
+          name: 'PCP NUMA (1s): CPU sys ms/s (node0)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.sys[node0]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: 6528d5891e5c41f9b8e22fdbf608c679
+          name: 'PCP NUMA (1s): CPU user ms/s (node0)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.user[node0]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: d496cc67668841f4a581fb70e81548e2
+          name: 'PCP (30s): Direct alloc stalls/s'
+          type: TRAP
+          key: pcp.mem.vmstat.allocstall_normal
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 074bb9cd89f44014a78be44f5b42556c
+          name: 'PCP (30s): kswapd pgscan/s'
+          type: TRAP
+          key: pcp.mem.vmstat.pgscan_kswapd
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 07b763ec0832498c92db7d8eb0880dcf
+          name: 'PCP (30s): kswapd pgsteal/s'
+          type: TRAP
+          key: pcp.mem.vmstat.pgsteal_kswapd
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 0704b7fa12214a92b6096dfa63ee998c
+          name: 'PCP (1s): Softnet packet drops/s'
+          type: TRAP
+          key: pcp.network.softnet.dropped
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+          triggers:
+            - uuid: f44af54202b748629bc1e59e4c68a360
+              expression: 'last(/Linux Z640 PCP Telemetry by pcp2zabbix/pcp.network.softnet.dropped)>0'
+              name: 'Softnet packet drops detected on {HOST.NAME}'
+              priority: WARNING
+        - uuid: e2160a3d0ba24497bf710def73f73cee
+          name: 'PCP (1s): Softnet time_squeeze/s'
+          type: TRAP
+          key: pcp.network.softnet.time_squeeze
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 77bb1724d86a496c889eb4daa488b58b
+          name: 'PCP (1s): TCP listen drops/s'
+          type: TRAP
+          key: pcp.network.tcp.listendrops
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+          triggers:
+            - uuid: d033dcc9b8244510ba8857e9b78b86ef
+              expression: 'last(/Linux Z640 PCP Telemetry by pcp2zabbix/pcp.network.tcp.listendrops)>0'
+              name: 'TCP listen drops detected on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 10607a26c0174d028e6feebdb3364ca6
+          name: 'PCP (1s): TCP listen overflows/s'
+          type: TRAP
+          key: pcp.network.tcp.listenoverflows
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: cfdcf817639d413e94143c5979c6edb1
+          name: 'PCP (1s): TCP CLOSE_WAIT connections'
+          type: TRAP
+          key: pcp.network.tcpconn.close_wait
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: a5de0e7eb78842c4be19894dd7c3832c
+          name: 'PCP (1s): TCP established connections'
+          type: TRAP
+          key: pcp.network.tcpconn.established
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: d19c5287512b47a8a3dbdd41be295a09
+          name: 'PCP (1s): TCP TIME_WAIT connections'
+          type: TRAP
+          key: pcp.network.tcpconn.time_wait
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: 46f155e7d30c4ad1b10a29d46dd747dd
+          name: 'PCP SMART (30s): NVMe available spare (nvme0n1)'
+          type: TRAP
+          key: 'pcp.smart.nvme_attributes.available_spare[nvme0n1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: '%'
+        - uuid: 51e6169c79c0435c8e3e84a6ee126278
+          name: 'PCP SMART (30s): NVMe composite temperature (nvme0n1)'
+          type: TRAP
+          key: 'pcp.smart.nvme_attributes.composite_temperature[nvme0n1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: °C
+        - uuid: f29835934fc54aafbd68410c48efed18
+          name: 'PCP SMART (30s): NVMe critical warning (nvme0n1)'
+          type: TRAP
+          key: 'pcp.smart.nvme_attributes.critical_warning[nvme0n1]'
+          history: 365d
+          trends: 1095d
+          status: DISABLED
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - 'return parseInt(value, 16);'
+          triggers:
+            - uuid: 4a85ea8f6b2042668369f0a142d99168
+              expression: 'last(/Linux Z640 PCP Telemetry by pcp2zabbix/pcp.smart.nvme_attributes.critical_warning[nvme0n1])>0'
+              name: 'NVMe SMART critical warning (nvme0n1) on {HOST.NAME}'
+              status: DISABLED
+              priority: HIGH
+        - uuid: 20a4c6aec8094568b2cc3e2614f8866f
+          name: 'PCP SMART (30s): NVMe media integrity errors (nvme0n1)'
+          type: TRAP
+          key: 'pcp.smart.nvme_attributes.media_and_data_integrity_errors[nvme0n1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 471f35b01a3647d7a7f22a303be94b02
+              expression: 'last(/Linux Z640 PCP Telemetry by pcp2zabbix/pcp.smart.nvme_attributes.media_and_data_integrity_errors[nvme0n1])>0'
+              name: 'NVMe SMART media integrity errors (nvme0n1) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: c1ff736e02ee48a4943ad255218dd382
+          name: 'PCP SMART (30s): NVMe percentage used (nvme0n1)'
+          type: TRAP
+          key: 'pcp.smart.nvme_attributes.percentage_used[nvme0n1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: '%'
+          triggers:
+            - uuid: 16b2d8ace39e4a8d9a98220f42f42414
+              expression: 'last(/Linux Z640 PCP Telemetry by pcp2zabbix/pcp.smart.nvme_attributes.percentage_used[nvme0n1])>=90'
+              name: 'NVMe wear >= 90% (nvme0n1) on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 6da8d8fb591646f48c6712944c1d90da
+          name: 'PCP SMART (30s): NVMe power-on hours (nvme0n1)'
+          type: TRAP
+          key: 'pcp.smart.nvme_attributes.power_on_hours[nvme0n1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: h
+        - uuid: 7c1ed17dbdae48fcb40b129b8f18a117
+          name: 'PCP SMART (30s): NVMe unsafe shutdowns (nvme0n1)'
+          type: TRAP
+          key: 'pcp.smart.nvme_attributes.unsafe_shutdowns[nvme0n1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: 9b2aa0b986704f05b9f5e4401a20c827
+          name: 'PCP (30s): VFS dentry cache'
+          type: TRAP
+          key: pcp.vfs.dentry.count
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: cfa4edd3b0e14db7ac63e00fd8b2a37c
+          name: 'PCP (30s): VFS open inodes'
+          type: TRAP
+          key: pcp.vfs.inodes.count
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: fcd612e183af46b4b62e507c73382aff
+          name: 'PCP (30s): Anonymous memory pages'
+          type: TRAP
+          key: pcp.z640.pcp.mem.anon_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: d639acb8c6274610ae2a220cfbb831c8
+          name: 'PCP (30s): Hardware corrupted memory'
+          type: TRAP
+          key: pcp.z640.pcp.mem.corrupthardware_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+          triggers:
+            - uuid: bcf824b5d85947228431c05f4397a1d1
+              expression: 'last(/Linux Z640 PCP Telemetry by pcp2zabbix/pcp.z640.pcp.mem.corrupthardware_bytes)>0'
+              name: 'Hardware memory corruption detected on {HOST.NAME}'
+              priority: DISASTER
+        - uuid: 6fab71238ede4a7589715ec70518506b
+          name: 'PCP (1s): Dirty memory pages'
+          type: TRAP
+          key: pcp.z640.pcp.mem.dirty_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 3b6a4321f5004a2c89c22de33dac4269
+          name: 'PCP (30s): Kernel PageTables'
+          type: TRAP
+          key: pcp.z640.pcp.mem.pagetables_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 2b9867ba3b7648309730b372be0f8dd9
+          name: 'PCP (30s): Shared memory (shmem)'
+          type: TRAP
+          key: pcp.z640.pcp.mem.shmem_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 3b60d6c0ed9e44cd9708d2de4eeef19e
+          name: 'PCP (30s): Kernel slab memory'
+          type: TRAP
+          key: pcp.z640.pcp.mem.slab_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 472ca888526e4a86b07da0e5a441f8d8
+          name: 'PCP (30s): Kernel slab share of RAM'
+          type: TRAP
+          key: pcp.z640.pcp.mem.slab_pct
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: '%'
+        - uuid: 47ebe1afee2a4250ac3d7efc96532699
+          name: 'PCP (30s): Kernel slab reclaimable'
+          type: TRAP
+          key: pcp.z640.pcp.mem.slab_reclaimable_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 17183d90b2ba4cfb8f8bd2fd33757887
+          name: 'PCP (30s): Kernel slab unreclaimable'
+          type: TRAP
+          key: pcp.z640.pcp.mem.slab_unreclaimable_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 07eb4fc5e64e42178128db471bbfb863
+          name: 'PCP (1s): Writeback memory pages'
+          type: TRAP
+          key: pcp.z640.pcp.mem.writeback_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: ea2e42b688f042b1b224ec7ab8020918
+          name: 'PCP (30s): Kernel OOM kills (total)'
+          type: TRAP
+          key: pcp.z640.pcp.oom_kill_total
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 637fc1dada574aedb2fcce4de229b9a6
+              expression: 'change(/Linux Z640 PCP Telemetry by pcp2zabbix/pcp.z640.pcp.oom_kill_total)>0'
+              name: 'OOM kill detected on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 1b9e69ba23e741b8b9ea1124ce28f909
+          name: 'PCP Zswap (30s): Pool limit hits/s'
+          type: TRAP
+          key: pcp.zswap.pool_limit_hit
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: e2fdd79c4f384076857649162ebb2bb2
+          name: 'PCP Zswap (30s): Pool total size'
+          type: TRAP
+          key: pcp.zswap.pool_total_size
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: Kbyte
+        - uuid: 126a39dc59ee4fcd91fbeb95f28e5c9b
+          name: 'PCP Zswap (30s): Reject alloc fail/s'
+          type: TRAP
+          key: pcp.zswap.reject_alloc_fail
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: dd75a52625f9486abb4c34abe2207a87
+          name: 'PCP Zswap (30s): Reject reclaim fail/s'
+          type: TRAP
+          key: pcp.zswap.reject_reclaim_fail
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: ff20330e0107459fac4175927d163e98
+          name: 'PCP Zswap (30s): Stored pages rate/s'
+          type: TRAP
+          key: pcp.zswap.stored_pages
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
