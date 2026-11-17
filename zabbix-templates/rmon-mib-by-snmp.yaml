@@ -1280,6 +1280,61 @@ zabbix_export:
               tags:
                 - tag: rmon-group
                   value: statistics
+            - uuid: 7fd06848e03448e3a27df9babca06700
+              name: 'RMON Stats [{#SNMPINDEX}]: Counter Total (MB)'
+              type: DEPENDENT
+              key: 'rmon.stats.megabytes.total[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: MB
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '1.0E-6'
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 523f947247034200af8a159314d9880c
+              name: 'RMON Stats [{#SNMPINDEX}]: Throughput L2 (MB/s)'
+              type: DEPENDENT
+              key: 'rmon.stats.megabytes_per_sec[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: MB/s
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+                - type: MULTIPLIER
+                  parameters:
+                    - '1.0E-6'
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 335683d20b6240118d19a73ac0633c14
+              name: 'RMON Stats [{#SNMPINDEX}]: Frame-Size Est. Payload (MB/s)'
+              type: CALCULATED
+              key: 'rmon.stats.mtu_hist.mb_per_sec[{#SNMPINDEX}]'
+              delay: 1s
+              history: 7d
+              value_type: FLOAT
+              units: MB/s
+              params: '(46 * last(//rmon.stats.pkts64[{#SNMPINDEX}]) + 78 * last(//rmon.stats.pkts65_127[{#SNMPINDEX}]) + 173.5 * last(//rmon.stats.pkts128_255[{#SNMPINDEX}]) + 365.5 * last(//rmon.stats.pkts256_511[{#SNMPINDEX}]) + 749.5 * last(//rmon.stats.pkts512_1023[{#SNMPINDEX}]) + 1253 * last(//rmon.stats.pkts1024_1518[{#SNMPINDEX}])) / 1000000'
+              tags:
+                - tag: rmon-group
+                  value: statistics
             - uuid: edf4acbffc85457e80b27db8af28d497
               name: 'RMON Stats [{#SNMPINDEX}]: Multicast (pps)'
               type: DEPENDENT
@@ -1357,6 +1412,18 @@ zabbix_export:
                     - 1h
               master_item:
                 key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: b883694c3fc8483b9e280a038ad8d3b7
+              name: 'RMON Stats [{#SNMPINDEX}]: Real Payload Throughput (MB/s)'
+              type: CALCULATED
+              key: 'rmon.stats.payload.mb_per_sec[{#SNMPINDEX}]'
+              delay: 1s
+              history: 7d
+              value_type: FLOAT
+              units: MB/s
+              params: 'max(0, (last(//rmon.stats.octets.bps[{#SNMPINDEX}]) / 8 - 18 * last(//rmon.stats.pkts.pps[{#SNMPINDEX}])) / 1000000)'
               tags:
                 - tag: rmon-group
                   value: statistics
@@ -1545,6 +1612,18 @@ zabbix_export:
               tags:
                 - tag: rmon-group
                   value: statistics
+            - uuid: c3e0ae3d666545b78bff235d8e293936
+              name: 'RMON Stats [{#SNMPINDEX}]: Wire Speed Incl. Preamble/IFG (Mbps)'
+              type: CALCULATED
+              key: 'rmon.stats.wire.mbps[{#SNMPINDEX}]'
+              delay: 1s
+              history: 7d
+              value_type: FLOAT
+              units: Mbps
+              params: '(last(//rmon.stats.octets.bps[{#SNMPINDEX}]) + 160 * last(//rmon.stats.pkts.pps[{#SNMPINDEX}])) / 1000000'
+              tags:
+                - tag: rmon-group
+                  value: statistics
           trigger_prototypes:
             - uuid: 513252c41cea47d0bc9d19ed44c6981a
               expression: 'last(/RMON-MIB by SNMP/rmon.stats.fragments[{#SNMPINDEX}])>0 or last(/RMON-MIB by SNMP/rmon.stats.jabbers[{#SNMPINDEX}])>0'
@@ -1646,6 +1725,27 @@ zabbix_export:
                   item:
                     host: 'RMON-MIB by SNMP'
                     key: 'rmon.stats.multicast.pps[{#SNMPINDEX}]'
+            - uuid: aa17a381a0e34a1196eac2fb35bcd202
+              name: 'RMON [{#SNMPINDEX}]: Real Throughput (MB/s L2 vs Payload vs Frame-Size Est.)'
+              height: '240'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: GRADIENT_LINE
+                  color: 1A7C11
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.megabytes_per_sec[{#SNMPINDEX}]'
+                - sortorder: '1'
+                  color: 2774A4
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.payload.mb_per_sec[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  drawtype: BOLD_LINE
+                  color: FFA000
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.mtu_hist.mb_per_sec[{#SNMPINDEX}]'
             - uuid: f99c038eee454db9bc3f84cf0eccdc07
               name: 'RMON [{#SNMPINDEX}]: Traffic (bps)'
               height: '240'
