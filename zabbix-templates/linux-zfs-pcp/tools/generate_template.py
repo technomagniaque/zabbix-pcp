@@ -216,6 +216,12 @@ def build_template() -> dict:
         ("pcp.nfs4.server.calls", "PCP NFS (1s): NFSv4 server calls/s", "nfs4.server.calls", "/s", "nfs", 1),
         ("pcp.rpc.server.rpccnt", "PCP RPC (1s): Server RPC calls/s", "rpc.server.rpccnt", "/s", "nfs", 1),
         ("pcp.rpc.server.rpcerr", "PCP RPC (1s): Server RPC errors/s", "rpc.server.rpcerr", "/s", "nfs", 1),
+        ("pcp.rpc.server.io_read", "PCP NFS (1s): Server read throughput", "rpc.server.io_read", "B/s", "nfs", 1),
+        ("pcp.rpc.server.io_write", "PCP NFS (1s): Server write throughput", "rpc.server.io_write", "B/s", "nfs", 1),
+        ("pcp.rpc.server.th_fullcnt", "PCP NFS (1s): Server threads all busy/s", "rpc.server.th_fullcnt", "/s", "nfs", 1),
+        ("pcp.rpc.server.fh_stale", "PCP NFS (1s): Stale file handles/s", "rpc.server.fh_stale", "/s", "nfs", 1),
+        ("pcp.rpc.server.rchits", "PCP RPC (1s): Reply cache hits/s", "rpc.server.rchits", "/s", "nfs", 1),
+        ("pcp.rpc.server.rcmisses", "PCP RPC (1s): Reply cache misses/s", "rpc.server.rcmisses", "/s", "nfs", 1),
     ]
     for key, name, metric, units, comp, mult in fast_specs:
         pre = [jsonpath_step(f"$.metrics['{metric}']")]
@@ -240,11 +246,39 @@ def build_template() -> dict:
                 "ZFS ARC memory allocator is throttling allocations due to memory pressure.",
                 opdata="Throttle/s: {ITEM.LASTVALUE1}",
             )]
+        elif key == "pcp.rpc.server.th_fullcnt":
+            triggers = [item_trigger(
+                "nfs_threads_full",
+                "PCP NFS: All NFS server threads busy",
+                f"min(/{TEMPLATE_NAME}/{key},30s)>0",
+                "WARNING",
+                "All nfsd server threads were saturated for 30s; increase nfsd thread count.",
+                opdata="Full events/s: {ITEM.LASTVALUE1}",
+            )]
         items.append(dep_item(
             key, name, FAST_MASTER_KEY, pre,
             units=units, history="{$PCPZFS.HISTORY.FAST}",
             tags=[("component", comp), ("collector", "pcp")],
             triggers=triggers,
+        ))
+
+    # Key NFSv4 per-operation rates from nfs4.server.reqs instance map
+    for op, label in (
+        ("read", "READ"),
+        ("write", "WRITE"),
+        ("commit", "COMMIT"),
+        ("getattr", "GETATTR"),
+        ("lookup", "LOOKUP"),
+        ("open", "OPEN"),
+    ):
+        items.append(dep_item(
+            f"pcp.nfs4.server.reqs.{op}",
+            f"PCP NFS (1s): NFSv4 {label} ops/s",
+            FAST_MASTER_KEY,
+            [jsonpath_step(f"$.metrics['nfs4.server.reqs']['{op}']")],
+            units="/s",
+            history="{$PCPZFS.HISTORY.FAST}",
+            tags=[("component", "nfs"), ("collector", "pcp")],
         ))
 
     # Fast derived ratio in JS: zfetch_hit_pct
@@ -289,6 +323,10 @@ def build_template() -> dict:
         ("pcp.zswap.pool_limit_hit", "PCP Zswap (30s): Pool limit hits/s", "zswap.pool_limit_hit", "/s", "zswap", 1),
         ("pcp.zswap.reject_reclaim_fail", "PCP Zswap (30s): Reject reclaim fail/s", "zswap.reject_reclaim_fail", "/s", "zswap", 1),
         ("pcp.zswap.reject_alloc_fail", "PCP Zswap (30s): Reject alloc fail/s", "zswap.reject_alloc_fail", "/s", "zswap", 1),
+        ("pcp.rpc.server.th_cnt", "PCP NFS (30s): Server threads configured", "rpc.server.th_cnt", "", "nfs", 1),
+        ("pcp.rpc.server.rpcbadfmt", "PCP RPC (30s): Server bad format errors/s", "rpc.server.rpcbadfmt", "/s", "nfs", 1),
+        ("pcp.rpc.server.rpcbadauth", "PCP RPC (30s): Server bad auth errors/s", "rpc.server.rpcbadauth", "/s", "nfs", 1),
+        ("pcp.rpc.server.rpcbadclnt", "PCP RPC (30s): Server bad client errors/s", "rpc.server.rpcbadclnt", "/s", "nfs", 1),
     ]
     for key, name, metric, units, comp, mult in slow_specs:
         pre = [jsonpath_step(f"$.metrics['{metric}']")]

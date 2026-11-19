@@ -556,6 +556,265 @@ zabbix_export:
         value: nfs
       - tag: collector
         value: pcp
+    - uuid: 0986581668434106967102aaf3d9ae04
+      name: 'PCP NFS (1s): Server read throughput'
+      type: DEPENDENT
+      key: pcp.rpc.server.io_read
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.io_read']
+        error_handler: DISCARD_VALUE
+      units: B/s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 925288ea870d4708b1711b8d49125243
+      name: 'PCP NFS (1s): Server write throughput'
+      type: DEPENDENT
+      key: pcp.rpc.server.io_write
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.io_write']
+        error_handler: DISCARD_VALUE
+      units: B/s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: d746da6643cd4e55ad4e0922da91c5b4
+      name: 'PCP NFS (1s): Server threads all busy/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.th_fullcnt
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.th_fullcnt']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: af4230b3c5524db5a48fdc4e18daf347
+        expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.rpc.server.th_fullcnt,30s)>0
+        name: 'PCP NFS: All NFS server threads busy'
+        priority: WARNING
+        description: All nfsd server threads were saturated for 30s; increase nfsd thread count.
+        opdata: 'Full events/s: {ITEM.LASTVALUE1}'
+    - uuid: 767ab5f48d064c319cf830419267dead
+      name: 'PCP NFS (1s): Stale file handles/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.fh_stale
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.fh_stale']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 60626680816f40e7953ee7225099bac9
+      name: 'PCP RPC (1s): Reply cache hits/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rchits
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rchits']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: c0aece2256a548c183a7004cbf99e227
+      name: 'PCP RPC (1s): Reply cache misses/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rcmisses
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rcmisses']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: fda998fa09944edfabf1bb736fbf37b5
+      name: 'PCP NFS (1s): NFSv4 READ ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.read
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['read']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 035947078859429884f48ae3cd0fff5e
+      name: 'PCP NFS (1s): NFSv4 WRITE ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.write
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['write']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 649840161dda455ca29feca1b353e1fb
+      name: 'PCP NFS (1s): NFSv4 COMMIT ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.commit
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['commit']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: cec45bc88f524f1a90d8f564e175bc2f
+      name: 'PCP NFS (1s): NFSv4 GETATTR ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.getattr
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['getattr']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: f1467aae9ce64348b0260dd79b1983fe
+      name: 'PCP NFS (1s): NFSv4 LOOKUP ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.lookup
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['lookup']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 7e6c4bb0d9de4e2c9a0c223fad5b1777
+      name: 'PCP NFS (1s): NFSv4 OPEN ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.open
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['open']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
     - uuid: 25e9b2e31dbb490d93ffc297946f957a
       name: 'PCP ZFS (1s): Prefetch hit ratio'
       type: DEPENDENT
@@ -1112,6 +1371,89 @@ zabbix_export:
       tags:
       - tag: component
         value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: 83319543e1324f1aa5c22aeacf0215f1
+      name: 'PCP NFS (30s): Server threads configured'
+      type: DEPENDENT
+      key: pcp.rpc.server.th_cnt
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.th_cnt']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 5c89aef0fc1e437ca5a2cc98cf849ef2
+      name: 'PCP RPC (30s): Server bad format errors/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rpcbadfmt
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpcbadfmt']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 4845c84c61134c7b9c3b546864b418c3
+      name: 'PCP RPC (30s): Server bad auth errors/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rpcbadauth
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpcbadauth']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: de60131996374688831e0fbed850702c
+      name: 'PCP RPC (30s): Server bad client errors/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rpcbadclnt
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpcbadclnt']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
       - tag: collector
         value: pcp
     - uuid: caecd6b2980e477b818e22859dd238c0

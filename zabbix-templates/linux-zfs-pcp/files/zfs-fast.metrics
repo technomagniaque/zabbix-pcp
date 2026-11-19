@@ -27,5 +27,12 @@ zfs.zfetch.misses
 zfs.arc.memory.throttle_count
 zfs.arc.deleted
 nfs4.server.calls
+nfs4.server.reqs
 rpc.server.rpccnt
 rpc.server.rpcerr
+rpc.server.io_read
+rpc.server.io_write
+rpc.server.th_fullcnt
+rpc.server.fh_stale
+rpc.server.rchits
+rpc.server.rcmisses

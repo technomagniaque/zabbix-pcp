@@ -38,3 +38,7 @@ smart.attributes.offline_uncorrectable.raw
 smart.attributes.udma_crc_error_count.raw
 smart.attributes.power_on_hours.raw
 smart.attributes.power_cycle_count.raw
+rpc.server.th_cnt:raw
+rpc.server.rpcbadfmt
+rpc.server.rpcbadauth
+rpc.server.rpcbadclnt
