@@ -26,6 +26,7 @@ from pathlib import Path
 VERSION = "1.0.0"
 DEFAULT_FAST_CONF = "/etc/pcp/pcp2zabbix/fast.conf"
 INST_RE = re.compile(r'inst \[\d+ or "([^"]+)"\]')
+INST_VAL_RE = re.compile(r'inst \[\d+ or "([^"]+)"\]\s+value\s+"?([^"\n]+)"?')
 
 _running = True
 
@@ -107,15 +108,28 @@ def zabbix_trap_send(server: str, port: int, host: str, items: list[tuple[str, s
     return json.loads(body.decode("utf-8"))
 
 
+def pminfo_kv(metric: str) -> dict[str, str]:
+    try:
+        r = subprocess.run(["pminfo", "-f", metric], capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    out: dict[str, str] = {}
+    for m in INST_VAL_RE.finditer(r.stdout):
+        out[m.group(1)] = m.group(2).strip()
+    return out
+
+
 def build_payload() -> tuple[dict, list[tuple[str, str]]]:
     numa = pminfo_instances("kernel.pernode.cpu.user")
     nvme = pminfo_instances("smart.nvme_attributes.composite_temperature")
     jbd2 = pminfo_instances("jbd2.transaction.count")
+    nvme_cw = pminfo_kv("smart.nvme_attributes.critical_warning")
     units = check_units(("pcp2zabbix@fast.service", "pcp2zabbix@slow.service", "pmcd.service"))
     summary = {
         "version": VERSION,
         "numa": numa,
         "nvme": nvme,
+        "nvme_critical_warning": nvme_cw,
         "jbd2": jbd2,
         "units": units,
     }
@@ -128,6 +142,10 @@ def build_payload() -> tuple[dict, list[tuple[str, str]]]:
         ("pcp.exporter.pmcd.active", str(units["pmcd.service"])),
         ("pcp.exporter.publisher.version", VERSION),
     ]
+    # pcp2zabbix drops PM_TYPE_STRING metrics declared with byte units (pmdasmart bug);
+    # publish the raw SMART critical_warning value here so Zabbix decodes it cleanly.
+    for inst, val in sorted(nvme_cw.items()):
+        items.append((f"pcp.smart.nvme_attributes.critical_warning[{inst}]", val))
     return summary, items
 
 

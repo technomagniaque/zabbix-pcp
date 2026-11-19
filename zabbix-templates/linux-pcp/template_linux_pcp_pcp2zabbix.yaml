@@ -27,6 +27,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: 1 when pcp2zabbix@fast.service is active.
       tags:
       - tag: component
@@ -52,6 +53,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: 1 when pmcd.service is active (pushed by pcp-lld-publisher every 30s).
       tags:
       - tag: component
@@ -74,6 +76,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '0'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Version of pcp-lld-publisher.
       tags:
       - tag: component
@@ -86,6 +89,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: 1 when pcp2zabbix@slow.service is active.
       tags:
       - tag: component
@@ -111,6 +115,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Number of processes blocked waiting for I/O.
       tags:
       - tag: component
@@ -123,6 +128,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Kernel context switches per second.
       tags:
       - tag: component
@@ -145,6 +151,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Number of runnable processes on run queues.
       tags:
       - tag: component
@@ -157,6 +164,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Kernel process creations (forks) per second.
       tags:
       - tag: component
@@ -170,6 +178,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Anonymous memory pages (bytes).
       tags:
       - tag: component
@@ -183,6 +192,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Memory pages poisoned due to hardware ECC errors (bytes).
       tags:
       - tag: component
@@ -206,6 +216,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Memory waiting to be written back to disk (bytes).
       tags:
       - tag: component
@@ -219,6 +230,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Memory consumed by page tables (bytes).
       tags:
       - tag: component
@@ -232,6 +244,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Shared memory / tmpfs usage (bytes).
       tags:
       - tag: component
@@ -245,6 +258,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Total kernel slab allocator memory (bytes).
       tags:
       - tag: component
@@ -258,6 +272,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Percentage of total physical RAM occupied by kernel slab.
       tags:
       - tag: component
@@ -271,6 +286,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Reclaimable kernel slab memory (bytes).
       tags:
       - tag: component
@@ -284,6 +300,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Unreclaimable kernel slab memory (bytes).
       tags:
       - tag: component
@@ -297,6 +314,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Memory actively being written back to disk (bytes).
       tags:
       - tag: component
@@ -310,6 +328,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Cumulative kernel OOM kill count since boot.
       tags:
       - tag: component
@@ -332,6 +351,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Direct memory reclaim allocation stalls per second.
       tags:
       - tag: component
@@ -345,6 +365,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Pages scanned by kswapd per second.
       tags:
       - tag: component
@@ -358,6 +379,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Pages reclaimed by kswapd per second.
       tags:
       - tag: component
@@ -371,6 +393,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Softnet RX packets dropped due to backlog overflow.
       tags:
       - tag: component
@@ -394,6 +417,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Softnet NAPI budget exhaustion events per second.
       tags:
       - tag: component
@@ -407,6 +431,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: TCP listen queue drops per second.
       tags:
       - tag: component
@@ -430,6 +455,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: TCP listen queue overflows per second.
       tags:
       - tag: component
@@ -443,6 +469,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Count of CLOSE_WAIT TCP sockets.
       tags:
       - tag: component
@@ -455,6 +482,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Count of ESTABLISHED TCP sockets.
       tags:
       - tag: component
@@ -467,6 +495,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.FAST}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Count of TIME_WAIT TCP sockets.
       tags:
       - tag: component
@@ -479,6 +508,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Active VFS directory entry cache objects.
       tags:
       - tag: component
@@ -491,6 +521,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Active VFS inode cache objects.
       tags:
       - tag: component
@@ -503,6 +534,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Zswap pool limit hit events per second.
       tags:
       - tag: component
@@ -516,6 +548,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Total compressed zswap pool size in memory (converted from Kbyte to B).
       tags:
       - tag: component
@@ -533,6 +566,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Zswap rejections due to allocation failure per second.
       tags:
       - tag: component
@@ -546,6 +580,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Zswap rejections due to reclaim failure per second.
       tags:
       - tag: component
@@ -559,6 +594,7 @@ zabbix_export:
       delay: '0'
       history: '{$PCP.HISTORY.SLOW}'
       trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       description: Zswap stored pages rate.
       tags:
       - tag: component
@@ -571,6 +607,7 @@ zabbix_export:
       type: TRAP
       key: pcp.numa.discovery
       delay: '0'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       lifetime: 7d
       enabled_lifetime_type: DISABLE_NEVER
       description: Discovers NUMA nodes pushed by pcp-lld-publisher.
@@ -582,6 +619,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.FAST}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: Per-NUMA-node kernel CPU time (ms/s).
         tags:
         - tag: component
@@ -597,6 +635,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.FAST}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: Per-NUMA-node user CPU time (ms/s).
         tags:
         - tag: component
@@ -610,6 +649,7 @@ zabbix_export:
       type: TRAP
       key: pcp.nvme.discovery
       delay: '0'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       lifetime: 7d
       enabled_lifetime_type: DISABLE_NEVER
       description: Discovers NVMe devices exposed by PCP pmdasmart (pushed by pcp-lld-publisher).
@@ -621,6 +661,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.SLOW}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: NVMe SMART available spare percentage.
         tags:
         - tag: component
@@ -646,6 +687,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.SLOW}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: NVMe SMART composite temperature (°C).
         tags:
         - tag: component
@@ -671,6 +713,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.SLOW}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: NVMe SMART critical_warning bitmask (hex string decoded to integer).
         tags:
         - tag: component
@@ -703,6 +746,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.SLOW}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: NVMe SMART media and data integrity error counter.
         tags:
         - tag: component
@@ -727,6 +771,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.SLOW}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: NVMe SMART estimated endurance percentage used.
         tags:
         - tag: component
@@ -752,6 +797,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.SLOW}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: NVMe SMART cumulative power-on hours.
         tags:
         - tag: component
@@ -767,6 +813,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.SLOW}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: NVMe SMART unsafe shutdown count.
         tags:
         - tag: component
@@ -779,6 +826,7 @@ zabbix_export:
       type: TRAP
       key: pcp.jbd2.discovery
       delay: '0'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
       lifetime: 7d
       enabled_lifetime_type: DISABLE_NEVER
       description: Discovers ext4/jbd2 journals exposed by PCP (pushed by pcp-lld-publisher).
@@ -790,6 +838,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.FAST}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: Average jbd2 journal transaction run time (ms).
         tags:
         - tag: component
@@ -805,6 +854,7 @@ zabbix_export:
         delay: '0'
         history: '{$PCP.HISTORY.FAST}'
         trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
         description: jbd2 journal transactions per second.
         tags:
         - tag: component

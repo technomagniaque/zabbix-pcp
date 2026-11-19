@@ -5,7 +5,8 @@ Wants=network-online.target pmcd.service
 
 [Service]
 Type=simple
-DynamicUser=yes
+User=pcp
+Group=pcp
 ExecStart=/usr/bin/python3 -u /usr/local/sbin/pcp-lld-publisher --interval 30
 Restart=always
 RestartSec=5
