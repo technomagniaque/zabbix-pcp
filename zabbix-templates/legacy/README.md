@@ -5,6 +5,33 @@ Décision d'Étienne (2026-11-18, 07:29) : les anciens templates sont remplacés
 
 Une section par template, dans l'ordre alphabétique du fichier (pour fusionner sans conflit les entrées écrites en parallèle).
 
+<!-- BEGIN linux-kernel-hardware -->
+## `linux-kernel-hardware-telemetry-by-zabbix-agent.yaml` — « Linux Kernel Hardware Telemetry by Zabbix agent » (templateid `10700`)
+
+- **Remplacé par** : `zabbix-templates/linux-kernel-hw/template_linux_kernel_hw_zabbix_agent.yaml` (« Linux Kernel and Hardware Telemetry by Zabbix agent » `7.0-1`, `templateid=10713`), le 2026-11-19.
+- **Pourquoi** : appelait `/usr/local/bin/linux-telemetry.sh fast` chaque seconde (forks shell/awk/grep chaque seconde sur `pve1`, `debian13zfs1`, `agy-cli`, `ol95zabbix1`), export 8.0 non conforme aux directives officielles, `history: 365d` en dur au lieu de `{$LKH.HISTORY.FAST}=60d`. Remplacé par le plugin externe Go natif Zabbix Agent 2 `zabbix-agent2-plugin-linux-telemetry` (compilé sur Z640, 0 fork/s).
+- **Fichier déplacé ici** : `linux-kernel-hardware-telemetry-by-zabbix-agent.yaml` + snapshot serveur `exports-serveur/10700-linux-kernel-hw-legacy.yaml`.
+- **Migration sur le serveur** : `zabbix-setup/t3-plugins/deployer-t3-fin.sh` (`importer-t3-fin.py`).
+<!-- END linux-kernel-hardware -->
+
+<!-- BEGIN linux-nas-zfs-pcp -->
+## `linux-nas-zfs-pcp-telemetry-by-pcp2zabbix.yaml` — « Linux NAS ZFS PCP Telemetry by pcp2zabbix » (templateid `10703`)
+
+- **Remplacé par** : `zabbix-templates/linux-zfs-pcp/template_linux_zfs_pcp_agent2.yaml` (« Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 » `7.0-1`, `templateid=10715`), le 2026-11-19.
+- **Pourquoi** : utilisait 2 services Python `pcp2zabbix@fast` et `pcp2zabbix@slow` en Zabbix Trapper avec pool `H1`, disques `sda`–`sde`, nœuds `node0`–`node3` et préfixes `nas.pcp.*` codés en dur (`91` items figés sans LLD, `history: 365d` en dur). Remplacé par le plugin externe Go natif Zabbix Agent 2 universel `zabbix-agent2-plugin-pcp` (`libpcp.so.3`, socket Unix `local:`, `pcp.fetch[zfs-fast|zfs-slow]`, 4 règles LLD dont `pcp.pmda.list`, accepte tout PMDA présent et futur sans recompilation).
+- **Fichier déplacé ici** : `linux-nas-zfs-pcp-telemetry-by-pcp2zabbix.yaml` + snapshot serveur `exports-serveur/10703-linux-nas-zfs-pcp-legacy.yaml`.
+- **Migration sur le serveur** : `zabbix-setup/t3-plugins/deployer-t3-fin.sh` (`importer-t3-fin.py`).
+<!-- END linux-nas-zfs-pcp -->
+
+<!-- BEGIN linux-zfs-nas -->
+## `linux-zfs-nas-telemetry-by-zabbix-agent.yaml` — « Linux ZFS NAS Telemetry by Zabbix agent » (templateid `10701`)
+
+- **Remplacé par** : `zabbix-templates/linux-zfs-nas/template_linux_zfs_nas_zabbix_agent.yaml` (« Linux ZFS Storage and File Services by Zabbix agent » `7.0-1`, `templateid=10714`), le 2026-11-19.
+- **Pourquoi** : appelait `/usr/local/bin/nas-telemetry.sh` chaque seconde, avec les noms propres `h1_*`, `rdma_iwp1s0_up`, `ksmbd_conns`, `qbt_webui_conns`, `svc_ksmbd`, `svc_qbt` codés en dur et `history: 365d` en dur. Remplacé par des clés génériques (`pool_*`, `rdma_up`, `smb_conns`, `app_webui_conns`, `svc_smb`, `svc_nfs`, `svc_app`) alimentées par le plugin Go natif `zabbix-agent2-plugin-linux-telemetry` configuré via `/etc/default/zabbix-telemetry`.
+- **Fichier déplacé ici** : `linux-zfs-nas-telemetry-by-zabbix-agent.yaml` + snapshot serveur `exports-serveur/10701-linux-zfs-nas-legacy.yaml`.
+- **Migration sur le serveur** : `zabbix-setup/t3-plugins/deployer-t3-fin.sh` (`importer-t3-fin.py`).
+<!-- END linux-zfs-nas -->
+
 <!-- BEGIN linux-z640-hardware-gpu -->
 ## `linux-z640-hardware-gpu-by-zabbix-agent.yaml` — « Linux Z640 Hardware GPU by Zabbix agent » (templateid `10698`)
 
