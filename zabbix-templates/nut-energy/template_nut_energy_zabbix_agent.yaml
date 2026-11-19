@@ -1,0 +1,697 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 3dcd5bbe90534f9e8eb5c2d53756af63
+    name: Templates/Power
+  templates:
+  - uuid: 42a38b81073d45908c13eefd00966752
+    template: NUT Energy and Cost by Zabbix agent
+    name: NUT Energy and Cost by Zabbix agent
+    description: |-
+      Monitors calibrated UPS power breakdown (total, reference server, other devices), integrated energy (kWh) and tiered electricity cost from a versioned JSON contract file read natively by Zabbix agent (vfs.file.contents + vfs.file.time).
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Power
+    items:
+    - uuid: fcb539e712d1498ab2c176f1e4494e93
+      name: 'NUT Energy: Calibration points'
+      type: DEPENDENT
+      key: nut.energy.calibration.points
+      delay: '0'
+      value_type: UNSIGNED
+      description: Number of 1-minute samples accumulated for auto-calibration.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.calibration.points
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: application
+    - uuid: 730750178a044f008ff941775cf23de5
+      name: 'NUT Energy: Calibration scale factor'
+      type: DEPENDENT
+      key: nut.energy.calibration.scale
+      delay: '0'
+      value_type: FLOAT
+      description: Regression scale factor between raw UPS estimate and reference server power.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.calibration.facteur_echelle
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: application
+    - uuid: 4e4d5d42913346719d4ca7a3ca871eb2
+      name: 'NUT Energy: Calibration state'
+      type: DEPENDENT
+      key: nut.energy.calibration.state
+      delay: '0'
+      value_type: UNSIGNED
+      description: 1 when linear regression calibration converged, 0 while uncalibrated.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.calibration.calibre
+        error_handler: DISCARD_VALUE
+      - type: BOOL_TO_DECIMAL
+        parameters:
+        - ''
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: NUT Energy calibration
+      trends: '0'
+    - uuid: 8897839ed20c4e72a6c02c3f4257a5df
+      name: 'NUT Energy: Cost today (tier 1)'
+      type: DEPENDENT
+      key: nut.energy.cost.day.tier1
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated energy cost today at tier 1 rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.jour_tranche1
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: 76db50f2b7f24b3696ba740d624cd018
+      name: 'NUT Energy: Cost today (tier 2)'
+      type: DEPENDENT
+      key: nut.energy.cost.day.tier2
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated energy cost today at tier 2 marginal rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.jour_tranche2
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: 4da330842f094ff285f365551388c128
+      name: 'NUT Energy: Cost this month (tier 1)'
+      type: DEPENDENT
+      key: nut.energy.cost.month.tier1
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated energy cost this month at tier 1 rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.mois_tranche1
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: 75268b0ad43a4599b68ad4a565a2a6b5
+      name: 'NUT Energy: Cost this month (tier 2)'
+      type: DEPENDENT
+      key: nut.energy.cost.month.tier2
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated energy cost this month at tier 2 marginal rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.mois_tranche2
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: e6fd0fdb99864102845478b2cf30c128
+      name: 'NUT Energy: Projected monthly cost (tier 1)'
+      type: DEPENDENT
+      key: nut.energy.cost.projected.tier1
+      delay: '0'
+      value_type: FLOAT
+      description: Projected monthly electricity cost at tier 1 rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.projection_mois_tranche1
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: 96da034298244bf2882beca0557f2d56
+      name: 'NUT Energy: Projected monthly cost (tier 2)'
+      type: DEPENDENT
+      key: nut.energy.cost.projected.tier2
+      delay: '0'
+      value_type: FLOAT
+      description: Projected monthly electricity cost at tier 2 marginal rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.projection_mois_tranche2
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: 21c4e73ae7dd4fcf9bb5b1fda5e7f257
+      name: 'NUT Energy: Integration gaps'
+      type: DEPENDENT
+      key: nut.energy.gaps
+      delay: '0'
+      value_type: FLOAT
+      description: Total seconds skipped during integration due to missing readings (s).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.trous_s
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      units: s
+    - uuid: ab4ed35015a24f1b955c59a46ee42858
+      name: 'NUT Energy: Projected monthly energy'
+      type: DEPENDENT
+      key: nut.energy.kwh.month.projected
+      delay: '0'
+      value_type: FLOAT
+      description: Projected full-month energy consumption based on monthly average power (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.projection_mois_kwh
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: 507ec5e4f2d942f3a896a7b43e0132c1
+      name: 'NUT Energy: Energy today (other devices)'
+      type: DEPENDENT
+      key: nut.energy.kwh.others.day
+      delay: '0'
+      value_type: FLOAT
+      description: Other devices energy integrated since midnight (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.autres_jour
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: 1bce9d8a04d64e5cbdcff309a10acd75
+      name: 'NUT Energy: Energy today (server)'
+      type: DEPENDENT
+      key: nut.energy.kwh.server.day
+      delay: '0'
+      value_type: FLOAT
+      description: Reference server energy integrated since midnight (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.serveur_jour
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: ec25ee7c78a847fd9c43c2e8b17defc8
+      name: 'NUT Energy: Energy cumulative (total)'
+      type: DEPENDENT
+      key: nut.energy.kwh.total.cumulative
+      delay: '0'
+      value_type: FLOAT
+      description: Cumulative total UPS energy since counters started (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.total_cumul
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: cc4013657797443bae6afa5567210d76
+      name: 'NUT Energy: Energy today (total)'
+      type: DEPENDENT
+      key: nut.energy.kwh.total.day
+      delay: '0'
+      value_type: FLOAT
+      description: Total UPS energy integrated since midnight (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.total_jour
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: b7d553c47a9c43039174c3c5351c4299
+      name: 'NUT Energy: Energy this month (total)'
+      type: DEPENDENT
+      key: nut.energy.kwh.total.month
+      delay: '0'
+      value_type: FLOAT
+      description: Total UPS energy integrated since the start of the month (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.total_mois
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: c6c594262fc14e38986b87d2e645c4f9
+      name: 'NUT Energy: Collector status'
+      type: DEPENDENT
+      key: nut.energy.ok
+      delay: '0'
+      history: 7d
+      trends: '0'
+      description: 1 when the energy contract reports ok=true, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.ok
+      - type: BOOL_TO_DECIMAL
+        parameters:
+        - ''
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      valuemap:
+        name: NUT Energy status
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: d71aefddc018438ea7a164bd79ed330e
+        expression: nodata(/NUT Energy and Cost by Zabbix agent/nut.energy.ok,{$NUT.ENERGY.NODATA.TIME})=1
+        name: 'NUT Energy: No data from contract file'
+        opdata: 'File: {$NUT.ENERGY.FILE}'
+        priority: AVERAGE
+        description: The agent could not read {$NUT.ENERGY.FILE} for {$NUT.ENERGY.NODATA.TIME}. Check the energy service and file permissions.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 9b97e24fd55a47f6b87fe366f02cbebc
+        expression: last(/NUT Energy and Cost by Zabbix agent/nut.energy.ok)=0
+        name: 'NUT Energy: Calculation error'
+        opdata: 'Status: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The energy collector reports ok=false (missing UPS power or load reading).
+        dependencies:
+        - name: 'NUT Energy: Contract file is stale'
+          expression: fuzzytime(/NUT Energy and Cost by Zabbix agent/vfs.file.time["{$NUT.ENERGY.FILE}",modify],{$NUT.ENERGY.STALE.MAX})=0
+        - name: 'NUT Energy: No data from contract file'
+          expression: nodata(/NUT Energy and Cost by Zabbix agent/nut.energy.ok,{$NUT.ENERGY.NODATA.TIME})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c58db3d66e7a4736971e36dcd6148c90
+      name: 'NUT Energy: Average power today'
+      type: DEPENDENT
+      key: nut.energy.power.avg.day
+      delay: '0'
+      value_type: FLOAT
+      description: Average total UPS power today (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.puissance_moyenne_jour_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: 32a77e15dee24847b6a09a645a666c08
+      name: 'NUT Energy: Average power this month'
+      type: DEPENDENT
+      key: nut.energy.power.avg.month
+      delay: '0'
+      value_type: FLOAT
+      description: Average total UPS power this month (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.puissance_moyenne_mois_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: d4b6871162ff4d7b9b6cf4d88244fe2f
+      name: 'NUT Energy: Other devices power'
+      type: DEPENDENT
+      key: nut.energy.power.others
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated power consumed by other devices on the UPS (output minus reference server, W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.autres_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: fd82da775d264bf4bb342900a6b182ae
+      name: 'NUT Energy: Calibrated UPS output power'
+      type: DEPENDENT
+      key: nut.energy.power.output
+      delay: '0'
+      value_type: FLOAT
+      description: Calibrated UPS output power over the sliding window (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sortie_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: 4157309921c548cab0add1bd7c7c16eb
+      name: 'NUT Energy: Raw UPS power estimate'
+      type: DEPENDENT
+      key: nut.energy.power.raw
+      delay: '0'
+      value_type: FLOAT
+      description: Raw uncalibrated UPS power reading (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.onduleur_brute_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: 4a16b18c113f4b93b2604620a6f1bf60
+      name: 'NUT Energy: Reference server power'
+      type: DEPENDENT
+      key: nut.energy.power.server
+      delay: '0'
+      value_type: FLOAT
+      description: Reference server active power (W) over the sliding window.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.serveur_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: 63153f2c4c744c16a155298165373b12
+      name: 'NUT Energy: Total UPS power'
+      type: DEPENDENT
+      key: nut.energy.power.total
+      delay: '0'
+      value_type: FLOAT
+      description: Calibrated total UPS output power plus configured UPS losses (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.total_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: 1a1e52e5f1064d0ba8989e858fb7edbb
+      name: 'NUT Energy: Power uncertainty (95%)'
+      type: DEPENDENT
+      key: nut.energy.power.uncertainty
+      delay: '0'
+      value_type: FLOAT
+      description: 95% confidence uncertainty on total UPS power (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.total_u95_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: e5a4776a0f924d46a6c09754531d411b
+      name: 'NUT Energy: Get contract data'
+      type: ZABBIX_PASSIVE
+      key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      delay: '{$NUT.ENERGY.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: 'Master item: reads the JSON energy/cost contract file from tmpfs via vfs.file.contents.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 629997e3c8d6487b9dc196bee08efb0b
+      name: 'NUT Energy: Contract file modification time'
+      type: ZABBIX_PASSIVE
+      key: vfs.file.time["{$NUT.ENERGY.FILE}",modify]
+      delay: '{$NUT.ENERGY.INTERVAL.SLOW}'
+      history: 7d
+      trends: '0'
+      units: unixtime
+      description: Last modification timestamp of {$NUT.ENERGY.FILE}, used to detect a stopped energy collector.
+      tags:
+      - tag: component
+        value: application
+      triggers:
+      - uuid: 6af846aea2934d3db9c9b6d22b1f3b7b
+        expression: fuzzytime(/NUT Energy and Cost by Zabbix agent/vfs.file.time["{$NUT.ENERGY.FILE}",modify],{$NUT.ENERGY.STALE.MAX})=0
+        name: 'NUT Energy: Contract file is stale'
+        opdata: 'Last modified: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The JSON contract file has not been updated for more than {$NUT.ENERGY.STALE.MAX}s: energy and cost figures are frozen.'
+        dependencies:
+        - name: 'NUT Energy: No data from contract file'
+          expression: nodata(/NUT Energy and Cost by Zabbix agent/nut.energy.ok,{$NUT.ENERGY.NODATA.TIME})=1
+        tags:
+        - tag: scope
+          value: availability
+    tags:
+    - tag: class
+      value: power
+    - tag: target
+      value: nut
+    - tag: target
+      value: energy
+    macros:
+    - macro: '{$NUT.ENERGY.FILE}'
+      value: /run/nut-ipmi-web/energie.json
+      description: Path of the JSON energy and cost contract file read by the Zabbix agent.
+    - macro: '{$NUT.ENERGY.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval of the JSON contract file (tmpfs read via vfs.file.contents, no process spawned).
+    - macro: '{$NUT.ENERGY.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval of vfs.file.time to monitor freshness of the JSON contract file.
+    - macro: '{$NUT.ENERGY.HEARTBEAT}'
+      value: 1m
+      description: Discard unchanged with heartbeat period for fast-changing power/energy/cost items.
+    - macro: '{$NUT.ENERGY.STALE.MAX}'
+      value: '30'
+      description: Maximum age in seconds of the JSON contract file before raising a stale-data alert.
+    - macro: '{$NUT.ENERGY.NODATA.TIME}'
+      value: 1m
+      description: Raise 'No data' when the JSON contract file has not been read for this period.
+    - macro: '{$NUT.ENERGY.CURRENCY}'
+      value: $
+      description: Currency unit displayed for cost metrics (default '$').
+    valuemaps:
+    - uuid: bab3b814fe8f41b3895e272fdc3c26b9
+      name: NUT Energy status
+      mappings:
+      - value: '0'
+        newvalue: Error
+      - value: '1'
+        newvalue: OK
+    - uuid: e86641240b8744dda7388fd231d0b547
+      name: NUT Energy calibration
+      mappings:
+      - value: '0'
+        newvalue: Uncalibrated
+      - value: '1'
+        newvalue: Calibrated
+  graphs:
+  - uuid: c079aa093f4a4af2a0a46a0e7fde731b
+    name: 'NUT Energy: Power breakdown (W)'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: NUT Energy and Cost by Zabbix agent
+        key: nut.energy.power.total
+    - color: 2774A4
+      item:
+        host: NUT Energy and Cost by Zabbix agent
+        key: nut.energy.power.server
+    - color: F63100
+      item:
+        host: NUT Energy and Cost by Zabbix agent
+        key: nut.energy.power.others
+  - uuid: b07b4c5006d542c98336f5ff1d36b26f
+    name: 'NUT Energy: Daily and monthly consumption (kWh)'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: NUT Energy and Cost by Zabbix agent
+        key: nut.energy.kwh.total.day
+    - color: 2774A4
+      item:
+        host: NUT Energy and Cost by Zabbix agent
+        key: nut.energy.kwh.total.month
+    - color: A54F10
+      item:
+        host: NUT Energy and Cost by Zabbix agent
+        key: nut.energy.kwh.month.projected
+  - uuid: 49458bef5fe14aa0b0b8de7bf6848a41
+    name: 'NUT Energy: Projected monthly cost'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: NUT Energy and Cost by Zabbix agent
+        key: nut.energy.cost.projected.tier1
+    - color: F63100
+      item:
+        host: NUT Energy and Cost by Zabbix agent
+        key: nut.energy.cost.projected.tier2

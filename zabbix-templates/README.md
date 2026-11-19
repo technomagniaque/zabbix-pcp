@@ -4,7 +4,6 @@ Exports YAML natifs Zabbix 8.0 (`configuration.export`, réimportables directeme
 
 | Fichier | TemplateID | Nom du template | Rôle |
 | --- | --- | --- | --- |
-| `template_nut.yaml` | `10676` | `Template_NUT` | Onduleur CyberPower + PSU1/PSU2 Dell iDRAC6 (`nut` CT 106) |
 | `linux-z640-hardware-gpu-by-zabbix-agent.yaml` | `10698` | `Linux Z640 Hardware GPU by Zabbix agent` | Télémétrie GPU AMD ROCm / NVMe / CPU Z640 |
 | `linux-kernel-hardware-telemetry-by-zabbix-agent.yaml` | `10700` | `Linux Kernel Hardware Telemetry by Zabbix agent` | Télémétrie noyau Linux / matériel générique |
 | `linux-zfs-nas-telemetry-by-zabbix-agent.yaml` | `10701` | `Linux ZFS NAS Telemetry by Zabbix agent` | Télémétrie ZFS / iWARP / ksmbd NAS VM 101 |
@@ -19,3 +18,9 @@ indépendant du lab : c'est le contenu du futur dépôt public `technomagniaque/
 Le YAML est **généré** par `rmon/tools/generate_template.py` (ne pas l'éditer à la main) et validé par
 `rmon/tools/run_checks.sh`. Import et bascule dans le Zabbix du lab : `zabbix-setup/rmon/importer-template-rmon.py`. L'ancien `RMON-MIB by SNMP` (10706) est dans `legacy/` (voir `legacy/README.md`).
 Journal : `docs/journal-2026-11-18-rmon-template-public.md`.
+
+## `nut/` et `nut-energy/` — templates publics « NUT UPS by Zabbix agent » & « NUT Energy and Cost by Zabbix agent » (2026-11-19)
+
+- **`nut/`** : template générique NUT (export **7.0**, compatible 7.0/7.4/8.0), exportateur Python persistant TCP 3493 (`files/zabbix-nut-exporter`) lu via `vfs.file.contents` sans fork/s, LLD serveurs + appareils (`ups`, `psu`, `pdu` sans batterie) + PSU/ventilateurs/capteurs IPMI étendus (`nut/pilote-ipmi-r710/VARIABLES.md`).
+- **`nut-energy/`** : template énergie, calibration et coût (tarif à deux tranches) lisant le contrat JSON versionné `/run/nut-ipmi-web/energie.json` via `vfs.file.contents` + `vfs.file.time`.
+- Import et bascule : `zabbix-setup/nut/importer-template-nut.py`. L'ancien `Template_NUT` (`10676`) est dans `legacy/`.

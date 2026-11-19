@@ -1,0 +1,51 @@
+# Validates the template on every push and pull request: exporter and installer syntax,
+# YAML, UUIDv4 uniqueness, references, overrides, macros, guideline tags and descriptions,
+# an end-to-end test (fake upsd -> exporter -> JSONPath/JavaScript in Duktape), and the real
+# Zabbix import pipeline (schema validator + converters + expression parsers) of 7.0, 7.4 and 8.0.
+name: validate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pyyaml dukpy
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends php-cli php-mbstring shellcheck
+
+      - name: Cache Zabbix sources
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: checks-${{ hashFiles('tools/run_checks.sh') }}
+
+      - name: Generator output is up to date
+        run: python tools/generate_template.py --check
+
+      - name: Exporter runs on the oldest supported Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - run: python -I files/zabbix-nut-exporter version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run all checks
+        run: bash tools/run_checks.sh --versions "7.0 7.4 8.0"
