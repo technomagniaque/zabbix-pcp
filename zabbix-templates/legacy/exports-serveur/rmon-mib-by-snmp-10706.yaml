@@ -1,0 +1,1874 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 36bff6c29af64692839d077febfc7079
+      name: 'Templates/Network devices'
+  templates:
+    - uuid: 875af16c273646c9b563afe78cb51530
+      template: 'RMON-MIB by SNMP'
+      name: 'RMON-MIB by SNMP'
+      description: 'Template generique RMON-MIB (RFC 2819, .1.3.6.1.2.1.16) avec autodiscovery LLD pour les 9 groupes RMON : statistics, history, alarm, hosts, hostTopN, matrix, filter, capture, event. Compatible multi-constructeurs (ONT-s508cl-8s, Arista EOS, Cisco, etc.).'
+      groups:
+        - name: 'Templates/Network devices'
+      items:
+        - uuid: 0b0dba4ad3e1443f982b9c50034d0db5
+          name: 'RMON Alarm walk (alarmTable)'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.16.3.1]'
+          key: rmon.alarm.walk
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: rmon-raw
+        - uuid: 9daa27eaed064dcb8493dccafc2cbe45
+          name: 'RMON Capture walk (bufferControlTable)'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.16.8.1]'
+          key: rmon.capture.walk
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: rmon-raw
+        - uuid: d47b1510fe504a2782fcb5361f44c9cf
+          name: 'RMON Event Log (latest)'
+          type: DEPENDENT
+          key: rmon.event.log.latest
+          history: 7d
+          value_type: TEXT
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  if (!value || !value.trim()) return 'No RMON event logs';
+                  var lines = value.split(/\r?\n/), out = [];
+                  for (var i = 0; i < lines.length; i++) {
+                    var m = lines[i].match(/^\.1\.3\.6\.1\.2\.1\.16\.9\.2\.1\.4\.(\d+\.\d+)\s*=\s*(?:STRING:\s*)?"?(.*?)"?$/);
+                    if (m) out.push('[' + m[1] + '] ' + m[2]);
+                  }
+                  return out.length ? out.slice(-10).join('\n') : 'No RMON event logs';
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: rmon.event.walk
+          tags:
+            - tag: rmon-group
+              value: event
+        - uuid: b39178b0e1394e2f99c76e9030fffb0f
+          name: 'RMON Event walk (eventTable + logTable)'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.16.9.1,1.3.6.1.2.1.16.9.2]'
+          key: rmon.event.walk
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: rmon-raw
+        - uuid: bd870bd461bb4c28b88649c474496914
+          name: 'RMON Filter walk (channelTable)'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.16.7.2]'
+          key: rmon.filter.walk
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: rmon-raw
+        - uuid: 97481cf7d70142f19495ace06d8bda43
+          name: 'RMON History walk (historyControl + etherHistory)'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.16.2.1,1.3.6.1.2.1.16.2.2]'
+          key: rmon.history.walk
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: rmon-raw
+        - uuid: 7a56c3e9c51b47adacbb4fb0b6ad388c
+          name: 'RMON Hosts walk (hostControl + hostTable)'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.16.4.1,1.3.6.1.2.1.16.4.2]'
+          key: rmon.hosts.walk
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: rmon-raw
+        - uuid: 0646ec5888fd40149a6c87327993f9e3
+          name: 'RMON HostTopN walk (hostTopNControl + Table)'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.16.5.1,1.3.6.1.2.1.16.5.2]'
+          key: rmon.hosttopn.walk
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: rmon-raw
+        - uuid: d83dd117c40d4cfb9f7066c941d7d304
+          name: 'RMON Matrix walk (matrixControlTable)'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.16.6.1]'
+          key: rmon.matrix.walk
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: rmon-raw
+        - uuid: d223019d4f4f44fda114951e9ec308ef
+          name: 'RMON Statistics walk (etherStatsTable)'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.16.1.1]'
+          key: rmon.stats.walk
+          delay: 1s
+          history: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: rmon-raw
+      discovery_rules:
+        - uuid: 4cf0a7064bb5404ea98f79bdd6e1ac53
+          name: 'RMON Alarm Discovery (alarmTable)'
+          type: DEPENDENT
+          key: rmon.alarm.discovery
+          item_prototypes:
+            - uuid: 1c12e200da3b47a28d818a6ea0d8119b
+              name: 'RMON Alarm [{#SNMPINDEX}]: Falling Threshold'
+              type: DEPENDENT
+              key: 'rmon.alarm.falling_threshold[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.3.1.1.8.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: rmon.alarm.walk
+              tags:
+                - tag: rmon-group
+                  value: alarm
+            - uuid: 6a6c7740bb604dcf9a621793c471988c
+              name: 'RMON Alarm [{#SNMPINDEX}]: Interval (s)'
+              type: DEPENDENT
+              key: 'rmon.alarm.interval[{#SNMPINDEX}]'
+              history: 7d
+              units: s
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.3.1.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.alarm.walk
+              tags:
+                - tag: rmon-group
+                  value: alarm
+            - uuid: d727161bdc1f4f87a75ec7f331eca937
+              name: 'RMON Alarm [{#SNMPINDEX}]: Rising Threshold'
+              type: DEPENDENT
+              key: 'rmon.alarm.rising_threshold[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.3.1.1.7.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: rmon.alarm.walk
+              tags:
+                - tag: rmon-group
+                  value: alarm
+            - uuid: 74d72579ce13491289e1e635cb9d9744
+              name: 'RMON Alarm [{#SNMPINDEX}]: Sample Type'
+              type: DEPENDENT
+              key: 'rmon.alarm.sample_type[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON AlarmSampleType'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.3.1.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.alarm.walk
+              tags:
+                - tag: rmon-group
+                  value: alarm
+            - uuid: e004a8c9e9ed4652aeb64cb5825c9b17
+              name: 'RMON Alarm [{#SNMPINDEX}]: Status'
+              type: DEPENDENT
+              key: 'rmon.alarm.status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EntryStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.3.1.1.12.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.alarm.walk
+              tags:
+                - tag: rmon-group
+                  value: alarm
+            - uuid: 108b40fe8e8343e5b69cfbbc01e8f9eb
+              name: 'RMON Alarm [{#SNMPINDEX}]: Value'
+              type: DEPENDENT
+              key: 'rmon.alarm.value[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.3.1.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: rmon.alarm.walk
+              tags:
+                - tag: rmon-group
+                  value: alarm
+            - uuid: 502002773d7046b6beb67c399fe561d5
+              name: 'RMON Alarm [{#SNMPINDEX}]: Variable OID'
+              type: DEPENDENT
+              key: 'rmon.alarm.variable[{#SNMPINDEX}]'
+              history: 7d
+              value_type: TEXT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.3.1.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1h
+              master_item:
+                key: rmon.alarm.walk
+              tags:
+                - tag: rmon-group
+                  value: alarm
+          trigger_prototypes:
+            - uuid: 527a5a5288a44bce8b3c893d3ffcee8c
+              expression: 'last(/RMON-MIB by SNMP/rmon.alarm.value[{#SNMPINDEX}])>=last(/RMON-MIB by SNMP/rmon.alarm.rising_threshold[{#SNMPINDEX}])'
+              name: 'RMON Alarm [{#SNMPINDEX}] ({#ALARM_VARIABLE}): Rising threshold exceeded'
+              priority: HIGH
+              description: 'Seuil haut RMON alarmRisingThreshold atteint ou depasse.'
+          master_item:
+            key: rmon.alarm.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#ALARM_VARIABLE}'
+                - 1.3.6.1.2.1.16.3.1.1.3
+                - '0'
+                - '{#RMON_OWNER}'
+                - 1.3.6.1.2.1.16.3.1.1.11
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: 68c3d8cd1129441ea08cd1ab58531f6b
+          name: 'RMON Capture Buffer Discovery'
+          type: DEPENDENT
+          key: rmon.capture_buffer.discovery
+          item_prototypes:
+            - uuid: 74c8f4e164c8438b9aea6aa0c3e1704d
+              name: 'RMON Capture [{#SNMPINDEX}]: Full Status'
+              type: DEPENDENT
+              key: 'rmon.capture.full_status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON BufferFullStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.8.1.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: rmon.capture.walk
+              tags:
+                - tag: rmon-group
+                  value: capture
+            - uuid: d4c98928286f42c2be99b126da011aac
+              name: 'RMON Capture [{#SNMPINDEX}]: Captured Packets'
+              type: DEPENDENT
+              key: 'rmon.capture.packets[{#SNMPINDEX}]'
+              history: 7d
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.8.1.1.10.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: rmon.capture.walk
+              tags:
+                - tag: rmon-group
+                  value: capture
+            - uuid: 17b02771b387488db75d9e6a14e7e4d3
+              name: 'RMON Capture [{#SNMPINDEX}]: Status'
+              type: DEPENDENT
+              key: 'rmon.capture.status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EntryStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.8.1.1.13.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.capture.walk
+              tags:
+                - tag: rmon-group
+                  value: capture
+          master_item:
+            key: rmon.capture.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#RMON_OWNER}'
+                - 1.3.6.1.2.1.16.8.1.1.12
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: a9e8c5b142cd446099ce2d2585f1fbdb
+          name: 'RMON Filter Channel Discovery'
+          type: DEPENDENT
+          key: rmon.channel.discovery
+          item_prototypes:
+            - uuid: 954ea5fc59d54f05b2f0bcb11735aaf4
+              name: 'RMON Channel [{#SNMPINDEX}]: DataControl'
+              type: DEPENDENT
+              key: 'rmon.channel.data_control[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON ChannelDataControl'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.7.2.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.filter.walk
+              tags:
+                - tag: rmon-group
+                  value: filter
+            - uuid: d0c451331a694f0789d93a7cc8c6b1ad
+              name: 'RMON Channel [{#SNMPINDEX}]: Matches (pps)'
+              type: DEPENDENT
+              key: 'rmon.channel.matches[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.7.2.1.9.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.filter.walk
+              tags:
+                - tag: rmon-group
+                  value: filter
+            - uuid: da70358892e04526b72a2930297ac885
+              name: 'RMON Channel [{#SNMPINDEX}]: Status'
+              type: DEPENDENT
+              key: 'rmon.channel.status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EntryStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.7.2.1.12.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.filter.walk
+              tags:
+                - tag: rmon-group
+                  value: filter
+          master_item:
+            key: rmon.filter.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#CHANNEL_DESC}'
+                - 1.3.6.1.2.1.16.7.2.1.10
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: 603332dfa2ee4458a607e8e25e01c276
+          name: 'RMON Event Discovery (eventTable)'
+          type: DEPENDENT
+          key: rmon.event.discovery
+          item_prototypes:
+            - uuid: 3e6d2cdc1b634417b5745a09f5d866ad
+              name: 'RMON Event [{#SNMPINDEX}]: Description'
+              type: DEPENDENT
+              key: 'rmon.event.description[{#SNMPINDEX}]'
+              history: 7d
+              value_type: TEXT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.9.1.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1h
+              master_item:
+                key: rmon.event.walk
+              tags:
+                - tag: rmon-group
+                  value: event
+            - uuid: f38741103aa74f228f1763deffa77a0a
+              name: 'RMON Event [{#SNMPINDEX}]: Last Time Sent'
+              type: DEPENDENT
+              key: 'rmon.event.last_sent[{#SNMPINDEX}]'
+              history: 7d
+              units: uptime
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.9.1.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.01'
+              master_item:
+                key: rmon.event.walk
+              tags:
+                - tag: rmon-group
+                  value: event
+            - uuid: ea0f86d56aed47258f22d4450534280a
+              name: 'RMON Event [{#SNMPINDEX}]: Status'
+              type: DEPENDENT
+              key: 'rmon.event.status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EntryStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.9.1.1.7.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.event.walk
+              tags:
+                - tag: rmon-group
+                  value: event
+            - uuid: 11dfbf3c2294475e9bc28af92227aceb
+              name: 'RMON Event [{#SNMPINDEX}]: Type'
+              type: DEPENDENT
+              key: 'rmon.event.type[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EventType'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.9.1.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.event.walk
+              tags:
+                - tag: rmon-group
+                  value: event
+          master_item:
+            key: rmon.event.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#EVENT_DESC}'
+                - 1.3.6.1.2.1.16.9.1.1.2
+                - '0'
+                - '{#RMON_OWNER}'
+                - 1.3.6.1.2.1.16.9.1.1.6
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: cf2310b7b6354138a88b8d4c9b69ad08
+          name: 'RMON History Discovery (historyControlTable)'
+          type: DEPENDENT
+          key: rmon.history.discovery
+          item_prototypes:
+            - uuid: db0f47885a15407c97358a9263ed3c5b
+              name: 'RMON History [{#SNMPINDEX}]: Buckets Granted'
+              type: DEPENDENT
+              key: 'rmon.history.buckets_granted[{#SNMPINDEX}]'
+              history: 7d
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.2.1.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.history.walk
+              tags:
+                - tag: rmon-group
+                  value: history
+            - uuid: 0f70b5f63a0740cf838551793c287436
+              name: 'RMON History [{#SNMPINDEX}]: Latest Sample CRC Errors'
+              type: DEPENDENT
+              key: 'rmon.history.crc_errors[{#SNMPINDEX}]'
+              history: 7d
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var lines = value.split(/\r?\n/);
+                      var bestS = -1, bestV = null;
+                      var re = /^\.1\.3\.6\.1\.2\.1\.16\.2\.2\.1\.9\.{#SNMPINDEX}\.(\d+)\s*=\s*(?:[A-Za-z0-9]+:\s*)?(-?\d+)/;
+                      for (var i = 0; i < lines.length; i++) {
+                        var m = lines[i].match(re);
+                        if (m) {
+                          var s = parseInt(m[1], 10);
+                          if (s > bestS) { bestS = s; bestV = parseFloat(m[2]); }
+                        }
+                      }
+                      if (bestV === null) throw 'No sample';
+                      return bestV * 1.0;
+              master_item:
+                key: rmon.history.walk
+              tags:
+                - tag: rmon-group
+                  value: history
+            - uuid: 7d8190987a8f46f48304ab28d97c8a4d
+              name: 'RMON History [{#SNMPINDEX}]: DataSource'
+              type: DEPENDENT
+              key: 'rmon.history.datasource[{#SNMPINDEX}]'
+              history: 7d
+              value_type: TEXT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.2.1.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1h
+              master_item:
+                key: rmon.history.walk
+              tags:
+                - tag: rmon-group
+                  value: history
+            - uuid: c933c46752474a9d90ab213444f0439c
+              name: 'RMON History [{#SNMPINDEX}]: Interval (s)'
+              type: DEPENDENT
+              key: 'rmon.history.interval[{#SNMPINDEX}]'
+              history: 7d
+              units: s
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.2.1.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.history.walk
+              tags:
+                - tag: rmon-group
+                  value: history
+            - uuid: a9bb4a86e4ad472fae2a35a475a1d3bb
+              name: 'RMON History [{#SNMPINDEX}]: Latest Sample Octets'
+              type: DEPENDENT
+              key: 'rmon.history.octets[{#SNMPINDEX}]'
+              history: 7d
+              units: B
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var lines = value.split(/\r?\n/);
+                      var bestS = -1, bestV = null;
+                      var re = /^\.1\.3\.6\.1\.2\.1\.16\.2\.2\.1\.5\.{#SNMPINDEX}\.(\d+)\s*=\s*(?:[A-Za-z0-9]+:\s*)?(-?\d+)/;
+                      for (var i = 0; i < lines.length; i++) {
+                        var m = lines[i].match(re);
+                        if (m) {
+                          var s = parseInt(m[1], 10);
+                          if (s > bestS) { bestS = s; bestV = parseFloat(m[2]); }
+                        }
+                      }
+                      if (bestV === null) throw 'No sample';
+                      return bestV * 1.0;
+              master_item:
+                key: rmon.history.walk
+              tags:
+                - tag: rmon-group
+                  value: history
+            - uuid: 4de98d88cd54490e8f21732e6c537b1e
+              name: 'RMON History [{#SNMPINDEX}]: Latest Sample Pkts'
+              type: DEPENDENT
+              key: 'rmon.history.pkts[{#SNMPINDEX}]'
+              history: 7d
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var lines = value.split(/\r?\n/);
+                      var bestS = -1, bestV = null;
+                      var re = /^\.1\.3\.6\.1\.2\.1\.16\.2\.2\.1\.6\.{#SNMPINDEX}\.(\d+)\s*=\s*(?:[A-Za-z0-9]+:\s*)?(-?\d+)/;
+                      for (var i = 0; i < lines.length; i++) {
+                        var m = lines[i].match(re);
+                        if (m) {
+                          var s = parseInt(m[1], 10);
+                          if (s > bestS) { bestS = s; bestV = parseFloat(m[2]); }
+                        }
+                      }
+                      if (bestV === null) throw 'No sample';
+                      return bestV * 1.0;
+              master_item:
+                key: rmon.history.walk
+              tags:
+                - tag: rmon-group
+                  value: history
+            - uuid: a4a8d03080e249e284f4de1a70234828
+              name: 'RMON History [{#SNMPINDEX}]: Status'
+              type: DEPENDENT
+              key: 'rmon.history.status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EntryStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.2.1.1.7.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.history.walk
+              tags:
+                - tag: rmon-group
+                  value: history
+            - uuid: 212bef27a4a64e03b26e9441cbfbda8c
+              name: 'RMON History [{#SNMPINDEX}]: Latest Utilization (%)'
+              type: DEPENDENT
+              key: 'rmon.history.utilization[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: '%'
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var lines = value.split(/\r?\n/);
+                      var bestS = -1, bestV = null;
+                      var re = /^\.1\.3\.6\.1\.2\.1\.16\.2\.2\.1\.15\.{#SNMPINDEX}\.(\d+)\s*=\s*(?:[A-Za-z0-9]+:\s*)?(-?\d+)/;
+                      for (var i = 0; i < lines.length; i++) {
+                        var m = lines[i].match(re);
+                        if (m) {
+                          var s = parseInt(m[1], 10);
+                          if (s > bestS) { bestS = s; bestV = parseFloat(m[2]); }
+                        }
+                      }
+                      if (bestV === null) throw 'No sample';
+                      return bestV * 0.01;
+              master_item:
+                key: rmon.history.walk
+              tags:
+                - tag: rmon-group
+                  value: history
+          graph_prototypes:
+            - uuid: c1311d2579a94e99abb917469e08057d
+              name: 'RMON History [{#SNMPINDEX}]: Utilization (%)'
+              height: '240'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: GRADIENT_LINE
+                  color: 1A7C11
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.history.utilization[{#SNMPINDEX}]'
+          master_item:
+            key: rmon.history.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#RMON_DATASOURCE}'
+                - 1.3.6.1.2.1.16.2.1.1.2
+                - '0'
+                - '{#RMON_OWNER}'
+                - 1.3.6.1.2.1.16.2.1.1.6
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: 489ffb785e674a57a0b70401c4abc3ae
+          name: 'RMON Hosts Discovery (hostTable)'
+          type: DEPENDENT
+          key: rmon.host.discovery
+          lifetime: 1d
+          item_prototypes:
+            - uuid: e13a7c05fefb42ee92d26b4420f46ad3
+              name: 'RMON Host [{#SNMPINDEX}] ({#HOST_MAC}): In (bps)'
+              type: DEPENDENT
+              key: 'rmon.host.in_bps[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: bps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.4.2.1.6.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+                - type: MULTIPLIER
+                  parameters:
+                    - '8'
+              master_item:
+                key: rmon.hosts.walk
+              tags:
+                - tag: rmon-group
+                  value: hosts
+            - uuid: 279bfaacb43d44cf980757fed1174485
+              name: 'RMON Host [{#SNMPINDEX}] ({#HOST_MAC}): In (pps)'
+              type: DEPENDENT
+              key: 'rmon.host.in_pkts[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.4.2.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.hosts.walk
+              tags:
+                - tag: rmon-group
+                  value: hosts
+            - uuid: ab5666651ee44f11a91bc0529b9e97b1
+              name: 'RMON Host [{#SNMPINDEX}] ({#HOST_MAC}): Out (bps)'
+              type: DEPENDENT
+              key: 'rmon.host.out_bps[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: bps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.4.2.1.7.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+                - type: MULTIPLIER
+                  parameters:
+                    - '8'
+              master_item:
+                key: rmon.hosts.walk
+              tags:
+                - tag: rmon-group
+                  value: hosts
+            - uuid: 6dd5c318f15645e68d37cc45fc7d81a1
+              name: 'RMON Host [{#SNMPINDEX}] ({#HOST_MAC}): Out Errors (pps)'
+              type: DEPENDENT
+              key: 'rmon.host.out_errors[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.4.2.1.8.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.hosts.walk
+              tags:
+                - tag: rmon-group
+                  value: hosts
+            - uuid: ed547f6bb7df43f48e3ca339416f0d43
+              name: 'RMON Host [{#SNMPINDEX}] ({#HOST_MAC}): Out (pps)'
+              type: DEPENDENT
+              key: 'rmon.host.out_pkts[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.4.2.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.hosts.walk
+              tags:
+                - tag: rmon-group
+                  value: hosts
+          master_item:
+            key: rmon.hosts.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#HOST_MAC}'
+                - 1.3.6.1.2.1.16.4.2.1.1
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: 0ea60b34106e4f03bdfb451b47fd7c58
+          name: 'RMON HostTopN Report Discovery'
+          type: DEPENDENT
+          key: rmon.hosttopn.discovery
+          lifetime: 1d
+          item_prototypes:
+            - uuid: e4ebc2c237f5416f8478a16bc2b9fd08
+              name: 'RMON TopN [{#SNMPINDEX}]: Address'
+              type: DEPENDENT
+              key: 'rmon.topn.address[{#SNMPINDEX}]'
+              history: 7d
+              value_type: TEXT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.5.2.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: rmon.hosttopn.walk
+              tags:
+                - tag: rmon-group
+                  value: hostTopN
+            - uuid: 77fff6936fe5494aaefe451f670f793f
+              name: 'RMON TopN [{#SNMPINDEX}]: Rate'
+              type: DEPENDENT
+              key: 'rmon.topn.rate[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.5.2.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: rmon.hosttopn.walk
+              tags:
+                - tag: rmon-group
+                  value: hostTopN
+          master_item:
+            key: rmon.hosttopn.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#HOST_MAC}'
+                - 1.3.6.1.2.1.16.5.2.1.3
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: e5c7ab785b354c34878307c7e764b44b
+          name: 'RMON HostTopN Control Discovery'
+          type: DEPENDENT
+          key: rmon.hosttopn_control.discovery
+          item_prototypes:
+            - uuid: 9abc1bacf7e9475f8edca7a12f336cf4
+              name: 'RMON TopN Control [{#SNMPINDEX}]: Duration (s)'
+              type: DEPENDENT
+              key: 'rmon.topnctrl.duration[{#SNMPINDEX}]'
+              history: 7d
+              units: s
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.5.1.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.hosttopn.walk
+              tags:
+                - tag: rmon-group
+                  value: hostTopN
+            - uuid: c455f17c4f5c43cca842af4aa6b8f518
+              name: 'RMON TopN Control [{#SNMPINDEX}]: Granted Size'
+              type: DEPENDENT
+              key: 'rmon.topnctrl.granted_size[{#SNMPINDEX}]'
+              history: 7d
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.5.1.1.7.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.hosttopn.walk
+              tags:
+                - tag: rmon-group
+                  value: hostTopN
+            - uuid: cbb8791d19e249c09445c0db9515e6b5
+              name: 'RMON TopN Control [{#SNMPINDEX}]: Status'
+              type: DEPENDENT
+              key: 'rmon.topnctrl.status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EntryStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.5.1.1.10.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.hosttopn.walk
+              tags:
+                - tag: rmon-group
+                  value: hostTopN
+          master_item:
+            key: rmon.hosttopn.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#RMON_OWNER}'
+                - 1.3.6.1.2.1.16.5.1.1.9
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: 89bda28a7d624093a9cf33e9c4a987c6
+          name: 'RMON Hosts Control Discovery (hostControlTable)'
+          type: DEPENDENT
+          key: rmon.host_control.discovery
+          item_prototypes:
+            - uuid: e27097c30c824b15b4faf895e8489efb
+              name: 'RMON HostControl [{#SNMPINDEX}]: DataSource'
+              type: DEPENDENT
+              key: 'rmon.hostctrl.datasource[{#SNMPINDEX}]'
+              history: 7d
+              value_type: TEXT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.4.1.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1h
+              master_item:
+                key: rmon.hosts.walk
+              tags:
+                - tag: rmon-group
+                  value: hosts
+            - uuid: 0bd567a914d54413b20a1fd649459e96
+              name: 'RMON HostControl [{#SNMPINDEX}]: Status'
+              type: DEPENDENT
+              key: 'rmon.hostctrl.status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EntryStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.4.1.1.6.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.hosts.walk
+              tags:
+                - tag: rmon-group
+                  value: hosts
+            - uuid: f74e411a1217452a9857d971060e6f09
+              name: 'RMON HostControl [{#SNMPINDEX}]: Table Size'
+              type: DEPENDENT
+              key: 'rmon.hostctrl.table_size[{#SNMPINDEX}]'
+              history: 7d
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.4.1.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: rmon.hosts.walk
+              tags:
+                - tag: rmon-group
+                  value: hosts
+          master_item:
+            key: rmon.hosts.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#RMON_DATASOURCE}'
+                - 1.3.6.1.2.1.16.4.1.1.2
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: 9c3f162e37154de8b088a4eb06101803
+          name: 'RMON Matrix Control Discovery'
+          type: DEPENDENT
+          key: rmon.matrix_control.discovery
+          item_prototypes:
+            - uuid: 0e3b245f86b84979947f154a7abba57b
+              name: 'RMON MatrixControl [{#SNMPINDEX}]: Status'
+              type: DEPENDENT
+              key: 'rmon.matrix.status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EntryStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.6.1.1.6.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.matrix.walk
+              tags:
+                - tag: rmon-group
+                  value: matrix
+            - uuid: c216bf08dba347228b90c4b0302f6303
+              name: 'RMON MatrixControl [{#SNMPINDEX}]: Table Size'
+              type: DEPENDENT
+              key: 'rmon.matrix.table_size[{#SNMPINDEX}]'
+              history: 7d
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.6.1.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: rmon.matrix.walk
+              tags:
+                - tag: rmon-group
+                  value: matrix
+          master_item:
+            key: rmon.matrix.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#RMON_DATASOURCE}'
+                - 1.3.6.1.2.1.16.6.1.1.2
+                - '0'
+              error_handler: DISCARD_VALUE
+        - uuid: 87f9a373d8e64afdbdd7ff68782357fc
+          name: 'RMON Statistics Discovery (etherStatsTable)'
+          type: DEPENDENT
+          key: rmon.stats.discovery
+          item_prototypes:
+            - uuid: 1e7fb49f2f104bac91ad6dad97a0faa6
+              name: 'RMON Stats [{#SNMPINDEX}]: Broadcast (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.broadcast.pps[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.6.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: fd25b888ea474161962c6670093bd328
+              name: 'RMON Stats [{#SNMPINDEX}]: Collisions (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.collisions[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.13.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+              trigger_prototypes:
+                - uuid: 69edd5f9401a44b2ace58a0ab088edea
+                  expression: 'min(/RMON-MIB by SNMP/rmon.stats.collisions[{#SNMPINDEX}],30s)>0'
+                  name: 'RMON Stats [{#SNMPINDEX}]: Collisions detected'
+                  priority: INFO
+                  description: 'Collisions Ethernet detectees (verifier le duplex du port).'
+            - uuid: c65692cb945340f49c3e04d59a3d3c62
+              name: 'RMON Stats [{#SNMPINDEX}]: CRC/Align Errors (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.crc_align_errors[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.8.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+              trigger_prototypes:
+                - uuid: 8b50bce4b1d24226940c26472c1e0949
+                  expression: 'min(/RMON-MIB by SNMP/rmon.stats.crc_align_errors[{#SNMPINDEX}],30s)>0'
+                  name: 'RMON Stats [{#SNMPINDEX}]: CRC/Align errors detected'
+                  priority: WARNING
+                  description: 'Erreurs CRC ou d''alignement detectees par RMON etherStatsCRCAlignErrors.'
+            - uuid: 7201d0fae8dd474db9b1c359e853f4bd
+              name: 'RMON Stats [{#SNMPINDEX}]: DataSource'
+              type: DEPENDENT
+              key: 'rmon.stats.datasource[{#SNMPINDEX}]'
+              history: 7d
+              value_type: TEXT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1h
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 73492cc5c74c448883958de520b498b7
+              name: 'RMON Stats [{#SNMPINDEX}]: Drop Events (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.drop_events[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+              trigger_prototypes:
+                - uuid: f5c9478abbab4ca7a0c8f87259defe02
+                  expression: 'min(/RMON-MIB by SNMP/rmon.stats.drop_events[{#SNMPINDEX}],30s)>0'
+                  name: 'RMON Stats [{#SNMPINDEX}]: Packet drop events detected'
+                  priority: WARNING
+                  description: 'Pertes de paquets detectees par la sonde RMON (etherStatsDropEvents).'
+            - uuid: 01bb86b846c444dcbe2ec53fd2b6c54f
+              name: 'RMON Stats [{#SNMPINDEX}]: Total Errors (pps)'
+              type: CALCULATED
+              key: 'rmon.stats.errors.total.pps[{#SNMPINDEX}]'
+              delay: 1s
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              params: 'last(//rmon.stats.crc_align_errors[{#SNMPINDEX}]) + last(//rmon.stats.undersize_pkts[{#SNMPINDEX}]) + last(//rmon.stats.oversize_pkts[{#SNMPINDEX}]) + last(//rmon.stats.fragments[{#SNMPINDEX}]) + last(//rmon.stats.jabbers[{#SNMPINDEX}]) + last(//rmon.stats.collisions[{#SNMPINDEX}])'
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 1565c81051674297bd03579bad88aa37
+              name: 'RMON Stats [{#SNMPINDEX}]: Fragments (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.fragments[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.11.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 8165374a96134e108119c5ccaeb59c5d
+              name: 'RMON Stats [{#SNMPINDEX}]: Jabbers (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.jabbers[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.12.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 7fd06848e03448e3a27df9babca06700
+              name: 'RMON Stats [{#SNMPINDEX}]: Counter Total (MB)'
+              type: DEPENDENT
+              key: 'rmon.stats.megabytes.total[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: MB
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '1.0E-6'
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 523f947247034200af8a159314d9880c
+              name: 'RMON Stats [{#SNMPINDEX}]: Throughput L2 (MB/s)'
+              type: DEPENDENT
+              key: 'rmon.stats.megabytes_per_sec[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: MB/s
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+                - type: MULTIPLIER
+                  parameters:
+                    - '1.0E-6'
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 335683d20b6240118d19a73ac0633c14
+              name: 'RMON Stats [{#SNMPINDEX}]: Frame-Size Est. Payload (MB/s)'
+              type: CALCULATED
+              key: 'rmon.stats.mtu_hist.mb_per_sec[{#SNMPINDEX}]'
+              delay: 1s
+              history: 7d
+              value_type: FLOAT
+              units: MB/s
+              params: '(46 * last(//rmon.stats.pkts64[{#SNMPINDEX}]) + 78 * last(//rmon.stats.pkts65_127[{#SNMPINDEX}]) + 173.5 * last(//rmon.stats.pkts128_255[{#SNMPINDEX}]) + 365.5 * last(//rmon.stats.pkts256_511[{#SNMPINDEX}]) + 749.5 * last(//rmon.stats.pkts512_1023[{#SNMPINDEX}]) + 1253 * last(//rmon.stats.pkts1024_1518[{#SNMPINDEX}])) / 1000000'
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: edf4acbffc85457e80b27db8af28d497
+              name: 'RMON Stats [{#SNMPINDEX}]: Multicast (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.multicast.pps[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.7.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 61ff2a64e74441d4b28dafb48dacd04e
+              name: 'RMON Stats [{#SNMPINDEX}]: Traffic (bps)'
+              type: DEPENDENT
+              key: 'rmon.stats.octets.bps[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: bps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+                - type: MULTIPLIER
+                  parameters:
+                    - '8'
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 4b44934f0f344998ab38af6169bb197e
+              name: 'RMON Stats [{#SNMPINDEX}]: Oversize Pkts (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.oversize_pkts[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.10.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 769a658aea1d47bfa3cc7a965e131d89
+              name: 'RMON Stats [{#SNMPINDEX}]: Owner'
+              type: DEPENDENT
+              key: 'rmon.stats.owner[{#SNMPINDEX}]'
+              history: 7d
+              value_type: TEXT
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.20.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1h
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: b883694c3fc8483b9e280a038ad8d3b7
+              name: 'RMON Stats [{#SNMPINDEX}]: Real Payload Throughput (MB/s)'
+              type: CALCULATED
+              key: 'rmon.stats.payload.mb_per_sec[{#SNMPINDEX}]'
+              delay: 1s
+              history: 7d
+              value_type: FLOAT
+              units: MB/s
+              params: 'max(0, (last(//rmon.stats.octets.bps[{#SNMPINDEX}]) / 8 - 18 * last(//rmon.stats.pkts.pps[{#SNMPINDEX}])) / 1000000)'
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: c1fa33657fd94b96aa2d8f4c96ab79d3
+              name: 'RMON Stats [{#SNMPINDEX}]: Real Payload Total Since Up (MB)'
+              type: DEPENDENT
+              key: 'rmon.stats.payload.total_mb[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: MB
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |
+                      var lines = value.split(/\r?\n/);
+                      var octets = null, pkts = null;
+                      var reOct = /^\.1\.3\.6\.1\.2\.1\.16\.1\.1\.1\.4\.{#SNMPINDEX}\s*=\s*(?:[A-Za-z0-9]+:\s*)?(\d+)/;
+                      var rePkt = /^\.1\.3\.6\.1\.2\.1\.16\.1\.1\.1\.5\.{#SNMPINDEX}\s*=\s*(?:[A-Za-z0-9]+:\s*)?(\d+)/;
+                      for (var i = 0; i < lines.length; i++) {
+                        var m1 = lines[i].match(reOct);
+                        if (m1) octets = parseFloat(m1[1]);
+                        var m2 = lines[i].match(rePkt);
+                        if (m2) pkts = parseFloat(m2[1]);
+                      }
+                      if (octets === null || pkts === null) throw 'Missing stats';
+                      return Math.max(0, octets - 18 * pkts) / 1000000;
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: d21bea9d6d084ef79e43051f7dae73e9
+              name: 'RMON Stats [{#SNMPINDEX}]: Packets (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.pkts.pps[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 32593ce746e04b75852cf48666df4798
+              name: 'RMON Stats [{#SNMPINDEX}]: Frame 64B (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.pkts64[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.14.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 613d354591c14c1db611d1fbf6e0ee54
+              name: 'RMON Stats [{#SNMPINDEX}]: Frame 65-127B (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.pkts65_127[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.15.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: f4cea24fb9a34fdab953b200e4b69732
+              name: 'RMON Stats [{#SNMPINDEX}]: Frame 128-255B (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.pkts128_255[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.16.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: fff72c2d79124d73946c624b2da09827
+              name: 'RMON Stats [{#SNMPINDEX}]: Frame 256-511B (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.pkts256_511[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.17.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 0b278d0d030f46dcae9be6132316632e
+              name: 'RMON Stats [{#SNMPINDEX}]: Frame 512-1023B (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.pkts512_1023[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.18.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: e1321e26d82e40c7adb25f8f03e4ddfd
+              name: 'RMON Stats [{#SNMPINDEX}]: Frame 1024-1518B (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.pkts1024_1518[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.19.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: a61903068f214c04be9f2ecfc07db22f
+              name: 'RMON Stats [{#SNMPINDEX}]: Status'
+              type: DEPENDENT
+              key: 'rmon.stats.status[{#SNMPINDEX}]'
+              history: 7d
+              valuemap:
+                name: 'RMON EntryStatus'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.21.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 10m
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 3c141c4b82bd4595a85e45329671c5d7
+              name: 'RMON Stats [{#SNMPINDEX}]: Undersize Pkts (pps)'
+              type: DEPENDENT
+              key: 'rmon.stats.undersize_pkts[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.16.1.1.1.9.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: CHANGE_PER_SECOND
+              master_item:
+                key: rmon.stats.walk
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: 283d5718b7074815bc4450c82aea2a1f
+              name: 'RMON Stats [{#SNMPINDEX}]: Unicast (pps)'
+              type: CALCULATED
+              key: 'rmon.stats.unicast.pps[{#SNMPINDEX}]'
+              delay: 1s
+              history: 7d
+              value_type: FLOAT
+              units: pps
+              params: 'max(0, last(//rmon.stats.pkts.pps[{#SNMPINDEX}]) - last(//rmon.stats.broadcast.pps[{#SNMPINDEX}]) - last(//rmon.stats.multicast.pps[{#SNMPINDEX}]))'
+              tags:
+                - tag: rmon-group
+                  value: statistics
+            - uuid: c3e0ae3d666545b78bff235d8e293936
+              name: 'RMON Stats [{#SNMPINDEX}]: Wire Speed Incl. Preamble/IFG (Mbps)'
+              type: CALCULATED
+              key: 'rmon.stats.wire.mbps[{#SNMPINDEX}]'
+              delay: 1s
+              history: 7d
+              value_type: FLOAT
+              units: Mbps
+              params: '(last(//rmon.stats.octets.bps[{#SNMPINDEX}]) + 160 * last(//rmon.stats.pkts.pps[{#SNMPINDEX}])) / 1000000'
+              tags:
+                - tag: rmon-group
+                  value: statistics
+          trigger_prototypes:
+            - uuid: 513252c41cea47d0bc9d19ed44c6981a
+              expression: 'last(/RMON-MIB by SNMP/rmon.stats.fragments[{#SNMPINDEX}])>0 or last(/RMON-MIB by SNMP/rmon.stats.jabbers[{#SNMPINDEX}])>0'
+              name: 'RMON Stats [{#SNMPINDEX}]: Fragments or Jabbers detected'
+              priority: AVERAGE
+              description: 'Trames fragments (<64B) ou jabbers (>1518B avec erreur CRC) detectees.'
+          graph_prototypes:
+            - uuid: dd0dbdcf72a641b38989226c98e15294
+              name: 'RMON [{#SNMPINDEX}]: Errors, Drops & Collisions'
+              height: '240'
+              ymin_type_1: FIXED
+              graph_items:
+                - color: F63100
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.crc_align_errors[{#SNMPINDEX}]'
+                - sortorder: '1'
+                  color: FFA000
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.drop_events[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  color: 2774A4
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.undersize_pkts[{#SNMPINDEX}]'
+                - sortorder: '3'
+                  color: 6C59DC
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.oversize_pkts[{#SNMPINDEX}]'
+                - sortorder: '4'
+                  color: A54F10
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.fragments[{#SNMPINDEX}]'
+                - sortorder: '5'
+                  color: FC6EA3
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.jabbers[{#SNMPINDEX}]'
+                - sortorder: '6'
+                  color: '888888'
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.collisions[{#SNMPINDEX}]'
+            - uuid: 77d72fe107a44e1ebf3a76dbcf1210cf
+              name: 'RMON [{#SNMPINDEX}]: Frame Size Distribution (64 to 1518B)'
+              height: '240'
+              type: STACKED
+              ymin_type_1: FIXED
+              graph_items:
+                - color: 1A7C11
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.pkts64[{#SNMPINDEX}]'
+                - sortorder: '1'
+                  color: 2774A4
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.pkts65_127[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  color: F63100
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.pkts128_255[{#SNMPINDEX}]'
+                - sortorder: '3'
+                  color: A54F10
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.pkts256_511[{#SNMPINDEX}]'
+                - sortorder: '4'
+                  color: FC6EA3
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.pkts512_1023[{#SNMPINDEX}]'
+                - sortorder: '5'
+                  color: 6C59DC
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.pkts1024_1518[{#SNMPINDEX}]'
+            - uuid: 8d8725c58f2e4904ad353fdf132a4237
+              name: 'RMON [{#SNMPINDEX}]: Packet Rate (Unicast / Broadcast / Multicast)'
+              height: '240'
+              type: STACKED
+              ymin_type_1: FIXED
+              graph_items:
+                - color: 1A7C11
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.unicast.pps[{#SNMPINDEX}]'
+                - sortorder: '1'
+                  color: F63100
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.broadcast.pps[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  color: 2774A4
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.multicast.pps[{#SNMPINDEX}]'
+            - uuid: aa17a381a0e34a1196eac2fb35bcd202
+              name: 'RMON [{#SNMPINDEX}]: Real Throughput (MB/s L2 vs Payload vs Frame-Size Est.)'
+              height: '240'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: GRADIENT_LINE
+                  color: 1A7C11
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.megabytes_per_sec[{#SNMPINDEX}]'
+                - sortorder: '1'
+                  color: 2774A4
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.payload.mb_per_sec[{#SNMPINDEX}]'
+                - sortorder: '2'
+                  drawtype: BOLD_LINE
+                  color: FFA000
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.mtu_hist.mb_per_sec[{#SNMPINDEX}]'
+            - uuid: c638e49297c9482aa5854b83c651a399
+              name: 'RMON [{#SNMPINDEX}]: Total Volume Passed Since Up (MB)'
+              height: '240'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: GRADIENT_LINE
+                  color: 1A7C11
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.megabytes.total[{#SNMPINDEX}]'
+                - sortorder: '1'
+                  color: 2774A4
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.payload.total_mb[{#SNMPINDEX}]'
+            - uuid: f99c038eee454db9bc3f84cf0eccdc07
+              name: 'RMON [{#SNMPINDEX}]: Traffic (bps)'
+              height: '240'
+              ymin_type_1: FIXED
+              graph_items:
+                - drawtype: GRADIENT_LINE
+                  color: 1A7C11
+                  item:
+                    host: 'RMON-MIB by SNMP'
+                    key: 'rmon.stats.octets.bps[{#SNMPINDEX}]'
+          master_item:
+            key: rmon.stats.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#RMON_DATASOURCE}'
+                - 1.3.6.1.2.1.16.1.1.1.2
+                - '0'
+                - '{#RMON_OWNER}'
+                - 1.3.6.1.2.1.16.1.1.1.20
+                - '0'
+                - '{#RMON_STATUS}'
+                - 1.3.6.1.2.1.16.1.1.1.21
+                - '0'
+              error_handler: DISCARD_VALUE
+      valuemaps:
+        - uuid: 476acb3b843040f79eb11fb3d46adc5c
+          name: 'RMON AlarmSampleType'
+          mappings:
+            - value: '1'
+              newvalue: absoluteValue
+            - value: '2'
+              newvalue: deltaValue
+        - uuid: dc598c96da754162baf08f7669e0c2f2
+          name: 'RMON BufferFullAction'
+          mappings:
+            - value: '1'
+              newvalue: lockWhenFull
+            - value: '2'
+              newvalue: wrapWhenFull
+        - uuid: 18fafb22f26c42fbbd37ad872ee1fbee
+          name: 'RMON BufferFullStatus'
+          mappings:
+            - value: '1'
+              newvalue: spaceAvailable
+            - value: '2'
+              newvalue: full
+        - uuid: f20c52135ccb49569a159861bd589813
+          name: 'RMON ChannelAcceptType'
+          mappings:
+            - value: '1'
+              newvalue: acceptMatched
+            - value: '2'
+              newvalue: acceptFailed
+        - uuid: b6862cfb5dd74108bbec57d39cd5af9e
+          name: 'RMON ChannelDataControl'
+          mappings:
+            - value: '1'
+              newvalue: 'on'
+            - value: '2'
+              newvalue: 'off'
+        - uuid: 5fb3a8c5736245dbae2a302d34a42d7b
+          name: 'RMON EntryStatus'
+          mappings:
+            - value: '1'
+              newvalue: valid
+            - value: '2'
+              newvalue: createRequest
+            - value: '3'
+              newvalue: underCreation
+            - value: '4'
+              newvalue: invalid
+        - uuid: 11b5696b3a964b9b8e60ca7258379376
+          name: 'RMON EventType'
+          mappings:
+            - value: '1'
+              newvalue: none
+            - value: '2'
+              newvalue: log
+            - value: '3'
+              newvalue: snmp-trap
+            - value: '4'
+              newvalue: log-and-trap
