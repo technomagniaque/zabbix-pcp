@@ -19,7 +19,8 @@ if [ ! -f "$CONF_DST" ] || [ "${FORCE_CONF:-0}" = "1" ]; then
 fi
 
 systemctl daemon-reload
-systemctl enable --now linux-hw-gpu-exporter.service
+systemctl enable linux-hw-gpu-exporter.service
+systemctl restart linux-hw-gpu-exporter.service
 sleep 2
 systemctl is-active --quiet linux-hw-gpu-exporter.service
 "$BIN_DST" --check

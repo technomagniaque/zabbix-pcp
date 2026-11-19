@@ -24,8 +24,8 @@ install -m 0755 "$SRC_DIR/pcp-lld-publisher" /usr/local/sbin/pcp-lld-publisher
 install -m 0644 "$SRC_DIR/pcp-lld-publisher.service" /etc/systemd/system/pcp-lld-publisher.service
 
 systemctl daemon-reload
-systemctl restart pcp2zabbix@fast.service pcp2zabbix@slow.service
-systemctl enable --now pcp-lld-publisher.service
+systemctl enable pcp-lld-publisher.service
+systemctl restart pcp2zabbix@fast.service pcp2zabbix@slow.service pcp-lld-publisher.service
 sleep 2
 systemctl is-active --quiet pcp2zabbix@fast.service pcp2zabbix@slow.service pcp-lld-publisher.service
 /usr/local/sbin/pcp-lld-publisher --check

@@ -41,7 +41,8 @@ if command -v restorecon >/dev/null 2>&1; then
 fi
 
 systemctl daemon-reload
-systemctl enable --now zabbix-server-extra-exporter.service
+systemctl enable zabbix-server-extra-exporter.service
+systemctl restart zabbix-server-extra-exporter.service
 sleep 2
 systemctl is-active --quiet zabbix-server-extra-exporter.service
 sudo -u zabbix "$BIN_DST" --check
