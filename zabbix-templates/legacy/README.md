@@ -14,6 +14,15 @@ Une section par template, dans l'ordre alphabétique du fichier (pour fusionner 
 - **Migration sur le serveur** : `zabbix-setup/linux-hw-gpu/importer-template-linux-hw-gpu.py` (export `10698`, import du nouveau, macro `{$LHW.RDMA.FILTER.NOT_MATCHES}=:1$` sur `debian13z640eti`, vérification LLD, déliaison sans suppression de `10698`, synchronisation Grafana `debian13z640eti.json`).
 <!-- END linux-z640-hardware-gpu -->
 
+<!-- BEGIN linux-z640-pcp -->
+## `linux-z640-pcp-telemetry-by-pcp2zabbix.yaml` — « Linux Z640 PCP Telemetry by pcp2zabbix » (templateid `10704`)
+
+- **Remplacé par** : `zabbix-templates/linux-pcp/template_linux_pcp_pcp2zabbix.yaml` (« Linux PCP Telemetry by pcp2zabbix » `7.0-1`), le 2026-11-19.
+- **Pourquoi** : préfixes `z640.pcp.*` et instances `nvme0n1p4-8`, `nvme0n1`, `node0` codées en dur ; item `pcp.smart.nvme_attributes.critical_warning` désactivé car PCP renvoie `"0x00"` en hexa (corrigé par préprocessing JS) ; `history: 365d` en dur au lieu de `{$PCP.HISTORY.FAST}=60d` ; trigger en priorité `DISASTER` ; aucune supervision de la santé de `pmcd`/`pcp2zabbix`.
+- **Fichier déplacé ici** : `linux-z640-pcp-telemetry-by-pcp2zabbix.yaml` (export Zabbix 8.0 de `10704`).
+- **Migration sur le serveur** : `zabbix-setup/linux-pcp/importer-template-linux-pcp.py` (export `10704`, import du nouveau, bascule sur `debian13z640eti`, LLD `pcp-lld-publisher`, synchronisation Grafana).
+<!-- END linux-z640-pcp -->
+
 <!-- BEGIN rmon-mib-by-snmp -->
 ## `rmon-mib-by-snmp.yaml` — « RMON-MIB by SNMP » (templateid `10706`)
 

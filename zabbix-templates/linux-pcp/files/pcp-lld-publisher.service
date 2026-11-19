@@ -1,0 +1,20 @@
+[Unit]
+Description=PCP LLD and exporter health publisher for Zabbix Trapper
+After=network-online.target pmcd.service
+Wants=network-online.target pmcd.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -u /usr/local/sbin/pcp-lld-publisher --interval 30
+Restart=always
+RestartSec=5
+
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=48M
+
+[Install]
+WantedBy=multi-user.target

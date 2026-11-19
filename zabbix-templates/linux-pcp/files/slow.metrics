@@ -1,0 +1,27 @@
+# Slow PCP metrics (30s) pushed by pcp2zabbix@slow
+linux.pcp.mem.slab_bytes
+linux.pcp.mem.slab_reclaimable_bytes
+linux.pcp.mem.slab_unreclaimable_bytes
+linux.pcp.mem.slab_pct
+linux.pcp.mem.pagetables_bytes
+linux.pcp.mem.anon_bytes
+linux.pcp.mem.shmem_bytes
+linux.pcp.mem.corrupthardware_bytes
+linux.pcp.oom_kill_total
+mem.vmstat.allocstall_normal
+mem.vmstat.pgscan_kswapd
+mem.vmstat.pgsteal_kswapd
+vfs.inodes.count
+vfs.dentry.count
+zswap.stored_pages
+zswap.pool_total_size
+zswap.pool_limit_hit
+zswap.reject_reclaim_fail
+zswap.reject_alloc_fail
+smart.nvme_attributes.critical_warning
+smart.nvme_attributes.composite_temperature
+smart.nvme_attributes.available_spare
+smart.nvme_attributes.percentage_used
+smart.nvme_attributes.power_on_hours
+smart.nvme_attributes.unsafe_shutdowns
+smart.nvme_attributes.media_and_data_integrity_errors

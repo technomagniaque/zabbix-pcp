@@ -7,7 +7,6 @@ Exports YAML natifs Zabbix 8.0 (`configuration.export`, réimportables directeme
 | `linux-kernel-hardware-telemetry-by-zabbix-agent.yaml` | `10700` | `Linux Kernel Hardware Telemetry by Zabbix agent` | Télémétrie noyau Linux / matériel générique |
 | `linux-zfs-nas-telemetry-by-zabbix-agent.yaml` | `10701` | `Linux ZFS NAS Telemetry by Zabbix agent` | Télémétrie ZFS / iWARP / ksmbd NAS VM 101 |
 | `linux-nas-zfs-pcp-telemetry-by-pcp2zabbix.yaml` | `10703` | `Linux NAS ZFS PCP Telemetry by pcp2zabbix` | Métriques `pcp2zabbix` haute fréquence NAS VM 101 |
-| `linux-z640-pcp-telemetry-by-pcp2zabbix.yaml` | `10704` | `Linux Z640 PCP Telemetry by pcp2zabbix` | Métriques `pcp2zabbix` Z640 |
 
 ## `rmon/` — template public « RMON by SNMP » (2026-11-18, décision Q17)
 
@@ -32,3 +31,8 @@ Journal : `docs/journal-2026-11-18-rmon-template-public.md`.
 
 - Export **7.0** (compatible 7.0/7.4/8.0), 100 % générique par LLD (GPU AMD, cœurs CPU, NVMe avec `temp1_alarm`, capteurs thermiques `hwmon`, NIC physiques, ports RDMA), exporteur Python persistant (`files/linux-hw-gpu-exporter`, **0 fork/s** en remplacement de `z640-telemetry.sh fast` / S10), rétention `{$LHW.HISTORY.FAST}=60d` / `{$LHW.TRENDS}=1095d`.
 - Import et bascule : `zabbix-setup/linux-hw-gpu/importer-template-linux-hw-gpu.py`. L'ancien `Linux Z640 Hardware GPU by Zabbix agent` (`10698`) est dans `legacy/`.
+
+## `linux-pcp/` — template public « Linux PCP Telemetry by pcp2zabbix » (2026-11-19)
+
+- Export **7.0** (compatible 7.0/7.4/8.0), 100 % générique (`linux.pcp.*`, 3 règles LLD Trapper pour NUMA / NVMe SMART / jbd2 alimentées par `files/pcp-lld-publisher`), décodage JS hexadécimal de `nvme_attributes.critical_warning`, santé `pmcd`/`pcp2zabbix@fast`/`pcp2zabbix@slow`, rétention `{$PCP.HISTORY.FAST}=60d` / `{$PCP.TRENDS}=1095d`.
+- Import et bascule : `zabbix-setup/linux-pcp/importer-template-linux-pcp.py`. L'ancien `Linux Z640 PCP Telemetry by pcp2zabbix` (`10704`) est dans `legacy/`.
