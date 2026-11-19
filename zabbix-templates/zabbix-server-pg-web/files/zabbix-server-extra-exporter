@@ -1,0 +1,389 @@
+#!/usr/bin/env python3
+"""Persistent PostgreSQL, TimescaleDB, TCP and systemd collector for Zabbix.
+
+Maintains a single persistent PostgreSQL connection (Unix socket or TCP),
+polls fast database counters and /proc/net/tcp* every INTERVAL_FAST seconds
+(0 subprocesses per second), polls database size, TimescaleDB chunk counts and
+systemd service states every INTERVAL_SLOW seconds (single systemctl call), and
+atomically writes a JSON document read by Zabbix agent via vfs.file.contents.
+
+SPDX-License-Identifier: MIT
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+VERSION = "1.0.0"
+DEFAULT_CONFIG = "/etc/zabbix-server-extra-exporter.conf"
+DEFAULTS = {
+    "DB_HOST": "/run/postgresql",
+    "DB_PORT": "5432",
+    "DB_NAME": "zabbix",
+    "DB_USER": "zabbix",
+    "DB_PASSWORD": "",
+    "OUTPUT": "/run/zabbix/zabbix-server-extra.json",
+    "INTERVAL_FAST": "1",
+    "INTERVAL_SLOW": "30",
+    "SERVICES": "postgresql,nginx,php-fpm",
+    "TCP_PORTS": "http:80+443",
+}
+
+SQL_FAST = """
+SELECT
+  (SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()),
+  (SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND state = 'active'),
+  xact_commit, xact_rollback,
+  tup_inserted, tup_fetched, tup_updated, tup_deleted,
+  blks_hit, blks_read, deadlocks
+FROM pg_stat_database
+WHERE datname = current_database();
+"""
+
+SQL_DB_SIZE = "SELECT pg_database_size(current_database());"
+SQL_HAS_TSDB = "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb');"
+SQL_TSDB_CHUNKS = """
+SELECT
+  count(*),
+  count(*) FILTER (WHERE is_compressed)
+FROM timescaledb_information.chunks;
+"""
+
+_running = True
+
+
+def _stop_handler(_signum: int, _frame: object) -> None:
+    global _running
+    _running = False
+
+
+def load_config(path: str) -> dict[str, str]:
+    cfg = dict(DEFAULTS)
+    p = Path(path)
+    if p.is_file():
+        for raw in p.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k in cfg:
+                cfg[k] = v
+    for k in list(cfg):
+        env_k = "ZBXPG_" + k
+        if env_k in os.environ:
+            cfg[k] = os.environ[env_k]
+    return cfg
+
+
+def parse_services(spec: str) -> list[tuple[str, bool]]:
+    """Parse 'postgresql-17!,nginx!,php-fpm' -> [(name, is_critical), ...]."""
+    out: list[tuple[str, bool]] = []
+    seen: set[str] = set()
+    for part in spec.split(","):
+        tok = part.strip()
+        if not tok:
+            continue
+        critical = tok.endswith("!")
+        name = tok[:-1].strip() if critical else tok
+        if name and name not in seen:
+            seen.add(name)
+            out.append((name, critical))
+    return out
+
+
+def parse_tcp_ports(spec: str) -> dict[str, list[int]]:
+    """Parse 'http:80+443,grafana:3000' -> {'http': [80, 443], 'grafana': [3000]}."""
+    out: dict[str, list[int]] = {}
+    for part in spec.split(","):
+        tok = part.strip()
+        if not tok or ":" not in tok:
+            continue
+        label, ports_raw = tok.split(":", 1)
+        label = label.strip()
+        ports: list[int] = []
+        for p_str in ports_raw.replace("/", "+").split("+"):
+            p_str = p_str.strip()
+            if p_str.isdigit():
+                port = int(p_str)
+                if 1 <= port <= 65535 and port not in ports:
+                    ports.append(port)
+        if label and ports:
+            out[label] = ports
+    return out
+
+
+def read_tcp_established(port_groups: dict[str, list[int]],
+                         proc_files: tuple[str, ...] = ("/proc/net/tcp", "/proc/net/tcp6")) -> dict[str, dict]:
+    """Count ESTABLISHED (state 01) TCP sockets per configured local port group."""
+    port_to_groups: dict[int, list[str]] = {}
+    counts: dict[str, int] = {lbl: 0 for lbl in port_groups}
+    for lbl, ports in port_groups.items():
+        for p in ports:
+            port_to_groups.setdefault(p, []).append(lbl)
+
+    if port_to_groups:
+        for path in proc_files:
+            try:
+                with open(path, "r", encoding="ascii", errors="ignore") as f:
+                    next(f, None)
+                    for line in f:
+                        fields = line.split()
+                        if len(fields) < 4 or fields[3] != "01":
+                            continue
+                        local = fields[1]
+                        sep = local.rfind(":")
+                        if sep < 0:
+                            continue
+                        try:
+                            port = int(local[sep + 1:], 16)
+                        except ValueError:
+                            continue
+                        groups = port_to_groups.get(port)
+                        if groups:
+                            for g in groups:
+                                counts[g] += 1
+            except OSError:
+                continue
+
+    return {
+        lbl: {
+            "ports": ",".join(str(p) for p in ports),
+            "conns": counts[lbl],
+        }
+        for lbl, ports in port_groups.items()
+    }
+
+
+def read_systemd_services(services: list[tuple[str, bool]]) -> dict[str, dict]:
+    """Check systemd unit states in a single systemctl invocation."""
+    if not services:
+        return {}
+    names = [n for n, _ in services]
+    try:
+        res = subprocess.run(
+            ["systemctl", "is-active", *names],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        lines = res.stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        lines = ["unknown"] * len(names)
+
+    out: dict[str, dict] = {}
+    for idx, (name, critical) in enumerate(services):
+        st = lines[idx].strip() if idx < len(lines) else "unknown"
+        if not st:
+            st = "unknown"
+        out[name] = {
+            "active": 1 if st == "active" else 0,
+            "state": st,
+            "critical": 1 if critical else 0,
+        }
+    return out
+
+
+def connect_pg(cfg: dict[str, str]):
+    """Connect to PostgreSQL using psycopg (v3) or psycopg2."""
+    kwargs: dict[str, object] = {
+        "host": cfg["DB_HOST"],
+        "dbname": cfg["DB_NAME"],
+        "user": cfg["DB_USER"],
+        "connect_timeout": 3,
+    }
+    if cfg["DB_PORT"]:
+        kwargs["port"] = int(cfg["DB_PORT"])
+    if cfg["DB_PASSWORD"]:
+        kwargs["password"] = cfg["DB_PASSWORD"]
+
+    try:
+        import psycopg  # type: ignore[import-not-found]
+        kwargs["autocommit"] = True
+        return psycopg.connect(**kwargs)
+    except ImportError:
+        import psycopg2  # type: ignore[import-not-found]
+        conn = psycopg2.connect(**kwargs)
+        conn.autocommit = True
+        return conn
+
+
+def poll_pg_fast(conn) -> dict:
+    t0 = time.monotonic()
+    with conn.cursor() as cur:
+        cur.execute(SQL_FAST)
+        row = cur.fetchone()
+    elapsed = round(time.monotonic() - t0, 6)
+    if row is None:
+        return {"ok": 0, "error": "database not found in pg_stat_database", "response_time": elapsed}
+    (ctot, cact, xcom, xrb, tins, tfet, tupd, tdel, bhit, bread, dlocks) = (int(v or 0) for v in row)
+    return {
+        "ok": 1,
+        "error": "",
+        "response_time": elapsed,
+        "conns_total": ctot,
+        "conns_active": cact,
+        "xact_commit": xcom,
+        "xact_rollback": xrb,
+        "tup_inserted": tins,
+        "tup_fetched": tfet,
+        "tup_updated": tupd,
+        "tup_deleted": tdel,
+        "blks_hit": bhit,
+        "blks_read": bread,
+        "deadlocks": dlocks,
+    }
+
+
+def poll_pg_slow(conn) -> dict:
+    now = int(time.time())
+    with conn.cursor() as cur:
+        cur.execute(SQL_DB_SIZE)
+        db_size = int(cur.fetchone()[0] or 0)
+        cur.execute(SQL_HAS_TSDB)
+        has_tsdb = bool(cur.fetchone()[0])
+        out: dict[str, object] = {
+            "ok": 1,
+            "error": "",
+            "ts": now,
+            "db_size_b": db_size,
+            "tsdb_available": 1 if has_tsdb else 0,
+        }
+        if has_tsdb:
+            cur.execute(SQL_TSDB_CHUNKS)
+            tot, comp = cur.fetchone()
+            out["tsdb_chunks_total"] = int(tot or 0)
+            out["tsdb_chunks_compressed"] = int(comp or 0)
+    return out
+
+
+def atomic_write_json(path: Path, doc: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.parent / f".{path.name}.tmp.{os.getpid()}"
+    data = json.dumps(doc, separators=(",", ":"), sort_keys=True) + "\n"
+    tmp.write_text(data, encoding="utf-8")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+class Collector:
+    def __init__(self, cfg: dict[str, str]) -> None:
+        self.cfg = cfg
+        self.services = parse_services(cfg["SERVICES"])
+        self.tcp_ports = parse_tcp_ports(cfg["TCP_PORTS"])
+        self.interval_fast = max(0.5, float(cfg["INTERVAL_FAST"]))
+        self.interval_slow = max(5.0, float(cfg["INTERVAL_SLOW"]))
+        self.output = Path(cfg["OUTPUT"])
+        self.conn = None
+        self.seq = 0
+        self.last_slow_mono = -1e9
+        self.pg_slow: dict = {"ok": 0, "error": "not polled yet", "ts": 0, "tsdb_available": 0}
+        self.svc_state: dict[str, dict] = {}
+
+    def _close_conn(self) -> None:
+        if self.conn is not None:
+            try:
+                self.conn.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self.conn = None
+
+    def _ensure_conn(self):
+        if self.conn is None or getattr(self.conn, "closed", 0):
+            self.conn = connect_pg(self.cfg)
+        return self.conn
+
+    def poll_once(self, force_slow: bool = False) -> dict:
+        now_mono = time.monotonic()
+        do_slow = force_slow or (now_mono - self.last_slow_mono >= self.interval_slow)
+        pg_fast: dict
+        try:
+            conn = self._ensure_conn()
+            pg_fast = poll_pg_fast(conn)
+            if do_slow:
+                try:
+                    self.pg_slow = poll_pg_slow(conn)
+                except Exception as exc:  # noqa: BLE001
+                    self.pg_slow = {"ok": 0, "error": str(exc).splitlines()[0][:200], "ts": int(time.time()), "tsdb_available": 0}
+        except Exception as exc:  # noqa: BLE001
+            err_msg = str(exc).splitlines()[0][:200]
+            pg_fast = {"ok": 0, "error": err_msg, "response_time": 0.0}
+            if do_slow:
+                self.pg_slow = {"ok": 0, "error": err_msg, "ts": int(time.time()), "tsdb_available": 0}
+            self._close_conn()
+
+        if do_slow:
+            self.svc_state = read_systemd_services(self.services)
+            self.last_slow_mono = now_mono
+
+        tcp = read_tcp_established(self.tcp_ports)
+        self.seq += 1
+        return {
+            "schema": 1,
+            "exporter_version": VERSION,
+            "seq": self.seq,
+            "ts": int(time.time()),
+            "db_name": self.cfg["DB_NAME"],
+            "pg": pg_fast,
+            "pg_slow": self.pg_slow,
+            "tcp": tcp,
+            "services": self.svc_state,
+        }
+
+    def run(self) -> int:
+        signal.signal(signal.SIGTERM, _stop_handler)
+        signal.signal(signal.SIGINT, _stop_handler)
+        next_tick = time.monotonic()
+        while _running:
+            doc = self.poll_once()
+            try:
+                atomic_write_json(self.output, doc)
+            except OSError as exc:
+                print(f"write error: {exc}", file=sys.stderr, flush=True)
+            now = time.monotonic()
+            next_tick += self.interval_fast
+            if next_tick < now:
+                next_tick = now + self.interval_fast
+            sleep_s = next_tick - now
+            while _running and sleep_s > 0:
+                time.sleep(min(sleep_s, 0.25))
+                sleep_s = next_tick - time.monotonic()
+        self._close_conn()
+        return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("-c", "--config", default=DEFAULT_CONFIG, help=f"config file (default: {DEFAULT_CONFIG})")
+    ap.add_argument("--once", action="store_true", help="poll once, write output JSON and exit")
+    ap.add_argument("--check", action="store_true", help="poll once, print JSON summary and exit non-zero on DB error")
+    args = ap.parse_args()
+
+    cfg = load_config(args.config)
+    col = Collector(cfg)
+    if args.check:
+        doc = col.poll_once(force_slow=True)
+        col._close_conn()
+        print(json.dumps(doc, indent=2, sort_keys=True))
+        ok = doc["pg"]["ok"] == 1 and doc["pg_slow"]["ok"] == 1
+        print("RESULT: OK" if ok else "RESULT: ERROR")
+        return 0 if ok else 1
+    if args.once:
+        doc = col.poll_once(force_slow=True)
+        col._close_conn()
+        atomic_write_json(col.output, doc)
+        return 0
+    return col.run()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

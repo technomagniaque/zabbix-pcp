@@ -1,0 +1,974 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: f8d6b736163c457e91d44c1eefd85228
+    name: Templates/Applications
+  templates:
+  - uuid: 43b65943315545029bc26141eda51c08
+    template: Zabbix Server PostgreSQL and Web by Zabbix agent
+    name: Zabbix Server PostgreSQL and Web by Zabbix agent
+    description: |-
+      Monitors PostgreSQL, TimescaleDB, configured TCP port groups and systemd services on a Zabbix Server host.
+      The companion daemon zabbix-server-extra-exporter (files/ in the template repository) maintains a persistent PostgreSQL connection, reads /proc/net/tcp* in pure Python at 1s intervals (0 forks/s), checks database size, TimescaleDB chunks and systemd units every 30s, and writes an atomic JSON file read by Zabbix agent via vfs.file.contents.
+      Setup: install the exporter (files/install.sh), configure SERVICES and TCP_PORTS in /etc/zabbix-server-extra-exporter.conf, link the template.
+
+      Author: technomagniaque
+      Source: https://github.com/technomagniaque/zabbix-template-zabbix-server-pg-web
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 29890e6711df4f0fbd5828c3aa0d9b2d
+      name: 'Zabbix server extra exporter: Get raw JSON'
+      key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      delay: '{$ZBXPG.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Reads the atomic JSON state written by zabbix-server-extra-exporter via vfs.file.contents (0 forks/s).
+      tags:
+      - tag: component
+        value: raw
+      triggers:
+      - uuid: 0fc4e948ff5449409ef4d9d98c93cee0
+        expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent/vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"],{$ZBXPG.NODATA.TIME})=1
+        name: 'Zabbix server extra exporter: No data from collector'
+        priority: HIGH
+        description: Zabbix agent has not returned the exporter JSON file within {$ZBXPG.NODATA.TIME}. Check zabbix-agent2 and file permissions.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 646f9c3947e2405bbdc519449d67ea33
+      name: 'Zabbix server extra exporter: Output file mtime'
+      key: vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify]
+      delay: '{$ZBXPG.INTERVAL.SLOW}'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: unixtime
+      description: Last modification timestamp of the exporter JSON file; used to detect a stopped or frozen collector.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 7fb24d4721bc4c0fbe39d02edfdc73c3
+        expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        name: 'Zabbix server extra exporter: Output file is stale'
+        opdata: 'Last mtime: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The exporter JSON file has not been updated for more than {$ZBXPG.FILE.MAX_AGE} seconds. Check zabbix-server-extra-exporter.service.
+        dependencies:
+        - name: 'Zabbix server extra exporter: No data from collector'
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent/vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"],{$ZBXPG.NODATA.TIME})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: a09e9959c0ba466285547853c72c13c3
+      name: 'Zabbix server extra exporter: Sequence'
+      type: DEPENDENT
+      key: zbxpg.exporter.seq
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Monotonic counter incremented at each collector tick.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.seq
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: dc0feabd706b42ad9f6d9ffb8dace544
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+        name: 'Zabbix server extra exporter: Collector sequence stalled'
+        opdata: 'Seq: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The exporter sequence number did not increment over {$ZBXPG.NODATA.TIME}: the collector loop is frozen.'
+        dependencies:
+        - &id001
+          name: 'Zabbix server extra exporter: No data from collector'
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent/vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"],{$ZBXPG.NODATA.TIME})=1
+        - &id002
+          name: 'Zabbix server extra exporter: Output file is stale'
+          expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 0926265ee9c348b8af04890a0e33ec9b
+      name: 'Zabbix server extra exporter: Version'
+      type: DEPENDENT
+      key: zbxpg.exporter.version
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '0'
+      description: Version of the running zabbix-server-extra-exporter daemon.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.exporter_version
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.LLD.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: inventory
+      value_type: CHAR
+    - uuid: dca31c4203be4261b6f8f25dd71c6b7e
+      name: 'PostgreSQL: Buffer cache hits/s'
+      type: DEPENDENT
+      key: zbxpg.pg.blks.hit.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of shared buffer cache hits per second from pg_stat_database.blks_hit.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.blks_hit
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: blocks/s
+    - uuid: a14b04a8a9d2456badcb689993c66bb0
+      name: 'PostgreSQL: Disk blocks read/s'
+      type: DEPENDENT
+      key: zbxpg.pg.blks.read.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of disk blocks read per second from pg_stat_database.blks_read.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.blks_read
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: blocks/s
+    - uuid: 050b42bc12c74ff8a28dfa8075781a82
+      name: 'PostgreSQL: Buffer cache hit ratio'
+      type: DEPENDENT
+      key: zbxpg.pg.cache.hit_ratio
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Cumulative buffer cache hit ratio (%) computed from blks_hit / (blks_hit + blks_read).
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          if (!d.pg || d.pg.ok !== 1) throw 'pg unavailable';
+          var hit = Number(d.pg.blks_hit || 0);
+          var read = Number(d.pg.blks_read || 0);
+          var tot = hit + read;
+          return tot > 0 ? (Math.round(10000 * hit / tot) / 100) : 100;
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: '%'
+      triggers:
+      - uuid: 54045ed914924f118c509aabfd3b2ccd
+        expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.cache.hit_ratio,15m)<{$ZBXPG.PG.CACHE_HIT.MIN.WARN}
+        name: 'PostgreSQL: Buffer cache hit ratio low (under {$ZBXPG.PG.CACHE_HIT.MIN.WARN}% for 15m)'
+        opdata: 'Hit ratio: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Cumulative PostgreSQL buffer cache hit ratio is below {$ZBXPG.PG.CACHE_HIT.MIN.WARN}%. Consider increasing shared_buffers.
+        dependencies: &id003
+        - *id001
+        - *id002
+        - name: 'Zabbix server extra exporter: Collector sequence stalled'
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+        - name: PostgreSQL collector connection failed
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.error))>=0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: bada0adeac644ea3a3640c0da5e039c8
+      name: 'PostgreSQL: Active queries'
+      type: DEPENDENT
+      key: zbxpg.pg.conns.active
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Number of backends currently executing a query (state = 'active').
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.conns_active
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+    - uuid: 803e809685a34bd4821931db0c5adbff
+      name: 'PostgreSQL: Total connections'
+      type: DEPENDENT
+      key: zbxpg.pg.conns.total
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Total backend connections in pg_stat_activity for the monitored database.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.conns_total
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: 1ce1b0059caa49cb8dcc0ffba457f534
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.conns.total,5m)>{$ZBXPG.PG.CONNS.MAX.WARN}
+        name: 'PostgreSQL: Total connections high (over {$ZBXPG.PG.CONNS.MAX.WARN} for 5m)'
+        opdata: 'Connections: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Total PostgreSQL connections to the monitored database stayed above {$ZBXPG.PG.CONNS.MAX.WARN} for 5 minutes.
+        dependencies: *id003
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: b662bdbf9cab4630a4085b55f5acc71c
+      name: 'PostgreSQL: Database size'
+      type: DEPENDENT
+      key: zbxpg.pg.db_size
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: On-disk size of the monitored database from pg_database_size().
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.db_size_b
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    - uuid: cedc1625f0fe456b99760d60e2e22388
+      name: 'PostgreSQL: Deadlocks/s'
+      type: DEPENDENT
+      key: zbxpg.pg.deadlocks.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of detected deadlocks per second from pg_stat_database.deadlocks.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.deadlocks
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+    - uuid: adb20f68753645e382158c512519b126
+      name: 'PostgreSQL: Collector last error'
+      type: DEPENDENT
+      key: zbxpg.pg.error
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '0'
+      description: Last PostgreSQL error reported by the collector (empty when healthy).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.error
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      value_type: CHAR
+    - uuid: 03a5e0155c3746b69c0e24674a3e24aa
+      name: 'PostgreSQL: Collector query status'
+      type: DEPENDENT
+      key: zbxpg.pg.ok
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: 1 when the fast PostgreSQL poll succeeded, 0 on database error.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.ok
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: ZBXPG collector status
+    - uuid: 403e7e0cd7c84c51a4f5a9970dcd2065
+      name: 'PostgreSQL: Collector query time'
+      type: DEPENDENT
+      key: zbxpg.pg.response_time
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Execution duration of the fast PostgreSQL stats query.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.response_time
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: performance
+      value_type: FLOAT
+      units: s
+    - uuid: c9fe286223a845ba93e3d1a9fb8b1c10
+      name: 'PostgreSQL: Tuples deleted/s'
+      type: DEPENDENT
+      key: zbxpg.pg.tup.deleted.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rows deleted per second from pg_stat_database.tup_deleted.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.tup_deleted
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: rows/s
+    - uuid: f3a6c2198f624eafab14383363fcf169
+      name: 'PostgreSQL: Tuples fetched/s'
+      type: DEPENDENT
+      key: zbxpg.pg.tup.fetched.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rows fetched per second from pg_stat_database.tup_fetched.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.tup_fetched
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: rows/s
+    - uuid: 2a6500d304ad492680203892c48e6796
+      name: 'PostgreSQL: Tuples inserted/s'
+      type: DEPENDENT
+      key: zbxpg.pg.tup.inserted.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rows inserted per second from pg_stat_database.tup_inserted.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.tup_inserted
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: rows/s
+    - uuid: 95d5db4c32a54012ba2b809205392ffd
+      name: 'PostgreSQL: Tuples updated/s'
+      type: DEPENDENT
+      key: zbxpg.pg.tup.updated.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rows updated per second from pg_stat_database.tup_updated.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.tup_updated
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: rows/s
+    - uuid: 76362bc8befd4cecb3b68b5e89a90e6d
+      name: 'PostgreSQL: Transactions committed/s'
+      type: DEPENDENT
+      key: zbxpg.pg.xact.commit.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of committed transactions per second from pg_stat_database.xact_commit.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.xact_commit
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: tx/s
+    - uuid: f269506fd1ba4ea08cead2bfe6806fef
+      name: 'PostgreSQL: Transactions rolled back/s'
+      type: DEPENDENT
+      key: zbxpg.pg.xact.rollback.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rolled-back transactions per second from pg_stat_database.xact_rollback.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.xact_rollback
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: tx/s
+    - uuid: b8854fef1e8540d8a8d943e75ba6bc64
+      name: 'PostgreSQL: Slow stats query status'
+      type: DEPENDENT
+      key: zbxpg.pg_slow.ok
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: 1 when the 30s database size / TimescaleDB poll succeeded, 0 on error.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.ok
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: ZBXPG collector status
+      triggers:
+      - uuid: c9c978aeb86748f78996ffb402342d14
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg_slow.ok)=0
+        name: PostgreSQL slow stats query failed
+        priority: WARNING
+        description: The periodic (30s) database size / TimescaleDB query failed. Check permissions on timescaledb_information.chunks.
+        dependencies:
+        - *id001
+        - *id002
+        - name: PostgreSQL collector connection failed
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.error))>=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 357b256a39884458bb6900b44a553a36
+      name: 'TimescaleDB: Extension installed'
+      type: DEPENDENT
+      key: zbxpg.tsdb.available
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: 1 if the timescaledb extension is installed in the monitored database, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.tsdb_available
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.LLD.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: inventory
+      valuemap:
+        name: ZBXPG collector status
+    - uuid: e1c781972d2e4ab594725371e74d3dc2
+      name: 'TimescaleDB: Compressed chunks'
+      type: DEPENDENT
+      key: zbxpg.tsdb.chunks.compressed
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Number of compressed TimescaleDB hypertable chunks (discarded when TimescaleDB is absent).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.tsdb_chunks_compressed
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+    - uuid: 5dd5fe3997c6407195e0104324414e83
+      name: 'TimescaleDB: Total chunks'
+      type: DEPENDENT
+      key: zbxpg.tsdb.chunks.total
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Total number of TimescaleDB hypertable chunks (discarded when TimescaleDB is absent).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.tsdb_chunks_total
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+    discovery_rules:
+    - uuid: 5b82ce5f97f1486cac5db88165729246
+      name: Systemd services discovery
+      type: DEPENDENT
+      key: zbxpg.service.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#ZBXPG.SVC}'
+          value: '{$ZBXPG.SVC.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#ZBXPG.SVC}'
+          value: '{$ZBXPG.SVC.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers systemd units configured in zabbix-server-extra-exporter.conf.
+      item_prototypes:
+      - uuid: 37055ab9ad6a4712b1f9c2aff7f4bf9a
+        name: 'Service {#ZBXPG.SVC}: Active'
+        type: DEPENDENT
+        key: zbxpg.svc.active["{#ZBXPG.SVC}"]
+        delay: '0'
+        history: '{$ZBXPG.HISTORY.SLOW}'
+        trends: '{$ZBXPG.TRENDS}'
+        description: 1 if systemd reports this unit as active, 0 otherwise.
+        valuemap:
+          name: ZBXPG service state
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.services['{#ZBXPG.SVC}'].active
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$ZBXPG.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: health
+        - tag: service
+          value: '{#ZBXPG.SVC}'
+      - uuid: 436c6649b10d4347a4e19c8224a4f96a
+        name: 'Service {#ZBXPG.SVC}: Systemd state'
+        type: DEPENDENT
+        key: zbxpg.svc.state["{#ZBXPG.SVC}"]
+        delay: '0'
+        history: '{$ZBXPG.HISTORY.SLOW}'
+        trends: '0'
+        value_type: CHAR
+        description: Raw systemd is-active state string (active, inactive, failed, etc.).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.services['{#ZBXPG.SVC}'].state
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$ZBXPG.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: health
+        - tag: service
+          value: '{#ZBXPG.SVC}'
+      trigger_prototypes:
+      - uuid: 891b8d086f2f487b904772f122a71550
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.svc.active["{#ZBXPG.SVC}"])=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.svc.state["{#ZBXPG.SVC}"]))>=0
+        name: Service {#ZBXPG.SVC} is down
+        opdata: 'State: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: The monitored systemd unit is no longer active. Critical units (marked with '!' in exporter config) are elevated to HIGH via LLD override.
+        dependencies:
+        - *id001
+        - *id002
+        - name: 'Zabbix server extra exporter: Collector sequence stalled'
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+        tags:
+        - tag: scope
+          value: availability
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var svcs = d.services || {};
+          var out = [];
+          Object.keys(svcs).sort().forEach(function (name) {
+            var s = svcs[name] || {};
+            out.push({
+              '{#ZBXPG.SVC}': name,
+              '{#ZBXPG.SVC.CRITICAL}': String(s.critical ? 1 : 0)
+            });
+          });
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.LLD.HEARTBEAT}'
+      overrides:
+      - name: Critical service severity
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#ZBXPG.SVC.CRITICAL}'
+            value: ^1$
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: REGEXP
+          value: ^Service .+ is down$
+          severity: HIGH
+    - uuid: d0cc7dd9c69a49cf935e50901f22709c
+      name: TCP port groups discovery
+      type: DEPENDENT
+      key: zbxpg.tcp.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#ZBXPG.TCP}'
+          value: '{$ZBXPG.TCP.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#ZBXPG.TCP}'
+          value: '{$ZBXPG.TCP.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers TCP port groups configured in zabbix-server-extra-exporter.conf.
+      item_prototypes:
+      - uuid: 2ecde5f9225d4a498f7dc3e1a329e269
+        name: 'TCP [{#ZBXPG.TCP}] ({#ZBXPG.TCP.PORTS}): Active connections'
+        type: DEPENDENT
+        key: zbxpg.tcp.conns["{#ZBXPG.TCP}"]
+        delay: '0'
+        history: '{$ZBXPG.HISTORY.FAST}'
+        trends: '{$ZBXPG.TRENDS}'
+        description: Count of ESTABLISHED TCP sockets (IPv4 + IPv6) on local ports {#ZBXPG.TCP.PORTS} read from /proc/net/tcp*.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.tcp['{#ZBXPG.TCP}'].conns
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: tcp-group
+          value: '{#ZBXPG.TCP}'
+      graph_prototypes:
+      - uuid: 825b1632dbee4195bd5f6ffe53c7596d
+        name: 'TCP [{#ZBXPG.TCP}]: Active connections'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Zabbix Server PostgreSQL and Web by Zabbix agent
+            key: zbxpg.tcp.conns["{#ZBXPG.TCP}"]
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var tcp = d.tcp || {};
+          var out = [];
+          Object.keys(tcp).sort().forEach(function (lbl) {
+            var g = tcp[lbl] || {};
+            out.push({
+              '{#ZBXPG.TCP}': lbl,
+              '{#ZBXPG.TCP.PORTS}': String(g.ports || '')
+            });
+          });
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.LLD.HEARTBEAT}'
+    tags:
+    - tag: class
+      value: software
+    - tag: target
+      value: postgresql
+    - tag: target
+      value: zabbix-server
+    macros:
+    - macro: '{$ZBXPG.EXPORTER.FILE}'
+      value: /run/zabbix/zabbix-server-extra.json
+      description: Path to the atomic JSON file written by zabbix-server-extra-exporter.
+    - macro: '{$ZBXPG.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast metrics (PostgreSQL counters and TCP sockets).
+    - macro: '{$ZBXPG.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for file freshness checks.
+    - macro: '{$ZBXPG.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for fast (1s) items.
+    - macro: '{$ZBXPG.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for slow (30s) and state items.
+    - macro: '{$ZBXPG.TRENDS}'
+      value: 1095d
+      description: Trends retention period (default 3 years).
+    - macro: '{$ZBXPG.HEARTBEAT}'
+      value: 1m
+      description: Discard-unchanged heartbeat for slow or low-churn items.
+    - macro: '{$ZBXPG.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discard-unchanged heartbeat for discovery rules.
+    - macro: '{$ZBXPG.FILE.MAX_AGE}'
+      value: '15'
+      description: Maximum age (seconds) of the exporter JSON file before raising a stale-file trigger.
+    - macro: '{$ZBXPG.NODATA.TIME}'
+      value: 30s
+      description: Period without new exporter sequence increments before raising a stalled-collector trigger.
+    - macro: '{$ZBXPG.PG.CONNS.MAX.WARN}'
+      value: '80'
+      description: Warning threshold for total PostgreSQL connections to the monitored database.
+    - macro: '{$ZBXPG.PG.CACHE_HIT.MIN.WARN}'
+      value: '90'
+      description: Warning threshold (%) for PostgreSQL buffer cache hit ratio.
+    - macro: '{$ZBXPG.SVC.FILTER.MATCHES}'
+      value: .*
+      description: Regex of systemd service names to include in discovery.
+    - macro: '{$ZBXPG.SVC.FILTER.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: Regex of systemd service names to exclude from discovery.
+    - macro: '{$ZBXPG.TCP.FILTER.MATCHES}'
+      value: .*
+      description: Regex of TCP port group labels to include in discovery.
+    - macro: '{$ZBXPG.TCP.FILTER.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: Regex of TCP port group labels to exclude from discovery.
+    dashboards:
+    - uuid: 4fc1911092dc464dbe22992638865265
+      name: PostgreSQL and Web overview
+      pages:
+      - name: Overview
+        widgets:
+        - type: graph
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Zabbix Server PostgreSQL and Web by Zabbix agent
+              name: 'PostgreSQL: Transactions/s'
+          - type: STRING
+            name: reference
+            value: PGWAA
+        - type: graph
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Zabbix Server PostgreSQL and Web by Zabbix agent
+              name: 'PostgreSQL: Tuple activity/s'
+          - type: STRING
+            name: reference
+            value: PGWAB
+        - type: graph
+          y: '5'
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Zabbix Server PostgreSQL and Web by Zabbix agent
+              name: 'PostgreSQL: Connections'
+          - type: STRING
+            name: reference
+            value: PGWAC
+        - type: graphprototype
+          x: '36'
+          y: '5'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: Zabbix Server PostgreSQL and Web by Zabbix agent
+              name: 'TCP [{#ZBXPG.TCP}]: Active connections'
+          - type: STRING
+            name: reference
+            value: PGWAD
+    valuemaps:
+    - uuid: 9b5fc4295fb24faabd1e4abdb5689c2d
+      name: ZBXPG collector status
+      mappings:
+      - value: '0'
+        newvalue: Error
+      - value: '1'
+        newvalue: OK
+    - uuid: 30946bc66c6740d0a962fecbde65f6b4
+      name: ZBXPG service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Active
+  triggers:
+  - uuid: 26866482f3434af7b70021596edb2bb2
+    expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.error))>=0
+    name: PostgreSQL collector connection failed
+    opdata: 'Error: {ITEM.LASTVALUE2}'
+    priority: HIGH
+    description: The persistent exporter cannot query PostgreSQL. Dependent database metrics are suspended until connectivity recovers.
+    dependencies:
+    - *id001
+    - *id002
+    - name: 'Zabbix server extra exporter: Collector sequence stalled'
+      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+    tags:
+    - tag: scope
+      value: availability
+  graphs:
+  - uuid: 21c9d09c7b524548a6be9892d1f53e5a
+    name: 'PostgreSQL: Transactions/s'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent
+        key: zbxpg.pg.xact.commit.rate
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent
+        key: zbxpg.pg.xact.rollback.rate
+  - uuid: 25bc23e05bbc4552845cf21548c6e024
+    name: 'PostgreSQL: Tuple activity/s'
+    graph_items:
+    - color: 2774A4
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent
+        key: zbxpg.pg.tup.fetched.rate
+    - sortorder: '1'
+      color: 1A7C11
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent
+        key: zbxpg.pg.tup.inserted.rate
+    - sortorder: '2'
+      color: A54F10
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent
+        key: zbxpg.pg.tup.updated.rate
+    - sortorder: '3'
+      color: F63100
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent
+        key: zbxpg.pg.tup.deleted.rate
+  - uuid: 43e5fba5c7c14d31a0b171dd0b27c4fc
+    name: 'PostgreSQL: Connections'
+    graph_items:
+    - color: 2774A4
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent
+        key: zbxpg.pg.conns.total
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent
+        key: zbxpg.pg.conns.active
+  - uuid: 770fa0b019e445a4b7c8e25816ff2b2f
+    name: 'PostgreSQL / TimescaleDB: Database size'
+    graph_items:
+    - color: 6C59DC
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent
+        key: zbxpg.pg.db_size

@@ -1,0 +1,25 @@
+[Unit]
+Description=Persistent PostgreSQL, TimescaleDB, TCP and systemd exporter for Zabbix
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zabbix
+Group=zabbix
+ExecStart=/usr/bin/python3 -u /usr/local/sbin/zabbix-server-extra-exporter -c /etc/zabbix-server-extra-exporter.conf
+Restart=always
+RestartSec=2
+
+# Hardening: needs only PostgreSQL socket, /proc/net/tcp*, systemctl status and /run/zabbix
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/run/zabbix
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

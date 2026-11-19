@@ -1,0 +1,346 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 846977d1dfed4968bc5f8bdb363285bc
+      name: 'Templates/Operating systems'
+  templates:
+    - uuid: 86f4df99026b4e13bc05f51ffc581e76
+      template: 'Zabbix Server DB Web Extra by Zabbix agent'
+      name: 'Zabbix Server DB Web Extra by Zabbix agent'
+      description: 'Master items zbxhost.telemetry[fast] (5s) et zbxhost.telemetry[slow] (30s) pour PostgreSQL 17, TimescaleDB, Nginx, PHP-FPM, MCP.'
+      groups:
+        - name: 'Templates/Operating systems'
+      items:
+        - uuid: 3effd01436934c8bbee989efbacebe99
+          name: 'Grafana active connections'
+          type: DEPENDENT
+          key: zbxhost.grafana.conns
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.grafana_conns
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: ff669eb7618a48fd83443f7b1019d14e
+          name: 'Zabbix MCP active connections'
+          type: DEPENDENT
+          key: zbxhost.mcp.conns
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.mcp_conns
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: df1e280764b44ce5a0a236775ecafca7
+          name: 'mcp-grafana active connections'
+          type: DEPENDENT
+          key: zbxhost.mcp_grafana.conns
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.mcp_grafana_conns
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: a54e6c6c03f2407fb321bed2fb732c31
+          name: 'PostgreSQL collector cache age'
+          type: DEPENDENT
+          key: zbxhost.pg.cache_age
+          history: 365d
+          trends: 1095d
+          units: s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.pg_cache_age_s
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: ba7ee741b143423f88c835695a43fa77
+          name: 'PostgreSQL collector cache fresh (1=ok)'
+          type: DEPENDENT
+          key: zbxhost.pg.cache_ok
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.pg_cache_ok
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+          triggers:
+            - uuid: 11072df0d65c4788abcf2aae4f16ea9e
+              expression: 'max(/Zabbix Server DB Web Extra by Zabbix agent/zbxhost.pg.cache_ok,30s)=0'
+              name: 'zbxhost-pg-collector cache stale on {HOST.NAME}'
+              priority: AVERAGE
+              description: 'Le collecteur persistant psycopg3 n''ecrit plus /run/zabbix/zbxhost-pg-fast.cache : les metriques PostgreSQL 1s sont non supportees (plus de repli psql par seconde).'
+        - uuid: e11e8f6a11f846bb9c07523b013e466a
+          name: 'PostgreSQL zabbix active queries'
+          type: DEPENDENT
+          key: zbxhost.pg.conns_active
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.pg_conns_active
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: df982f01e8164a38832d41c8f54d8afa
+          name: 'PostgreSQL zabbix total connections'
+          type: DEPENDENT
+          key: zbxhost.pg.conns_total
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.pg_conns_total
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: d3ce0d6dbf3648f59efdaa014226fe55
+          name: 'PostgreSQL zabbix DB size'
+          type: DEPENDENT
+          key: zbxhost.pg.db_size_b
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.pg_db_size_b
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+        - uuid: 9150fab1778f4a2597383ce0ab4700db
+          name: 'PostgreSQL tuples fetched/s'
+          type: DEPENDENT
+          key: zbxhost.pg.tup_fetched.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: rows/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.pg_tup_fetched
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: e17b7cf6e49048dbad574337fa1e3124
+          name: 'PostgreSQL tuples inserted/s'
+          type: DEPENDENT
+          key: zbxhost.pg.tup_inserted.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: rows/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.pg_tup_inserted
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: 28c640a94d1845c1be80e5c9d997a7b3
+          name: 'PostgreSQL transactions committed/s'
+          type: DEPENDENT
+          key: zbxhost.pg.xact_commit.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: tx/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.pg_xact_commit
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: 52dd7c1aee4c4337b75becc1d82b23c5
+          name: 'PostgreSQL transactions rolled back/s'
+          type: DEPENDENT
+          key: zbxhost.pg.xact_rollback.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: tx/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.pg_xact_rollback
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'zbxhost.telemetry[fast]'
+        - uuid: fd69a05561d841d6a2f642b51f7810eb
+          name: 'Service grafana-server active'
+          type: DEPENDENT
+          key: zbxhost.svc.grafana
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_grafana
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+          triggers:
+            - uuid: 1e527acb31c145e7aa3c47b70106c052
+              expression: 'last(/Zabbix Server DB Web Extra by Zabbix agent/zbxhost.svc.grafana)=0'
+              name: 'grafana-server service is down on {HOST.NAME}'
+              priority: WARNING
+        - uuid: ca3504651c644de1a2b84c2af49e06f9
+          name: 'Service mcp-grafana active'
+          type: DEPENDENT
+          key: zbxhost.svc.mcp_grafana
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_mcp_grafana
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+        - uuid: ab19cb41135445b6a29c07755bc20ebd
+          name: 'Service nginx active'
+          type: DEPENDENT
+          key: zbxhost.svc.nginx
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_nginx
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+        - uuid: 1a54cec995a9457fb2d0dfbfaee081ac
+          name: 'Service zbxhost-pg-collector active'
+          type: DEPENDENT
+          key: zbxhost.svc.pg_collector
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_pg_collector
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+          triggers:
+            - uuid: f0846cc59ea74a33a0d53469824cbb7e
+              expression: 'last(/Zabbix Server DB Web Extra by Zabbix agent/zbxhost.svc.pg_collector)=0'
+              name: 'zbxhost-pg-collector service is down on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: bd0cb70ec03a40708a1386000f652037
+          name: 'Service php-fpm active'
+          type: DEPENDENT
+          key: zbxhost.svc.php_fpm
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_php_fpm
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+        - uuid: 521b15233c054720b1eb3996074894f2
+          name: 'Service postgresql-17 active'
+          type: DEPENDENT
+          key: zbxhost.svc.postgresql
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_postgresql
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+          triggers:
+            - uuid: 3a63c93324dd4f8a809d95ef18f368fb
+              expression: 'last(/Zabbix Server DB Web Extra by Zabbix agent/zbxhost.svc.postgresql)=0'
+              name: 'PostgreSQL 17 service is down on {HOST.NAME}'
+              priority: DISASTER
+        - uuid: e8b521d318e94fa3a23d14e568301cb6
+          name: 'Service sflow-collector active'
+          type: DEPENDENT
+          key: zbxhost.svc.sflow_collector
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_sflow_collector
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+          triggers:
+            - uuid: 01d39f019b254a75bcec9c8ad058d720
+              expression: 'last(/Zabbix Server DB Web Extra by Zabbix agent/zbxhost.svc.sflow_collector)=0'
+              name: 'sflow-collector service is down on {HOST.NAME}'
+              priority: WARNING
+        - uuid: 86a7db3526d84723870092cf4079dd8d
+          name: 'Service zabbix-mcp-server active'
+          type: DEPENDENT
+          key: zbxhost.svc.zabbix_mcp
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_zabbix_mcp
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+          triggers:
+            - uuid: 00e8d5e893094a49b0b128f7f0afb81f
+              expression: 'last(/Zabbix Server DB Web Extra by Zabbix agent/zbxhost.svc.zabbix_mcp)=0'
+              name: 'zabbix-mcp-server service is down on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 93a4cabffcc34068995727c928997262
+          name: 'Zabbix host DB/Web fast JSON'
+          key: 'zbxhost.telemetry[fast]'
+          delay: 1s
+          history: '0'
+          value_type: TEXT
+        - uuid: 17cd2adc264847ef927120706b281e5d
+          name: 'Zabbix host DB/Services slow JSON'
+          key: 'zbxhost.telemetry[slow]'
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+        - uuid: 6f559b4229dd48b498ec0a9a8b3eebfb
+          name: 'TimescaleDB compressed chunks'
+          type: DEPENDENT
+          key: zbxhost.tsdb.chunks_compressed
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tsdb_chunks_compressed
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+        - uuid: 5c1db659af6945409e72bf3362f66787
+          name: 'TimescaleDB total chunks'
+          type: DEPENDENT
+          key: zbxhost.tsdb.chunks_total
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tsdb_chunks_total
+          master_item:
+            key: 'zbxhost.telemetry[slow]'
+        - uuid: 8e76fd1d0b8b4b548015891b586528db
+          name: 'Zabbix Web HTTP/HTTPS active connections'
+          type: DEPENDENT
+          key: zbxhost.web.http_conns
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.http_conns
+          master_item:
+            key: 'zbxhost.telemetry[fast]'

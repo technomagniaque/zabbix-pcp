@@ -22,3 +22,12 @@ Une section par template, dans l'ordre alphabétique du fichier (pour fusionner 
 - **Fichier déplacé ici** : `template_nut.yaml` (export Zabbix 8.0 de `10676`).
 - **Migration sur le serveur** : `zabbix-setup/nut/importer-template-nut.py` (export → `exports-serveur/template_nut-10676.yaml`, import des 2 nouveaux templates, liaison sur `nut`, vérification de la découverte, déliaison sans suppression de `10676`, désactivation `status=1` des items `/api/status` d'`idrac6`).
 <!-- END template-nut -->
+
+<!-- BEGIN zabbix-server-db-web-extra -->
+## `zabbix-server-db-web-extra-by-zabbix-agent.yaml` — « Zabbix Server DB Web Extra by Zabbix agent » (templateid `10702`)
+
+- **Remplacé par** : `zabbix-templates/zabbix-server-pg-web/template_zabbix_server_pg_web_zabbix_agent.yaml` (« Zabbix Server PostgreSQL and Web by Zabbix agent » `7.0-1`), le 2026-11-19.
+- **Pourquoi** : export 8.0 en retard de 8 items par rapport au serveur ; appelait `zbxhost-telemetry.sh fast` toutes les `1s` (3 forks/s : `sh` + `date` + `awk`) ; noms de services du lab codés en dur ; `history: 365d` en dur au lieu de `{$ZBXPG.HISTORY.FAST}=60d` ; déclencheur en priorité `DISASTER` (non conforme aux directives officielles) ; pas de détection de fichier figé ni de boucle gelée.
+- **Fichier déplacé ici** : `zabbix-server-db-web-extra-by-zabbix-agent.yaml` (export Zabbix 8.0 du dépôt, 17 items ; l'export serveur complet à 25 items est sauvegardé dans `exports-serveur/zabbix-server-db-web-extra-10702.yaml`).
+- **Migration sur le serveur** : `zabbix-setup/zabbix-server-pg-web/importer-template-zabbix-server-pg-web.py` (export `10702`, import du nouveau, liaison sur `Zabbix server`, vérification découverte services+TCP, déliaison sans suppression de `10702`, synchronisation Grafana `zabbix-server.json`).
+<!-- END zabbix-server-db-web-extra -->

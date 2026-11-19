@@ -7,7 +7,6 @@ Exports YAML natifs Zabbix 8.0 (`configuration.export`, réimportables directeme
 | `linux-z640-hardware-gpu-by-zabbix-agent.yaml` | `10698` | `Linux Z640 Hardware GPU by Zabbix agent` | Télémétrie GPU AMD ROCm / NVMe / CPU Z640 |
 | `linux-kernel-hardware-telemetry-by-zabbix-agent.yaml` | `10700` | `Linux Kernel Hardware Telemetry by Zabbix agent` | Télémétrie noyau Linux / matériel générique |
 | `linux-zfs-nas-telemetry-by-zabbix-agent.yaml` | `10701` | `Linux ZFS NAS Telemetry by Zabbix agent` | Télémétrie ZFS / iWARP / ksmbd NAS VM 101 |
-| `zabbix-server-db-web-extra-by-zabbix-agent.yaml` | `10702` | `Zabbix Server DB Web Extra by Zabbix agent` | Supervision PostgreSQL / PHP-FPM / Zabbix `ol95zabbix1` |
 | `linux-nas-zfs-pcp-telemetry-by-pcp2zabbix.yaml` | `10703` | `Linux NAS ZFS PCP Telemetry by pcp2zabbix` | Métriques `pcp2zabbix` haute fréquence NAS VM 101 |
 | `linux-z640-pcp-telemetry-by-pcp2zabbix.yaml` | `10704` | `Linux Z640 PCP Telemetry by pcp2zabbix` | Métriques `pcp2zabbix` Z640 |
 
@@ -24,3 +23,8 @@ Journal : `docs/journal-2026-11-18-rmon-template-public.md`.
 - **`nut/`** : template générique NUT (export **7.0**, compatible 7.0/7.4/8.0), exportateur Python persistant TCP 3493 (`files/zabbix-nut-exporter`) lu via `vfs.file.contents` sans fork/s, LLD serveurs + appareils (`ups`, `psu`, `pdu` sans batterie) + PSU/ventilateurs/capteurs IPMI étendus (`nut/pilote-ipmi-r710/VARIABLES.md`).
 - **`nut-energy/`** : template énergie, calibration et coût (tarif à deux tranches) lisant le contrat JSON versionné `/run/nut-ipmi-web/energie.json` via `vfs.file.contents` + `vfs.file.time`.
 - Import et bascule : `zabbix-setup/nut/importer-template-nut.py`. L'ancien `Template_NUT` (`10676`) est dans `legacy/`.
+
+## `zabbix-server-pg-web/` — template public « Zabbix Server PostgreSQL and Web by Zabbix agent » (2026-11-19)
+
+- Export **7.0** (compatible 7.0/7.4/8.0), 100 % générique (services systemd et ports TCP découverts par LLD depuis `/etc/zabbix-server-extra-exporter.conf`), exporteur Python persistant (`files/zabbix-server-extra-exporter`, 0 fork/s, compatible SELinux via `/run/zabbix/zabbix-server-extra.json` lu par `vfs.file.contents`), rétention `{$ZBXPG.HISTORY.FAST}=60d` / `{$ZBXPG.TRENDS}=1095d`.
+- Import et bascule : `zabbix-setup/zabbix-server-pg-web/importer-template-zabbix-server-pg-web.py`. L'ancien `Zabbix Server DB Web Extra by Zabbix agent` (`10702`) est dans `legacy/`.
