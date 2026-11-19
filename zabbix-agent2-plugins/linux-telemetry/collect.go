@@ -42,10 +42,10 @@ type linuxFast struct {
 }
 
 type linuxSlow struct {
-	SystemdFailed int     `json:"systemd_failed"`
-	SystemdActive int     `json:"systemd_active"`
-	HwmonCPUMaxC  float64 `json:"hwmon_cpu_max_c"`
-	HwmonNVMeMaxC float64 `json:"hwmon_nvme_max_c"`
+	SystemdFailed int      `json:"systemd_failed"`
+	SystemdActive int      `json:"systemd_active"`
+	HwmonCPUMaxC  *float64 `json:"hwmon_cpu_max_c,omitempty"`
+	HwmonNVMeMaxC *float64 `json:"hwmon_nvme_max_c,omitempty"`
 }
 
 type nasFast struct {
@@ -296,8 +296,16 @@ func collectLinuxSlow() (string, error) {
 		}
 	}
 
+	out.HwmonCPUMaxC, out.HwmonNVMeMaxC = readHwmonMax("/sys/class/hwmon")
+
+	data, err := json.Marshal(out)
+	return string(data), err
+}
+
+func readHwmonMax(hwmonBase string) (*float64, *float64) {
 	var cpuMaxMilli, nvmeMaxMilli int64
-	hwmons, _ := filepath.Glob("/sys/class/hwmon/hwmon*")
+	var hasCPU, hasNVMe bool
+	hwmons, _ := filepath.Glob(filepath.Join(hwmonBase, "hwmon*"))
 	for _, h := range hwmons {
 		nb, err := os.ReadFile(filepath.Join(h, "name"))
 		if err != nil {
@@ -319,19 +327,26 @@ func collectLinuxSlow() (string, error) {
 			if err != nil {
 				continue
 			}
-			if isCPU && v > cpuMaxMilli {
+			if isCPU && (!hasCPU || v > cpuMaxMilli) {
 				cpuMaxMilli = v
+				hasCPU = true
 			}
-			if isNVMe && v > nvmeMaxMilli {
+			if isNVMe && (!hasNVMe || v > nvmeMaxMilli) {
 				nvmeMaxMilli = v
+				hasNVMe = true
 			}
 		}
 	}
-	out.HwmonCPUMaxC = math.Round(float64(cpuMaxMilli)/100.0) / 10.0
-	out.HwmonNVMeMaxC = math.Round(float64(nvmeMaxMilli)/100.0) / 10.0
-
-	data, err := json.Marshal(out)
-	return string(data), err
+	var cpuOut, nvmeOut *float64
+	if hasCPU {
+		v := math.Round(float64(cpuMaxMilli)/100.0) / 10.0
+		cpuOut = &v
+	}
+	if hasNVMe {
+		v := math.Round(float64(nvmeMaxMilli)/100.0) / 10.0
+		nvmeOut = &v
+	}
+	return cpuOut, nvmeOut
 }
 
 func countTCPEstablished(ports []int) map[int]uint64 {

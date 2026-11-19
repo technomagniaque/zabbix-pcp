@@ -61,8 +61,8 @@ if [ "$MODE" = "slow" ]; then
   sys_failed=$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | wc -l || echo 0)
   sys_active=$(systemctl list-units --state=active --no-legend --plain 2>/dev/null | wc -l || echo 0)
 
-  cpu_max_mv=0
-  nvme_max_mv=0
+  cpu_max_mv=""
+  nvme_max_mv=""
   for h in /sys/class/hwmon/hwmon*; do
     [ -r "$h/name" ] || continue
     hname=$(cat "$h/name" 2>/dev/null || true)
@@ -70,15 +70,21 @@ if [ "$MODE" = "slow" ]; then
       coretemp|k10temp|zenpower|acpitz)
         for t in "$h"/temp*_input; do
           [ -r "$t" ] || continue
-          v=$(cat "$t" 2>/dev/null || echo 0)
-          [ "$v" -gt "$cpu_max_mv" ] 2>/dev/null && cpu_max_mv="$v"
+          v=$(cat "$t" 2>/dev/null || true)
+          [ -n "$v" ] || continue
+          if [ -z "$cpu_max_mv" ] || [ "$v" -gt "$cpu_max_mv" ] 2>/dev/null; then
+            cpu_max_mv="$v"
+          fi
         done
         ;;
       nvme)
         for t in "$h"/temp*_input; do
           [ -r "$t" ] || continue
-          v=$(cat "$t" 2>/dev/null || echo 0)
-          [ "$v" -gt "$nvme_max_mv" ] 2>/dev/null && nvme_max_mv="$v"
+          v=$(cat "$t" 2>/dev/null || true)
+          [ -n "$v" ] || continue
+          if [ -z "$nvme_max_mv" ] || [ "$v" -gt "$nvme_max_mv" ] 2>/dev/null; then
+            nvme_max_mv="$v"
+          fi
         done
         ;;
     esac
@@ -86,8 +92,10 @@ if [ "$MODE" = "slow" ]; then
 
   awk -v sf="$sys_failed" -v sa="$sys_active" -v cm="$cpu_max_mv" -v nm="$nvme_max_mv" '
     BEGIN {
-      printf "{\"systemd_failed\":%d,\"systemd_active\":%d,\"hwmon_cpu_max_c\":%.1f,\"hwmon_nvme_max_c\":%.1f}\n",
-        sf+0, sa+0, cm/1000.0, nm/1000.0
+      printf "{\"systemd_failed\":%d,\"systemd_active\":%d", sf+0, sa+0
+      if (cm != "") printf ",\"hwmon_cpu_max_c\":%.1f", cm/1000.0
+      if (nm != "") printf ",\"hwmon_nvme_max_c\":%.1f", nm/1000.0
+      printf "}\n"
     }'
   exit 0
 fi
