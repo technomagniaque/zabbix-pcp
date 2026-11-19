@@ -356,7 +356,7 @@ def build_template() -> dict:
         if valuemap:
             p["valuemap"] = {"name": valuemap}
         if triggers:
-            p["triggers"] = triggers
+            p["trigger_prototypes"] = triggers
         return p
 
     # LLD 1: AMD GPUs

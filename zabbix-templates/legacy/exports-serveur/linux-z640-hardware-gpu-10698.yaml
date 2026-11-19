@@ -1,0 +1,1048 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 1bad1c746a854ac993b4a14b56ec6a3b
+      name: 'Templates/Operating systems'
+  templates:
+    - uuid: baa1731e6b1c4c4684376176159a99e2
+      template: 'Linux Z640 Hardware GPU by Zabbix agent'
+      name: 'Linux Z640 Hardware GPU by Zabbix agent'
+      description: 'Métriques matérielles, GPU AMD, CPU cpufreq/coretemp 16 cœurs, Chelsio T6225-CR, NVMe et noyau pour debian13z640eti (1s/30s).'
+      groups:
+        - name: 'Templates/Operating systems'
+      items:
+        - uuid: c5a7e2ebcb814a8794928a629affe659
+          name: 'CPU frequency average'
+          type: DEPENDENT
+          key: z640.cpu.freq.avg
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_freq_avg_hz
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 98bbd5737043496f9dd28d305cd6916e
+          name: 'CPU Core 0 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[0]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c0
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 56e8025d28df4746aa5a0fff67fade83
+          name: 'CPU Core 1 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[1]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c1
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: c6d1f95d18164307859e18e88a67d235
+          name: 'CPU Core 2 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[2]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c2
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 8a33990a0fb844c0be435e0abc6c36de
+          name: 'CPU Core 3 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[3]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c3
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 258ae86038c94e79a5bbac490f51457d
+          name: 'CPU Core 4 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[4]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c4
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 2f56fd5031ac4d048fb4a82a49701668
+          name: 'CPU Core 5 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[5]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c5
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 0ac0bdc8016e475581b4739a98b9ea01
+          name: 'CPU Core 6 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[6]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c6
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 0167f467234f4f85a713472661d97583
+          name: 'CPU Core 7 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[7]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c7
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: af0b0981aeaa434fa9a007e9ae8c9fab
+          name: 'CPU Core 8 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[8]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c8
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: a406d78669d449ddb6aa5c44e9793f51
+          name: 'CPU Core 9 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[9]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c9
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 201cfd5305c14585badf4bb6e39b62e2
+          name: 'CPU Core 10 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[10]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c10
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 4bc24a8768d249d3b0a59036e6a37cde
+          name: 'CPU Core 11 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[11]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c11
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: e424d0c17a3d451fa3a058eb554630d1
+          name: 'CPU Core 12 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[12]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c12
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 7ce746cb70a14157adf524b6fa46229e
+          name: 'CPU Core 13 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[13]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c13
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: f38b058ac86d4cadbe7ad1a987ebfa33
+          name: 'CPU Core 14 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[14]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c14
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 3346c2fae7e94da499e9722bb53deeb8
+          name: 'CPU Core 15 frequency'
+          type: DEPENDENT
+          key: 'z640.cpu.freq.core[15]'
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_freq.c15
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: ed9f98588ef54dfe9541683813ea3480
+          name: 'CPU frequency max'
+          type: DEPENDENT
+          key: z640.cpu.freq.max
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_freq_max_hz
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 60085c0002774e82bea40d0931576209
+          name: 'CPU frequency min'
+          type: DEPENDENT
+          key: z640.cpu.freq.min
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_freq_min_hz
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: adb7437225444d8983e4fb1f65663d29
+          name: 'GPU AMD utilization'
+          type: DEPENDENT
+          key: z640.gpu.busy
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_busy_pct
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 4871c85d04a240fdab34cabfa305a4ba
+          name: 'GPU AMD fan speed'
+          type: DEPENDENT
+          key: z640.gpu.fan.rpm
+          history: 365d
+          trends: 1095d
+          units: RPM
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_fan_rpm
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 6e6879526db44d299b300d228b67bfa0
+          name: 'GPU AMD MCLK frequency'
+          type: DEPENDENT
+          key: z640.gpu.freq.mclk
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_mclk_hz
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: af4ea96d604546eeb09d4a4120997963
+          name: 'GPU AMD SCLK frequency'
+          type: DEPENDENT
+          key: z640.gpu.freq.sclk
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_sclk_hz
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 54b921fbd7034b9895f7a48a8f56f779
+          name: 'GPU AMD GTT total'
+          type: DEPENDENT
+          key: z640.gpu.gtt.total
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_gtt_total
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 62c09a9de3c94834a31df16396cdf6d4
+          name: 'GPU AMD GTT used'
+          type: DEPENDENT
+          key: z640.gpu.gtt.used
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_gtt_used
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 63f5fe4580c34a189fa07dfc2d8ca06d
+          name: 'GPU AMD power (PPT)'
+          type: DEPENDENT
+          key: z640.gpu.power
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: W
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_power_w
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: d46684f3962a44d5934818ec530413ef
+          name: 'GPU AMD VDDGFX voltage'
+          type: DEPENDENT
+          key: z640.gpu.vddgfx
+          history: 365d
+          trends: 1095d
+          units: mV
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_vdd_mv
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: b50144294ce1417ca3e8502e8643d0be
+          name: 'GPU AMD VRAM total'
+          type: DEPENDENT
+          key: z640.gpu.vram.total
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_vram_total
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 0c657353a6ce4809812dc7b7de676fab
+          name: 'GPU AMD VRAM used'
+          type: DEPENDENT
+          key: z640.gpu.vram.used
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_vram_used
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: f459c45566e6407da3ecc4addb3060fd
+          name: 'Kernel entropy available'
+          type: DEPENDENT
+          key: z640.kernel.entropy_avail
+          history: 365d
+          trends: 1095d
+          units: bits
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.entropy_avail
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 46c56adc2f66419d877c5669fcc3366b
+          name: 'Kernel open file descriptors'
+          type: DEPENDENT
+          key: z640.kernel.file_nr_alloc
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.file_nr_alloc
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: dc10e1b5e5e34ae5a0920777ac2107ad
+          name: 'Libvirt running VMs'
+          type: DEPENDENT
+          key: z640.libvirt.running
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.libvirt_running
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 67a7185a1ab0466ebbba58962437a524
+          name: 'Chelsio ens5f4d1 rx error frames/s'
+          type: DEPENDENT
+          key: z640.nic.rx_err.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: frames/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.nic_rx_err
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: c9032eb02d314955aa91740540382244
+          name: 'Chelsio ens5f4d1 tx frames dropped/s'
+          type: DEPENDENT
+          key: z640.nic.tx_dropped.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: frames/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.nic_tx_dropped
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: e323e8332d2c4d6981ad0c2e12ae3027
+          name: 'Chelsio ens5f4d1 tx error frames/s'
+          type: DEPENDENT
+          key: z640.nic.tx_err.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: frames/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.nic_tx_err
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 0078b7eaedd04c8180c9fb30bbd030ac
+          name: 'NVMe critical warning'
+          type: DEPENDENT
+          key: z640.nvme.critical_warning
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.nvme_critical_warning
+          master_item:
+            key: 'z640.telemetry[slow]'
+          triggers:
+            - uuid: 9a1c6ed7c369428c9000ba873b058683
+              expression: 'last(/Linux Z640 Hardware GPU by Zabbix agent/z640.nvme.critical_warning)>0'
+              name: 'NVMe SMART critical warning (nvme0n1) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 1530c7f216ba4f42a7d46a0f3f4200f1
+          name: 'Chelsio RDMA link state'
+          type: DEPENDENT
+          key: z640.rdma.cxgb4_up
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.rdma_cxgb4_up
+          master_item:
+            key: 'z640.telemetry[slow]'
+          triggers:
+            - uuid: f22f9406fe674710a4ee27dcad45a07f
+              expression: 'last(/Linux Z640 Hardware GPU by Zabbix agent/z640.rdma.cxgb4_up)=0'
+              name: 'Chelsio RDMA link down on {HOST.NAME}'
+              priority: WARNING
+        - uuid: e458ad4cc504496cb3ca159e1fdadb74
+          name: 'Systemd active units'
+          type: DEPENDENT
+          key: z640.systemd.active
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.systemd_active
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: fe9cab01fd964372a431e9f003f6725c
+          name: 'Systemd failed units'
+          type: DEPENDENT
+          key: z640.systemd.failed
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.systemd_failed
+          master_item:
+            key: 'z640.telemetry[slow]'
+          triggers:
+            - uuid: 67720e559ba84648b8bab47a2fa72da7
+              expression: 'last(/Linux Z640 Hardware GPU by Zabbix agent/z640.systemd.failed)>0'
+              name: 'Systemd has failed units on {HOST.NAME}'
+              priority: WARNING
+        - uuid: 63aecd26c5ca47868b0e9595d4ad1ee0
+          name: 'TCP connections established'
+          type: DEPENDENT
+          key: z640.tcp.curr_estab
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tcp_curr_estab
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: d0002be8635d4de59d577a3f63452bcb
+          name: 'TCP segments in/s'
+          type: DEPENDENT
+          key: z640.tcp.in_segs.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: segs/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tcp_in_segs
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 41b28d78bcd64dc0bf1491ce55dc1301
+          name: 'TCP segments out/s'
+          type: DEPENDENT
+          key: z640.tcp.out_segs.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: segs/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tcp_out_segs
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 25fa644643c8466abb740b29ca52553f
+          name: 'TCP retransmitted segments/s'
+          type: DEPENDENT
+          key: z640.tcp.retrans.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: segs/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tcp_retrans_segs
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: a4f15eb3180443f8ba0013a1e6008805
+          name: 'Z640 Telemetry Fast JSON (1s)'
+          key: 'z640.telemetry[fast]'
+          delay: 1s
+          history: '0'
+          value_type: TEXT
+        - uuid: d843843287694e118c51c9346bfb3258
+          name: 'Z640 Telemetry Slow JSON (30s)'
+          key: 'z640.telemetry[slow]'
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+        - uuid: 8a0029f6c2994c6490c103d0bf2495c4
+          name: 'CPU Core 0 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[0]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c0
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 263a6ce2810a4659bbf802d827840ab3
+          name: 'CPU Core 1 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c1
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 26b0f7784c334fa1a0a46b4e3db61497
+          name: 'CPU Core 2 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[2]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c2
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 28b74cd4bec249c6874d22ed6168c8f9
+          name: 'CPU Core 3 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[3]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c3
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: d01a14eef0954234b08201c2e97738c1
+          name: 'CPU Core 4 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[4]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c4
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 28266347ca0843aa8dbda09b69a49612
+          name: 'CPU Core 5 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[5]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c5
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: bf5eb878f4f84bf79c181a547634ba1a
+          name: 'CPU Core 6 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[6]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c6
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 512e5659c01a48cebaca004d8f6836fc
+          name: 'CPU Core 7 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[7]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c7
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 60b1b9b758a54d20bda7bb22af59128f
+          name: 'CPU Core 8 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[8]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c8
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: fb8bb1de5f4a4393a9f6ca509e756beb
+          name: 'CPU Core 9 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[9]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c9
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: bf703cbd0ab44ac5865ce4984002f5ef
+          name: 'CPU Core 10 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[10]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c10
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 6d222333bff340ca8f303d8347bd652b
+          name: 'CPU Core 11 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[11]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c11
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: fcc48ea8e2684ff8abf47ece54d7241a
+          name: 'CPU Core 12 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[12]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c12
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 4affe9f8f48740b98266e1abe808f1c2
+          name: 'CPU Core 13 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[13]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c13
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 1303293c080d4d26afbfe3de16c220e6
+          name: 'CPU Core 14 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[14]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c14
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: dad219a02d7e48d08b266eab9c2c5686
+          name: 'CPU Core 15 temperature'
+          type: DEPENDENT
+          key: 'z640.temp.cpu.core[15]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_cores_c.c15
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 6efee1258f9a46b8a71a93196d79eb50
+          name: 'CPU Package temperature'
+          type: DEPENDENT
+          key: z640.temp.cpu.package
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_pkg_c
+          master_item:
+            key: 'z640.telemetry[slow]'
+          triggers:
+            - uuid: 1f329c514d994f7fa5bfbfccd5acc99e
+              expression: 'last(/Linux Z640 Hardware GPU by Zabbix agent/z640.temp.cpu.package)>85'
+              name: 'CPU Package temperature high (> 85°C)'
+              priority: AVERAGE
+        - uuid: 131243d80a4c4b24ba1f62a46adc9d8a
+          name: 'GPU AMD edge temperature'
+          type: DEPENDENT
+          key: z640.temp.gpu.edge
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_temp_edge_c
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 15de56816d9b437ea9d210d429bea9d3
+          name: 'GPU AMD junction temperature'
+          type: DEPENDENT
+          key: z640.temp.gpu.junction
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_temp_junction_c
+          master_item:
+            key: 'z640.telemetry[slow]'
+          triggers:
+            - uuid: 0cf8bed3cbed442eaceba19badcdcc86
+              expression: 'last(/Linux Z640 Hardware GPU by Zabbix agent/z640.temp.gpu.junction)>95'
+              name: 'GPU AMD junction temperature high (> 95°C)'
+              priority: AVERAGE
+        - uuid: ed9f70fca3774c20a216fb381b322f9b
+          name: 'GPU AMD memory temperature'
+          type: DEPENDENT
+          key: z640.temp.gpu.mem
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.gpu_temp_mem_c
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 8262f71b2e70443fa9ddabc7108a7e83
+          name: 'Chelsio T6225-CR temperature'
+          type: DEPENDENT
+          key: z640.temp.nic.cxgb4
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.nic_cxgb4_temp_c
+          master_item:
+            key: 'z640.telemetry[slow]'
+          triggers:
+            - uuid: 7f59f5fd67a0442c8d9818f2572f8feb
+              expression: 'last(/Linux Z640 Hardware GPU by Zabbix agent/z640.temp.nic.cxgb4)>95'
+              name: 'Chelsio T6225-CR temperature high (> 95°C)'
+              priority: AVERAGE
+        - uuid: e264619998c34ef1b86308f8a30ec90e
+          name: 'NVMe Composite temperature'
+          type: DEPENDENT
+          key: z640.temp.nvme.composite
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.nvme_temp_composite_c
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: c1183c640fe34030830b308aa39eb076
+          name: 'NVMe Sensor 1 temperature'
+          type: DEPENDENT
+          key: z640.temp.nvme.sensor1
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: °C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.nvme_temp_sensor1_c
+          master_item:
+            key: 'z640.telemetry[slow]'
+        - uuid: 5946b8bf40ee4291b91f8f7eae4d9d84
+          name: 'UDP datagrams in/s'
+          type: DEPENDENT
+          key: z640.udp.in_dgrams.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: dgrams/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.udp_in_dgrams
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 6ede4e8e646145cb8ed4edc8b2a197e0
+          name: 'UDP datagrams out/s'
+          type: DEPENDENT
+          key: z640.udp.out_dgrams.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: dgrams/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.udp_out_dgrams
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 03a30f3d208847b2833a8166d8ee6d0a
+          name: 'UDP receive buffer errors/s'
+          type: DEPENDENT
+          key: z640.udp.rcvbuf_errs.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: errs/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.udp_rcvbuf_errs
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 02c30c8eaff64fc7874713bf77890333
+          name: 'VM page faults/s'
+          type: DEPENDENT
+          key: z640.vm.pgfault.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: faults/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.vm_pgfault
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: d411330748e14b728e301c2cda49e9ec
+          name: 'VM major page faults/s'
+          type: DEPENDENT
+          key: z640.vm.pgmajfault.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: faults/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.vm_pgmajfault
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: c7e631e29ce24f819168ee384dc48013
+          name: 'VM swap pages in/s'
+          type: DEPENDENT
+          key: z640.vm.pswpin.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: pages/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.vm_pswpin
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'
+        - uuid: 64d202902f7e4568a55742e19c99a1e1
+          name: 'VM swap pages out/s'
+          type: DEPENDENT
+          key: z640.vm.pswpout.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: pages/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.vm_pswpout
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'z640.telemetry[fast]'

@@ -785,7 +785,7 @@ zabbix_export:
           value: '{#LHW.GPU}'
         value_type: FLOAT
         units: °C
-        triggers:
+        trigger_prototypes:
         - uuid: d2a2f25639984d3c8476303474d62df4
           expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.gpu.temp.junction["{#LHW.GPU}"],1m)>{$LHW.GPU.TEMP.MAX.CRIT}
           name: 'GPU [{#LHW.GPU}]: Junction temperature critical (over {$LHW.GPU.TEMP.MAX.CRIT} °C)'
@@ -1053,7 +1053,7 @@ zabbix_export:
           value: '{#LHW.NVME}'
         valuemap:
           name: LHW alarm state
-        triggers:
+        trigger_prototypes:
         - uuid: fa6895a0bf904dd7998945ad9c6a0359
           expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.nvme.temp.alarm["{#LHW.NVME}"])>0
           name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Hardware thermal alarm active'
@@ -1089,7 +1089,7 @@ zabbix_export:
           value: '{#LHW.NVME}'
         value_type: FLOAT
         units: °C
-        triggers:
+        trigger_prototypes:
         - uuid: 788a55a6a37c4d2c869b701b03f5f832
           expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.nvme.temp.composite["{#LHW.NVME}"],1m)>{$LHW.NVME.TEMP.MAX.CRIT}
           name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Temperature critical'
@@ -1188,7 +1188,7 @@ zabbix_export:
           value: '{#LHW.THERMAL}'
         value_type: FLOAT
         units: °C
-        triggers:
+        trigger_prototypes:
         - uuid: 30f5cf54c0744614ad531095c8ea1d26
           expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.thermal.temp["{#LHW.THERMAL}"],1m)>{$LHW.THERMAL.MAX.CRIT}
           name: 'Thermal sensor [{#LHW.THERMAL.LABEL}]: Temperature critical'

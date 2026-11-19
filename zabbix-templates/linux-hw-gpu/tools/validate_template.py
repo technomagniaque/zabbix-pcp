@@ -140,6 +140,8 @@ def check_structure(data: dict) -> dict:
         if not r["key"].endswith(".discovery") or not r["name"].endswith("discovery"):
             err(f"LLD {r['name']}: name/key must end with discovery")
         for p in r.get("item_prototypes", []):
+            if "triggers" in p:
+                err(f"item_prototype {p['key']}: use 'trigger_prototypes', not 'triggers'")
             protos[p["key"]] = p
     all_keys = set(items) | set(protos)
 
