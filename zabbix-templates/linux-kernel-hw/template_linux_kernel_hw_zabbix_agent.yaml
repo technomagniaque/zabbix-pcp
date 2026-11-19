@@ -1,0 +1,701 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 846977d1dfed4968bc5f8bdb363285bc
+    name: Templates/Operating systems
+  templates:
+  - uuid: aa172aadd9304e45a6ba62a18473ed45
+    template: Linux Kernel and Hardware Telemetry by Zabbix agent
+    name: Linux Kernel and Hardware Telemetry by Zabbix agent
+    description: |-
+      Monitors Linux kernel and hardware telemetry using Zabbix agent / agent 2 without requiring any additional background daemon.
+      Two UserParameter master items invoke a lightweight POSIX sh + awk collector (files/linux-telemetry.sh):
+        - linux.telemetry[fast] (default 1s): /proc/vmstat paging & swap, /proc/net/snmp TCP & UDP, /proc/net/softnet_stat, entropy pool, allocated file handles, and average CPU scaling frequency.
+        - linux.telemetry[slow] (default 30s): systemd active/failed unit counts and CPU/NVMe hwmon max temperatures.
+      Setup: install files/linux-telemetry.sh to /usr/local/bin/linux-telemetry.sh (0755), drop files/20-linux-telemetry.conf into /etc/zabbix/zabbix_agent2.d/ (or zabbix_agentd.d/), restart the agent, and link the template.
+
+      Author: technomagniaque
+      Source: https://github.com/technomagniaque/zabbix-template-linux-kernel-hw
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: 5b8677e1c46543a5885e18490f7003fa
+      name: 'CPU: Average scaling frequency'
+      type: DEPENDENT
+      key: linux.cpu.freq_avg_hz
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Mean current CPU frequency across all cpufreq policies (0 when cpufreq is unavailable).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_freq_avg_hz
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: cpu
+      units: Hz
+    - uuid: 68e70c0f57974337983c38c6ee84b9d2
+      name: 'Filesystem: Allocated file handles'
+      type: DEPENDENT
+      key: linux.fs.file_nr_alloc
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Total number of allocated file handles from /proc/sys/fs/file-nr.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.file_nr_alloc
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: os
+    - uuid: 587f70b2e58543528a0d23f32a689132
+      name: 'CPU: Hwmon max temperature'
+      type: DEPENDENT
+      key: linux.hwmon.cpu_max_c
+      delay: '0'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Highest temperature reported across CPU hwmon drivers (coretemp, k10temp, zenpower, acpitz); discarded if absent.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.hwmon_cpu_max_c
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      master_item:
+        key: linux.telemetry[slow]
+      tags:
+      - tag: component
+        value: temperature
+      value_type: FLOAT
+      units: °C
+      triggers:
+      - uuid: 628980f3c2e646aaa52d8ac54b0c0850
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.WARN}
+        name: 'CPU: Hwmon temperature is high (>{$LKH.CPU.TEMP.MAX.WARN}°C for 3m)'
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Maximum CPU hwmon temperature stayed above {$LKH.CPU.TEMP.MAX.WARN}°C for 3 minutes.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        - name: 'CPU: Hwmon temperature is critical (>{$LKH.CPU.TEMP.MAX.CRIT}°C for 3m)'
+          expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.CRIT}
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 8576406300fa4652b73244a148d4e3db
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.CRIT}
+        name: 'CPU: Hwmon temperature is critical (>{$LKH.CPU.TEMP.MAX.CRIT}°C for 3m)'
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Maximum CPU hwmon temperature stayed above {$LKH.CPU.TEMP.MAX.CRIT}°C for 3 minutes. Check cooling, fans and airflow immediately.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: aca3b316a1eb47499bef6eab75eb45ec
+      name: 'NVMe: Hwmon max temperature'
+      type: DEPENDENT
+      key: linux.hwmon.nvme_max_c
+      delay: '0'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Highest temperature reported across NVMe hwmon sensors; discarded if absent.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.hwmon_nvme_max_c
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      master_item:
+        key: linux.telemetry[slow]
+      tags:
+      - tag: component
+        value: temperature
+      value_type: FLOAT
+      units: °C
+      triggers:
+      - uuid: 837ec1264f614234b531a73255f7dbeb
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.hwmon.nvme_max_c,3m)>{$LKH.NVME.TEMP.MAX.WARN}
+        name: 'NVMe: Hwmon temperature is high (>{$LKH.NVME.TEMP.MAX.WARN}°C for 3m)'
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Maximum NVMe hwmon temperature stayed above {$LKH.NVME.TEMP.MAX.WARN}°C for 3 minutes.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        - name: 'NVMe: Hwmon temperature is critical (>{$LKH.NVME.TEMP.MAX.CRIT}°C for 3m)'
+          expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.hwmon.nvme_max_c,3m)>{$LKH.NVME.TEMP.MAX.CRIT}
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: c53d2a7e13654a07bb4a57ca1e919002
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.hwmon.nvme_max_c,3m)>{$LKH.NVME.TEMP.MAX.CRIT}
+        name: 'NVMe: Hwmon temperature is critical (>{$LKH.NVME.TEMP.MAX.CRIT}°C for 3m)'
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Maximum NVMe hwmon temperature stayed above {$LKH.NVME.TEMP.MAX.CRIT}°C for 3 minutes. Thermal throttling or drive degradation risk.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: efb50442b96e46818e2040267413e203
+      name: 'Kernel: Entropy available'
+      type: DEPENDENT
+      key: linux.kernel.entropy_avail
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Available kernel entropy pool size from /proc/sys/kernel/random/entropy_avail.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.entropy_avail
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: os
+      units: bits
+    - uuid: a8562e223f0f4e03aaf064a2f6458f4f
+      name: 'Softnet: Packets dropped/s'
+      type: DEPENDENT
+      key: linux.softnet.dropped.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of packets dropped due to full per-CPU backlog queue from /proc/net/softnet_stat (column 2).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.softnet_dropped
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: pkt/s
+      triggers:
+      - uuid: 77b42139964646e09fb8f1f4c4a98b57
+        expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.softnet.dropped.rate,1m)>{$LKH.SOFTNET.DROPS.MAX.WARN}
+        name: 'Softnet: Packet drops detected (>{$LKH.SOFTNET.DROPS.MAX.WARN} pkt/s)'
+        opdata: 'Drops: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Kernel softnet dropped incoming packets over the last minute. Check net.core.netdev_max_backlog, NAPI budget and NIC IRQ distribution.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: ddf70d93f7284d5488c0ac36c5aee85d
+      name: 'Softnet: Packets processed/s'
+      type: DEPENDENT
+      key: linux.softnet.packets.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of network packets processed across all CPUs from /proc/net/softnet_stat (column 1).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.softnet_packets
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: pkt/s
+    - uuid: c903f77d6f5741c1972098941605262c
+      name: 'Softnet: Time squeeze/s'
+      type: DEPENDENT
+      key: linux.softnet.time_squeeze.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of NAPI poll budget/time-squeeze events across all CPUs from /proc/net/softnet_stat (column 3).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.softnet_time_squeeze
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: /s
+    - uuid: 5e476daf9a9d457e94a22297e2405833
+      name: 'Systemd: Active units count'
+      type: DEPENDENT
+      key: linux.systemd.active_units
+      delay: '0'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Number of systemd units currently in the active state.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.systemd_active
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      master_item:
+        key: linux.telemetry[slow]
+      tags:
+      - tag: component
+        value: os
+    - uuid: 8efb930b2fe848f6808a8f896bb111f2
+      name: 'Systemd: Failed units count'
+      type: DEPENDENT
+      key: linux.systemd.failed_units
+      delay: '0'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Number of systemd units currently in the failed state.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.systemd_failed
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      master_item:
+        key: linux.telemetry[slow]
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: f4c36f1ec0ef4da9a2de57dd72e3b440
+        expression: last(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.systemd.failed_units)>0
+        name: 'Systemd: Failed units detected'
+        opdata: 'Failed units: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: One or more systemd units are in the failed state. Inspect with 'systemctl --failed'.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 53d2d7a080ae491282516b1e40331bfe
+      name: 'TCP: Current established connections'
+      type: DEPENDENT
+      key: linux.tcp.curr_estab
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Current number of TCP connections in ESTABLISHED or CLOSE-WAIT state from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tcp_curr_estab
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+    - uuid: d6a4ebdca51744c6a022ff6620293ed5
+      name: 'TCP: Segments received/s'
+      type: DEPENDENT
+      key: linux.tcp.in_segs.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of incoming TCP segments from /proc/net/snmp (Tcp: InSegs).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tcp_in_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: 0413134870e442ef93c37e10dc444f1a
+      name: 'TCP: Segments sent/s'
+      type: DEPENDENT
+      key: linux.tcp.out_segs.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of outgoing TCP segments from /proc/net/snmp (Tcp: OutSegs).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tcp_out_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: 8e80c4767e5e479f86db19399f45f75a
+      name: 'TCP: Segments retransmitted/s'
+      type: DEPENDENT
+      key: linux.tcp.retrans_segs.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of retransmitted TCP segments from /proc/net/snmp (Tcp: RetransSegs).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tcp_retrans_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: 1b38634f699b4347a50bbb33bed44dcd
+      name: 'Linux kernel telemetry: Get fast JSON'
+      key: linux.telemetry[fast]
+      delay: '{$LKH.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Collects fast Linux kernel telemetry as JSON via UserParameter linux.telemetry[fast] (/proc/vmstat, /proc/net/snmp, /proc/net/softnet_stat, entropy, file-nr, cpufreq).
+      triggers:
+      - uuid: e46ca81b8eaf4552a0e6121a1710c8d3
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        name: 'Linux kernel telemetry: No fast telemetry data'
+        priority: HIGH
+        description: Zabbix agent has not returned linux.telemetry[fast] within {$LKH.NODATA.FAST}. Check zabbix-agent / zabbix-agent2, 20-linux-telemetry.conf and /usr/local/bin/linux-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 4a8e1d5570c9409ea2deb6f8da83159d
+      name: 'Linux kernel telemetry: Get slow JSON'
+      key: linux.telemetry[slow]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Collects slow Linux telemetry as JSON via UserParameter linux.telemetry[slow] (systemd active/failed unit counts and CPU/NVMe hwmon max temperatures).
+      triggers:
+      - uuid: f9e6dee2649c4be6a588e0259cf0904e
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        name: 'Linux kernel telemetry: No slow telemetry data'
+        priority: WARNING
+        description: Zabbix agent has not returned linux.telemetry[slow] within {$LKH.NODATA.SLOW}. Check systemctl permissions and /usr/local/bin/linux-telemetry.sh slow.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 3ad37704cbd84af5a03436087193ad6c
+      name: 'UDP: Datagrams received/s'
+      type: DEPENDENT
+      key: linux.udp.in_dgrams.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of incoming UDP datagrams from /proc/net/snmp (Udp: InDatagrams).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.udp_in_dgrams
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: dgrams/s
+    - uuid: 24917b7726a2406d8398e66c4fed3219
+      name: 'UDP: Datagrams sent/s'
+      type: DEPENDENT
+      key: linux.udp.out_dgrams.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of outgoing UDP datagrams from /proc/net/snmp (Udp: OutDatagrams).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.udp_out_dgrams
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: dgrams/s
+    - uuid: ba2565b0c9de42a599c7798270279501
+      name: 'UDP: Receive buffer errors/s'
+      type: DEPENDENT
+      key: linux.udp.rcvbuf_errs.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of UDP receive buffer overflow errors from /proc/net/snmp (Udp: RcvbufErrors).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.udp_rcvbuf_errs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: errs/s
+    - uuid: 5cef299a88144a2eb98446ae9908b6b2
+      name: 'VM: Page faults/s'
+      type: DEPENDENT
+      key: linux.vm.pgfault.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of minor and major page faults per second from /proc/vmstat (pgfault).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm_pgfault
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: faults/s
+    - uuid: 4698a9833ad2491abb2ce23e0cc33ce1
+      name: 'VM: Major page faults/s'
+      type: DEPENDENT
+      key: linux.vm.pgmajfault.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of major page faults requiring disk I/O per second from /proc/vmstat (pgmajfault).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm_pgmajfault
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: faults/s
+    - uuid: e12cf6c4bcd14405999752fb9eef9012
+      name: 'VM: Swap pages in/s'
+      type: DEPENDENT
+      key: linux.vm.pswpin.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of pages paged in from swap per second from /proc/vmstat (pswpin).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm_pswpin
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: pages/s
+    - uuid: 341fb4fe1a024b2180ffe93671ad2611
+      name: 'VM: Swap pages out/s'
+      type: DEPENDENT
+      key: linux.vm.pswpout.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of pages paged out to swap per second from /proc/vmstat (pswpout).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm_pswpout
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: pages/s
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux
+    macros:
+    - macro: '{$LKH.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast Linux kernel telemetry (linux.telemetry[fast]).
+    - macro: '{$LKH.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for slow systemd and hwmon telemetry (linux.telemetry[slow]).
+    - macro: '{$LKH.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for fast (1s) dependent items.
+    - macro: '{$LKH.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for slow (30s) dependent items.
+    - macro: '{$LKH.TRENDS}'
+      value: 1095d
+      description: Trends retention period (default 3 years).
+    - macro: '{$LKH.HEARTBEAT}'
+      value: 1m
+      description: Discard-unchanged heartbeat period for slow dependent items.
+    - macro: '{$LKH.NODATA.FAST}'
+      value: 30s
+      description: Window without data from linux.telemetry[fast] before raising a HIGH availability trigger.
+    - macro: '{$LKH.NODATA.SLOW}'
+      value: 3m
+      description: Window without data from linux.telemetry[slow] before raising a WARNING availability trigger.
+    - macro: '{$LKH.CPU.TEMP.MAX.WARN}'
+      value: '80'
+      description: Warning threshold (°C) for maximum CPU hwmon temperature sustained for 3m.
+    - macro: '{$LKH.CPU.TEMP.MAX.CRIT}'
+      value: '92'
+      description: High threshold (°C) for maximum CPU hwmon temperature sustained for 3m.
+    - macro: '{$LKH.NVME.TEMP.MAX.WARN}'
+      value: '65'
+      description: Warning threshold (°C) for maximum NVMe hwmon temperature sustained for 3m.
+    - macro: '{$LKH.NVME.TEMP.MAX.CRIT}'
+      value: '75'
+      description: High threshold (°C) for maximum NVMe hwmon temperature sustained for 3m.
+    - macro: '{$LKH.SOFTNET.DROPS.MAX.WARN}'
+      value: '0'
+      description: Warning threshold (pkt/s) for kernel softnet packet drops over 1m.
+    dashboards:
+    - uuid: 655ee82b58b247ec9248934459e05413
+      name: Linux kernel and hardware telemetry overview
+      pages:
+      - name: Overview
+        widgets:
+        - type: graph
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux Kernel and Hardware Telemetry by Zabbix agent
+              name: 'Linux kernel: TCP segments/s'
+          - type: STRING
+            name: reference
+            value: LKHAA
+        - type: graph
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux Kernel and Hardware Telemetry by Zabbix agent
+              name: 'Linux kernel: VM major page faults and swap/s'
+          - type: STRING
+            name: reference
+            value: LKHAB
+        - type: graph
+          y: '5'
+          width: '72'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux Kernel and Hardware Telemetry by Zabbix agent
+              name: 'Linux hardware: CPU and NVMe max temperatures'
+          - type: STRING
+            name: reference
+            value: LKHAC
+  graphs:
+  - uuid: 3d0cde6ba9a04bc5a2d1c1049764ac4c
+    name: 'Linux kernel: TCP segments/s'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent
+        key: linux.tcp.in_segs.rate
+    - sortorder: '1'
+      color: 2774A4
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent
+        key: linux.tcp.out_segs.rate
+    - sortorder: '2'
+      color: F63100
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent
+        key: linux.tcp.retrans_segs.rate
+  - uuid: cde0521b441345858f3ed65c5cb60bd5
+    name: 'Linux kernel: VM major page faults and swap/s'
+    graph_items:
+    - color: A54F10
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent
+        key: linux.vm.pgmajfault.rate
+    - sortorder: '1'
+      color: 2774A4
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent
+        key: linux.vm.pswpin.rate
+    - sortorder: '2'
+      color: F63100
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent
+        key: linux.vm.pswpout.rate
+  - uuid: 874aba8dab234e299f00b93ed4fcf59a
+    name: 'Linux hardware: CPU and NVMe max temperatures'
+    graph_items:
+    - color: F63100
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent
+        key: linux.hwmon.cpu_max_c
+    - sortorder: '1'
+      color: 6C59DC
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent
+        key: linux.hwmon.nvme_max_c

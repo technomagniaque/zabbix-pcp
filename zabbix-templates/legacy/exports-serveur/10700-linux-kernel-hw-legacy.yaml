@@ -1,0 +1,337 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 33c1c849324e4de8a54680cfd2d25cd0
+      name: 'Templates/Operating systems'
+  templates:
+    - uuid: d8b125eb0ee24a9da711508a915855d8
+      template: 'Linux Kernel Hardware Telemetry by Zabbix agent'
+      name: 'Linux Kernel Hardware Telemetry by Zabbix agent'
+      description: 'Master items POSIX sh+awk linux.telemetry[fast] (1s) et linux.telemetry[slow] (30s).'
+      groups:
+        - name: 'Templates/Operating systems'
+      items:
+        - uuid: 1b94b0efacca48b6953ccc75894798e5
+          name: 'CPU average scaling frequency'
+          type: DEPENDENT
+          key: linux.cpu.freq_avg_hz
+          history: 365d
+          trends: 1095d
+          units: Hz
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.cpu_freq_avg_hz
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: 69added171764340a4341875009346bb
+          name: 'Allocated file handles'
+          type: DEPENDENT
+          key: linux.fs.file_nr_alloc
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.file_nr_alloc
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: ceedc5fd3ee0400b85545f8bd7f3f248
+          name: 'CPU hwmon max temperature'
+          type: DEPENDENT
+          key: linux.hwmon.cpu_max_c
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.hwmon_cpu_max_c
+          master_item:
+            key: 'linux.telemetry[slow]'
+          triggers:
+            - uuid: af0fb52cd1ec4f07a77fda9349eab676
+              expression: 'min(/Linux Kernel Hardware Telemetry by Zabbix agent/linux.hwmon.cpu_max_c,3m)>85'
+              name: 'High CPU hwmon temperature on {HOST.NAME} (>85 C)'
+              priority: AVERAGE
+        - uuid: cfd5febd659646f692ac321b5107e239
+          name: 'NVMe hwmon max temperature'
+          type: DEPENDENT
+          key: linux.hwmon.nvme_max_c
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.hwmon_nvme_max_c
+          master_item:
+            key: 'linux.telemetry[slow]'
+        - uuid: 5c9e7641f7be44439d6789f6643186c7
+          name: 'Kernel entropy available'
+          type: DEPENDENT
+          key: linux.kernel.entropy_avail
+          history: 365d
+          trends: 1095d
+          units: bits
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.entropy_avail
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: 7cc29c6d40a34d36b53d4fcaadad66ef
+          name: 'Softnet packets dropped/s'
+          type: DEPENDENT
+          key: linux.softnet.dropped.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: pkt/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.softnet_dropped
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+          triggers:
+            - uuid: 2ba65b4c3a4945a7beee12b7bc9e4d80
+              expression: 'last(/Linux Kernel Hardware Telemetry by Zabbix agent/linux.softnet.dropped.rate)>0'
+              name: 'Softnet packet drops detected on {HOST.NAME}'
+              priority: WARNING
+        - uuid: 9985818bda794f3eac9be0f910cf6c6f
+          name: 'Softnet packets processed/s'
+          type: DEPENDENT
+          key: linux.softnet.packets.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: pkt/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.softnet_packets
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: b6e62d098755435682c948f5354912d4
+          name: 'Softnet time squeeze/s'
+          type: DEPENDENT
+          key: linux.softnet.time_squeeze.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: /s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.softnet_time_squeeze
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: 75a30c90e17c44508d905146c351149c
+          name: 'Systemd active units count'
+          type: DEPENDENT
+          key: linux.systemd.active_units
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.systemd_active
+          master_item:
+            key: 'linux.telemetry[slow]'
+        - uuid: 6fe70019fcf2408e930b4226a2b1d3a4
+          name: 'Systemd failed units count'
+          type: DEPENDENT
+          key: linux.systemd.failed_units
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.systemd_failed
+          master_item:
+            key: 'linux.telemetry[slow]'
+          triggers:
+            - uuid: a1c5226e127e44a795846f09faeb5d75
+              expression: 'last(/Linux Kernel Hardware Telemetry by Zabbix agent/linux.systemd.failed_units)>0'
+              name: 'Systemd failed units detected on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 7cdbd319ee5643e6b1c33a309ad1e315
+          name: 'TCP current established connections'
+          type: DEPENDENT
+          key: linux.tcp.curr_estab
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tcp_curr_estab
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: 9db08afaa6a94d9c8a522de57d09294f
+          name: 'TCP segments received/s'
+          type: DEPENDENT
+          key: linux.tcp.in_segs.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: segs/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tcp_in_segs
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: e529d8914f8544f0bc567894c602b330
+          name: 'TCP segments sent/s'
+          type: DEPENDENT
+          key: linux.tcp.out_segs.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: segs/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tcp_out_segs
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: 486b09d81e774c149b9518aeb795f182
+          name: 'TCP segments retransmitted/s'
+          type: DEPENDENT
+          key: linux.tcp.retrans_segs.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: segs/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.tcp_retrans_segs
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: db779d4617d545dabe7c0f38476a76c4
+          name: 'Linux kernel telemetry fast JSON'
+          key: 'linux.telemetry[fast]'
+          delay: 1s
+          history: '0'
+          value_type: TEXT
+        - uuid: 3d6f9b755f764b3e874b59de445fc0db
+          name: 'Linux kernel telemetry slow JSON'
+          key: 'linux.telemetry[slow]'
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+        - uuid: 6369c3e919cc40208ec5ec22b4f2c78b
+          name: 'UDP datagrams received/s'
+          type: DEPENDENT
+          key: linux.udp.in_dgrams.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: dgrams/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.udp_in_dgrams
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: 3d0b7dcd8de1493daadefb97d2c2c887
+          name: 'UDP datagrams sent/s'
+          type: DEPENDENT
+          key: linux.udp.out_dgrams.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: dgrams/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.udp_out_dgrams
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: f4fbc53ef4e3435796ef1adb31674aee
+          name: 'UDP receive buffer errors/s'
+          type: DEPENDENT
+          key: linux.udp.rcvbuf_errs.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: errs/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.udp_rcvbuf_errs
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: e698835ee45d4732a12a1d3b35b78fe4
+          name: 'VM page faults/s'
+          type: DEPENDENT
+          key: linux.vm.pgfault.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: faults/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.vm_pgfault
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: 9f8c789fb95b4a04842a8d123422aec3
+          name: 'VM major page faults/s'
+          type: DEPENDENT
+          key: linux.vm.pgmajfault.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: faults/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.vm_pgmajfault
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: 163dbc0595a142838909dff155c69b24
+          name: 'VM swap pages in/s'
+          type: DEPENDENT
+          key: linux.vm.pswpin.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: pages/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.vm_pswpin
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
+        - uuid: e8324f6411d94ca7bb72361dc527859d
+          name: 'VM swap pages out/s'
+          type: DEPENDENT
+          key: linux.vm.pswpout.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: pages/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.vm_pswpout
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'linux.telemetry[fast]'
