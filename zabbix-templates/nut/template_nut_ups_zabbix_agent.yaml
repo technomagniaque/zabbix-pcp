@@ -2684,7 +2684,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Ambient humidity'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Ambient humidity$'
           discover: NO_DISCOVER
       - name: Without ambient.temperature
         step: '2'
@@ -2696,7 +2697,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Ambient temperature'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Ambient temperature$'
           discover: NO_DISCOVER
       - name: Without ambient.temperature.high.critical
         step: '3'
@@ -2708,7 +2710,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Ambient temperature high critical threshold'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Ambient temperature high critical threshold$'
           discover: NO_DISCOVER
       - name: Without ambient.temperature.high.warning
         step: '4'
@@ -2720,7 +2723,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Ambient temperature high warning threshold'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Ambient temperature high warning threshold$'
           discover: NO_DISCOVER
       - name: Without battery.charge
         step: '5'
@@ -2732,10 +2736,12 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: GRAPH_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery charge'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery charge$'
           discover: NO_DISCOVER
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery charge'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery charge$'
           discover: NO_DISCOVER
       - name: Without battery.charge.low
         step: '6'
@@ -2747,7 +2753,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery charge low threshold'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery charge low threshold$'
           discover: NO_DISCOVER
       - name: Without battery.charge.warning
         step: '7'
@@ -2759,7 +2766,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery charge warning threshold'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery charge warning threshold$'
           discover: NO_DISCOVER
       - name: Without battery.current
         step: '8'
@@ -2771,7 +2779,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery current'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery current$'
           discover: NO_DISCOVER
       - name: Without battery.date
         step: '9'
@@ -2783,7 +2792,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery installation date'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery installation date$'
           discover: NO_DISCOVER
       - name: Without battery.mfr.date
         step: '10'
@@ -2795,7 +2805,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery manufacturing date'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery manufacturing date$'
           discover: NO_DISCOVER
       - name: Without battery.runtime
         step: '11'
@@ -2807,10 +2818,12 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: GRAPH_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery runtime'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery runtime$'
           discover: NO_DISCOVER
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery runtime'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery runtime$'
           discover: NO_DISCOVER
       - name: Without battery.runtime.low
         step: '12'
@@ -2822,7 +2835,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery runtime low threshold'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery runtime low threshold$'
           discover: NO_DISCOVER
       - name: Without battery.temperature
         step: '13'
@@ -2834,7 +2848,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery temperature'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery temperature$'
           discover: NO_DISCOVER
       - name: Without battery.type
         step: '14'
@@ -2846,7 +2861,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery chemistry'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery chemistry$'
           discover: NO_DISCOVER
       - name: Without battery.voltage
         step: '15'
@@ -2858,7 +2874,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery voltage$'
           discover: NO_DISCOVER
       - name: Without battery.voltage.nominal
         step: '16'
@@ -2870,7 +2887,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Battery nominal voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Battery nominal voltage$'
           discover: NO_DISCOVER
       - name: Without device.mfr
         step: '17'
@@ -2882,7 +2900,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Manufacturer'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Manufacturer$'
           discover: NO_DISCOVER
       - name: Without device.model
         step: '18'
@@ -2894,7 +2913,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Model'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Model$'
           discover: NO_DISCOVER
       - name: Without device.part
         step: '19'
@@ -2906,7 +2926,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Part number'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Part number$'
           discover: NO_DISCOVER
       - name: Without device.serial
         step: '20'
@@ -2918,7 +2939,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Serial number'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Serial number$'
           discover: NO_DISCOVER
       - name: Without device.type
         step: '21'
@@ -2930,7 +2952,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Device type'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Device type$'
           discover: NO_DISCOVER
       - name: Without driver.name
         step: '22'
@@ -2942,7 +2965,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Driver name'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Driver name$'
           discover: NO_DISCOVER
       - name: Without driver.version
         step: '23'
@@ -2954,7 +2978,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Driver version'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Driver version$'
           discover: NO_DISCOVER
       - name: Without experimental.chassis.chassis_intrusion
         step: '24'
@@ -2966,7 +2991,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Chassis intrusion'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Chassis intrusion$'
           discover: NO_DISCOVER
       - name: Without experimental.chassis.cooling_fan_fault
         step: '25'
@@ -2978,7 +3004,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Chassis cooling/fan fault'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Chassis cooling/fan fault$'
           discover: NO_DISCOVER
       - name: Without experimental.chassis.drive_fault
         step: '26'
@@ -2990,7 +3017,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Chassis drive fault'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Chassis drive fault$'
           discover: NO_DISCOVER
       - name: Without experimental.chassis.main_power_fault
         step: '27'
@@ -3002,7 +3030,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Chassis main power fault'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Chassis main power fault$'
           discover: NO_DISCOVER
       - name: Without experimental.chassis.power
         step: '28'
@@ -3014,7 +3043,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Chassis power state'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Chassis power state$'
           discover: NO_DISCOVER
       - name: Without experimental.chassis.power_overload
         step: '29'
@@ -3026,7 +3056,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Chassis power overload'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Chassis power overload$'
           discover: NO_DISCOVER
       - name: Without experimental.dell.current
         step: '30'
@@ -3038,7 +3069,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input current fine (BMC)'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input current fine \(BMC\)$'
           discover: NO_DISCOVER
       - name: Without experimental.dell.energy.cumulative
         step: '31'
@@ -3050,7 +3082,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Cumulative energy (BMC)'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Cumulative energy \(BMC\)$'
           discover: NO_DISCOVER
       - name: Without experimental.dell.power.failure
         step: '32'
@@ -3062,7 +3095,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Power failure threshold (BMC)'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Power failure threshold \(BMC\)$'
           discover: NO_DISCOVER
       - name: Without experimental.dell.power.peak
         step: '33'
@@ -3074,7 +3108,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Peak power (BMC)'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Peak power \(BMC\)$'
           discover: NO_DISCOVER
       - name: Without experimental.dell.power.warning
         step: '34'
@@ -3086,7 +3121,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Power warning threshold (BMC)'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Power warning threshold \(BMC\)$'
           discover: NO_DISCOVER
       - name: Without experimental.redundancy.fan
         step: '35'
@@ -3098,7 +3134,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Fan redundancy'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Fan redundancy$'
           discover: NO_DISCOVER
       - name: Without experimental.redundancy.psu
         step: '36'
@@ -3110,7 +3147,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: PSU redundancy'
+          operator: REGEXP
+          value: '^NUT \[.+\]: PSU redundancy$'
           discover: NO_DISCOVER
       - name: Without experimental.sel.entries
         step: '37'
@@ -3122,7 +3160,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: SEL entries'
+          operator: REGEXP
+          value: '^NUT \[.+\]: SEL entries$'
           discover: NO_DISCOVER
       - name: Without experimental.sel.last.1
         step: '38'
@@ -3134,7 +3173,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: SEL latest entry'
+          operator: REGEXP
+          value: '^NUT \[.+\]: SEL latest entry$'
           discover: NO_DISCOVER
       - name: Without experimental.sel.overflow
         step: '39'
@@ -3146,7 +3186,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: SEL overflow'
+          operator: REGEXP
+          value: '^NUT \[.+\]: SEL overflow$'
           discover: NO_DISCOVER
       - name: Without experimental.sel.percent_used
         step: '40'
@@ -3158,7 +3199,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: SEL usage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: SEL usage$'
           discover: NO_DISCOVER
       - name: Without input.current
         step: '41'
@@ -3170,10 +3212,12 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: GRAPH_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input current'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input current$'
           discover: NO_DISCOVER
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input current'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input current$'
           discover: NO_DISCOVER
       - name: Without input.frequency
         step: '42'
@@ -3185,7 +3229,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input frequency'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input frequency$'
           discover: NO_DISCOVER
       - name: Without input.frequency.nominal
         step: '43'
@@ -3197,7 +3242,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input nominal frequency'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input nominal frequency$'
           discover: NO_DISCOVER
       - name: Without input.transfer.high
         step: '44'
@@ -3209,7 +3255,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input high transfer voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input high transfer voltage$'
           discover: NO_DISCOVER
       - name: Without input.transfer.low
         step: '45'
@@ -3221,7 +3268,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input low transfer voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input low transfer voltage$'
           discover: NO_DISCOVER
       - name: Without input.voltage
         step: '46'
@@ -3233,10 +3281,12 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: GRAPH_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input voltage$'
           discover: NO_DISCOVER
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input voltage$'
           discover: NO_DISCOVER
       - name: Without input.voltage.nominal
         step: '47'
@@ -3248,7 +3298,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input nominal voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input nominal voltage$'
           discover: NO_DISCOVER
       - name: Without output.current
         step: '48'
@@ -3260,7 +3311,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Output current'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Output current$'
           discover: NO_DISCOVER
       - name: Without output.frequency
         step: '49'
@@ -3272,7 +3324,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Output frequency'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Output frequency$'
           discover: NO_DISCOVER
       - name: Without output.voltage
         step: '50'
@@ -3284,10 +3337,12 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: GRAPH_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Output voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Output voltage$'
           discover: NO_DISCOVER
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Output voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Output voltage$'
           discover: NO_DISCOVER
       - name: Without output.voltage.nominal
         step: '51'
@@ -3299,7 +3354,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Output nominal voltage'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Output nominal voltage$'
           discover: NO_DISCOVER
       - name: Without ups.firmware
         step: '52'
@@ -3311,7 +3367,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Firmware version'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Firmware version$'
           discover: NO_DISCOVER
       - name: Without ups.load
         step: '53'
@@ -3323,10 +3380,12 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: GRAPH_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Load'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Load$'
           discover: NO_DISCOVER
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Load'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Load$'
           discover: NO_DISCOVER
       - name: Without ups.power
         step: '54'
@@ -3338,7 +3397,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Apparent power'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Apparent power$'
           discover: NO_DISCOVER
       - name: Without ups.power.nominal
         step: '55'
@@ -3350,7 +3410,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Nominal apparent power'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Nominal apparent power$'
           discover: NO_DISCOVER
       - name: Without ups.realpower
         step: '56'
@@ -3362,10 +3423,12 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: GRAPH_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Real power'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Real power$'
           discover: NO_DISCOVER
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Real power'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Real power$'
           discover: NO_DISCOVER
       - name: Without ups.realpower.nominal
         step: '57'
@@ -3377,7 +3440,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Nominal real power'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Nominal real power$'
           discover: NO_DISCOVER
       - name: Without ups.temperature
         step: '58'
@@ -3389,7 +3453,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Device temperature'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Device temperature$'
           discover: NO_DISCOVER
       - name: Without ups.test.result
         step: '59'
@@ -3401,7 +3466,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Self-test result'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Self-test result$'
           discover: NO_DISCOVER
       - name: 'With ambient.temperature.high.critical: skip the absolute-range trigger'
         step: '60'
@@ -3412,7 +3478,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: TRIGGER_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Ambient temperature is high (critical)'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Ambient temperature is high \(critical\)$'
           discover: NO_DISCOVER
       - name: 'With ambient.temperature.high.warning: skip the absolute-range trigger'
         step: '61'
@@ -3423,7 +3490,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: TRIGGER_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Ambient temperature is high (warning)'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Ambient temperature is high \(warning\)$'
           discover: NO_DISCOVER
       - name: 'With input.frequency.nominal: skip the absolute-range trigger'
         step: '62'
@@ -3434,7 +3502,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: TRIGGER_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input frequency is out of the acceptable range'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input frequency is out of the acceptable range$'
           discover: NO_DISCOVER
       - name: 'With input.voltage.nominal: skip the absolute-range trigger'
         step: '63'
@@ -3445,7 +3514,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: TRIGGER_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Input voltage is out of the acceptable range'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Input voltage is out of the acceptable range$'
           discover: NO_DISCOVER
       - name: 'Power supply unit: Output is off (OFF)'
         step: '64'
@@ -3456,7 +3526,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: TRIGGER_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Output is off (OFF)'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Output is off \(OFF\)$'
           discover: NO_DISCOVER
       - name: 'Not a power supply unit: Power supply is not delivering power'
         step: '65'
@@ -3468,7 +3539,8 @@ zabbix_export:
             operator: NOT_MATCHES_REGEX
         operations:
         - operationobject: TRIGGER_PROTOTYPE
-          value: 'NUT [{#NUT.ID}]: Power supply is not delivering power'
+          operator: REGEXP
+          value: '^NUT \[.+\]: Power supply is not delivering power$'
           discover: NO_DISCOVER
     - uuid: 2804e662113b4a9c8c7290ec9379c022
       name: NUT server discovery
@@ -4086,7 +4158,8 @@ zabbix_export:
             formulaid: A
         operations:
         - operationobject: ITEM_PROTOTYPE
-          value: 'NUT [{#NUT.ID}] Fan {#NUT.FAN}: Low critical threshold'
+          operator: REGEXP
+          value: '^NUT \[.+\] Fan .+: Low critical threshold$'
           discover: NO_DISCOVER
     - uuid: 282518e5eeb24db8977a8f03ee66a3bb
       name: NUT device IPMI sensor discovery

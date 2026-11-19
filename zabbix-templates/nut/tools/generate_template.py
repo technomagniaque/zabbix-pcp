@@ -1114,8 +1114,26 @@ for gname, var in GRAPH_DEFS:
     GRAPH_GATE[g["name"]] = var
 
 
+def pcre_escape(s: str) -> str:
+    return re.sub(r"([.^$*+?{}\[\]\\|()])", r"\\\1", s)
+
+
 def var_re(var: str) -> str:
-    return r"\|" + re.escape(var).replace(r"\.", r"\.") + r"\|"
+    return r"\|" + pcre_escape(var) + r"\|"
+
+
+def _override_op(obj: str, name: str, prefix: str, prefix_re: str) -> dict:
+    """Match a resolved prototype name by REGEXP (Zabbix does not expand LLD macros in override operation values)."""
+    assert name.startswith(prefix), name
+    return {
+        "operationobject": obj,
+        "operator": "REGEXP",
+        "value": prefix_re + pcre_escape(name[len(prefix):]) + "$",
+        "discover": "NO_DISCOVER",
+    }
+
+
+D_PREFIX_RE = r"^NUT \[.+\]: "
 
 
 def build_overrides() -> list[dict]:
@@ -1133,7 +1151,7 @@ def build_overrides() -> list[dict]:
             "step": str(step),
             "filter": {"conditions": [{"macro": "{#NUT.VARS}", "value": var_re(var),
                                        "operator": "NOT_MATCHES_REGEX", "formulaid": "A"}]},
-            "operations": [{"operationobject": obj, "value": nm, "discover": "NO_DISCOVER"}
+            "operations": [_override_op(obj, nm, D_PREFIX, D_PREFIX_RE)
                            for obj, nm in sorted(by_var[var])],
         })
     for name, var in sorted(TRG_UNLESS_VAR.items()):
@@ -1142,8 +1160,7 @@ def build_overrides() -> list[dict]:
             "name": f"With {var}: skip the absolute-range trigger",
             "step": str(step),
             "filter": {"conditions": [{"macro": "{#NUT.VARS}", "value": var_re(var), "formulaid": "A"}]},
-            "operations": [{"operationobject": "TRIGGER_PROTOTYPE", "value": name,
-                            "discover": "NO_DISCOVER"}],
+            "operations": [_override_op("TRIGGER_PROTOTYPE", name, D_PREFIX, D_PREFIX_RE)],
         })
     for name, (op, rx) in sorted(TRG_TYPE_ONLY.items()):
         step += 1
@@ -1154,8 +1171,7 @@ def build_overrides() -> list[dict]:
             "name": ("Not a power supply unit" if op == "NOT_MATCHES_REGEX" else "Power supply unit") + f": {name[len(D_PREFIX):]}",
             "step": str(step),
             "filter": {"conditions": [cond]},
-            "operations": [{"operationobject": "TRIGGER_PROTOTYPE", "value": name,
-                            "discover": "NO_DISCOVER"}],
+            "operations": [_override_op("TRIGGER_PROTOTYPE", name, D_PREFIX, D_PREFIX_RE)],
         })
     return ovs
 
@@ -1419,7 +1435,7 @@ def build_exp_fan_rule() -> dict:
             "name": "Without BMC low critical threshold",
             "step": "1",
             "filter": {"conditions": [{"macro": "{#NUT.FAN.HAS_LC}", "value": "^0$", "formulaid": "A"}]},
-            "operations": [{"operationobject": "ITEM_PROTOTYPE", "value": i_lc["name"], "discover": "NO_DISCOVER"}],
+            "operations": [_override_op("ITEM_PROTOTYPE", i_lc["name"], prefix, r"^NUT \[.+\] Fan .+: ")],
         }],
     }
 

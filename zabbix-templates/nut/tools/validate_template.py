@@ -186,7 +186,28 @@ def check_structure(data: dict) -> dict:
     for n_ in graph:
         if cyclic(n_, set()):
             err(f"dependency cycle through {n_[0]}")
-    # overrides
+    # overrides (Zabbix matches op.value against resolved names without expanding LLD macros in op.value)
+    def _resolve_sample(proto_name: str) -> str:
+        return LLD_MACRO_RE.sub("sample_1", proto_name)
+
+    def _op_matches(op: dict, resolved_name: str) -> bool:
+        oper = op.get("operator", "EQUAL")
+        val = op["value"]
+        if oper == "EQUAL":
+            return resolved_name == val
+        if oper == "NOT_EQUAL":
+            return resolved_name != val
+        if oper == "LIKE":
+            return val in resolved_name
+        if oper == "NOT_LIKE":
+            return val not in resolved_name
+        if oper == "REGEXP":
+            return re.search(val, resolved_name) is not None
+        if oper == "NOT_REGEXP":
+            return re.search(val, resolved_name) is None
+        err(f"override operation: unknown operator {oper!r}")
+        return False
+
     for rule in tpl.get("discovery_rules", []):
         pnames = {p["name"] for p in rule.get("item_prototypes", [])}
         tnames = {t["name"] for p in rule.get("item_prototypes", []) for t in p.get("trigger_prototypes", [])}
@@ -194,10 +215,13 @@ def check_structure(data: dict) -> dict:
         gnames = {g["name"] for g in rule.get("graph_prototypes", [])}
         for ov in rule.get("overrides", []):
             for op in ov["operations"]:
+                if LLD_MACRO_RE.search(op["value"]):
+                    err(f"override {ov['name']!r}: operation value {op['value']!r} contains unexpanded LLD macro")
                 pool = {"ITEM_PROTOTYPE": pnames, "TRIGGER_PROTOTYPE": tnames,
                         "GRAPH_PROTOTYPE": gnames}[op["operationobject"]]
-                if op["value"] not in pool:
-                    err(f"override {ov['name']!r}: {op['operationobject']} {op['value']!r} does not exist")
+                matched = [nm for nm in pool if _op_matches(op, _resolve_sample(nm))]
+                if len(matched) != 1:
+                    err(f"override {ov['name']!r}: {op['operationobject']} {op['value']!r} matched {len(matched)} prototypes ({matched})")
     for m in tpl.get("macros", []):
         if not m.get("description"):
             err(f"macro {m['macro']}: no description")
@@ -468,17 +492,29 @@ def check_end_to_end(tpl: dict) -> None:
         err("psu1 has no load: no real power")
     if rows["stale"]["{#NUT.VARS}"] != "||":
         err(f"stale VARS {rows['stale']['{#NUT.VARS}']}")
-    # overrides: which items are created for each row
+    # overrides: which items are created for each row (evaluate against resolved names like Zabbix server)
+    def _eval_op(op: dict, resolved: str) -> bool:
+        oper = op.get("operator", "EQUAL")
+        val = op["value"]
+        if oper == "EQUAL":
+            return resolved == val
+        if oper == "REGEXP":
+            return re.search(val, resolved) is not None
+        if oper == "LIKE":
+            return val in resolved
+        return False
+
     for nm, row in rows.items():
         created = set()
         for p in drule["item_prototypes"]:
+            resolved_name = re.sub(r"\{#[A-Z0-9_.]+\}", lambda m: row[m.group(0)], p["name"])
             keep = True
             for ov in drule["overrides"]:
                 c = ov["filter"]["conditions"][0]
                 match = re.search(c["value"], row[c["macro"]]) is not None
                 if c.get("operator") == "NOT_MATCHES_REGEX":
                     match = not match
-                if match and any(op["operationobject"] == "ITEM_PROTOTYPE" and op["value"] == p["name"]
+                if match and any(op["operationobject"] == "ITEM_PROTOTYPE" and _eval_op(op, resolved_name)
                                  for op in ov["operations"]):
                     keep = False
             if keep:
