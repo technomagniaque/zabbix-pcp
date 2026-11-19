@@ -1,0 +1,907 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 33c1c849324e4de8a54680cfd2d25cd0
+      name: 'Templates/Operating systems'
+  templates:
+    - uuid: cf0c7f4d6f144f83a5ac02a134f8186c
+      template: 'Linux NAS ZFS PCP Telemetry by pcp2zabbix'
+      name: 'Linux NAS ZFS PCP Telemetry by pcp2zabbix'
+      description: 'Télémétrie noyau, mémoire slab/dirty/zswap, ZFS ARC/pool/ZIL/l2arc/zfetch, NFSv4/RPC, NUMA et SMART disques via Performance Co-Pilot (pcp2zabbix en connexion persistante, 1s/30s).'
+      groups:
+        - name: 'Templates/Operating systems'
+      items:
+        - uuid: 8ab2fc6848a4478c8442cd8386a32087
+          name: 'PCP (1s): Kernel blocked tasks'
+          type: TRAP
+          key: pcp.kernel.all.blocked
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: a4b9694c7f0a4c4581f420c82cb2e423
+          name: 'PCP (1s): Context switches/s'
+          type: TRAP
+          key: pcp.kernel.all.pswitch
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 72fb81ab3c334b81940823cfb012576b
+          name: 'PCP (1s): Kernel runnable tasks'
+          type: TRAP
+          key: pcp.kernel.all.runnable
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: d35a671d91f340218ad0fff1ce5b4209
+          name: 'PCP (1s): Process forks/s'
+          type: TRAP
+          key: pcp.kernel.all.sysfork
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: abc4f1e2a6264780957f7bf2d970a088
+          name: 'PCP NUMA (1s): CPU sys ms/s (node0)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.sys[node0]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: ca675def63d040f9a8eeccfba2094d20
+          name: 'PCP NUMA (1s): CPU sys ms/s (node1)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.sys[node1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: 595a8cab3c6c4b7a838d70bd5a12cea7
+          name: 'PCP NUMA (1s): CPU sys ms/s (node2)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.sys[node2]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: 59d17f8624084d388035a2fb34c46fa3
+          name: 'PCP NUMA (1s): CPU sys ms/s (node3)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.sys[node3]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: bdf20a5d05754992858e0bec2282edf8
+          name: 'PCP NUMA (1s): CPU user ms/s (node0)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.user[node0]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: 39f79bd687ba4a16b9b48814f4a03310
+          name: 'PCP NUMA (1s): CPU user ms/s (node1)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.user[node1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: 61fba4b46baf49c5935b7c375e14962a
+          name: 'PCP NUMA (1s): CPU user ms/s (node2)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.user[node2]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: f791b2316c6e4d7abcd69a570078d896
+          name: 'PCP NUMA (1s): CPU user ms/s (node3)'
+          type: TRAP
+          key: 'pcp.kernel.pernode.cpu.user[node3]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms/s
+        - uuid: 421d43ff2190416383fc7b9571fe1955
+          name: 'PCP (30s): Direct alloc stalls/s'
+          type: TRAP
+          key: pcp.mem.vmstat.allocstall_normal
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 92b9ad7aa3d246709e6a2efe51e8c821
+          name: 'PCP (30s): kswapd pgscan/s'
+          type: TRAP
+          key: pcp.mem.vmstat.pgscan_kswapd
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: cd16aad028a747068e9b74ae4ecd80ec
+          name: 'PCP (30s): kswapd pgsteal/s'
+          type: TRAP
+          key: pcp.mem.vmstat.pgsteal_kswapd
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: fefbe4a7a7dd4b35a7d130dda031fd88
+          name: 'PCP (30s): Anonymous memory pages'
+          type: TRAP
+          key: pcp.nas.pcp.mem.anon_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 4619c92751c648978bec298113bf3960
+          name: 'PCP (30s): Hardware corrupted memory'
+          type: TRAP
+          key: pcp.nas.pcp.mem.corrupthardware_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+          triggers:
+            - uuid: 75ddf498bfca4dd1ad97c7a22866c551
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.nas.pcp.mem.corrupthardware_bytes)>0'
+              name: 'Hardware memory corruption detected on {HOST.NAME}'
+              priority: DISASTER
+        - uuid: 21d43acaabb64ad79d7c7214b41601e3
+          name: 'PCP (1s): Dirty memory pages'
+          type: TRAP
+          key: pcp.nas.pcp.mem.dirty_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 7c76822c0476447e8341e56dc455799d
+          name: 'PCP (30s): Kernel PageTables'
+          type: TRAP
+          key: pcp.nas.pcp.mem.pagetables_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 29eb0bd22682464ead83ee82c1a5f423
+          name: 'PCP (30s): Shared memory (shmem)'
+          type: TRAP
+          key: pcp.nas.pcp.mem.shmem_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 519e03d06d8a48099b3d7b3df92e31b5
+          name: 'PCP (30s): Kernel slab memory'
+          type: TRAP
+          key: pcp.nas.pcp.mem.slab_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 49e7f18b1d7e42f592e06aeba7844a04
+          name: 'PCP (30s): Kernel slab share of RAM'
+          type: TRAP
+          key: pcp.nas.pcp.mem.slab_pct
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: '%'
+        - uuid: e83e96547f834b8cb9317a95c4fff323
+          name: 'PCP (30s): Kernel slab reclaimable'
+          type: TRAP
+          key: pcp.nas.pcp.mem.slab_reclaimable_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 1dc9003f4ce74ce0a240cba8f25f4fbc
+          name: 'PCP (30s): Kernel slab unreclaimable'
+          type: TRAP
+          key: pcp.nas.pcp.mem.slab_unreclaimable_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 4015786d97ce4afe9b954e5ed8e21494
+          name: 'PCP (1s): Writeback memory pages'
+          type: TRAP
+          key: pcp.nas.pcp.mem.writeback_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: dc98b07247664d378c0d3d865afeaff5
+          name: 'PCP (30s): Kernel OOM kills (total)'
+          type: TRAP
+          key: pcp.nas.pcp.oom_kill_total
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 438f760291604f70ba98c8e999f601ad
+              expression: 'change(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.nas.pcp.oom_kill_total)>0'
+              name: 'OOM kill detected on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 5c1f1a1966e7423cb17c616a87dd0b4b
+          name: 'PCP ZFS (30s): ARC MFU share'
+          type: TRAP
+          key: pcp.nas.pcp.zfs.arc_mfu_pct
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: '%'
+        - uuid: 1ac3b87aff5646459cca1da5ed795735
+          name: 'PCP ZFS (30s): ARC MRU share'
+          type: TRAP
+          key: pcp.nas.pcp.zfs.arc_mru_pct
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: '%'
+        - uuid: 470de6036b4e44d1b73393a98aa4937f
+          name: 'PCP ZFS (30s): dbuf cache entries'
+          type: TRAP
+          key: pcp.nas.pcp.zfs.dbuf.cache_count
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: cac3194be7874e7d9ba3f1f3955273da
+          name: 'PCP ZFS (1s): Pool read await (H1)'
+          type: TRAP
+          key: 'pcp.nas.pcp.zfs.pool.read_await_ms[H1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms
+        - uuid: 1baa2fe1b914442ab05a712aeafade46
+          name: 'PCP ZFS (1s): Pool write await (H1)'
+          type: TRAP
+          key: 'pcp.nas.pcp.zfs.pool.write_await_ms[H1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: ms
+        - uuid: f8cd7407d8a240329f88ccaafb4f4788
+          name: 'PCP ZFS (1s): Prefetch hit ratio'
+          type: TRAP
+          key: pcp.nas.pcp.zfs.zfetch_hit_pct
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: '%'
+        - uuid: 39e5e6c4365b49dc96cc4620417c0edb
+          name: 'PCP (1s): TCP listen drops/s'
+          type: TRAP
+          key: pcp.network.tcp.listendrops
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+          triggers:
+            - uuid: 0b2e963eeeee451897d470590d896db9
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.network.tcp.listendrops)>0'
+              name: 'TCP listen drops detected on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 01cca527086d41a394ac089a7c80bfd7
+          name: 'PCP (1s): TCP listen overflows/s'
+          type: TRAP
+          key: pcp.network.tcp.listenoverflows
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 3bde72cb79d04429bf407ef8cff31461
+          name: 'PCP (1s): TCP CLOSE_WAIT connections'
+          type: TRAP
+          key: pcp.network.tcpconn.close_wait
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: afd766baa8f54523b1cf6e044f8a4f03
+          name: 'PCP (1s): TCP established connections'
+          type: TRAP
+          key: pcp.network.tcpconn.established
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: a666443e058944809ebe96455d587f97
+          name: 'PCP (1s): TCP TIME_WAIT connections'
+          type: TRAP
+          key: pcp.network.tcpconn.time_wait
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: dd95fe606ed84f608de22c9228ca6192
+          name: 'PCP NFS (1s): NFSv4 server calls/s'
+          type: TRAP
+          key: pcp.nfs4.server.calls
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 28052eb5b8a842b0915df97443ff61a1
+          name: 'PCP RPC (1s): Server RPC calls/s'
+          type: TRAP
+          key: pcp.rpc.server.rpccnt
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 5627a6a9aacf4d23a3f6ef5376be7e62
+          name: 'PCP RPC (1s): Server RPC errors/s'
+          type: TRAP
+          key: pcp.rpc.server.rpcerr
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: ba6cebcc5e6647e583c80c3b40a27101
+          name: 'PCP SMART (30s): Current pending sectors (sdb)'
+          type: TRAP
+          key: 'pcp.smart.attributes.current_pending_sector.raw[sdb]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 410e15f44a8e40ada07d647e897bb9ba
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.current_pending_sector.raw[sdb])>0'
+              name: 'SMART current pending sectors > 0 (sdb) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 385d1ac8648541d190d04456bf56835b
+          name: 'PCP SMART (30s): Current pending sectors (sdc)'
+          type: TRAP
+          key: 'pcp.smart.attributes.current_pending_sector.raw[sdc]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 29b5fa9ce2cb4e808110c2a3bb6ebfe6
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.current_pending_sector.raw[sdc])>0'
+              name: 'SMART current pending sectors > 0 (sdc) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: eca3e6e2b504430a82a41fa8950051c9
+          name: 'PCP SMART (30s): Current pending sectors (sdd)'
+          type: TRAP
+          key: 'pcp.smart.attributes.current_pending_sector.raw[sdd]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 3d98f7e4437a46b1aa734862a19c2a90
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.current_pending_sector.raw[sdd])>0'
+              name: 'SMART current pending sectors > 0 (sdd) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 4095d8aa46bc4da1b8c3896aaf21fa83
+          name: 'PCP SMART (30s): Current pending sectors (sde)'
+          type: TRAP
+          key: 'pcp.smart.attributes.current_pending_sector.raw[sde]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 7af13031763141e38f0559726a3dd620
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.current_pending_sector.raw[sde])>0'
+              name: 'SMART current pending sectors > 0 (sde) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 786979d70596434b8961575e5acdf69c
+          name: 'PCP SMART (30s): Offline uncorrectable (sdb)'
+          type: TRAP
+          key: 'pcp.smart.attributes.offline_uncorrectable.raw[sdb]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 355ed48dce5e4ae69fadfb1a5009f608
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.offline_uncorrectable.raw[sdb])>0'
+              name: 'SMART offline uncorrectable > 0 (sdb) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: ad86281339734519a29d90cd0d4b8ef9
+          name: 'PCP SMART (30s): Offline uncorrectable (sdc)'
+          type: TRAP
+          key: 'pcp.smart.attributes.offline_uncorrectable.raw[sdc]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: e1cdce7eba974ff8bf60e9238465c798
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.offline_uncorrectable.raw[sdc])>0'
+              name: 'SMART offline uncorrectable > 0 (sdc) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: bf116545d5ef4e33a656a7e189417bc2
+          name: 'PCP SMART (30s): Offline uncorrectable (sdd)'
+          type: TRAP
+          key: 'pcp.smart.attributes.offline_uncorrectable.raw[sdd]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 9f428b2ae3424abfbd5b1852360793e1
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.offline_uncorrectable.raw[sdd])>0'
+              name: 'SMART offline uncorrectable > 0 (sdd) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 748ed985f02f4dc5ab372e0dd8a63fe7
+          name: 'PCP SMART (30s): Offline uncorrectable (sde)'
+          type: TRAP
+          key: 'pcp.smart.attributes.offline_uncorrectable.raw[sde]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 1d4b9475285f467cb5cb4c03864ff568
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.offline_uncorrectable.raw[sde])>0'
+              name: 'SMART offline uncorrectable > 0 (sde) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 924eddd45f1d4b2e99a1e0294f559dfa
+          name: 'PCP SMART (30s): Power cycle count (sdb)'
+          type: TRAP
+          key: 'pcp.smart.attributes.power_cycle_count.raw[sdb]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: 615bfb718f284611a927be7a8879ed5e
+          name: 'PCP SMART (30s): Power cycle count (sdc)'
+          type: TRAP
+          key: 'pcp.smart.attributes.power_cycle_count.raw[sdc]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: ea5b92ec458c40ab864653e9009b82ec
+          name: 'PCP SMART (30s): Power cycle count (sdd)'
+          type: TRAP
+          key: 'pcp.smart.attributes.power_cycle_count.raw[sdd]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: a91322fc045f46fdbb079aabce78c1e2
+          name: 'PCP SMART (30s): Power cycle count (sde)'
+          type: TRAP
+          key: 'pcp.smart.attributes.power_cycle_count.raw[sde]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: 4808cfbff73649879406be4a78776e2a
+          name: 'PCP SMART (30s): Power-on hours (sdb)'
+          type: TRAP
+          key: 'pcp.smart.attributes.power_on_hours.raw[sdb]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: h
+        - uuid: ef216efd175b4ad4bbf579c8cbd41a3e
+          name: 'PCP SMART (30s): Power-on hours (sdc)'
+          type: TRAP
+          key: 'pcp.smart.attributes.power_on_hours.raw[sdc]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: h
+        - uuid: c02f9b1a947c4083a2665e5429f224a1
+          name: 'PCP SMART (30s): Power-on hours (sdd)'
+          type: TRAP
+          key: 'pcp.smart.attributes.power_on_hours.raw[sdd]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: h
+        - uuid: 8da607300c0046069658eed7bdb7f81e
+          name: 'PCP SMART (30s): Power-on hours (sde)'
+          type: TRAP
+          key: 'pcp.smart.attributes.power_on_hours.raw[sde]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: h
+        - uuid: b989f94cab74463883ec3e003b9cc837
+          name: 'PCP SMART (30s): Reallocated sectors (sdb)'
+          type: TRAP
+          key: 'pcp.smart.attributes.reallocated_sector_count.raw[sdb]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 1ee24e8d1b4540c3b4fbc1876e899931
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.reallocated_sector_count.raw[sdb])>0'
+              name: 'SMART reallocated sectors > 0 (sdb) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: cedfa286daba483d957d242d08b0af2f
+          name: 'PCP SMART (30s): Reallocated sectors (sdc)'
+          type: TRAP
+          key: 'pcp.smart.attributes.reallocated_sector_count.raw[sdc]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 33850b7df44c4a5fbe3b6d2955e900f3
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.reallocated_sector_count.raw[sdc])>0'
+              name: 'SMART reallocated sectors > 0 (sdc) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 99bdd70e58fa4e8d9e133cf5eb963393
+          name: 'PCP SMART (30s): Reallocated sectors (sdd)'
+          type: TRAP
+          key: 'pcp.smart.attributes.reallocated_sector_count.raw[sdd]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: f809bc076d2b45038128a7c8e4caf194
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.reallocated_sector_count.raw[sdd])>0'
+              name: 'SMART reallocated sectors > 0 (sdd) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 8450504bc12e4c91a2b61229315f97d5
+          name: 'PCP SMART (30s): Reallocated sectors (sde)'
+          type: TRAP
+          key: 'pcp.smart.attributes.reallocated_sector_count.raw[sde]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: 3e547c53aa354e9d8a2d1300db30cac6
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.reallocated_sector_count.raw[sde])>0'
+              name: 'SMART reallocated sectors > 0 (sde) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: e6391febb9d04a57bd25760993b874e5
+          name: 'PCP SMART (30s): Temperature (sdb)'
+          type: TRAP
+          key: 'pcp.smart.attributes.temperature_celsius.raw[sdb]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: °C
+          triggers:
+            - uuid: 7e75f03cbde14403875cbb73280f6aa9
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.temperature_celsius.raw[sdb])>=50'
+              name: 'SMART disk temperature >= 50°C (sdb) on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 4e4ffaffe26447f5bf0ab5de9cdd35ee
+          name: 'PCP SMART (30s): Temperature (sdc)'
+          type: TRAP
+          key: 'pcp.smart.attributes.temperature_celsius.raw[sdc]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: °C
+          triggers:
+            - uuid: 10fac35dfa9c4835b1508edd02723a72
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.temperature_celsius.raw[sdc])>=50'
+              name: 'SMART disk temperature >= 50°C (sdc) on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 94153a6268e940f0bdb99af5147458ff
+          name: 'PCP SMART (30s): Temperature (sdd)'
+          type: TRAP
+          key: 'pcp.smart.attributes.temperature_celsius.raw[sdd]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: °C
+          triggers:
+            - uuid: e90bc819ca5342858f1d864d1ab36319
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.temperature_celsius.raw[sdd])>=50'
+              name: 'SMART disk temperature >= 50°C (sdd) on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: fd6b1f59f5434c8eb8a690e143c31737
+          name: 'PCP SMART (30s): Temperature (sde)'
+          type: TRAP
+          key: 'pcp.smart.attributes.temperature_celsius.raw[sde]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: °C
+          triggers:
+            - uuid: dfb00cebf82044eab82acc5ec6bfdb81
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.smart.attributes.temperature_celsius.raw[sde])>=50'
+              name: 'SMART disk temperature >= 50°C (sde) on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 35f0e6bdf7a84e3d8df1e64fadd2ef2d
+          name: 'PCP SMART (30s): UDMA CRC errors (sdb)'
+          type: TRAP
+          key: 'pcp.smart.attributes.udma_crc_error_count.raw[sdb]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: 460c28583de047e98386d10f1cff1372
+          name: 'PCP SMART (30s): UDMA CRC errors (sdc)'
+          type: TRAP
+          key: 'pcp.smart.attributes.udma_crc_error_count.raw[sdc]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: 503ddd787a654328abff00523ef9cc79
+          name: 'PCP SMART (30s): UDMA CRC errors (sdd)'
+          type: TRAP
+          key: 'pcp.smart.attributes.udma_crc_error_count.raw[sdd]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: 83c664bb63c341de944ee435831bacee
+          name: 'PCP SMART (30s): UDMA CRC errors (sde)'
+          type: TRAP
+          key: 'pcp.smart.attributes.udma_crc_error_count.raw[sde]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: b2d354b847e74691acea471c3258cbc9
+          name: 'PCP (30s): VFS dentry cache'
+          type: TRAP
+          key: pcp.vfs.dentry.count
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: 6306d1abed2f42b9992eb9c8bdafa21d
+          name: 'PCP (30s): VFS open inodes'
+          type: TRAP
+          key: pcp.vfs.inodes.count
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        - uuid: cb51587f5a3e4cc38907fe1e6c257bd1
+          name: 'PCP ZFS (30s): ABD scatter data size'
+          type: TRAP
+          key: pcp.zfs.abd.scatter.data_size
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 2096b59aafde4b1688810b728427aedf
+          name: 'PCP ZFS (30s): ARC target c'
+          type: TRAP
+          key: pcp.zfs.arc.c
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 1fa7a072c0d04adc810aac9eda8c7d7d
+          name: 'PCP ZFS (1s): ARC deleted/s'
+          type: TRAP
+          key: pcp.zfs.arc.deleted
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: f147a3905d02425ba93892eb2c5ac5a1
+          name: 'PCP ZFS (1s): ARC memory throttle/s'
+          type: TRAP
+          key: pcp.zfs.arc.memory.throttle_count
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+          triggers:
+            - uuid: eafa54b5c6b34f00b8bafb709b8fff88
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.zfs.arc.memory.throttle_count)>0'
+              name: 'ZFS ARC memory throttle triggered on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: e47985acdcba4f2a83eb251b3c13dfa4
+          name: 'PCP ZFS (30s): ARC overhead size'
+          type: TRAP
+          key: pcp.zfs.arc.overhead_size
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 71fc8dc5c9304bdf9cadb51b1611a51c
+          name: 'PCP ZFS (30s): ARC MRU target p'
+          type: TRAP
+          key: pcp.zfs.arc.p
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: f0d783f7b67d46af85adf90e509b974a
+          name: 'PCP ZFS (30s): dbuf cache size'
+          type: TRAP
+          key: pcp.zfs.dbuf.cache.size_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: 26b31328b4a44009a7888a546dcd9314
+          name: 'PCP ZFS (1s): Pool read throughput (H1)'
+          type: TRAP
+          key: 'pcp.zfs.pool.nread[H1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B/s
+        - uuid: 3c37182d86f443e2805bd0f7649b59e4
+          name: 'PCP ZFS (1s): Pool write throughput (H1)'
+          type: TRAP
+          key: 'pcp.zfs.pool.nwritten[H1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B/s
+        - uuid: 2e4d75b617d84ab1847281c30515d969
+          name: 'PCP ZFS (1s): Pool read IOPS (H1)'
+          type: TRAP
+          key: 'pcp.zfs.pool.rcnt[H1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 51b94baa9a484409919b1870de9bdfdb
+          name: 'PCP ZFS (30s): Pool active state (H1)'
+          type: TRAP
+          key: 'pcp.zfs.pool.state[H1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          triggers:
+            - uuid: a468a3c5aa074cce945c137142c6ab0d
+              expression: 'last(/Linux NAS ZFS PCP Telemetry by pcp2zabbix/pcp.zfs.pool.state[H1])<>1'
+              name: 'ZFS pool H1 state is not active (1) on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 07d2a0e2e697499d8ce24f0fde04269d
+          name: 'PCP ZFS (1s): Pool write IOPS (H1)'
+          type: TRAP
+          key: 'pcp.zfs.pool.wcnt[H1]'
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: e2667f8f7ccc4c7c845067f87a668387
+          name: 'PCP ZFS (1s): zfetch hits/s'
+          type: TRAP
+          key: pcp.zfs.zfetch.hits
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: b9e93b21a40a402bac68778e4b7d3d45
+          name: 'PCP ZFS (1s): zfetch misses/s'
+          type: TRAP
+          key: pcp.zfs.zfetch.misses
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: aa465c05d7504b0cb95d491ba66ee568
+          name: 'PCP ZFS (1s): ZIL commits/s'
+          type: TRAP
+          key: pcp.zfs.zil.commit.count
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 40abac53b0b7461fb2c55390be2e74ef
+          name: 'PCP ZFS (1s): ZIL itx copied bytes'
+          type: TRAP
+          key: pcp.zfs.zil.itx.copied_bytes
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: B
+        - uuid: f5fedbff36e94530a72eec6910071418
+          name: 'PCP Zswap (30s): Pool limit hits/s'
+          type: TRAP
+          key: pcp.zswap.pool_limit_hit
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: dc3068ebd2604b2094204aef5d20c285
+          name: 'PCP Zswap (30s): Pool total size'
+          type: TRAP
+          key: pcp.zswap.pool_total_size
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: Kbyte
+        - uuid: d0174a99a7804616bfa4b2350b1cc102
+          name: 'PCP Zswap (30s): Reject alloc fail/s'
+          type: TRAP
+          key: pcp.zswap.reject_alloc_fail
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: 5a02015f78974c91b6ebc92d2b249d99
+          name: 'PCP Zswap (30s): Reject reclaim fail/s'
+          type: TRAP
+          key: pcp.zswap.reject_reclaim_fail
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
+        - uuid: f025b22c01374fdd8c7ae9b2cde98a63
+          name: 'PCP Zswap (30s): Stored pages rate/s'
+          type: TRAP
+          key: pcp.zswap.stored_pages
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+          units: /s
