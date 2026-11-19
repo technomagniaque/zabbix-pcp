@@ -1,0 +1,19 @@
+# Site configuration for /usr/local/bin/nas-telemetry.sh
+# Copy to /etc/default/zabbix-telemetry and adapt to your host.
+
+# ZFS pool name to monitor (as shown by `zpool list`)
+POOL="tank"
+
+# InfiniBand / iWARP / RoCE RDMA device under /sys/class/infiniband/
+RDMA_DEV="rdma0"
+RDMA_PORT="1"
+
+# TCP / RDMA ports for active connection counters
+SMB_PORT="445"
+APP_WEBUI_PORT="8080"
+NFS_RDMA_PORT="20049"
+
+# Systemd unit names for SMB, NFS and file application services
+SMB_UNIT="smbd"
+NFS_UNIT="nfs-server"
+APP_UNIT="nas-webui"

@@ -1,0 +1,849 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: ab10f421e2bc45789b0ca618ed7c5ac9
+    name: Templates/Operating systems
+  templates:
+  - uuid: 5e59b703046c4e47abf56b52e8198b33
+    template: Linux ZFS Storage and File Services by Zabbix agent
+    name: Linux ZFS Storage and File Services by Zabbix agent
+    description: |-
+      Monitors Linux ZFS storage (ARC, L2ARC, pool capacity, fragmentation, health and I/O throughput), RDMA link state, active SMB / NFS-RDMA / application WebUI connections and file service systemd units without adding any background daemon on the NAS.
+      Uses two lightweight UserParameter master items (nas.telemetry[fast] at 1s and nas.telemetry[slow] at 30s) backed by a portable POSIX sh + awk collector configured via /etc/default/zabbix-telemetry.
+      Setup: install files/nas-telemetry.sh to /usr/local/bin/nas-telemetry.sh, copy files/20-nas-telemetry.conf to /etc/zabbix/zabbix_agent2.d/, configure /etc/default/zabbix-telemetry from files/zabbix-telemetry.default.example, restart zabbix-agent2 and link the template.
+
+      Author: technomagniaque
+      Source: https://github.com/technomagniaque/zabbix-template-linux-zfs-nas
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: b939803bae4143fdb21393e1ad816935
+      name: 'NAS application WebUI: Active TCP connections'
+      type: DEPENDENT
+      key: nas.app.webui.conns
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of established TCP connections on the configured application WebUI port (default 8080).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.app_webui_conns
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+    - uuid: 8ef39312041a44b98080ca8b50b61b41
+      name: 'NAS NFS/RDMA: Active connections'
+      type: DEPENDENT
+      key: nas.nfs.rdma.conns
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of connected rpcrdma CM sessions on the configured NFS/RDMA port (default 20049).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.nfs_rdma_conns
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+    - uuid: ba71f92aa42f4e72b2f7cea6930bfa86
+      name: 'NAS RDMA: Port active state'
+      type: DEPENDENT
+      key: nas.rdma.up
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured InfiniBand/iWARP/RoCE port state is ACTIVE, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.rdma_up
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: network
+      valuemap:
+        name: LZFS link state
+      triggers:
+      - uuid: 2465e8e2234e4f2a91d4bae2628cd13b
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent/nas.rdma.up)=0
+        name: RDMA port link is down
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The configured RDMA port under /sys/class/infiniband/ is not ACTIVE. Check physical link, transceiver and RDMA kernel modules.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ca1d0812f82340c4be26d5f62b4009ae
+      name: 'NAS SMB: Active TCP connections'
+      type: DEPENDENT
+      key: nas.smb.conns
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of established TCP connections on the configured SMB port (default 445).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.smb_conns
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+    - uuid: 3c248749a61b4fb8a6eb03a0309d3c10
+      name: 'NAS service: Application active'
+      type: DEPENDENT
+      key: nas.svc.app
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured file application systemd unit is active, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.svc_app
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: LZFS service state
+      triggers:
+      - uuid: 84ebeb7c1329489d92e3f7990620707a
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent/nas.svc.app)=0
+        name: File application service is down
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The configured file application systemd unit (APP_UNIT in /etc/default/zabbix-telemetry) is not active.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: fb13f2c5bb4a4425b3c373b8bd05e76a
+      name: 'NAS service: NFS active'
+      type: DEPENDENT
+      key: nas.svc.nfs
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured NFS systemd unit is active, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.svc_nfs
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: LZFS service state
+      triggers:
+      - uuid: 0ddc6ca912014f39b71c191999d84190
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent/nas.svc.nfs)=0
+        name: NFS file service is down
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The configured NFS systemd unit (NFS_UNIT in /etc/default/zabbix-telemetry) is not active.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 00d70f9e38bf485ebed3186d654c35c2
+      name: 'NAS service: SMB active'
+      type: DEPENDENT
+      key: nas.svc.smb
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured SMB systemd unit is active, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.svc_smb
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: LZFS service state
+      triggers:
+      - uuid: 92ebe4e73ada4b61879483ae899a5ff2
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent/nas.svc.smb)=0
+        name: SMB file service is down
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The configured SMB systemd unit (SMB_UNIT in /etc/default/zabbix-telemetry) is not active.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: be5d3da951d64afc85a9950b84ec6f1c
+      name: 'ZFS NAS telemetry: Get fast JSON'
+      key: nas.telemetry[fast]
+      delay: '{$LZFS.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Collects fast (1s) ZFS ARC/L2ARC stats, pool I/O counters and active SMB/NFS-RDMA/WebUI connections via UserParameter nas.telemetry[fast].
+      triggers:
+      - uuid: b96b10961fa442b493121101a3f3ca27
+        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[fast],{$LZFS.NODATA.FAST})=1
+        name: 'ZFS NAS telemetry: No fast data from agent'
+        priority: HIGH
+        description: Zabbix agent has not returned fast ZFS/file-service telemetry within {$LZFS.NODATA.FAST}. Check zabbix-agent2 and /usr/local/bin/nas-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
+      tags:
+      - tag: component
+        value: raw
+    - uuid: de35af56abbf464987e934cbcc4a38b4
+      name: 'ZFS NAS telemetry: Get slow JSON'
+      key: nas.telemetry[slow]
+      delay: '{$LZFS.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Collects slow (30s) ZFS pool capacity/health, RDMA link state and systemd service states via UserParameter nas.telemetry[slow].
+      triggers:
+      - uuid: afd818a7ea3940feab84a4cfefa7dfe7
+        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+        name: 'ZFS NAS telemetry: No slow data from agent'
+        priority: WARNING
+        description: Zabbix agent has not returned slow ZFS pool/service telemetry within {$LZFS.NODATA.SLOW}. Check zabbix-agent2, zpool permissions and /usr/local/bin/nas-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 2b74d8838d014f32919f42fabaaed0ea
+      name: 'ZFS ARC: Target max size'
+      type: DEPENDENT
+      key: zfs.arc.c_max
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Maximum target size (c_max) of the ZFS ARC from /proc/spl/kstat/zfs/arcstats.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_c_max_b
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      units: B
+    - uuid: 4c89ee4280894d24b6ed33cb7f0758a0
+      name: 'ZFS ARC: Hit ratio'
+      type: DEPENDENT
+      key: zfs.arc.hit_pct
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Cumulative ZFS ARC hit ratio (%) computed from hits / (hits + misses).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_hit_pct
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: '%'
+      triggers:
+      - uuid: a10dc86d25274518aef803ed8773a5a9
+        expression: max(/Linux ZFS Storage and File Services by Zabbix agent/zfs.arc.hit_pct,15m)<{$LZFS.ARC.HIT.MIN.WARN}
+        name: ZFS ARC hit ratio is low (under {$LZFS.ARC.HIT.MIN.WARN}% for 15m)
+        opdata: 'Hit ratio: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Cumulative ZFS ARC hit ratio stayed below {$LZFS.ARC.HIT.MIN.WARN}% for 15 minutes. Check memory pressure or workload cacheability.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No fast data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[fast],{$LZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 2f0ff6e75657474fb9ea6946cbf85162
+      name: 'ZFS ARC: Hits/s'
+      type: DEPENDENT
+      key: zfs.arc.hits.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ZFS ARC cache hits per second.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_hits
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: hits/s
+    - uuid: 1a62c5019e6f437cb6c7cf51041e3410
+      name: 'ZFS ARC: Misses/s'
+      type: DEPENDENT
+      key: zfs.arc.misses.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ZFS ARC cache misses per second.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_misses
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: misses/s
+    - uuid: e5882cd2bd324d8eb4661ed66907f092
+      name: 'ZFS ARC: Size'
+      type: DEPENDENT
+      key: zfs.arc.size
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Current memory consumed by the ZFS Adaptive Replacement Cache (ARC) from /proc/spl/kstat/zfs/arcstats.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_size_b
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      units: B
+    - uuid: 6f5692bd121b476abcc633b3aa06f19d
+      name: 'ZFS L2ARC: Hits/s'
+      type: DEPENDENT
+      key: zfs.l2arc.hits.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ZFS L2ARC cache hits per second.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.l2_hits
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: hits/s
+    - uuid: fed127bedd0d4fe081a6125afa296c1b
+      name: 'ZFS L2ARC: Misses/s'
+      type: DEPENDENT
+      key: zfs.l2arc.misses.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ZFS L2ARC cache misses per second.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.l2_misses
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: misses/s
+    - uuid: fc6e7509a8ab472f9589fab7479657f7
+      name: 'ZFS pool: Allocated space'
+      type: DEPENDENT
+      key: zfs.pool.alloc
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Allocated space on the configured ZFS pool reported by zpool list.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_alloc_b
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    - uuid: d4704a1e87a7462c96ee5414f3f76c7a
+      name: 'ZFS pool: ARC read throughput'
+      type: DEPENDENT
+      key: zfs.pool.arc_read_bps
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: ARC-served read throughput in bytes per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_arc_read_bytes
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: Bps
+    - uuid: 25eeb2ad9e404f0d80e271525727160b
+      name: 'ZFS pool: ARC read ops/s'
+      type: DEPENDENT
+      key: zfs.pool.arc_read_ops.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ARC-served read operations per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_arc_read_ops
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: ops/s
+    - uuid: 828a3b63fd3d4335aec12b9f672fa8ad
+      name: 'ZFS pool: ARC write throughput'
+      type: DEPENDENT
+      key: zfs.pool.arc_write_bps
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: ARC-served write throughput in bytes per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_arc_write_bytes
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: Bps
+    - uuid: ca76004e208549f1b62301ea5d630a0f
+      name: 'ZFS pool: ARC write ops/s'
+      type: DEPENDENT
+      key: zfs.pool.arc_write_ops.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ARC-served write operations per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_arc_write_ops
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: ops/s
+    - uuid: 23ee1f8cb9fc4c1fa447c33b6dd54da5
+      name: 'ZFS pool: Capacity used'
+      type: DEPENDENT
+      key: zfs.pool.cap_pct
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Used capacity percentage of the configured ZFS pool reported by zpool list.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_cap_pct
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: '%'
+      triggers:
+      - uuid: dc77820cb781490ea95aa0d071e9c6d7
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.cap_pct)>={$LZFS.POOL.CAP.CRIT}
+        name: ZFS pool capacity is critically high (over {$LZFS.POOL.CAP.CRIT}%)
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: ZFS pool space usage reached or exceeded {$LZFS.POOL.CAP.CRIT}%. Free space promptly to prevent severe copy-on-write fragmentation and write stalls.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: 0ce7c575632540bd9f7ec8c95935edd1
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.cap_pct)>={$LZFS.POOL.CAP.WARN}
+        name: ZFS pool capacity is high (over {$LZFS.POOL.CAP.WARN}%)
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: ZFS pool space usage reached or exceeded {$LZFS.POOL.CAP.WARN}%. Plan capacity expansion or snapshot pruning.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+        - name: ZFS pool capacity is critically high (over {$LZFS.POOL.CAP.CRIT}%)
+          expression: last(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.cap_pct)>={$LZFS.POOL.CAP.CRIT}
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: c61402a52f094207b477cd17e17b5000
+      name: 'ZFS pool: Direct read throughput'
+      type: DEPENDENT
+      key: zfs.pool.direct_read_bps
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Direct (non-ARC) read throughput in bytes per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_direct_read_bytes
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: Bps
+    - uuid: a886aaab2f8e4c4ba2a6e80673655d49
+      name: 'ZFS pool: Direct write throughput'
+      type: DEPENDENT
+      key: zfs.pool.direct_write_bps
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Direct (non-ARC) write throughput in bytes per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_direct_write_bytes
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: Bps
+    - uuid: eac355ef9012401c85fe05532ebe3c7c
+      name: 'ZFS pool: Fragmentation'
+      type: DEPENDENT
+      key: zfs.pool.frag_pct
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Free-space fragmentation percentage of the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_frag_pct
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: '%'
+    - uuid: 05e6fdcf18be44d191a0224ba0bdd2d2
+      name: 'ZFS pool: Free space'
+      type: DEPENDENT
+      key: zfs.pool.free
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Free space remaining on the configured ZFS pool reported by zpool list.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_free_b
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    - uuid: b52119278a99439c8b6a2cdb53214926
+      name: 'ZFS pool: Health status'
+      type: DEPENDENT
+      key: zfs.pool.healthy
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured ZFS pool health is ONLINE, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_healthy
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      valuemap:
+        name: LZFS pool health
+      triggers:
+      - uuid: ddc56d2e380d46cdaea71f387ded7a07
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.healthy)=0
+        name: ZFS pool is not ONLINE
+        opdata: 'Status: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The configured ZFS pool is no longer in ONLINE state (DEGRADED, FAULTED, OFFLINE or missing). Inspect zpool status immediately.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 3829138baf99431e994d5b01058c5465
+      name: 'ZFS pool: Total size'
+      type: DEPENDENT
+      key: zfs.pool.size
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Total physical size of the configured ZFS pool reported by zpool list.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_size_b
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux
+    - tag: target
+      value: zfs
+    macros:
+    - macro: '{$LZFS.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast ZFS ARC, pool I/O and active connection counters.
+    - macro: '{$LZFS.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for slow ZFS pool capacity/health, RDMA link and service states.
+    - macro: '{$LZFS.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for fast (1s) items.
+    - macro: '{$LZFS.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for slow (30s) items.
+    - macro: '{$LZFS.TRENDS}'
+      value: 1095d
+      description: Trends retention period (default 3 years).
+    - macro: '{$LZFS.HEARTBEAT}'
+      value: 1m
+      description: Discard-unchanged heartbeat period for slow (30s) items.
+    - macro: '{$LZFS.NODATA.FAST}'
+      value: 30s
+      description: Period without fast telemetry before raising a nodata trigger.
+    - macro: '{$LZFS.NODATA.SLOW}'
+      value: 3m
+      description: Period without slow telemetry before raising a nodata trigger.
+    - macro: '{$LZFS.POOL.CAP.WARN}'
+      value: '80'
+      description: Warning threshold (%) for ZFS pool capacity used.
+    - macro: '{$LZFS.POOL.CAP.CRIT}'
+      value: '90'
+      description: High threshold (%) for ZFS pool capacity used.
+    - macro: '{$LZFS.ARC.HIT.MIN.WARN}'
+      value: '80'
+      description: Warning threshold (%) for ZFS ARC hit ratio over 15 minutes.
+    dashboards:
+    - uuid: d067da68623a4cd8a30cd5229e682d96
+      name: ZFS Storage and File Services overview
+      pages:
+      - name: Overview
+        widgets:
+        - type: graph
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux ZFS Storage and File Services by Zabbix agent
+              name: 'ZFS ARC: Size vs target max'
+          - type: STRING
+            name: reference
+            value: LZFAA
+        - type: graph
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux ZFS Storage and File Services by Zabbix agent
+              name: 'ZFS pool: ARC and direct throughput'
+          - type: STRING
+            name: reference
+            value: LZFAB
+        - type: graph
+          y: '5'
+          width: '72'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux ZFS Storage and File Services by Zabbix agent
+              name: 'NAS file services: Active connections'
+          - type: STRING
+            name: reference
+            value: LZFAC
+    valuemaps:
+    - uuid: e7cc7be6964c4d8cbdcd6868dc44c415
+      name: LZFS pool health
+      mappings:
+      - value: '0'
+        newvalue: Degraded / Faulted
+      - value: '1'
+        newvalue: Online
+    - uuid: 506df7e8adf6452eb84d11d662d8ab10
+      name: LZFS link state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Active
+    - uuid: 9dd38aee150f42dda56b40229f7d08dd
+      name: LZFS service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Active
+  graphs:
+  - uuid: 1148a25d35714924999d5e75278c646a
+    name: 'ZFS ARC: Size vs target max'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent
+        key: zfs.arc.size
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent
+        key: zfs.arc.c_max
+  - uuid: 462292d04fab4c9182ebf5f49d40037e
+    name: 'ZFS pool: ARC and direct throughput'
+    graph_items:
+    - color: 2774A4
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent
+        key: zfs.pool.arc_read_bps
+    - sortorder: '1'
+      color: 1A7C11
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent
+        key: zfs.pool.arc_write_bps
+    - sortorder: '2'
+      color: A54F10
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent
+        key: zfs.pool.direct_read_bps
+    - sortorder: '3'
+      color: F63100
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent
+        key: zfs.pool.direct_write_bps
+  - uuid: 049b5aeb311542f2938dfc2ebe091cdb
+    name: 'NAS file services: Active connections'
+    graph_items:
+    - color: 2774A4
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent
+        key: nas.smb.conns
+    - sortorder: '1'
+      color: 1A7C11
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent
+        key: nas.nfs.rdma.conns
+    - sortorder: '2'
+      color: 6C59DC
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent
+        key: nas.app.webui.conns

@@ -1,0 +1,401 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 33c1c849324e4de8a54680cfd2d25cd0
+      name: 'Templates/Operating systems'
+  templates:
+    - uuid: 5038e375a9fe44738671fe04fabdf65b
+      template: 'Linux ZFS NAS Telemetry by Zabbix agent'
+      name: 'Linux ZFS NAS Telemetry by Zabbix agent'
+      description: 'Master items nas.telemetry[fast] (1s) et nas.telemetry[slow] (30s) pour NAS ZFS + RDMA + services.'
+      groups:
+        - name: 'Templates/Operating systems'
+      items:
+        - uuid: 40d4492260a7448bbb1f38919eb2ea9a
+          name: 'ksmbd active SMB TCP connections'
+          type: DEPENDENT
+          key: nas.ksmbd.conns
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.ksmbd_conns
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: ad6af36620cc49b9886af357b21a5df8
+          name: 'NFS RDMA active connections'
+          type: DEPENDENT
+          key: nas.nfs_rdma.conns
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.nfs_rdma_conns
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: 383cb0ec37ce4b229c30c004224c2b46
+          name: 'qBittorrent WebUI active connections'
+          type: DEPENDENT
+          key: nas.qbt_webui.conns
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.qbt_webui_conns
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: db47ca18dd684331adc8ed7a8de75d44
+          name: 'RDMA iwp1s0 port ACTIVE state'
+          type: DEPENDENT
+          key: nas.rdma.iwp1s0_up
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.rdma_iwp1s0_up
+          master_item:
+            key: 'nas.telemetry[slow]'
+          triggers:
+            - uuid: ed05d927a36d44a4887896c487935a54
+              expression: 'last(/Linux ZFS NAS Telemetry by Zabbix agent/nas.rdma.iwp1s0_up)=0'
+              name: 'RDMA iwp1s0 link down on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 5fd8f40c19b848b185c5961f03dd8e39
+          name: 'Service ksmbd active'
+          type: DEPENDENT
+          key: nas.svc.ksmbd
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_ksmbd
+          master_item:
+            key: 'nas.telemetry[slow]'
+          triggers:
+            - uuid: ce56bf6610524077ae80efcf89be40c8
+              expression: 'last(/Linux ZFS NAS Telemetry by Zabbix agent/nas.svc.ksmbd)=0'
+              name: 'ksmbd service is down on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 7a86fff1a70f41719ec673ea5f1f6762
+          name: 'Service nfs-server active'
+          type: DEPENDENT
+          key: nas.svc.nfs_server
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_nfs
+          master_item:
+            key: 'nas.telemetry[slow]'
+          triggers:
+            - uuid: 5ad1360502df41fdb4f1245669e821ec
+              expression: 'last(/Linux ZFS NAS Telemetry by Zabbix agent/nas.svc.nfs_server)=0'
+              name: 'nfs-server service is down on {HOST.NAME}'
+              priority: HIGH
+        - uuid: 6f35c6ee9ed645f18361bac03368fdff
+          name: 'Service qbittorrent-nox active'
+          type: DEPENDENT
+          key: nas.svc.qbittorrent
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.svc_qbt
+          master_item:
+            key: 'nas.telemetry[slow]'
+        - uuid: 138085495cc945c7afd60f8f820ae7d1
+          name: 'ZFS NAS telemetry fast JSON'
+          key: 'nas.telemetry[fast]'
+          delay: 1s
+          history: '0'
+          value_type: TEXT
+        - uuid: 04b480349ce74e688eae672426198706
+          name: 'ZFS NAS telemetry slow JSON'
+          key: 'nas.telemetry[slow]'
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+        - uuid: c8daba8679c843e7a7035e4b4dde79ad
+          name: 'ZFS ARC target max'
+          type: DEPENDENT
+          key: zfs.arc.c_max
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.arc_c_max_b
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: 5a4982f0146e4fa5bed602b1bd66c701
+          name: 'ZFS ARC hits/s'
+          type: DEPENDENT
+          key: zfs.arc.hits.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: hits/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.arc_hits
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: b5d736f0a46e4116bf1d15d77b182c1e
+          name: 'ZFS ARC hit ratio'
+          type: DEPENDENT
+          key: zfs.arc.hit_pct
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.arc_hit_pct
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: cec9a03542174da0ab25aab5cda6306f
+          name: 'ZFS ARC misses/s'
+          type: DEPENDENT
+          key: zfs.arc.misses.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: misses/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.arc_misses
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: 32cd2c35500741bab723ba30fe991cc5
+          name: 'ZFS ARC size'
+          type: DEPENDENT
+          key: zfs.arc.size
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.arc_size_b
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: e188189cf38c49d18e9b1e3b8459e42f
+          name: 'ZFS pool H1 allocated'
+          type: DEPENDENT
+          key: zfs.h1.alloc_b
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_alloc_b
+          master_item:
+            key: 'nas.telemetry[slow]'
+        - uuid: f82b4dcb810041a8a1318147c287e9dd
+          name: 'ZFS pool H1 ARC read throughput'
+          type: DEPENDENT
+          key: zfs.h1.arc_read_bps
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: Bps
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_arc_read_bytes
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: 21d8103a50e0495bb13c6eec68bf6267
+          name: 'ZFS pool H1 ARC read ops/s'
+          type: DEPENDENT
+          key: zfs.h1.arc_read_ops.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: ops/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_arc_read_ops
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: 91303ee12117433781e0f0d06cc74538
+          name: 'ZFS pool H1 ARC write throughput'
+          type: DEPENDENT
+          key: zfs.h1.arc_write_bps
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: Bps
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_arc_write_bytes
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: c46db1feabd849b793ff616cd8a6a502
+          name: 'ZFS pool H1 ARC write ops/s'
+          type: DEPENDENT
+          key: zfs.h1.arc_write_ops.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: ops/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_arc_write_ops
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: 8e7faf73e2634023919ca467b5b0ea58
+          name: 'ZFS pool H1 capacity used'
+          type: DEPENDENT
+          key: zfs.h1.cap_pct
+          history: 365d
+          trends: 1095d
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_cap_pct
+          master_item:
+            key: 'nas.telemetry[slow]'
+          triggers:
+            - uuid: cca98135f4eb4265b3c7bf14c284c8e5
+              expression: 'last(/Linux ZFS NAS Telemetry by Zabbix agent/zfs.h1.cap_pct)>=95'
+              name: 'ZFS pool H1 capacity >= 95% on {HOST.NAME}'
+              priority: AVERAGE
+        - uuid: 0d3b55a4f53b4082bb6cfb73a10d399a
+          name: 'ZFS pool H1 direct read throughput'
+          type: DEPENDENT
+          key: zfs.h1.direct_read_bps
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: Bps
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_direct_read_bytes
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: 4bd6d082149049e89acf09e7abfdefdf
+          name: 'ZFS pool H1 direct write throughput'
+          type: DEPENDENT
+          key: zfs.h1.direct_write_bps
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: Bps
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_direct_write_bytes
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: f64f5e36b97747e39031d1e9d9dc23d9
+          name: 'ZFS pool H1 fragmentation'
+          type: DEPENDENT
+          key: zfs.h1.frag_pct
+          history: 365d
+          trends: 1095d
+          units: '%'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_frag_pct
+          master_item:
+            key: 'nas.telemetry[slow]'
+        - uuid: 05b1c5813a12452fab6ad2d6964e6d95
+          name: 'ZFS pool H1 free'
+          type: DEPENDENT
+          key: zfs.h1.free_b
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_free_b
+          master_item:
+            key: 'nas.telemetry[slow]'
+        - uuid: 316055b209674bc08cc1cee21718a323
+          name: 'ZFS pool H1 ONLINE health'
+          type: DEPENDENT
+          key: zfs.h1.healthy
+          history: 365d
+          trends: 1095d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_healthy
+          master_item:
+            key: 'nas.telemetry[slow]'
+          triggers:
+            - uuid: b57981c207334531899fd9b79da20093
+              expression: 'last(/Linux ZFS NAS Telemetry by Zabbix agent/zfs.h1.healthy)=0'
+              name: 'ZFS pool H1 is not ONLINE on {HOST.NAME}'
+              priority: DISASTER
+        - uuid: 71ebeeaa6786467fbd88996cc15fe968
+          name: 'ZFS pool H1 total size'
+          type: DEPENDENT
+          key: zfs.h1.size_b
+          history: 365d
+          trends: 1095d
+          units: B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.h1_size_b
+          master_item:
+            key: 'nas.telemetry[slow]'
+        - uuid: 093cdc90146d4517a7e1ee8144e6c71e
+          name: 'ZFS L2ARC hits/s'
+          type: DEPENDENT
+          key: zfs.l2arc.hits.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: hits/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.l2_hits
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
+        - uuid: bcc93bf320fb4043adc3e5469a8328c3
+          name: 'ZFS L2ARC misses/s'
+          type: DEPENDENT
+          key: zfs.l2arc.misses.rate
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          units: misses/s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.l2_misses
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'nas.telemetry[fast]'
