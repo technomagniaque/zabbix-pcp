@@ -244,6 +244,56 @@ def check_end_to_end(tpl: dict) -> None:
     script = gen.ROOT / "files" / "nas-telemetry.sh"
     items = {i["key"]: i for i in tpl["items"]}
 
+    # 0. Verify real Go plugin zabbix-agent2-plugin-linux-telemetry (nas.fast + nas.slow) if available
+    plugin_candidates = [
+        os.environ.get("ZBX_LINUX_TELEMETRY_PLUGIN", ""),
+        str(gen.ROOT.parent.parent / "zabbix-agent2-plugins" / "bin" / "zabbix-agent2-plugin-linux-telemetry"),
+        shutil.which("zabbix-agent2-plugin-linux-telemetry") or "",
+    ]
+    plugin_bin = next((Path(p) for p in plugin_candidates if p and Path(p).is_file()), None)
+    plugin_src_dir = gen.ROOT.parent.parent / "zabbix-agent2-plugins" / "linux-telemetry"
+    go_bin = shutil.which("go")
+    go_tested = False
+    if plugin_bin is not None or (plugin_src_dir.is_dir() and go_bin):
+        with tempfile.TemporaryDirectory() as gtmp:
+            gcfg = Path(gtmp) / "zabbix-telemetry"
+            gcfg.write_text(
+                'POOL="tank"\nRDMA_DEV="rdma0"\nSMB_PORT="445"\nAPP_PORT="8080"\n'
+                'NFS_RDMA_PORT="20049"\nSMB_UNIT="smbd"\nNFS_UNIT="nfs-server"\nAPP_UNIT="nas-webui"\n',
+                encoding="utf-8",
+            )
+            for mode, mkey in (("nas.fast", gen.MASTER_FAST), ("nas.slow", gen.MASTER_SLOW)):
+                cmd = (
+                    [str(plugin_bin), "--test", mode, "--config", str(gcfg)]
+                    if plugin_bin is not None
+                    else [go_bin, "-C", str(plugin_src_dir), "run", ".", "--test", mode, "--config", str(gcfg)]
+                )
+                rg = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+                if rg.returncode != 0:
+                    err(f"Go plugin --test {mode} failed (rc={rg.returncode}): {rg.stderr.strip()}")
+                    return
+                raw = rg.stdout.strip()
+                try:
+                    parsed = json.loads(raw)
+                except json.JSONDecodeError as exc:
+                    err(f"Go plugin --test {mode} invalid JSON: {exc}: {raw!r}")
+                    return
+                if not isinstance(parsed, dict):
+                    err(f"Go plugin --test {mode} expected JSON object")
+                    return
+                for it in items.values():
+                    if it.get("master_item", {}).get("key") != mkey:
+                        continue
+                    got = apply_steps(it["preprocessing"], raw)
+                    if got is None:
+                        err(f"Go plugin {mode} output discarded unexpectedly for {it['key']}")
+                        continue
+                    try:
+                        float(got)
+                    except ValueError:
+                        err(f"Go plugin {mode} non-numeric value {got!r} for {it['key']}")
+        go_tested = True
+
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         bin_dir = tmp / "bin"

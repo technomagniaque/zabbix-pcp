@@ -17,4 +17,44 @@ if grep -rnE --exclude-dir=__pycache__ '192\.168\.|z640|nvme0n1p4|ol95|r710|apar
   echo "FAIL: lab-specific strings found" >&2
   exit 1
 fi
-echo "ALL CHECKS OK"
+
+VERSIONS="7.0 7.4 8.0"
+CACHE="$ROOT/.cache"
+OFFLINE=0
+STATIC_ONLY=0
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --versions) VERSIONS="$2"; shift 2 ;;
+    --cache) CACHE="$2"; shift 2 ;;
+    --offline) OFFLINE=1; shift ;;
+    --static-only) STATIC_ONLY=1; shift ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+TEMPLATE="$ROOT/template_linux_pcp_pcp2zabbix.yaml"
+
+if [ "$STATIC_ONLY" -eq 0 ]; then
+  if ! command -v php >/dev/null 2>&1; then
+    echo "FAIL: php-cli is required to run real Zabbix import checks (7.0, 7.4, 8.0). Pass --static-only for static checks only." >&2
+    exit 1
+  fi
+  SYMFONY="$CACHE/symfony-yaml"
+  mkdir -p "$CACHE"
+  if [ ! -d "$SYMFONY" ]; then
+    [ "$OFFLINE" -eq 1 ] && { echo "missing $SYMFONY (offline)" >&2; exit 1; }
+    git clone -q --depth 1 -b 6.4 https://github.com/symfony/yaml.git "$SYMFONY"
+  fi
+  for v in $VERSIONS; do
+    echo "== Zabbix $v import pipeline"
+    d="$CACHE/zabbix-$v"
+    if [ ! -d "$d/.git" ]; then
+      [ "$OFFLINE" -eq 1 ] && { echo "missing $d (offline)" >&2; exit 1; }
+      git clone -q --depth 1 --filter=blob:none --sparse -b "release/$v"         https://github.com/zabbix/zabbix.git "$d" >&2
+      git -C "$d" sparse-checkout set --no-cone '/ui/include/classes/'         '/ui/include/defines.inc.php' '/ui/include/func.inc.php' >&2
+    fi
+    php "$ROOT/tools/zabbix_import_check.php" "$d/ui" "$SYMFONY" "$TEMPLATE"
+  done
+fi
+echo "ALL CHECKS PASSED"

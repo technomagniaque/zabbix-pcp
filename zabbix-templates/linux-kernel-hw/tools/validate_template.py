@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -219,21 +220,49 @@ def check_end_to_end(tpl: dict) -> None:
     except ImportError:
         js_engine = "node" if shutil.which("node") else "none"
 
-    # 1. Execute real collector script for both fast and slow modes
+    # 1. Execute real Go plugin zabbix-agent2-plugin-linux-telemetry (preferred) or fallback script
+    plugin_candidates = [
+        os.environ.get("ZBX_LINUX_TELEMETRY_PLUGIN", ""),
+        str(gen.ROOT.parent.parent / "zabbix-agent2-plugins" / "bin" / "zabbix-agent2-plugin-linux-telemetry"),
+        shutil.which("zabbix-agent2-plugin-linux-telemetry") or "",
+    ]
+    plugin_bin = next((Path(p) for p in plugin_candidates if p and Path(p).is_file()), None)
+    plugin_src_dir = gen.ROOT.parent.parent / "zabbix-agent2-plugins" / "linux-telemetry"
+    go_bin = shutil.which("go")
+
     real_outputs: dict[str, str] = {}
-    for mode, master_key in (("fast", gen.MASTER_FAST), ("slow", gen.MASTER_SLOW)):
-        r = subprocess.run(["sh", str(collector), mode], capture_output=True, text=True, timeout=15)
+    if plugin_bin is not None:
+        collector_label = f"Go plugin {plugin_bin.name}"
+        cmds = {
+            gen.MASTER_FAST: [str(plugin_bin), "--test", "linux.fast"],
+            gen.MASTER_SLOW: [str(plugin_bin), "--test", "linux.slow"],
+        }
+    elif plugin_src_dir.is_dir() and go_bin:
+        collector_label = "Go plugin (go run)"
+        cmds = {
+            gen.MASTER_FAST: [go_bin, "-C", str(plugin_src_dir), "run", ".", "--test", "linux.fast"],
+            gen.MASTER_SLOW: [go_bin, "-C", str(plugin_src_dir), "run", ".", "--test", "linux.slow"],
+        }
+    else:
+        collector_label = "fallback linux-telemetry.sh"
+        cmds = {
+            gen.MASTER_FAST: ["sh", str(collector), "fast"],
+            gen.MASTER_SLOW: ["sh", str(collector), "slow"],
+        }
+
+    for master_key, cmd in cmds.items():
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
         if r.returncode != 0:
-            err(f"linux-telemetry.sh {mode} failed (rc={r.returncode}): {r.stderr.strip()}")
+            err(f"{collector_label} {master_key} failed (rc={r.returncode}): {r.stderr.strip()}")
             return
         raw = r.stdout.strip()
         try:
             parsed = json.loads(raw)
         except json.JSONDecodeError as exc:
-            err(f"linux-telemetry.sh {mode} invalid JSON: {exc}: {raw!r}")
+            err(f"{collector_label} {master_key} invalid JSON: {exc}: {raw!r}")
             return
         if not isinstance(parsed, dict):
-            err(f"linux-telemetry.sh {mode} expected JSON object, got {type(parsed).__name__}")
+            err(f"{collector_label} {master_key} expected JSON object, got {type(parsed).__name__}")
             return
         real_outputs[master_key] = raw
 
@@ -243,10 +272,13 @@ def check_end_to_end(tpl: dict) -> None:
     if len(dep_fast) != 17 or len(dep_slow) != 4:
         err(f"expected 17 fast + 4 slow dependent items, got {len(dep_fast)} + {len(dep_slow)}")
 
+    optional_hwmon = {"linux.hwmon.cpu_max_c", "linux.hwmon.nvme_max_c"}
     for it in dep_fast + dep_slow:
         mkey = it["master_item"]["key"]
         val = apply_steps(it["preprocessing"], real_outputs[mkey])
         if val is None:
+            if it["key"] in optional_hwmon:
+                continue
             err(f"real collector output discarded unexpectedly for {it['key']}")
             continue
         try:
@@ -306,7 +338,7 @@ def check_end_to_end(tpl: dict) -> None:
             err(f"synthetic {k}: expected {exp_v!r}, got {got!r}")
 
     print(
-        f"  end to end: real linux-telemetry.sh (fast+slow) + 21 items + "
+        f"  end to end: {collector_label} (fast+slow) + 21 items + "
         f"optional hwmon discard OK ({engine}, JS fallback: {js_engine})"
     )
 
