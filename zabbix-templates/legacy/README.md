@@ -5,6 +5,15 @@ Décision d'Étienne (2026-11-18, 07:29) : les anciens templates sont remplacés
 
 Une section par template, dans l'ordre alphabétique du fichier (pour fusionner sans conflit les entrées écrites en parallèle).
 
+<!-- BEGIN linux-z640-hardware-gpu -->
+## `linux-z640-hardware-gpu-by-zabbix-agent.yaml` — « Linux Z640 Hardware GPU by Zabbix agent » (templateid `10698`)
+
+- **Remplacé par** : `zabbix-templates/linux-hw-gpu/template_linux_hw_gpu_zabbix_agent.yaml` (« Linux Workstation Hardware and AMD GPU by Zabbix agent » `7.0-1`), le 2026-11-19.
+- **Pourquoi** : nom/clés en dur `z640.*`, interface `ens5f4d1`, sonde `cxgb4_0000:05:00.4` et 16 cœurs codés en dur ; point S10 : `z640-telemetry.sh fast` lançait 30–40 processus par seconde ; item `z640.nvme.critical_warning` en erreur permanente (`$.nvme_critical_warning` absent du script) ; `history: 365d` en dur au lieu de `{$LHW.HISTORY.FAST}=60d`.
+- **Fichier déplacé ici** : `linux-z640-hardware-gpu-by-zabbix-agent.yaml` (export Zabbix 8.0 de `10698`).
+- **Migration sur le serveur** : `zabbix-setup/linux-hw-gpu/importer-template-linux-hw-gpu.py` (export `10698`, import du nouveau, macro `{$LHW.RDMA.FILTER.NOT_MATCHES}=:1$` sur `debian13z640eti`, vérification LLD, déliaison sans suppression de `10698`, synchronisation Grafana `debian13z640eti.json`).
+<!-- END linux-z640-hardware-gpu -->
+
 <!-- BEGIN rmon-mib-by-snmp -->
 ## `rmon-mib-by-snmp.yaml` — « RMON-MIB by SNMP » (templateid `10706`)
 

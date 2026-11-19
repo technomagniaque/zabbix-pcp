@@ -1,0 +1,1515 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 1bad1c746a854ac993b4a14b56ec6a3b
+    name: Templates/Operating systems
+  templates:
+  - uuid: 5efa68c6900c4f57ba5c68ecd354cc7d
+    template: Linux Workstation Hardware and AMD GPU by Zabbix agent
+    name: Linux Workstation Hardware and AMD GPU by Zabbix agent
+    description: |-
+      Monitors Linux workstation/server hardware, AMD GPUs (ROCm/amdgpu), CPU core frequencies and temperatures, NVMe drives, extra hwmon thermal sensors, physical NIC error counters, RDMA ports, kernel VM/network stats and systemd/libvirt health.
+      The companion daemon linux-hw-gpu-exporter (files/ in the template repository) reads sysfs and procfs directly in pure Python at 1s intervals (0 forks/s) and writes an atomic JSON file read natively by Zabbix agent / agent 2 via vfs.file.contents.
+
+      Author: technomagniaque
+      Source: https://github.com/technomagniaque/zabbix-template-linux-hw-gpu
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: f6bafa0d8d9a42cd8fd729d9e8b008c3
+      name: CPU frequency average
+      type: DEPENDENT
+      key: lhw.cpu.freq.avg
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Average CPU frequency across all cpufreq policies.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_freq.avg_hz
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: cpu
+      units: Hz
+    - uuid: 9a83852121be4eb5b93a9265e0c2b8d2
+      name: CPU frequency maximum
+      type: DEPENDENT
+      key: lhw.cpu.freq.max
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Maximum CPU frequency across all cpufreq policies.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_freq.max_hz
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: cpu
+      units: Hz
+    - uuid: 0a8ecc71ee0146ad864fb77e34f1aefc
+      name: CPU frequency minimum
+      type: DEPENDENT
+      key: lhw.cpu.freq.min
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Minimum CPU frequency across all cpufreq policies.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_freq.min_hz
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: cpu
+      units: Hz
+    - uuid: 35ce74a5060b408bb35cd8333b3dd506
+      name: CPU package temperature
+      type: DEPENDENT
+      key: lhw.cpu.temp.package
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: CPU package temperature from coretemp/k10temp hwmon.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_temp.package_c
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: temperature
+      value_type: FLOAT
+      units: °C
+      triggers:
+      - uuid: 303563270c8f4fa8ac56d5ae8353a089
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.cpu.temp.package,1m)>{$LHW.CPU.TEMP.MAX.CRIT}
+        name: CPU package temperature is high (over {$LHW.CPU.TEMP.MAX.CRIT} °C)
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: CPU package temperature exceeded {$LHW.CPU.TEMP.MAX.CRIT} °C for 1 minute.
+        dependencies: &id004
+        - &id001
+          name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.contents["{$LHW.EXPORTER.FILE}"],{$LHW.NODATA.TIME})=1
+        - &id002
+          name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - &id003
+          name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME})=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME})
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: cce783598b64438396bbd7a44daea69e
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.cpu.temp.package,1m)>{$LHW.CPU.TEMP.MAX.WARN}
+        name: CPU package temperature is elevated (over {$LHW.CPU.TEMP.MAX.WARN} °C)
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: CPU package temperature exceeded {$LHW.CPU.TEMP.MAX.WARN} °C for 1 minute.
+        dependencies:
+        - name: CPU package temperature is high (over {$LHW.CPU.TEMP.MAX.CRIT} °C)
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.cpu.temp.package,1m)>{$LHW.CPU.TEMP.MAX.CRIT}
+        - *id001
+        - *id002
+        - *id003
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 2492d828334d4f12a44f6b6ec0f9185f
+      name: 'Linux hardware exporter: Poll duration'
+      type: DEPENDENT
+      key: lhw.exporter.poll_ms
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Time taken by the fast sysfs/procfs collection pass.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.poll_fast_ms
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: performance
+      value_type: FLOAT
+      units: ms
+    - uuid: f2e648f631e14f91bffd64d7ec8f2e5c
+      name: 'Linux hardware exporter: Sequence'
+      type: DEPENDENT
+      key: lhw.exporter.seq
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Monotonic counter incremented every collector tick.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.seq
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 94bdad406b144e6b867be4fd4d419090
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME})=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME})
+        name: 'Linux hardware exporter: Collector sequence stalled'
+        opdata: 'Seq: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The hardware exporter sequence number did not increment over {$LHW.NODATA.TIME}.
+        dependencies:
+        - *id001
+        - *id002
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 7d243e9c6bdd424091f95e2181cda2a2
+      name: 'Linux hardware exporter: Version'
+      type: DEPENDENT
+      key: lhw.exporter.version
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '0'
+      description: Version of linux-hw-gpu-exporter.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.exporter_version
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: inventory
+      value_type: CHAR
+    - uuid: 491b43da95b44117aeaac749be24cb4f
+      name: Kernel entropy available
+      type: DEPENDENT
+      key: lhw.kernel.entropy_avail
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Available kernel entropy pool bits.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.kernel.entropy_avail
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: os
+      units: bits
+    - uuid: 68711fa286e64a0bbcce7e9426c78684
+      name: Kernel open file descriptors
+      type: DEPENDENT
+      key: lhw.kernel.file_nr_alloc
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Allocated kernel file handles from /proc/sys/fs/file-nr.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.kernel.file_nr_alloc
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: os
+    - uuid: 4f8e5f4179ee4ab082f9d5b66ba83619
+      name: Libvirt running VMs
+      type: DEPENDENT
+      key: lhw.libvirt.running
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: Number of running libvirt domains (0 when idle or virsh absent).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.system.libvirt_running
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: application
+    - uuid: 7bebe75165454f2a919455f4d8a907d7
+      name: Systemd active units
+      type: DEPENDENT
+      key: lhw.systemd.active
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: Number of active systemd units.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.system.systemd_active
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: os
+    - uuid: 2ebd0b9fd3d8492a86a876e32f7b84b3
+      name: Systemd failed units
+      type: DEPENDENT
+      key: lhw.systemd.failed
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: Number of failed systemd units.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.system.systemd_failed
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: 0371e7a5a3ed452986eafb3c7ca4a05d
+        expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.systemd.failed)>0
+        name: Systemd has failed units
+        opdata: 'Failed units: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: One or more systemd units are in failed state. Run 'systemctl --failed'.
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 1688fe1f2452473398a2d11fa33660a2
+      name: TCP connections established
+      type: DEPENDENT
+      key: lhw.tcp.curr_estab
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Current ESTABLISHED TCP connections from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.tcp_curr_estab
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+    - uuid: 10db12f1bb9d4f1ca7cc5a478c7036f5
+      name: TCP segments in/s
+      type: DEPENDENT
+      key: lhw.tcp.in_segs.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Incoming TCP segments/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.tcp_in_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: b752ae4a740848faa5b405ec4858b797
+      name: TCP segments out/s
+      type: DEPENDENT
+      key: lhw.tcp.out_segs.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Outgoing TCP segments/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.tcp_out_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: 7f6b18c7e8a64a18b380b8778e9f5e4c
+      name: TCP retransmitted segments/s
+      type: DEPENDENT
+      key: lhw.tcp.retrans.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Retransmitted TCP segments/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.tcp_retrans_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: b70f2fec92ca4979a29fface9d0d2631
+      name: UDP datagrams in/s
+      type: DEPENDENT
+      key: lhw.udp.in_dgrams.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Incoming UDP datagrams/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.udp_in_dgrams
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: dgrams/s
+    - uuid: 94ff74e23934470a91f6252c01bd2d4a
+      name: UDP datagrams out/s
+      type: DEPENDENT
+      key: lhw.udp.out_dgrams.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Outgoing UDP datagrams/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.udp_out_dgrams
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: dgrams/s
+    - uuid: 61157a3deab64dcfac55fa72d35bc001
+      name: UDP receive buffer errors/s
+      type: DEPENDENT
+      key: lhw.udp.rcvbuf_errs.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: UDP receive buffer errors/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.udp_rcvbuf_errs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: errs/s
+    - uuid: 06e18ceebbb94db19d41aa2e25cc2a74
+      name: VM page faults/s
+      type: DEPENDENT
+      key: lhw.vm.pgfault.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Minor + major page faults per second from /proc/vmstat.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm.pgfault
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: faults/s
+    - uuid: d4bb2d9a7d024f99a00d569da04322a6
+      name: VM major page faults/s
+      type: DEPENDENT
+      key: lhw.vm.pgmajfault.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Major page faults per second from /proc/vmstat.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm.pgmajfault
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: faults/s
+    - uuid: ed0e0532403b49d6b9423b5f456c3feb
+      name: VM swap pages in/s
+      type: DEPENDENT
+      key: lhw.vm.pswpin.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Pages swapped in per second from /proc/vmstat.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm.pswpin
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: pages/s
+    - uuid: 11f5a2bd672b4b12a57032dd697e728f
+      name: VM swap pages out/s
+      type: DEPENDENT
+      key: lhw.vm.pswpout.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Pages swapped out per second from /proc/vmstat.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm.pswpout
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: pages/s
+    - uuid: fb6f1afed5e74fe3832139f62f13492c
+      name: 'Linux hardware exporter: Get raw JSON'
+      key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      delay: '{$LHW.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Reads the atomic JSON state written by linux-hw-gpu-exporter via vfs.file.contents (0 forks/s).
+      tags:
+      - tag: component
+        value: raw
+      triggers:
+      - uuid: 65092fbeb8d34e54b833fc606a1dd39c
+        expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.contents["{$LHW.EXPORTER.FILE}"],{$LHW.NODATA.TIME})=1
+        name: 'Linux hardware exporter: No data from collector'
+        priority: HIGH
+        description: Zabbix agent has not returned the hardware exporter JSON within {$LHW.NODATA.TIME}.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 9ba754f8f6444063aff67886b5d178f9
+      name: 'Linux hardware exporter: Output file mtime'
+      key: vfs.file.time["{$LHW.EXPORTER.FILE}",modify]
+      delay: '{$LHW.INTERVAL.SLOW}'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      units: unixtime
+      description: Last modification timestamp of the exporter JSON file; detects a stopped or frozen collector.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 96a14e968c6146a6b6d3f888f9e3fe08
+        expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        name: 'Linux hardware exporter: Output file is stale'
+        opdata: 'Last mtime: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The hardware exporter JSON file has not been updated for more than {$LHW.FILE.MAX_AGE} seconds.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.contents["{$LHW.EXPORTER.FILE}"],{$LHW.NODATA.TIME})=1
+        tags:
+        - tag: scope
+          value: availability
+    discovery_rules:
+    - uuid: 96c00995bea2428facad076c95a41cdc
+      name: AMD GPU discovery
+      type: DEPENDENT
+      key: lhw.gpu.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers AMD DRM GPUs exposing sysfs gpu_busy_percent.
+      item_prototypes:
+      - uuid: c2320a4aced64820aafd0ad95a38fa7b
+        name: 'GPU [{#LHW.GPU}]: Utilization'
+        type: DEPENDENT
+        key: lhw.gpu.busy["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU busy percentage.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].busy_pct
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: '%'
+      - uuid: 9a35e43776fb42c0b97f1bce458cafb9
+        name: 'GPU [{#LHW.GPU}]: Fan speed'
+        type: DEPENDENT
+        key: lhw.gpu.fan.rpm["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU fan speed (RPM).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].fan_rpm
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: sensor
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: RPM
+      - uuid: 03453edab2034343801f13478407d93d
+        name: 'GPU [{#LHW.GPU}]: MCLK frequency'
+        type: DEPENDENT
+        key: lhw.gpu.freq.mclk["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU memory clock frequency.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].mclk_hz
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: Hz
+      - uuid: d3d48d87cbb741858e362fb94254f41e
+        name: 'GPU [{#LHW.GPU}]: SCLK frequency'
+        type: DEPENDENT
+        key: lhw.gpu.freq.sclk["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU core clock frequency.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].sclk_hz
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: Hz
+      - uuid: f6060288f0f04cddb54d0e07eee00c51
+        name: 'GPU [{#LHW.GPU}]: GTT total'
+        type: DEPENDENT
+        key: lhw.gpu.gtt.total["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU GTT memory total bytes.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].gtt_total
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.LLD.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: memory
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: B
+      - uuid: 079e36b5f1d643aaa46e5a045212933b
+        name: 'GPU [{#LHW.GPU}]: GTT used'
+        type: DEPENDENT
+        key: lhw.gpu.gtt.used["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU GTT memory used bytes.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].gtt_used
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: memory
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: B
+      - uuid: c210a6b5a58343bfa4adeb4798844fc2
+        name: 'GPU [{#LHW.GPU}]: Power (PPT)'
+        type: DEPENDENT
+        key: lhw.gpu.power["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU board power draw (W).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].power_w
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: power
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: W
+      - uuid: b00d0b2b5f5d4da2994937f6d4ec55b1
+        name: 'GPU [{#LHW.GPU}]: Edge temperature'
+        type: DEPENDENT
+        key: lhw.gpu.temp.edge["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU edge temperature.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].temp_edge_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: °C
+      - uuid: e651af65c9fa45d7b819ec6e415ec5b3
+        name: 'GPU [{#LHW.GPU}]: Junction temperature'
+        type: DEPENDENT
+        key: lhw.gpu.temp.junction["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU junction/hotspot temperature.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].temp_junction_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: °C
+        triggers:
+        - uuid: d2a2f25639984d3c8476303474d62df4
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.gpu.temp.junction["{#LHW.GPU}"],1m)>{$LHW.GPU.TEMP.MAX.CRIT}
+          name: 'GPU [{#LHW.GPU}]: Junction temperature critical (over {$LHW.GPU.TEMP.MAX.CRIT} °C)'
+          opdata: 'Junction: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: AMD GPU junction temperature exceeded {$LHW.GPU.TEMP.MAX.CRIT} °C for 1 minute.
+          dependencies: *id004
+          tags:
+          - tag: scope
+            value: performance
+        - uuid: feb75d5550e142a09da2b88032af1ade
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.gpu.temp.junction["{#LHW.GPU}"],1m)>{$LHW.GPU.TEMP.MAX.WARN}
+          name: 'GPU [{#LHW.GPU}]: Junction temperature elevated (over {$LHW.GPU.TEMP.MAX.WARN} °C)'
+          opdata: 'Junction: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: AMD GPU junction temperature exceeded {$LHW.GPU.TEMP.MAX.WARN} °C for 1 minute.
+          dependencies:
+          - name: 'GPU [{#LHW.GPU}]: Junction temperature critical (over {$LHW.GPU.TEMP.MAX.CRIT} °C)'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.gpu.temp.junction["{#LHW.GPU}"],1m)>{$LHW.GPU.TEMP.MAX.CRIT}
+          - *id001
+          - *id002
+          - *id003
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: edc0636fb6f84e8c83e92cff7d816de3
+        name: 'GPU [{#LHW.GPU}]: Memory temperature'
+        type: DEPENDENT
+        key: lhw.gpu.temp.mem["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU memory temperature.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].temp_mem_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: °C
+      - uuid: c2a3dde860d445ee80e2d44c84711924
+        name: 'GPU [{#LHW.GPU}]: VDDGFX voltage'
+        type: DEPENDENT
+        key: lhw.gpu.vddgfx["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU core voltage (mV).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].vdd_mv
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: power
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: mV
+      - uuid: 5498d2d1fbdd4adcadfab9e6df0244d2
+        name: 'GPU [{#LHW.GPU}]: VRAM total'
+        type: DEPENDENT
+        key: lhw.gpu.vram.total["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU VRAM total bytes.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].vram_total
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.LLD.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: memory
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: B
+      - uuid: ef52aa9d779946f7859c357efbdb8066
+        name: 'GPU [{#LHW.GPU}]: VRAM used'
+        type: DEPENDENT
+        key: lhw.gpu.vram.used["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU VRAM used bytes.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].vram_used
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: memory
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: B
+      graph_prototypes:
+      - uuid: d8ed214df5a9469c9bc238eebd12df2a
+        name: 'GPU [{#LHW.GPU}]: Utilization and power'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent
+            key: lhw.gpu.busy["{#LHW.GPU}"]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent
+            key: lhw.gpu.power["{#LHW.GPU}"]
+      - uuid: 65c1095e8d4442389a0d9ba77e5e3fd9
+        name: 'GPU [{#LHW.GPU}]: Temperatures'
+        graph_items:
+        - color: 2774A4
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent
+            key: lhw.gpu.temp.edge["{#LHW.GPU}"]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent
+            key: lhw.gpu.temp.junction["{#LHW.GPU}"]
+        - sortorder: '2'
+          color: A54F10
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent
+            key: lhw.gpu.temp.mem["{#LHW.GPU}"]
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var g = d.gpus || {};
+          return JSON.stringify(Object.keys(g).sort().map(function (c) {
+            return {'{#LHW.GPU}': c};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+    - uuid: a699232b418341089f5fb7dc81ef8a64
+      name: CPU cores discovery
+      type: DEPENDENT
+      key: lhw.cpu.core.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers CPU cores from cpufreq policies and coretemp/k10temp sensors.
+      item_prototypes:
+      - uuid: 22179c3bd633434896b1f454c36bf2a6
+        name: 'CPU Core {#LHW.CORE}: Frequency'
+        type: DEPENDENT
+        key: lhw.cpu.freq.core["{#LHW.CORE}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: Current scaling frequency of this CPU core.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.cpu_freq.cores['{#LHW.CORE}']
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: cpu
+        - tag: cpu-core
+          value: '{#LHW.CORE}'
+        units: Hz
+      - uuid: a8e8ad503f134958a4eae5adcf2a636d
+        name: 'CPU Core {#LHW.CORE}: Temperature'
+        type: DEPENDENT
+        key: lhw.cpu.temp.core["{#LHW.CORE}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: Temperature of this CPU core.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.cpu_temp.cores['{#LHW.CORE}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: cpu-core
+          value: '{#LHW.CORE}'
+        value_type: FLOAT
+        units: °C
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var fc = (d.cpu_freq && d.cpu_freq.cores) || {};
+          var tc = (d.cpu_temp && d.cpu_temp.cores) || {};
+          var seen = {};
+          Object.keys(fc).forEach(function (k) { seen[k] = 1; });
+          Object.keys(tc).forEach(function (k) { seen[k] = 1; });
+          return JSON.stringify(Object.keys(seen).sort(function (a, b) { return Number(a) - Number(b); }).map(function (k) {
+            return {'{#LHW.CORE}': k};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+    - uuid: a66cf898700444d19b2e10fa34210eb9
+      name: NVMe devices discovery
+      type: DEPENDENT
+      key: lhw.nvme.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers NVMe controllers and their hwmon temperature / alarm sensors.
+      item_prototypes:
+      - uuid: 14ead38923224aeab5df57e020eaf53b
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Thermal alarm'
+        type: DEPENDENT
+        key: lhw.nvme.temp.alarm["{#LHW.NVME}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: NVMe hwmon thermal alarm flag (0=OK, 1=Alarm).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nvme['{#LHW.NVME}'].temp_alarm
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: health
+        - tag: nvme
+          value: '{#LHW.NVME}'
+        valuemap:
+          name: LHW alarm state
+        triggers:
+        - uuid: fa6895a0bf904dd7998945ad9c6a0359
+          expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.nvme.temp.alarm["{#LHW.NVME}"])>0
+          name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Hardware thermal alarm active'
+          opdata: 'Alarm: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: The NVMe controller hwmon temp1_alarm flag is asserted.
+          dependencies: *id004
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: c33d1cc694144ff5b203025bfce8ed16
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Composite temperature'
+        type: DEPENDENT
+        key: lhw.nvme.temp.composite["{#LHW.NVME}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: NVMe composite temperature (hwmon temp1_input).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nvme['{#LHW.NVME}'].temp_composite_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: nvme
+          value: '{#LHW.NVME}'
+        value_type: FLOAT
+        units: °C
+        triggers:
+        - uuid: 788a55a6a37c4d2c869b701b03f5f832
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.nvme.temp.composite["{#LHW.NVME}"],1m)>{$LHW.NVME.TEMP.MAX.CRIT}
+          name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Temperature critical'
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: NVMe composite temperature exceeded {$LHW.NVME.TEMP.MAX.CRIT} °C for 1 minute.
+          dependencies: *id004
+          tags:
+          - tag: scope
+            value: performance
+        - uuid: ca592fce00b443228bf9b4e9506094ce
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.nvme.temp.composite["{#LHW.NVME}"],1m)>{$LHW.NVME.TEMP.MAX.WARN}
+          name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Temperature elevated'
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: NVMe composite temperature exceeded {$LHW.NVME.TEMP.MAX.WARN} °C for 1 minute.
+          dependencies:
+          - name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Temperature critical'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.nvme.temp.composite["{#LHW.NVME}"],1m)>{$LHW.NVME.TEMP.MAX.CRIT}
+          - *id001
+          - *id002
+          - *id003
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: bd65032731d34a3fa949617235bb01f2
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Sensor 1 temperature'
+        type: DEPENDENT
+        key: lhw.nvme.temp.sensor1["{#LHW.NVME}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: NVMe secondary sensor temperature (hwmon temp2_input).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nvme['{#LHW.NVME}'].temp_sensor1_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: nvme
+          value: '{#LHW.NVME}'
+        value_type: FLOAT
+        units: °C
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var nv = d.nvme || {};
+          return JSON.stringify(Object.keys(nv).sort().map(function (k) {
+            return {'{#LHW.NVME}': k, '{#LHW.NVME.MODEL}': String((nv[k] && nv[k].model) || k)};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+    - uuid: 0aab26b321124ea0874464a198e094d0
+      name: Extra hwmon thermal sensors discovery
+      type: DEPENDENT
+      key: lhw.thermal.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers additional hwmon thermal sensors (e.g. NICs, PCIe adapters, board sensors).
+      item_prototypes:
+      - uuid: 5c8125a406b7433bb6dcdf5b7eb6ed22
+        name: 'Thermal sensor [{#LHW.THERMAL.LABEL}]: Temperature'
+        type: DEPENDENT
+        key: lhw.thermal.temp["{#LHW.THERMAL}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: Temperature reported by hwmon sensor {#LHW.THERMAL.LABEL}.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.thermal['{#LHW.THERMAL}'].temp_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: sensor
+          value: '{#LHW.THERMAL}'
+        value_type: FLOAT
+        units: °C
+        triggers:
+        - uuid: 30f5cf54c0744614ad531095c8ea1d26
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.thermal.temp["{#LHW.THERMAL}"],1m)>{$LHW.THERMAL.MAX.CRIT}
+          name: 'Thermal sensor [{#LHW.THERMAL.LABEL}]: Temperature critical'
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: Hardware sensor temperature exceeded {$LHW.THERMAL.MAX.CRIT} °C for 1 minute.
+          dependencies: *id004
+          tags:
+          - tag: scope
+            value: performance
+        - uuid: f792f210b59842299aa662113af9d0e0
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.thermal.temp["{#LHW.THERMAL}"],1m)>{$LHW.THERMAL.MAX.WARN}
+          name: 'Thermal sensor [{#LHW.THERMAL.LABEL}]: Temperature elevated'
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Hardware sensor temperature exceeded {$LHW.THERMAL.MAX.WARN} °C for 1 minute.
+          dependencies:
+          - name: 'Thermal sensor [{#LHW.THERMAL.LABEL}]: Temperature critical'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.thermal.temp["{#LHW.THERMAL}"],1m)>{$LHW.THERMAL.MAX.CRIT}
+          - *id001
+          - *id002
+          - *id003
+          tags:
+          - tag: scope
+            value: performance
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var th = d.thermal || {};
+          return JSON.stringify(Object.keys(th).sort().map(function (k) {
+            var o = th[k] || {};
+            return {'{#LHW.THERMAL}': k, '{#LHW.THERMAL.LABEL}': String(o.label || k)};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+    - uuid: 5284cba3d1b3447696ebe014b1fa8ee0
+      name: Physical network interfaces discovery
+      type: DEPENDENT
+      key: lhw.nic.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LHW.NIC}'
+          value: '{$LHW.NIC.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#LHW.NIC}'
+          value: '{$LHW.NIC.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers physical NICs backed by a PCI/USB device in /sys/class/net.
+      item_prototypes:
+      - uuid: dfa113c690c241e98bab2bfa7e902126
+        name: 'NIC [{#LHW.NIC}]: RX error frames/s'
+        type: DEPENDENT
+        key: lhw.nic.rx_errors.rate["{#LHW.NIC}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: Receive error frames/s read from /sys/class/net/<if>/statistics/rx_errors.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nics['{#LHW.NIC}'].rx_errors
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: nic
+          value: '{#LHW.NIC}'
+        value_type: FLOAT
+        units: frames/s
+      - uuid: ceb172571030413da92e4b2786d494a6
+        name: 'NIC [{#LHW.NIC}]: TX frames dropped/s'
+        type: DEPENDENT
+        key: lhw.nic.tx_dropped.rate["{#LHW.NIC}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: Transmit dropped frames/s read from /sys/class/net/<if>/statistics/tx_dropped.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nics['{#LHW.NIC}'].tx_dropped
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: nic
+          value: '{#LHW.NIC}'
+        value_type: FLOAT
+        units: frames/s
+      - uuid: 5545b788b5a449369ac6345042815383
+        name: 'NIC [{#LHW.NIC}]: TX error frames/s'
+        type: DEPENDENT
+        key: lhw.nic.tx_errors.rate["{#LHW.NIC}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: Transmit error frames/s read from /sys/class/net/<if>/statistics/tx_errors.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nics['{#LHW.NIC}'].tx_errors
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: nic
+          value: '{#LHW.NIC}'
+        value_type: FLOAT
+        units: frames/s
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var nics = d.nics || {};
+          return JSON.stringify(Object.keys(nics).sort().map(function (k) {
+            return {'{#LHW.NIC}': k};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+    - uuid: 6560128f5e78464d9c44eccd1e172068
+      name: RDMA ports discovery
+      type: DEPENDENT
+      key: lhw.rdma.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LHW.RDMA}'
+          value: '{$LHW.RDMA.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#LHW.RDMA}'
+          value: '{$LHW.RDMA.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers RDMA/InfiniBand ports from /sys/class/infiniband.
+      item_prototypes:
+      - uuid: c51199891f1542868f20c02b67efc1f5
+        name: 'RDMA port [{#LHW.RDMA}]: Link active'
+        type: DEPENDENT
+        key: lhw.rdma.active["{#LHW.RDMA}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: 1 when port state contains ACTIVE, 0 otherwise.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.rdma['{#LHW.RDMA}'].active
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: rdma-port
+          value: '{#LHW.RDMA}'
+        valuemap:
+          name: LHW link state
+      - uuid: a405699bd5a147dfb34dc73780a10004
+        name: 'RDMA port [{#LHW.RDMA}]: Raw state'
+        type: DEPENDENT
+        key: lhw.rdma.state["{#LHW.RDMA}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '0'
+        description: Raw state string from /sys/class/infiniband/<dev>/ports/<n>/state.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.rdma['{#LHW.RDMA}'].state
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: rdma-port
+          value: '{#LHW.RDMA}'
+        value_type: CHAR
+      trigger_prototypes:
+      - uuid: 4e5689189d1a4cbe86dd33235d6b08ec
+        expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.rdma.active["{#LHW.RDMA}"])=0 and length(last(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.rdma.state["{#LHW.RDMA}"]))>=0
+        name: 'RDMA port [{#LHW.RDMA}]: Link is down'
+        opdata: 'State: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: The RDMA/InfiniBand port is not ACTIVE. Exclude unused ports via {$LHW.RDMA.FILTER.NOT_MATCHES}.
+        dependencies: *id004
+        tags:
+        - tag: scope
+          value: availability
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var rdma = d.rdma || {};
+          return JSON.stringify(Object.keys(rdma).sort().map(function (k) {
+            return {'{#LHW.RDMA}': k};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux
+    - tag: target
+      value: amd-gpu
+    macros:
+    - macro: '{$LHW.EXPORTER.FILE}'
+      value: /run/linux-hw-gpu-exporter/state.json
+      description: Path to the atomic JSON file written by linux-hw-gpu-exporter.
+    - macro: '{$LHW.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast hardware, GPU, CPU frequency, VM and NIC metrics.
+    - macro: '{$LHW.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for exporter file freshness checks.
+    - macro: '{$LHW.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for fast (1s) items.
+    - macro: '{$LHW.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for slow (30s) sensor and state items.
+    - macro: '{$LHW.TRENDS}'
+      value: 1095d
+      description: Trends retention period (default 3 years).
+    - macro: '{$LHW.HEARTBEAT}'
+      value: 1m
+      description: Discard-unchanged heartbeat for slow sensor and state items.
+    - macro: '{$LHW.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discard-unchanged heartbeat for discovery rules.
+    - macro: '{$LHW.FILE.MAX_AGE}'
+      value: '15'
+      description: Maximum age (seconds) of the exporter JSON file before raising a stale-file alert.
+    - macro: '{$LHW.NODATA.TIME}'
+      value: 30s
+      description: Window without new exporter data or sequence increments before alerting.
+    - macro: '{$LHW.CPU.TEMP.MAX.WARN}'
+      value: '80'
+      description: Warning threshold (°C) for CPU package temperature.
+    - macro: '{$LHW.CPU.TEMP.MAX.CRIT}'
+      value: '92'
+      description: High threshold (°C) for CPU package temperature.
+    - macro: '{$LHW.GPU.TEMP.MAX.WARN}'
+      value: '85'
+      description: Warning threshold (°C) for AMD GPU junction temperature.
+    - macro: '{$LHW.GPU.TEMP.MAX.CRIT}'
+      value: '98'
+      description: High threshold (°C) for AMD GPU junction temperature.
+    - macro: '{$LHW.NVME.TEMP.MAX.WARN}'
+      value: '65'
+      description: Warning threshold (°C) for NVMe composite temperature.
+    - macro: '{$LHW.NVME.TEMP.MAX.CRIT}'
+      value: '75'
+      description: High threshold (°C) for NVMe composite temperature.
+    - macro: '{$LHW.THERMAL.MAX.WARN}'
+      value: '85'
+      description: Warning threshold (°C) for extra hwmon thermal sensors (NIC/chipset).
+    - macro: '{$LHW.THERMAL.MAX.CRIT}'
+      value: '95'
+      description: High threshold (°C) for extra hwmon thermal sensors.
+    - macro: '{$LHW.NIC.FILTER.MATCHES}'
+      value: .*
+      description: Regex of physical NIC names to include in discovery.
+    - macro: '{$LHW.NIC.FILTER.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: Regex of physical NIC names to exclude.
+    - macro: '{$LHW.RDMA.FILTER.MATCHES}'
+      value: .*
+      description: Regex of RDMA/InfiniBand device:port names to include.
+    - macro: '{$LHW.RDMA.FILTER.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: Regex of RDMA/InfiniBand device:port names to exclude (e.g. unplugged ports).
+    valuemaps:
+    - uuid: f6775b3da3e1456f91fe218188077c6a
+      name: LHW alarm state
+      mappings:
+      - value: '0'
+        newvalue: OK
+      - value: '1'
+        newvalue: Alarm
+    - uuid: a88d5df1ac5344498006397a5c7ec280
+      name: LHW link state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Active

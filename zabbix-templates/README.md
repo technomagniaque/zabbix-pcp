@@ -4,7 +4,6 @@ Exports YAML natifs Zabbix 8.0 (`configuration.export`, réimportables directeme
 
 | Fichier | TemplateID | Nom du template | Rôle |
 | --- | --- | --- | --- |
-| `linux-z640-hardware-gpu-by-zabbix-agent.yaml` | `10698` | `Linux Z640 Hardware GPU by Zabbix agent` | Télémétrie GPU AMD ROCm / NVMe / CPU Z640 |
 | `linux-kernel-hardware-telemetry-by-zabbix-agent.yaml` | `10700` | `Linux Kernel Hardware Telemetry by Zabbix agent` | Télémétrie noyau Linux / matériel générique |
 | `linux-zfs-nas-telemetry-by-zabbix-agent.yaml` | `10701` | `Linux ZFS NAS Telemetry by Zabbix agent` | Télémétrie ZFS / iWARP / ksmbd NAS VM 101 |
 | `linux-nas-zfs-pcp-telemetry-by-pcp2zabbix.yaml` | `10703` | `Linux NAS ZFS PCP Telemetry by pcp2zabbix` | Métriques `pcp2zabbix` haute fréquence NAS VM 101 |
@@ -28,3 +27,8 @@ Journal : `docs/journal-2026-11-18-rmon-template-public.md`.
 
 - Export **7.0** (compatible 7.0/7.4/8.0), 100 % générique (services systemd et ports TCP découverts par LLD depuis `/etc/zabbix-server-extra-exporter.conf`), exporteur Python persistant (`files/zabbix-server-extra-exporter`, 0 fork/s, compatible SELinux via `/run/zabbix/zabbix-server-extra.json` lu par `vfs.file.contents`), rétention `{$ZBXPG.HISTORY.FAST}=60d` / `{$ZBXPG.TRENDS}=1095d`.
 - Import et bascule : `zabbix-setup/zabbix-server-pg-web/importer-template-zabbix-server-pg-web.py`. L'ancien `Zabbix Server DB Web Extra by Zabbix agent` (`10702`) est dans `legacy/`.
+
+## `linux-hw-gpu/` — template public « Linux Workstation Hardware and AMD GPU by Zabbix agent » (2026-11-19)
+
+- Export **7.0** (compatible 7.0/7.4/8.0), 100 % générique par LLD (GPU AMD, cœurs CPU, NVMe avec `temp1_alarm`, capteurs thermiques `hwmon`, NIC physiques, ports RDMA), exporteur Python persistant (`files/linux-hw-gpu-exporter`, **0 fork/s** en remplacement de `z640-telemetry.sh fast` / S10), rétention `{$LHW.HISTORY.FAST}=60d` / `{$LHW.TRENDS}=1095d`.
+- Import et bascule : `zabbix-setup/linux-hw-gpu/importer-template-linux-hw-gpu.py`. L'ancien `Linux Z640 Hardware GPU by Zabbix agent` (`10698`) est dans `legacy/`.
