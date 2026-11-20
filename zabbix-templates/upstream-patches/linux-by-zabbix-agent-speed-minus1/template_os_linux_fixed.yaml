@@ -853,6 +853,7 @@ zabbix_export:
               name: 'Interface {#IFNAME}: Speed'
               type: DEPENDENT
               key: 'net.if.get.speed["{#IFNAME}"]'
+              discover: NO_DISCOVER
               trends: '0'
               units: bps
               description: |
@@ -1055,6 +1056,8 @@ zabbix_export:
           lld_macro_paths:
             - lld_macro: '{#IFNAME}'
               path: $.name
+            - lld_macro: '{#IFSPEED}'
+              path: $.speed
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -1062,6 +1065,19 @@ zabbix_export:
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
                 - 1h
+          overrides:
+            - name: 'Discover interface speed only when link reports a valid speed'
+              step: '1'
+              filter:
+                conditions:
+                  - macro: '{#IFSPEED}'
+                    value: '^[0-9]+$'
+              operations:
+                - operationobject: ITEM_PROTOTYPE
+                  operator: REGEXP
+                  value: 'Interface .*: Speed'
+                  discover: DISCOVER
+                  status: ENABLED
         - uuid: 2bbdc79f082d4c618e01bec625e9c90a
           name: 'Block devices discovery'
           type: DEPENDENT

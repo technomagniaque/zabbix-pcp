@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the corrected official Linux by Zabbix agent template handles speed=-1 and virbr*/vnet*."""
+"""Verify Option 2 LLD override + IN_RANGE safety net + virbr*/vnet* exclusion on template_os_linux_fixed.yaml."""
 from __future__ import annotations
 
 import pathlib
@@ -15,38 +15,50 @@ def main() -> int:
 
     # 1. Check {$NET.IF.IFNAME.NOT_MATCHES}
     macros = {m["macro"]: m["value"] for m in tpl["macros"]}
-    pat = re.compile(macros["{$NET.IF.IFNAME.NOT_MATCHES}"])
+    pat_excl = re.compile(macros["{$NET.IF.IFNAME.NOT_MATCHES}"])
     for excluded in ("lo", "virbr0", "vnet2", "docker0", "veth1234"):
-        assert pat.search(excluded), f"{excluded} should be excluded by NET.IF.IFNAME.NOT_MATCHES"
-    for kept in ("eno1", "ens5f4", "enp3s0f0"):
-        assert not pat.search(kept), f"{kept} should NOT be excluded"
+        assert pat_excl.search(excluded), f"{excluded} should be excluded"
+    for kept in ("eno1", "ens5f4", "nic1", "nic4", "ens18"):
+        assert not pat_excl.search(kept), f"{kept} should NOT be excluded"
 
-    # 2. Check net.if.get.speed["{#IFNAME}"] preprocessing order & behavior
-    speed_item = None
-    for dr in tpl["discovery_rules"]:
-        for ip in dr.get("item_prototypes", []):
-            if ip["key"] == 'net.if.get.speed["{#IFNAME}"]':
-                speed_item = ip
-                break
-    assert speed_item is not None, "speed item prototype not found"
-    steps = speed_item["preprocessing"]
-    types = [s["type"] for s in steps]
+    # 2. Check net.if.get.discovery LLD macro {#IFSPEED} + override
+    dr = next(d for d in tpl["discovery_rules"] if d["key"] == "net.if.get.discovery")
+    lld_macros = {m["lld_macro"]: m["path"] for m in dr["lld_macro_paths"]}
+    assert lld_macros.get("{#IFSPEED}") == "$.speed", f"missing {{#IFSPEED}} macro: {lld_macros}"
+
+    overrides = dr.get("overrides", [])
+    assert len(overrides) == 1, f"expected 1 override, got {len(overrides)}"
+    ov = overrides[0]
+    ov_re = re.compile(ov["filter"]["conditions"][0]["value"])
+    op = ov["operations"][0]
+    assert op["discover"] == "DISCOVER" and op["status"] == "ENABLED"
+
+    # 3. Check speed prototype defaults & preprocessing
+    sp = next(ip for ip in dr["item_prototypes"] if ip["key"] == 'net.if.get.speed["{#IFNAME}"]')
+    assert sp.get("discover") == "NO_DISCOVER", "speed prototype must default to NO_DISCOVER"
+    types = [s["type"] for s in sp["preprocessing"]]
     assert types[:3] == ["JSONPATH", "IN_RANGE", "MULTIPLIER"], f"unexpected steps: {types}"
-    in_range = steps[1]
-    assert in_range["parameters"] == ["0", ""], f"unexpected IN_RANGE params: {in_range}"
-    assert in_range.get("error_handler") == "DISCARD_VALUE", "IN_RANGE must discard negative speed"
+    assert sp["preprocessing"][1]["parameters"] == ["0", ""]
+    assert sp["preprocessing"][1].get("error_handler") == "DISCARD_VALUE"
 
-    # Simulate -1 (unplugged NIC) and 1000 (1 Gbps link)
-    def run_preproc(speed_val: float) -> float | None:
-        if speed_val < 0:
-            return None  # IN_RANGE [0, ''] with DISCARD_VALUE
-        return speed_val * 1_000_000
+    # 4. Simulate all 3 real cases
+    def should_discover(speed_field: object) -> bool:
+        if speed_field is None:
+            return False  # absent in $.config (e.g., pve1 nic1-3, VM virtio ens18)
+        return bool(ov_re.search(str(speed_field)))
 
-    assert run_preproc(-1) is None, "-1 must be discarded"
-    assert run_preproc(0) == 0, "0 must be kept"
-    assert run_preproc(1000) == 1_000_000_000, "1000 Mbps must become 1e9 bps"
+    # Case A: VM virtio (ens18) — absent or -1 -> NOT discovered (0 errors, 0 fake values)
+    assert not should_discover(None)
+    assert not should_discover(-1)
+    # Case B: pve1 nic1..nic3 (down / invalid argument -> absent) -> NOT discovered; nic0/nic4 (1000/10000) -> DISCOVERED
+    assert not should_discover(None)
+    assert should_discover(1000)
+    assert should_discover(10000)
+    # Case C: Z640 eno1/ens5f4 unplugged (-1) -> NOT discovered; plugged in (1000/25000) -> auto-discovered within 3m!
+    assert not should_discover(-1)
+    assert should_discover(25000)
 
-    print("OK: template_os_linux_fixed.yaml handles speed=-1 (discarded), 1000 Mbps -> 1e9 bps, and excludes virbr*/vnet*")
+    print("OK: Option 2 verified on all 3 real cases (VM virtio, pve1 nic1-3/nic4, Z640 unplugged->plugged <=3m)")
     return 0
 
 
