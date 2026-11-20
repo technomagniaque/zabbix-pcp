@@ -1,0 +1,50 @@
+diff --git a/templates/os/linux/template_os_linux.yaml b/templates/os/linux/template_os_linux.yaml
+index 74c861d..f8b1497 100644
+--- a/templates/os/linux/template_os_linux.yaml
++++ b/templates/os/linux/template_os_linux.yaml
+@@ -865,6 +865,11 @@ zabbix_export:
+                   parameters:
+                     - $.speed
+                   error_handler: DISCARD_VALUE
++                - type: IN_RANGE
++                  parameters:
++                    - '0'
++                    - ''
++                  error_handler: DISCARD_VALUE
+                 - type: MULTIPLIER
+                   parameters:
+                     - '1000000'
+@@ -1777,7 +1782,7 @@ zabbix_export:
+             label: 'Filter for network interface by name (include)'
+             description: 'Regex string to include discovered interface by name.'
+         - macro: '{$NET.IF.IFNAME.NOT_MATCHES}'
+-          value: '(^Software Loopback Interface|^NULL[0-9.]*$|^[Ll]o[0-9.]*$|^[Ss]ystem$|^Nu[0-9.]*$|^veth[0-9a-z]+$|docker[0-9]+|br-[a-z0-9]{12})'
++          value: '(^Software Loopback Interface|^NULL[0-9.]*$|^[Ll]o[0-9.]*$|^[Ss]ystem$|^Nu[0-9.]*$|^veth[0-9a-z]+$|docker[0-9]+|br-[a-z0-9]{12}|^virbr[0-9]+$|^vnet[0-9]+$)'
+           description: 'Filters out `loopbacks`, `nulls`, docker `veth` links and `docker0` bridge by default.'
+           config:
+             type: TEXT
+diff --git a/templates/os/linux_active/template_os_linux_active.yaml b/templates/os/linux_active/template_os_linux_active.yaml
+index 48f45fd..afa06f6 100644
+--- a/templates/os/linux_active/template_os_linux_active.yaml
++++ b/templates/os/linux_active/template_os_linux_active.yaml
+@@ -913,6 +913,11 @@ zabbix_export:
+                   parameters:
+                     - $.speed
+                   error_handler: DISCARD_VALUE
++                - type: IN_RANGE
++                  parameters:
++                    - '0'
++                    - ''
++                  error_handler: DISCARD_VALUE
+                 - type: MULTIPLIER
+                   parameters:
+                     - '1000000'
+@@ -1837,7 +1842,7 @@ zabbix_export:
+             label: 'Filter for network interface by name (include)'
+             description: 'Regex string to include discovered interface by name.'
+         - macro: '{$NET.IF.IFNAME.NOT_MATCHES}'
+-          value: '(^Software Loopback Interface|^NULL[0-9.]*$|^[Ll]o[0-9.]*$|^[Ss]ystem$|^Nu[0-9.]*$|^veth[0-9a-z]+$|docker[0-9]+|br-[a-z0-9]{12})'
++          value: '(^Software Loopback Interface|^NULL[0-9.]*$|^[Ll]o[0-9.]*$|^[Ss]ystem$|^Nu[0-9.]*$|^veth[0-9a-z]+$|docker[0-9]+|br-[a-z0-9]{12}|^virbr[0-9]+$|^vnet[0-9]+$)'
+           description: 'Filters out `loopbacks`, `nulls`, docker `veth` links and `docker0` bridge by default.'
+           config:
+             type: TEXT
