@@ -38,8 +38,11 @@ def main() -> int:
     assert sp.get("discover") == "NO_DISCOVER", "speed prototype must default to NO_DISCOVER"
     types = [s["type"] for s in sp["preprocessing"]]
     assert types[:3] == ["JSONPATH", "IN_RANGE", "MULTIPLIER"], f"unexpected steps: {types}"
+    assert sp["preprocessing"][0].get("error_handler") == "CUSTOM_VALUE"
+    assert sp["preprocessing"][0].get("error_handler_params") == "0"
     assert sp["preprocessing"][1]["parameters"] == ["0", ""]
-    assert sp["preprocessing"][1].get("error_handler") == "DISCARD_VALUE"
+    assert sp["preprocessing"][1].get("error_handler") == "CUSTOM_VALUE"
+    assert sp["preprocessing"][1].get("error_handler_params") == "0"
 
     # 4. Simulate all 3 real cases
     def should_discover(speed_field: object) -> bool:

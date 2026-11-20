@@ -865,12 +865,14 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - $.speed
-                  error_handler: DISCARD_VALUE
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
                 - type: IN_RANGE
                   parameters:
                     - '0'
                     - ''
-                  error_handler: DISCARD_VALUE
+                  error_handler: CUSTOM_VALUE
+                  error_handler_params: '0'
                 - type: MULTIPLIER
                   parameters:
                     - '1000000'

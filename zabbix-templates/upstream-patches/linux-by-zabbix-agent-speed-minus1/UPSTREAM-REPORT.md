@@ -13,7 +13,7 @@ On Linux hosts with unplugged Ethernet NICs, virtio VM NICs (`speed = -1`), or d
 
 ## Fix
 1. In `net.if.get.discovery`, extract `{#IFSPEED}` (`$.speed`), set `net.if.get.speed["{#IFNAME}"]` to `discover: NO_DISCOVER` by default, and add an LLD override (`{#IFSPEED}` matching `^[0-9]+$` → `discover: DISCOVER`, `status: ENABLED`). Unplugged/virtual NICs never create a failing item; plugging in a cable automatically discovers and enables recording on the next `net.if.get` poll (3 min).
-2. Add `IN_RANGE` (`0`..`''`, `error_handler: DISCARD_VALUE`) before `MULTIPLIER 1000000` as a safety net if a link is later unplugged.
+2. Set `error_handler: CUSTOM_VALUE` (`0`) on `JSONPATH $.speed` and add `IN_RANGE` (`0`..`''`, `error_handler: CUSTOM_VALUE`, `0`) before `MULTIPLIER 1000000` so an already-discovered interface cleanly drops to `0` bps when unplugged (and recovers from `Not supported` automatically) without triggering false "lower speed" alerts (`last(...)>0`).
 3. Extend `{$NET.IF.IFNAME.NOT_MATCHES}` with `|^virbr[0-9]+$|^vnet[0-9]+$`.
 
 ## Test

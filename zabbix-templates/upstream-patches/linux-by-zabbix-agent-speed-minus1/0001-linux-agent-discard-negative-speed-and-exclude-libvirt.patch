@@ -1,5 +1,5 @@
 diff --git a/templates/os/linux/template_os_linux.yaml b/templates/os/linux/template_os_linux.yaml
-index 74c861d..b10073e 100644
+index 74c861d..f3dcbd7 100644
 --- a/templates/os/linux/template_os_linux.yaml
 +++ b/templates/os/linux/template_os_linux.yaml
 @@ -853,6 +853,7 @@ zabbix_export:
@@ -10,19 +10,23 @@ index 74c861d..b10073e 100644
                trends: '0'
                units: bps
                description: |
-@@ -865,6 +866,11 @@ zabbix_export:
+@@ -864,7 +865,14 @@ zabbix_export:
+                 - type: JSONPATH
                    parameters:
                      - $.speed
-                   error_handler: DISCARD_VALUE
+-                  error_handler: DISCARD_VALUE
++                  error_handler: CUSTOM_VALUE
++                  error_handler_params: '0'
 +                - type: IN_RANGE
 +                  parameters:
 +                    - '0'
 +                    - ''
-+                  error_handler: DISCARD_VALUE
++                  error_handler: CUSTOM_VALUE
++                  error_handler_params: '0'
                  - type: MULTIPLIER
                    parameters:
                      - '1000000'
-@@ -1050,6 +1056,8 @@ zabbix_export:
+@@ -1050,6 +1058,8 @@ zabbix_export:
            lld_macro_paths:
              - lld_macro: '{#IFNAME}'
                path: $.name
@@ -31,7 +35,7 @@ index 74c861d..b10073e 100644
            preprocessing:
              - type: JSONPATH
                parameters:
-@@ -1057,6 +1065,19 @@ zabbix_export:
+@@ -1057,6 +1067,19 @@ zabbix_export:
              - type: DISCARD_UNCHANGED_HEARTBEAT
                parameters:
                  - 1h
@@ -51,7 +55,7 @@ index 74c861d..b10073e 100644
          - uuid: 2bbdc79f082d4c618e01bec625e9c90a
            name: 'Block devices discovery'
            type: DEPENDENT
-@@ -1777,7 +1798,7 @@ zabbix_export:
+@@ -1777,7 +1800,7 @@ zabbix_export:
              label: 'Filter for network interface by name (include)'
              description: 'Regex string to include discovered interface by name.'
          - macro: '{$NET.IF.IFNAME.NOT_MATCHES}'
@@ -61,7 +65,7 @@ index 74c861d..b10073e 100644
            config:
              type: TEXT
 diff --git a/templates/os/linux_active/template_os_linux_active.yaml b/templates/os/linux_active/template_os_linux_active.yaml
-index 48f45fd..52eabaa 100644
+index 48f45fd..7c0c96a 100644
 --- a/templates/os/linux_active/template_os_linux_active.yaml
 +++ b/templates/os/linux_active/template_os_linux_active.yaml
 @@ -901,6 +901,7 @@ zabbix_export:
@@ -72,19 +76,23 @@ index 48f45fd..52eabaa 100644
                trends: '0'
                units: bps
                description: |
-@@ -913,6 +914,11 @@ zabbix_export:
+@@ -912,7 +913,14 @@ zabbix_export:
+                 - type: JSONPATH
                    parameters:
                      - $.speed
-                   error_handler: DISCARD_VALUE
+-                  error_handler: DISCARD_VALUE
++                  error_handler: CUSTOM_VALUE
++                  error_handler_params: '0'
 +                - type: IN_RANGE
 +                  parameters:
 +                    - '0'
 +                    - ''
-+                  error_handler: DISCARD_VALUE
++                  error_handler: CUSTOM_VALUE
++                  error_handler_params: '0'
                  - type: MULTIPLIER
                    parameters:
                      - '1000000'
-@@ -1098,6 +1104,8 @@ zabbix_export:
+@@ -1098,6 +1106,8 @@ zabbix_export:
            lld_macro_paths:
              - lld_macro: '{#IFNAME}'
                path: $.name
@@ -93,7 +101,7 @@ index 48f45fd..52eabaa 100644
            preprocessing:
              - type: JSONPATH
                parameters:
-@@ -1105,6 +1113,19 @@ zabbix_export:
+@@ -1105,6 +1115,19 @@ zabbix_export:
              - type: DISCARD_UNCHANGED_HEARTBEAT
                parameters:
                  - 1h
@@ -113,7 +121,7 @@ index 48f45fd..52eabaa 100644
          - uuid: ff825e7028c24138a7ea6625353a1790
            name: 'Block devices discovery'
            type: DEPENDENT
-@@ -1837,7 +1858,7 @@ zabbix_export:
+@@ -1837,7 +1860,7 @@ zabbix_export:
              label: 'Filter for network interface by name (include)'
              description: 'Regex string to include discovered interface by name.'
          - macro: '{$NET.IF.IFNAME.NOT_MATCHES}'
