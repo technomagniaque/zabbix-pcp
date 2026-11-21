@@ -48,7 +48,6 @@ zabbix_export:
       tags:
       - tag: component
         value: system
-      inventory_link: OS
     - uuid: 0ca0620f8fa84cfea6c7c3b00f3b5fe2
       name: Firmware version
       type: SNMP_AGENT

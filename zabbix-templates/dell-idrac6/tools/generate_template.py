@@ -110,7 +110,6 @@ def build_template() -> dict:
             "System description",
             OIDS["sysDescr"][0],
             "MIB: SNMPv2-MIB::sysDescr. Full system description reported by iDRAC6.",
-            inv="OS",
         ),
         scalar_str(
             "dell.server.hw.firmware[racFirmwareVersion]",
