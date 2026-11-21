@@ -1,0 +1,1097 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: b1a226e521ae4cceb267c77edc6028e6
+    name: Templates/Operating systems
+  templates:
+  - uuid: de245fdcf6a7428196b183d9df5f5883
+    template: Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2
+    name: Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2
+    description: Linux workstation PCP telemetry via zabbix-agent2-plugin-pcp, including on-demand NFSv4/RDMA client mount LLD, NUMA, SMART, Zswap, and PMDA health.
+    vendor:
+      name: technomagniaque
+      version: 7.0-0
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: 5b72ba4782d44dbe975f7f575fd41147
+      name: 'PCP Workstation (1s): Fast metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[workstation-fast]
+      delay: '{$PCPWS.FAST.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling zabbix-agent2-plugin-pcp (workstation-fast profile) over libpcp Unix socket.
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 16e1bb01798a415cae981534a990c469
+      name: 'PCP Workstation (30s): Slow metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[workstation-slow]
+      delay: '{$PCPWS.SLOW.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling zabbix-agent2-plugin-pcp (workstation-slow profile) for kernel memory, zswap, SMART, and PMDA status.
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: f32d7d828bb64df299e1897ecc49ce9d
+      name: 'PCP Workstation: pmcd connection OK'
+      type: DEPENDENT
+      key: pcp.ws.collector.pmcd.ok
+      value_type: UNSIGNED
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: 1 when zabbix-agent2-plugin-pcp successfully fetches from local pmcd, 0 otherwise.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: e9dcf3ecd69d49c78a18209a36df7de5
+        expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2/pcp.ws.collector.pmcd.ok,30s)=0
+        name: 'PCP Workstation: pmcd unreachable by Agent 2 plugin'
+        opdata: pmcd_ok={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: The zabbix-agent2-plugin-pcp plugin cannot fetch from local pmcd.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: b75e139ab04c497ea0c80da0c0a922eb
+      name: 'PCP Workstation (1s): Fast fetch duration'
+      type: DEPENDENT
+      key: pcp.ws.collector.fetch_ms
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: Round-trip duration of the pmFetchHighRes call in milliseconds.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.fetch_ms
+        error_handler: DISCARD_VALUE
+      units: ms
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+    - uuid: 6b4dadaf273746cca7571e763f98f8ba
+      name: 'PCP (1s): Runnable threads'
+      type: DEPENDENT
+      key: pcp.ws.kernel.runnable
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric kernel.all.runnable.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.runnable']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: 67aedd0eaf5643efaf5ae362ac244ba1
+      name: 'PCP (1s): Blocked threads'
+      type: DEPENDENT
+      key: pcp.ws.kernel.blocked
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric kernel.all.blocked.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.blocked']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: c190c8725201449e875423f3bb204523
+      name: 'PCP (1s): Context switches/s'
+      type: DEPENDENT
+      key: pcp.ws.kernel.pswitch
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric kernel.all.pswitch rate.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pswitch']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: c0f1f52dcffc4d5493990b93c8958c57
+      name: 'PCP (1s): Process forks/s'
+      type: DEPENDENT
+      key: pcp.ws.kernel.sysfork
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric kernel.all.sysfork rate.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.sysfork']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: 9a9362ac26704ce3898799df333e42cf
+      name: 'PCP (1s): Dirty memory'
+      type: DEPENDENT
+      key: pcp.ws.mem.dirty_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.dirty converted from KiB to bytes.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.dirty']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: b26a1def659a440986dd5af5757d5263
+      name: 'PCP (1s): Writeback memory'
+      type: DEPENDENT
+      key: pcp.ws.mem.writeback_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.writeback converted from KiB to bytes.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.writeback']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 41efce0fef2f4cd89872729e54f810fb
+      name: 'PCP (1s): TCP listen overflows/s'
+      type: DEPENDENT
+      key: pcp.ws.tcp.listenoverflows
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcp.listenoverflows rate.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcp.listenoverflows']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 3442c2e5982e41cf83054f4c5fa1eef5
+      name: 'PCP (1s): TCP listen drops/s'
+      type: DEPENDENT
+      key: pcp.ws.tcp.listendrops
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcp.listendrops rate.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcp.listendrops']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 232a5be3dd1e4d34a5fe686bd551b530
+      name: 'PCP (1s): TCP ESTABLISHED'
+      type: DEPENDENT
+      key: pcp.ws.tcp.established
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcpconn.established.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcpconn.established']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: eb50a714c1aa43228319a57e6bba9450
+      name: 'PCP (1s): TCP TIME_WAIT'
+      type: DEPENDENT
+      key: pcp.ws.tcp.time_wait
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcpconn.time_wait.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcpconn.time_wait']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: c6147eb09ffb402e808a78c1b59d5d03
+      name: 'PCP (1s): TCP CLOSE_WAIT'
+      type: DEPENDENT
+      key: pcp.ws.tcp.close_wait
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcpconn.close_wait.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcpconn.close_wait']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 100f811e23904c398cbb114a4a2edcf7
+      name: 'PCP (30s): Kernel slab'
+      type: DEPENDENT
+      key: pcp.ws.mem.slab_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.slab converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.slab']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 8fc0c9f019f8469f976af53ab52de46f
+      name: 'PCP (30s): Kernel slab reclaimable'
+      type: DEPENDENT
+      key: pcp.ws.mem.slab_reclaimable_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.slabReclaimable converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.slabReclaimable']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 2f056447615744d6b795cb7fa1274f9f
+      name: 'PCP (30s): Kernel slab unreclaimable'
+      type: DEPENDENT
+      key: pcp.ws.mem.slab_unreclaimable_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.slabUnreclaimable converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.slabUnreclaimable']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 199003bb6cd4464a9eb9316d84f54bf4
+      name: 'PCP (30s): Kernel PageTables'
+      type: DEPENDENT
+      key: pcp.ws.mem.pagetables_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.pageTables converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.pageTables']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: cf7531a90e3b4666b23ab934a761efeb
+      name: 'PCP (30s): Anonymous memory'
+      type: DEPENDENT
+      key: pcp.ws.mem.anon_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.anonpages converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.anonpages']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: ecbf271279b84391914f97131284ecb7
+      name: 'PCP (30s): Shared memory'
+      type: DEPENDENT
+      key: pcp.ws.mem.shmem_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.shmem converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.shmem']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: da4ec7e344114e1ea2aa754882abd3f9
+      name: 'PCP (30s): Hardware corrupted RAM'
+      type: DEPENDENT
+      key: pcp.ws.mem.corrupthardware_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.corrupthardware converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.corrupthardware']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 7fdd48039fa64d169c836fd3dd87044b
+        expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2/pcp.ws.mem.corrupthardware_bytes)>0
+        name: 'PCP Workstation: ECC uncorrectable RAM error'
+        opdata: corrupt={ITEM.LASTVALUE1}
+        priority: DISASTER
+        description: HardwareCorrupted > 0 indicates uncorrectable memory pages reported by Linux.
+        tags:
+        - tag: scope
+          value: availability
+        manual_close: 'YES'
+    - uuid: 98d45aee26954c8c87b426f69ddbf983
+      name: 'PCP (30s): Kernel OOM kills (total)'
+      type: DEPENDENT
+      key: pcp.ws.oom_kill_total
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: Cumulative Linux OOM killer invocations from mem.vmstat.oom_kill.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.oom_kill']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 905ecaf249ef4091a4d98180d0eff73b
+        expression: change(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2/pcp.ws.oom_kill_total)>0
+        name: 'PCP Workstation: OOM killer triggered'
+        opdata: oom_total={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: Linux OOM killer terminated a process due to memory exhaustion.
+        tags:
+        - tag: scope
+          value: capacity
+        manual_close: 'YES'
+    - uuid: 24df26051dd14d7285284d945dd80bfa
+      name: 'PCP (30s): Direct alloc stalls/s'
+      type: DEPENDENT
+      key: pcp.ws.mem.allocstall_normal
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.vmstat.allocstall_normal rate.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.allocstall_normal']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 4125e57c35454434ae9ea4425ee0faa8
+      name: 'PCP (30s): kswapd pgscan/s'
+      type: DEPENDENT
+      key: pcp.ws.mem.pgscan_kswapd
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.vmstat.pgscan_kswapd rate.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgscan_kswapd']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 9be9df72aaa7426ab0cbaca856dce2ad
+      name: 'PCP (30s): kswapd pgsteal/s'
+      type: DEPENDENT
+      key: pcp.ws.mem.pgsteal_kswapd
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.vmstat.pgsteal_kswapd rate.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgsteal_kswapd']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 7ebe4683cc9946a191514211cc51f91e
+      name: 'PCP (30s): VFS open inodes'
+      type: DEPENDENT
+      key: pcp.ws.vfs.inodes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric vfs.inodes.count.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['vfs.inodes.count']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: vfs
+      - tag: collector
+        value: pcp
+    - uuid: 0fc1739c34e048d7a5801505f4bd92ee
+      name: 'PCP (30s): VFS dentry cache'
+      type: DEPENDENT
+      key: pcp.ws.vfs.dentry
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric vfs.dentry.count.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['vfs.dentry.count']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: vfs
+      - tag: collector
+        value: pcp
+    - uuid: 692bccbc914c4de7ac8a4bf859cd53dd
+      name: 'PCP Zswap (30s): Stored pages/s'
+      type: DEPENDENT
+      key: pcp.ws.zswap.stored_pages
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric zswap.stored_pages.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.stored_pages']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: ae88086cb7e64b2b8d103ba2832807b0
+      name: 'PCP Zswap (30s): Pool total size'
+      type: DEPENDENT
+      key: pcp.ws.zswap.pool_total_size
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric zswap.pool_total_size in bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.pool_total_size']
+        error_handler: DISCARD_VALUE
+      units: B
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: e0843086af1d4ae7a9f21319f4520c4c
+      name: 'PCP Zswap (30s): Pool limit hits/s'
+      type: DEPENDENT
+      key: pcp.ws.zswap.pool_limit_hit
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric zswap.pool_limit_hit.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.pool_limit_hit']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    discovery_rules:
+    - uuid: 252972111266404f9e6bfcfe421ef175
+      name: PCP NUMA node discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[kernel.pernode.cpu.user]
+      delay: '{$PCPWS.LLD.INTERVAL}'
+      lifetime: '{$PCPWS.LLD.LIFETIME}'
+      description: Discovers NUMA nodes exposed by pmdalinux kernel.pernode metrics.
+      item_prototypes:
+      - uuid: 334e6380fecf4344b74d237e988b95e1
+        name: 'PCP NUMA {#PCP.INST} (1s): CPU user'
+        type: DEPENDENT
+        key: pcp.ws.numa.cpu.user[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NUMA node user CPU time rate.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.pernode.cpu.user']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: ms/s
+      - uuid: 61871125b026493cae3f4ab222b1806c
+        name: 'PCP NUMA {#PCP.INST} (1s): CPU sys'
+        type: DEPENDENT
+        key: pcp.ws.numa.cpu.sys[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NUMA node system CPU time rate.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.pernode.cpu.sys']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: ms/s
+    - uuid: a8a92be4a262406d9a9689fd0f801e18
+      name: PCP NFS client on-demand mount discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[nfsclient.ops.read.ops]
+      delay: '{$PCPWS.LLD.INTERVAL}'
+      lifetime: '{$PCPWS.LLD.LIFETIME}'
+      description: Discovers mounted NFSv4/RDMA filesystems automatically when mounted; empty with 0 errors when unmounted.
+      item_prototypes:
+      - uuid: 3fe4c22e2da641ab88099a4ea953ec4e
+        name: 'PCP NFS [{#PCP.INST}] (1s): Read throughput'
+        type: DEPENDENT
+        key: pcp.ws.nfs.read.bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client read bytes/s for mount {#PCP.INST}.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.bytes.read.server']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 2a61754094004529b5214dfa9e579e2c
+        name: 'PCP NFS [{#PCP.INST}] (1s): Write throughput'
+        type: DEPENDENT
+        key: pcp.ws.nfs.write.bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client write bytes/s for mount {#PCP.INST}.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.bytes.write.server']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: e142752749f446018041cf793d492e50
+        name: 'PCP NFS [{#PCP.INST}] (1s): Read ops/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.read.ops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client READ RPC operations/s for mount {#PCP.INST}.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.read.ops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: da17b7ee68304de6bd1a066eee9dee71
+        name: 'PCP NFS [{#PCP.INST}] (1s): Write ops/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.write.ops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client WRITE RPC operations/s for mount {#PCP.INST}.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.write.ops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: a1213429eeb84d899fc5c7751d420c0a
+        name: 'PCP NFS [{#PCP.INST}] (1s): Read RTT'
+        type: DEPENDENT
+        key: pcp.ws.nfs.read.rtt[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client READ RPC round-trip latency in ms.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.read.rtt']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: ms
+      - uuid: 33a358aedfdf4786998a9a094a4a0abe
+        name: 'PCP NFS [{#PCP.INST}] (1s): Write RTT'
+        type: DEPENDENT
+        key: pcp.ws.nfs.write.rtt[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client WRITE RPC round-trip latency in ms.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.write.rtt']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: ms
+      - uuid: a8aac3e40f0149deb316e9889ef31608
+        name: 'PCP NFS [{#PCP.INST}] (1s): Read errors/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.read.errors[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client READ RPC error rate.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.read.errors']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: b4de96df9e754a50b6be4ab3a993c34d
+        name: 'PCP NFS [{#PCP.INST}] (1s): Write errors/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.write.errors[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client WRITE RPC error rate.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.write.errors']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: 6136d9d5105c4b459243c09a4513f07a
+        name: 'PCP NFS [{#PCP.INST}] (1s): GETATTR ops/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.getattr.ops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client GETATTR RPC operations/s.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.getattr.ops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: b2b177caff0245bfa59f9f242bd1837b
+        name: 'PCP NFS [{#PCP.INST}] (1s): COMMIT ops/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.commit.ops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client COMMIT RPC operations/s.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.commit.ops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+    - uuid: 86f11fc2abe34d29a2d1d206b75fec4d
+      name: PCP SMART disk discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[smart.attributes.temperature_celsius.raw]
+      delay: '{$PCPWS.LLD.INTERVAL}'
+      lifetime: '{$PCPWS.LLD.LIFETIME}'
+      description: Discovers SATA/SAS disks monitored by pmdasmart.
+      item_prototypes:
+      - uuid: ff034f9403ee47bdbaca85d6bf0a6f99
+        name: 'PCP SMART [{#PCP.INST}] (30s): Temperature'
+        type: DEPENDENT
+        key: pcp.ws.smart.temp[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.SLOW}'
+        trends: '{$PCPWS.TRENDS}'
+        description: SMART drive temperature in Celsius.
+        master_item:
+          key: pcp.fetch[workstation-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.temperature_celsius.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: °C
+      - uuid: b24226ee200a4c0db50715567df30efc
+        name: 'PCP SMART [{#PCP.INST}] (30s): Reallocated sectors'
+        type: DEPENDENT
+        key: pcp.ws.smart.reallocated[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.SLOW}'
+        trends: '{$PCPWS.TRENDS}'
+        description: SMART reallocated sector count.
+        master_item:
+          key: pcp.fetch[workstation-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.reallocated_sector_count.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+      - uuid: 728ad12e11f444cd9a42fa0256de5034
+        name: 'PCP SMART [{#PCP.INST}] (30s): Current pending sectors'
+        type: DEPENDENT
+        key: pcp.ws.smart.pending[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.SLOW}'
+        trends: '{$PCPWS.TRENDS}'
+        description: SMART current pending sector count.
+        master_item:
+          key: pcp.fetch[workstation-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.current_pending_sector.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+    - uuid: 342d3958babc4d3a83fa8549fd3cdc8e
+      name: PCP active PMDA discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.pmda.list
+      delay: '{$PCPWS.LLD.INTERVAL}'
+      lifetime: '{$PCPWS.LLD.LIFETIME}'
+      description: Discovers active PCP PMDAs from pmcd.agent.status.
+      item_prototypes:
+      - uuid: f7cdf168180f4a79b3212090533c40da
+        name: 'PCP PMDA [{#PMDA.NAME}] (30s): Agent status (0=OK)'
+        type: DEPENDENT
+        key: pcp.ws.pmda.status[{#PMDA.NAME}]
+        value_type: UNSIGNED
+        history: '{$PCPWS.HISTORY.SLOW}'
+        trends: '{$PCPWS.TRENDS}'
+        description: PMDA exit/status code (0 indicates healthy).
+        master_item:
+          key: pcp.fetch[workstation-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['pmcd.agent.status']['{#PMDA.NAME}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: health
+        - tag: collector
+          value: pcp
+    macros:
+    - macro: '{$PCPWS.FAST.INTERVAL}'
+      value: 1s
+      description: Polling interval for fast PCP workstation metrics.
+    - macro: '{$PCPWS.SLOW.INTERVAL}'
+      value: 30s
+      description: Polling interval for slow PCP workstation metrics.
+    - macro: '{$PCPWS.LLD.INTERVAL}'
+      value: 1m
+      description: Low-level discovery interval for NUMA, NFS mounts, SMART disks, and PMDAs.
+    - macro: '{$PCPWS.LLD.LIFETIME}'
+      value: 7d
+      description: Retention period for lost discovered resources.
+    - macro: '{$PCPWS.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast (1s) metrics.
+    - macro: '{$PCPWS.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow (30s) metrics.
+    - macro: '{$PCPWS.TRENDS}'
+      value: 1095d
+      description: Trends retention period (3 years).
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux-workstation-pcp
+    - tag: collector
+      value: zabbix-agent2-plugin-pcp

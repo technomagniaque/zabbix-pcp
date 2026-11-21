@@ -81,9 +81,11 @@ function check_item($item, $lld) {
 	global $errors;
 	$kp = new CItemKey();
 	if ($kp->parse($item['key_']) != CParser::PARSE_SUCCESS) $errors[] = "key {$item['key_']}: ".$kp->getError();
-	if ((int) $item['type'] !== ITEM_TYPE_DEPENDENT && (int) $item['type'] !== ITEM_TYPE_TRAPPER) {
+	$no_delay = [ITEM_TYPE_DEPENDENT, ITEM_TYPE_TRAPPER, defined('ITEM_TYPE_SNMPTRAP') ? ITEM_TYPE_SNMPTRAP : 17];
+	if (!in_array((int) $item['type'], $no_delay, true)) {
 		$ip = new CUpdateIntervalParser(['usermacros' => true, 'lldmacros' => $lld]);
-		if ($ip->parse($item['delay']) != CParser::PARSE_SUCCESS) $errors[] = "delay of {$item['key_']}: {$item['delay']}";
+		$delay = $item['delay'] ?? '1m';
+		if ($ip->parse($delay) != CParser::PARSE_SUCCESS) $errors[] = "delay of {$item['key_']}: $delay";
 	}
 	foreach (['history', 'trends'] as $f) {
 		$sp = new CSimpleIntervalParser(['usermacros' => true, 'lldmacros' => $lld]);

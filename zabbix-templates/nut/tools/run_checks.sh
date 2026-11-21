@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Full validation of template_nut_ups_zabbix_agent.yaml (used by CI and by hand).
 #
-#   tools/run_checks.sh [--versions "7.0 7.4 8.0"] [--cache DIR] [--offline]
+#   tools/run_checks.sh [--versions "7.0 7.4 8.0"] [--cache DIR] [--offline] [--static-only]
 #
 # 1. Python/shell syntax of the exporter, the installer and the tools (py_compile, bash -n,
 #    and the ShellCheck linter when it is installed).
@@ -23,12 +23,14 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$HERE")"
 CACHE="$ROOT/.cache"
 OFFLINE=0
+STATIC_ONLY=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --versions) VERSIONS="$2"; shift 2 ;;
         --cache) CACHE="$2"; shift 2 ;;
         --offline) OFFLINE=1; shift ;;
+        --static-only) STATIC_ONLY=1; shift ;;
         -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -66,14 +68,20 @@ done
 echo "== static and end-to-end checks"
 PYTHONDONTWRITEBYTECODE=1 python3 "$HERE/validate_template.py" "$TEMPLATE"
 
-if [ ! -d "$SYMFONY" ]; then
-    [ "$OFFLINE" -eq 1 ] && { echo "missing $SYMFONY (offline)" >&2; exit 1; }
-    git clone -q --depth 1 -b 6.4 https://github.com/symfony/yaml.git "$SYMFONY"
-fi
+if [ "$STATIC_ONLY" -eq 0 ]; then
+    if ! command -v php >/dev/null 2>&1; then
+        echo "FAIL: php-cli is required for Zabbix import checks (7.0, 7.4, 8.0). Pass --static-only to skip." >&2
+        exit 1
+    fi
+    if [ ! -d "$SYMFONY" ]; then
+        [ "$OFFLINE" -eq 1 ] && { echo "missing $SYMFONY (offline)" >&2; exit 1; }
+        git clone -q --depth 1 -b 6.4 https://github.com/symfony/yaml.git "$SYMFONY"
+    fi
 
-for v in $VERSIONS; do
-    echo "== Zabbix $v import pipeline"
-    ui="$(zabbix_src "$v")"
-    php "$HERE/zabbix_import_check.php" "$ui" "$SYMFONY" "$TEMPLATE"
-done
+    for v in $VERSIONS; do
+        echo "== Zabbix $v import pipeline"
+        ui="$(zabbix_src "$v")"
+        php "$HERE/zabbix_import_check.php" "$ui" "$SYMFONY" "$TEMPLATE"
+    done
+fi
 echo "ALL CHECKS PASSED"

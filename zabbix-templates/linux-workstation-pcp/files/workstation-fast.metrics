@@ -1,0 +1,26 @@
+# Fast PCP metrics profile (1s) for Linux workstations via zabbix-agent2-plugin-pcp
+# Deploy to: /etc/zabbix/pcp-profiles/workstation-fast.metrics
+# NFS client metrics are dynamically keyed by mountpoint when mounted (0 errors when unmounted).
+kernel.all.runnable
+kernel.all.blocked
+kernel.all.pswitch
+kernel.all.sysfork
+kernel.pernode.cpu.user
+kernel.pernode.cpu.sys
+mem.util.dirty
+mem.util.writeback
+network.tcp.listenoverflows
+network.tcp.listendrops
+network.tcpconn.established
+network.tcpconn.time_wait
+network.tcpconn.close_wait
+nfsclient.bytes.read.server
+nfsclient.bytes.write.server
+nfsclient.ops.read.ops
+nfsclient.ops.read.rtt
+nfsclient.ops.read.errors
+nfsclient.ops.write.ops
+nfsclient.ops.write.rtt
+nfsclient.ops.write.errors
+nfsclient.ops.getattr.ops
+nfsclient.ops.commit.ops
