@@ -1,0 +1,1467 @@
+zabbix_export:
+  version: '8.0'
+  host_groups:
+    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+      name: Applications
+    - uuid: f2481361f99448eea617b7b1d4765566
+      name: 'Discovered hosts'
+    - uuid: 1b837a3c078647049a0c00c61b4d57b5
+      name: Hypervisors
+    - uuid: b0e369636d4b44288ff69c6978619df2
+      name: ipmi
+    - uuid: dc579cd7a1a34222933f24f52a68bcd8
+      name: 'Linux servers'
+    - uuid: dc6e0c7eb7344ce2b720133ee8712e7f
+      name: network
+    - uuid: 137f19e6e2dc4219b33553b812627bc2
+      name: 'Virtual machines'
+    - uuid: 6f6799aa69e844b4b3918f779f2abf08
+      name: 'Zabbix servers'
+  hosts:
+    - host: debian13z640eti
+      name: debian13z640eti
+      description: 'Poste principal HP Z640 (Xeon E5-2697A v4, RX 6400, Chelsio T6225-CR, NVMe 1TB). Agent Zabbix 1re génération.'
+      templates:
+        - name: 'Linux by Zabbix agent'
+        - name: 'Linux Kernel and Hardware Telemetry by Zabbix agent'
+        - name: 'Linux Workstation Hardware and AMD GPU by Zabbix agent'
+        - name: 'Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2'
+        - name: 'OS processes by Zabbix agent'
+        - name: 'Systemd by Zabbix agent 2'
+      groups:
+        - name: Applications
+        - name: 'Linux servers'
+      interfaces:
+        - ip: 192.168.0.67
+          interface_ref: if1
+      macros:
+        - macro: '{$LHW.RDMA.FILTER.NOT_MATCHES}'
+          value: ':1$'
+        - macro: '{$VFS.FS.FSNAME.NOT_MATCHES}'
+          value: '^(/dev|/sys|/run|/proc|/var/lib/docker(/.*)?$|.+/shm$)'
+    - host: debian13zfs1
+      name: debian13zfs1
+      description: 'VM 101 NAS ZFS sur Proxmox pve1 (hostname systeme r710)'
+      templates:
+        - name: 'Linux by Zabbix agent'
+        - name: 'Linux Kernel and Hardware Telemetry by Zabbix agent'
+        - name: 'Linux ZFS and Storage PCP Telemetry by Zabbix agent 2'
+        - name: 'Linux ZFS Storage and File Services by Zabbix agent'
+        - name: 'OS processes by Zabbix agent'
+        - name: 'Systemd by Zabbix agent 2'
+      groups:
+        - name: 'Linux servers'
+        - name: 'Virtual machines'
+      interfaces:
+        - ip: 192.168.0.9
+          interface_ref: if1
+    - host: idrac6
+      name: idrac6
+      ipmi_privilege: ADMIN
+      ipmi_username: eti
+      ipmi_password: '***REMOVED***'
+      templates:
+        - name: 'Dell iDRAC by SNMP'
+        - name: 'SNMPv2 Interfaces packets per second'
+      groups:
+        - name: ipmi
+      interfaces:
+        - type: SNMP
+          ip: 192.168.0.8
+          port: '161'
+          details:
+            community: public
+          interface_ref: if1
+        - type: IPMI
+          ip: 192.168.0.8
+          port: '623'
+          interface_ref: if2
+      items:
+        - name: 'R710 Cumulative energy'
+          type: DEPENDENT
+          key: ipmi.cumulative_energy_kwh
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          status: DISABLED
+          units: kWh
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.ipmi.summary.cumulative_energy_kwh
+          master_item:
+            key: ipmi.psu.get
+        - name: 'Get IPMI sensors'
+          type: HTTP_AGENT
+          key: ipmi.get
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          status: DISABLED
+          description: 'The master item that receives all sensors with values for LLD and dependent elements from BMC.'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var d = JSON.parse(value);
+                  if (!d || !d.ipmi || d.ipmi.ok !== true || !Array.isArray(d.ipmi.sensors)) {
+                    throw "IPMI indisponible dans NUT /api/status: " + ((d && d.ipmi && d.ipmi.error) ? d.ipmi.error : "format invalide");
+                  }
+                  var out = [];
+                  for (var i = 0; i < d.ipmi.sensors.length; i++) {
+                    var s = d.ipmi.sensors[i];
+                    var r = s.reading || "";
+                    var units = "";
+                    var stype = 1;
+                    var stext = "temperature";
+                    if (r.indexOf("RPM") >= 0) { units = "RPM"; stype = 4; stext = "fan"; }
+                    else if (r.indexOf("Watts") >= 0) { units = "W"; stype = 11; stext = "power"; }
+                    else if (r.indexOf("Volts") >= 0) { units = "V"; stype = 2; stext = "voltage"; }
+                    else if (r.indexOf("Amps") >= 0) { units = "A"; stype = 3; stext = "current"; }
+                    else if (r.indexOf("degrees C") >= 0) { units = "C"; stype = 1; stext = "temperature"; }
+                    var obj = {
+                      id: s.name,
+                      name: s.name,
+                      type: stype,
+                      sensor: { text: stext },
+                      reading: { text: (s.value !== null && s.value !== undefined) ? "threshold" : "discrete" },
+                      units: units,
+                      state: { state: (s.state === "ok") ? 0 : 1, text: [r !== "" ? r : (s.state || "ok")] }
+                    };
+                    if (s.value !== null && s.value !== undefined) {
+                      obj.value = s.value;
+                    }
+                    out.push(obj);
+                  }
+                  return JSON.stringify(out);
+                  
+          timeout: 5s
+          url: 'http://192.168.0.24/api/status'
+          tags:
+            - tag: component
+              value: raw
+        - name: 'R710 PSU & Summary JSON (nut /api/status)'
+          type: HTTP_AGENT
+          key: ipmi.psu.get
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          status: DISABLED
+          timeout: 10s
+          url: 'http://192.168.0.24/api/status'
+        - name: 'R710 PSU 1 current'
+          type: DEPENDENT
+          key: ipmi.psu1.amps
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          status: DISABLED
+          units: A
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.ipmi.summary.psus[0].amps'
+          master_item:
+            key: ipmi.psu.get
+        - name: 'R710 PSU 1 state'
+          type: DEPENDENT
+          key: ipmi.psu1.state
+          history: 365d
+          value_type: CHAR
+          status: DISABLED
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.ipmi.summary.psus[0].state'
+          master_item:
+            key: ipmi.psu.get
+          triggers:
+            - expression: 'last(/idrac6/ipmi.psu1.state)<>"ok"'
+              name: 'R710 PSU 1 state is not ok on {HOST.NAME}'
+              priority: HIGH
+        - name: 'R710 PSU 1 apparent power'
+          type: DEPENDENT
+          key: ipmi.psu1.va
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          status: DISABLED
+          units: VA
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.ipmi.summary.psus[0].apparent_va'
+          master_item:
+            key: ipmi.psu.get
+        - name: 'R710 PSU 1 voltage'
+          type: DEPENDENT
+          key: ipmi.psu1.volts
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          status: DISABLED
+          units: V
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.ipmi.summary.psus[0].volts'
+          master_item:
+            key: ipmi.psu.get
+        - name: 'R710 PSU 2 current'
+          type: DEPENDENT
+          key: ipmi.psu2.amps
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          status: DISABLED
+          units: A
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.ipmi.summary.psus[1].amps'
+          master_item:
+            key: ipmi.psu.get
+        - name: 'R710 PSU 2 state'
+          type: DEPENDENT
+          key: ipmi.psu2.state
+          history: 365d
+          value_type: CHAR
+          status: DISABLED
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.ipmi.summary.psus[1].state'
+          master_item:
+            key: ipmi.psu.get
+          triggers:
+            - expression: 'last(/idrac6/ipmi.psu2.state)<>"ok"'
+              name: 'R710 PSU 2 state is not ok on {HOST.NAME}'
+              priority: HIGH
+        - name: 'R710 PSU 2 apparent power'
+          type: DEPENDENT
+          key: ipmi.psu2.va
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          status: DISABLED
+          units: VA
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.ipmi.summary.psus[1].apparent_va'
+          master_item:
+            key: ipmi.psu.get
+        - name: 'R710 PSU 2 voltage'
+          type: DEPENDENT
+          key: ipmi.psu2.volts
+          history: 365d
+          value_type: FLOAT
+          trends: 1095d
+          status: DISABLED
+          units: V
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.ipmi.summary.psus[1].volts'
+          master_item:
+            key: ipmi.psu.get
+        - name: 'R710 Power Supply redundancy'
+          type: DEPENDENT
+          key: ipmi.ps_redundancy
+          history: 365d
+          value_type: CHAR
+          status: DISABLED
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.ipmi.summary.ps_redundancy
+          master_item:
+            key: ipmi.psu.get
+          triggers:
+            - expression: 'last(/idrac6/ipmi.ps_redundancy)<>"Fully Redundant"'
+              name: 'R710 Power Supply redundancy lost on {HOST.NAME}'
+              priority: AVERAGE
+        - name: 'Ambient Temp'
+          type: DEPENDENT
+          key: ipmi.sensor.Ambient_Temp
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: ºC
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.[?(@.id==''Ambient Temp'')].value.first()'
+          master_item:
+            key: ipmi.get
+          tags:
+            - tag: Application
+              value: 'Temperature Sensors'
+        - name: 'CPU 1 Temp'
+          type: IPMI
+          key: ipmi.sensor.CPU_1_Temp
+          delay: 30s
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: Celcius
+          ipmi_sensor: CPU_1_Temp
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Temperature Sensors'
+        - name: 'CPU 2 Temp'
+          type: IPMI
+          key: ipmi.sensor.CPU_2_Temp
+          delay: 30s
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: Celcius
+          ipmi_sensor: CPU_2_Temp
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Temperature Sensors'
+        - name: 'Current 2'
+          type: IPMI
+          key: ipmi.sensor.Current2
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: Amps
+          ipmi_sensor: 'Current 2'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Power Supply'
+        - name: 'Current (Primary)'
+          type: IPMI
+          key: ipmi.sensor.Current_1
+          delay: 30s
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: Amps
+          ipmi_sensor: 'Current 1'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Power Sensors'
+        - name: 'Current (Secondary)'
+          type: IPMI
+          key: ipmi.sensor.Current_2
+          delay: 30s
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: Amps
+          ipmi_sensor: 'Current 2'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Power Sensors'
+        - name: 'Exhaust Temp'
+          type: IPMI
+          key: ipmi.sensor.ExhaustTemp
+          delay: '30'
+          history: 90d
+          status: DISABLED
+          units: °
+          ipmi_sensor: 'Exhaust Temp'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Temperature
+        - name: Fan1A
+          type: IPMI
+          key: ipmi.sensor.Fan1A
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan1A
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan1B
+          type: IPMI
+          key: ipmi.sensor.Fan1B
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan1B
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan2A
+          type: IPMI
+          key: ipmi.sensor.Fan2A
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan2A
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan2B
+          type: IPMI
+          key: ipmi.sensor.Fan2B
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan2B
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan3A
+          type: IPMI
+          key: ipmi.sensor.Fan3A
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan3A
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan3B
+          type: IPMI
+          key: ipmi.sensor.Fan3B
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan3B
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan4A
+          type: IPMI
+          key: ipmi.sensor.Fan4A
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan4A
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan4B
+          type: IPMI
+          key: ipmi.sensor.Fan4B
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan4B
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan5A
+          type: IPMI
+          key: ipmi.sensor.Fan5A
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan5A
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan6A
+          type: IPMI
+          key: ipmi.sensor.Fan6A
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan6A
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan6B
+          type: IPMI
+          key: ipmi.sensor.Fan6B
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan6B
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan7A
+          type: IPMI
+          key: ipmi.sensor.Fan7A
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan7A
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: Fan7B
+          type: IPMI
+          key: ipmi.sensor.Fan7B
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: Fan7B
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Fan
+        - name: 'FAN 1 RPM'
+          type: DEPENDENT
+          key: ipmi.sensor.FAN_1_RPM
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: rpm
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.[?(@.id==''FAN 1 RPM'')].value.first()'
+          master_item:
+            key: ipmi.get
+          tags:
+            - tag: Application
+              value: 'Fan Sensors'
+        - name: 'FAN 2 RPM'
+          type: DEPENDENT
+          key: ipmi.sensor.FAN_2_RPM
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: rpm
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.[?(@.id==''FAN 2 RPM'')].value.first()'
+          master_item:
+            key: ipmi.get
+          tags:
+            - tag: Application
+              value: 'Fan Sensors'
+        - name: 'FAN 3 RPM'
+          type: DEPENDENT
+          key: ipmi.sensor.FAN_3_RPM
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: rpm
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.[?(@.id==''FAN 3 RPM'')].value.first()'
+          master_item:
+            key: ipmi.get
+          tags:
+            - tag: Application
+              value: 'Fan Sensors'
+        - name: 'FAN 4 RPM'
+          type: DEPENDENT
+          key: ipmi.sensor.FAN_4_RPM
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: rpm
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.[?(@.id==''FAN 4 RPM'')].value.first()'
+          master_item:
+            key: ipmi.get
+          tags:
+            - tag: Application
+              value: 'Fan Sensors'
+        - name: 'FAN 5 RPM'
+          type: DEPENDENT
+          key: ipmi.sensor.FAN_5_RPM
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: rpm
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.[?(@.id==''FAN 5 RPM'')].value.first()'
+          master_item:
+            key: ipmi.get
+          tags:
+            - tag: Application
+              value: 'Fan Sensors'
+        - name: 'FAN 6 RPM'
+          type: IPMI
+          key: ipmi.sensor.FAN_6_RPM
+          delay: 30s
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: rpm
+          ipmi_sensor: 'FAN 6 RPM'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Fan Sensors'
+        - name: 'Inlet Temp'
+          type: IPMI
+          key: ipmi.sensor.InletTemp
+          delay: '30'
+          history: 90d
+          status: DISABLED
+          units: °
+          ipmi_sensor: 'Inlet Temp'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Temperature
+        - name: 'Pwr Consumption'
+          type: IPMI
+          key: ipmi.sensor.PwrConsumption
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: Watts
+          ipmi_sensor: 'Pwr Consumption'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Power Supply'
+        - name: 'System Watts'
+          type: DEPENDENT
+          key: ipmi.sensor.System_Level
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: Watts
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - '$.[?(@.id==''System Level'')].value.first()'
+          master_item:
+            key: ipmi.get
+          tags:
+            - tag: Application
+              value: 'Power Sensors'
+        - name: Temp
+          type: IPMI
+          key: ipmi.sensor.Temp
+          delay: '30'
+          history: 90d
+          status: DISABLED
+          units: °
+          ipmi_sensor: Temp
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: Temperature
+        - name: 'Voltage 1'
+          type: IPMI
+          key: ipmi.sensor.Voltage1
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: Volts
+          ipmi_sensor: 'Voltage 1'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Power Supply'
+        - name: 'Voltage 2'
+          type: IPMI
+          key: ipmi.sensor.Voltage2
+          delay: '30'
+          history: 90d
+          value_type: FLOAT
+          status: DISABLED
+          units: Volts
+          ipmi_sensor: 'Voltage 2'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Power Supply'
+        - name: 'Voltage (Primary)'
+          type: IPMI
+          key: ipmi.sensor.Voltage_1
+          delay: 30s
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: Voltage
+          ipmi_sensor: 'Voltage 1'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Power Sensors'
+        - name: 'Voltage (Secondary)'
+          type: IPMI
+          key: ipmi.sensor.Voltage_2
+          delay: 30s
+          history: 7d
+          value_type: FLOAT
+          trends: 90d
+          status: DISABLED
+          units: Voltage
+          ipmi_sensor: 'Voltage 2'
+          interface_ref: if2
+          tags:
+            - tag: Application
+              value: 'Power Sensors'
+      discovery_rules:
+        - name: 'Discrete sensors discovery'
+          type: DEPENDENT
+          key: ipmi.discrete.discovery
+          status: DISABLED
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#SENSOR_READING_TYPE}'
+                value: threshold
+                operator: NOT_MATCHES_REGEX
+              - macro: '{#SENSOR_TYPE}'
+                value: '{$IPMI.SENSOR_TYPE.MATCHES}'
+              - macro: '{#SENSOR_TYPE}'
+                value: '{$IPMI.SENSOR_TYPE.NOT_MATCHES}'
+                operator: NOT_MATCHES_REGEX
+          description: 'Discovery of the discrete IPMI sensors.'
+          item_prototypes:
+            - name: '{#SENSOR_ID}'
+              type: DEPENDENT
+              key: 'ipmi.state_text[{#SENSOR_ID}]'
+              value_type: CHAR
+              description: 'It is a state of the discrete IPMI sensor.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.[?(@.id==''{#SENSOR_ID}'')].state.text.first()'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: ipmi.get
+              tags:
+                - tag: component
+                  value: environment
+                - tag: sensor
+                  value: '{#SENSOR_TYPE}'
+              trigger_prototypes:
+                - expression: 'last(/idrac6/ipmi.state_text[{#SENSOR_ID}],#1)<>last(/idrac6/ipmi.state_text[{#SENSOR_ID}],#2)'
+                  name: 'Chassis: {#SENSOR_ID} value has changed'
+                  priority: INFO
+                  description: 'The trigger is informing about changes in a state of the discrete IPMI sensor. A problem generated by this trigger can be manually closed.'
+                  manual_close: 'YES'
+                  tags:
+                    - tag: scope
+                      value: availability
+          master_item:
+            key: ipmi.get
+          lld_macro_paths:
+            - lld_macro: '{#SENSOR_ID}'
+              path: $.id
+            - lld_macro: '{#SENSOR_READING_TYPE}'
+              path: $.reading.text
+            - lld_macro: '{#SENSOR_TYPE}'
+              path: $.sensor.text
+            - lld_macro: '{#SENSOR_UNIT}'
+              path: $.units
+        - name: 'Threshold sensors discovery'
+          type: DEPENDENT
+          key: ipmi.sensors.discovery
+          status: DISABLED
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#SENSOR_READING_TYPE}'
+                value: threshold
+              - macro: '{#SENSOR_TYPE}'
+                value: '{$IPMI.SENSOR_TYPE.MATCHES}'
+              - macro: '{#SENSOR_TYPE}'
+                value: '{$IPMI.SENSOR_TYPE.NOT_MATCHES}'
+                operator: NOT_MATCHES_REGEX
+          description: 'Discovery of the threshold IPMI sensors.'
+          item_prototypes:
+            - name: '{#SENSOR_ID}, {#SENSOR_UNIT}'
+              type: DEPENDENT
+              key: 'ipmi.value[{#SENSOR_ID}]'
+              value_type: FLOAT
+              description: 'It is a state of the threshold IPMI sensor.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.[?(@.id==''{#SENSOR_ID}'')].value.first()'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1h
+              master_item:
+                key: ipmi.get
+              tags:
+                - tag: component
+                  value: environment
+                - tag: sensor
+                  value: '{#SENSOR_TYPE}'
+              trigger_prototypes:
+                - expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)>{#SENSOR_HI_CRIT}'
+                  name: 'Chassis: {#SENSOR_ID} value is above critical high'
+                  event_name: 'Chassis: {#SENSOR_ID} value is above critical high (greater than {#SENSOR_HI_CRIT} for 5m)'
+                  priority: HIGH
+                  description: 'The trigger is informing that a value higher than the upper critical threshold has been reached.'
+                  dependencies:
+                    - name: 'Chassis: {#SENSOR_ID} value is above non-recoverable high'
+                      expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)>{#SENSOR_HI_DISAST}'
+                  tags:
+                    - tag: scope
+                      value: notice
+                - expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)>{#SENSOR_HI_WARN}'
+                  name: 'Chassis: {#SENSOR_ID} value is above non-critical high'
+                  event_name: 'Chassis: {#SENSOR_ID} value is above non-critical high (greater than {#SENSOR_HI_WARN} for 5m)'
+                  priority: WARNING
+                  description: 'The trigger is informing that a value higher than the upper non-critical threshold has been reached.'
+                  dependencies:
+                    - name: 'Chassis: {#SENSOR_ID} value is above critical high'
+                      expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)>{#SENSOR_HI_CRIT}'
+                    - name: 'Chassis: {#SENSOR_ID} value is above non-recoverable high'
+                      expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)>{#SENSOR_HI_DISAST}'
+                  tags:
+                    - tag: scope
+                      value: notice
+                - expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)>{#SENSOR_HI_DISAST}'
+                  name: 'Chassis: {#SENSOR_ID} value is above non-recoverable high'
+                  event_name: 'Chassis: {#SENSOR_ID} value is above non-recoverable high (greater than {#SENSOR_HI_DISAST} for 5m)'
+                  priority: DISASTER
+                  description: 'The trigger is informing that a value higher than the upper non-recoverable threshold has been reached.'
+                  tags:
+                    - tag: scope
+                      value: notice
+                - expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)<{#SENSOR_LO_CRIT}'
+                  name: 'Chassis: {#SENSOR_ID} value is below critical low'
+                  event_name: 'Chassis: {#SENSOR_ID} value is below critical low (less than {#SENSOR_LO_CRIT} for 5m)'
+                  priority: HIGH
+                  description: 'The trigger is informing that a value less than the lower critical threshold has been reached.'
+                  dependencies:
+                    - name: 'Chassis: {#SENSOR_ID} value is below non-recoverable low'
+                      expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)<{#SENSOR_LO_DISAST}'
+                  tags:
+                    - tag: scope
+                      value: notice
+                - expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)<{#SENSOR_LO_WARN}'
+                  name: 'Chassis: {#SENSOR_ID} value is below non-critical low'
+                  event_name: 'Chassis: {#SENSOR_ID} value is below non-critical low (less than {#SENSOR_LO_WARN} for 5m)'
+                  priority: WARNING
+                  description: 'The trigger is informing that a value less than the lower non-critical threshold has been reached.'
+                  dependencies:
+                    - name: 'Chassis: {#SENSOR_ID} value is below critical low'
+                      expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)<{#SENSOR_LO_CRIT}'
+                    - name: 'Chassis: {#SENSOR_ID} value is below non-recoverable low'
+                      expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)<{#SENSOR_LO_DISAST}'
+                  tags:
+                    - tag: scope
+                      value: notice
+                - expression: 'min(/idrac6/ipmi.value[{#SENSOR_ID}],5m)<{#SENSOR_LO_DISAST}'
+                  name: 'Chassis: {#SENSOR_ID} value is below non-recoverable low'
+                  event_name: 'Chassis: {#SENSOR_ID} value is below non-recoverable low (less than {#SENSOR_LO_DISAST} for 5m)'
+                  priority: DISASTER
+                  description: 'The trigger is informing that a value less than the lower non-recoverable threshold has been reached.'
+                  tags:
+                    - tag: scope
+                      value: notice
+          graph_prototypes:
+            - name: 'IPMI: {#SENSOR_ID}'
+              graph_items:
+                - color: 199C0D
+                  item:
+                    host: idrac6
+                    key: 'ipmi.value[{#SENSOR_ID}]'
+          master_item:
+            key: ipmi.get
+          lld_macro_paths:
+            - lld_macro: '{#SENSOR_HI_CRIT}'
+              path: $.threshold.upper.crit
+            - lld_macro: '{#SENSOR_HI_DISAST}'
+              path: $.threshold.upper.non_recover
+            - lld_macro: '{#SENSOR_HI_WARN}'
+              path: $.threshold.upper.non_crit
+            - lld_macro: '{#SENSOR_ID}'
+              path: $.id
+            - lld_macro: '{#SENSOR_LO_CRIT}'
+              path: $.threshold.lower.crit
+            - lld_macro: '{#SENSOR_LO_DISAST}'
+              path: $.threshold.lower.non_recover
+            - lld_macro: '{#SENSOR_LO_WARN}'
+              path: $.threshold.lower.non_crit
+            - lld_macro: '{#SENSOR_READING_TYPE}'
+              path: $.reading.text
+            - lld_macro: '{#SENSOR_TYPE}'
+              path: $.sensor.text
+            - lld_macro: '{#SENSOR_UNIT}'
+              path: $.units
+          overrides:
+            - name: 'trigger SENSOR_LO_WARN'
+              step: '1'
+              operations:
+                - operationobject: TRIGGER_PROTOTYPE
+                  operator: LIKE
+                  value: '{#SENSOR_LO_WARN}'
+                  discover: NO_DISCOVER
+            - name: 'trigger SENSOR_LO_CRIT'
+              step: '2'
+              operations:
+                - operationobject: TRIGGER_PROTOTYPE
+                  operator: LIKE
+                  value: '{#SENSOR_LO_CRIT}'
+                  discover: NO_DISCOVER
+            - name: 'trigger SENSOR_LO_DISAST'
+              step: '3'
+              operations:
+                - operationobject: TRIGGER_PROTOTYPE
+                  operator: LIKE
+                  value: '{#SENSOR_LO_DISAST}'
+                  discover: NO_DISCOVER
+            - name: 'trigger SENSOR_HI_WARN'
+              step: '4'
+              operations:
+                - operationobject: TRIGGER_PROTOTYPE
+                  operator: LIKE
+                  value: '{#SENSOR_HI_WARN}'
+                  discover: NO_DISCOVER
+            - name: 'trigger SENSOR_HI_CRIT'
+              step: '5'
+              operations:
+                - operationobject: TRIGGER_PROTOTYPE
+                  operator: LIKE
+                  value: '{#SENSOR_HI_CRIT}'
+                  discover: NO_DISCOVER
+            - name: 'trigger SENSOR_HI_DISAST'
+              step: '6'
+              operations:
+                - operationobject: TRIGGER_PROTOTYPE
+                  operator: LIKE
+                  value: '{#SENSOR_HI_DISAST}'
+                  discover: NO_DISCOVER
+    - host: my-eap225
+      name: my-eap225
+      templates:
+        - name: 'Linux by SNMP'
+        - name: 'SNMPv2 Interfaces packets per second'
+        - name: 'TP-Link TD-W8950N'
+      groups:
+        - name: network
+      interfaces:
+        - type: SNMP
+          ip: 192.168.0.50
+          port: '161'
+          details:
+            community: public
+          interface_ref: if1
+    - host: ONT-s508cl-8s
+      name: ONT-s508cl-8s
+      templates:
+        - name: 'RMON by SNMP'
+        - name: 'SNMPv2 Interfaces packets per second'
+        - name: 'TP-LINK by SNMP'
+      groups:
+        - name: network
+      interfaces:
+        - type: SNMP
+          ip: 192.168.0.230
+          port: '161'
+          details:
+            community: public
+          interface_ref: if1
+      items:
+        - name: 'Total amount of interfaces'
+          type: SNMP_AGENT
+          snmp_oid: 'IF-MIB::ifNumber.0'
+          key: net.if.total
+          delay: 10m
+          history: 1w
+          trends: '0'
+          description: 'Shows the total amount of interfaces.'
+          interface_ref: if1
+          tags:
+            - tag: Application
+              value: 'Network Interfaces'
+      discovery_rules:
+        - name: 'Network Interfaces Discovery - Disabled'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SNMPVALUE},1.3.6.1.2.1.2.2.1.8,{#IFADMINSTATUS},1.3.6.1.2.1.2.2.1.7,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18,{#IFNAME},1.3.6.1.2.1.31.1.1.1.1]'
+          key: net.if.down.discovery
+          delay: '{$INT_LLD_UPDATE_INTERVAL}'
+          filter:
+            conditions:
+              - macro: '{#IFADMINSTATUS}'
+                value: (2)
+              - macro: '{#IFALIAS}'
+                value: '^(?!{$INT_PRIO_STRING})'
+              - macro: '{#IFNAME}'
+                value: '{$INT_NAME_PHYSICAL}'
+          lifetime: 1h
+          enabled_lifetime_type: DISABLE_NEVER
+          interface_ref: if1
+          item_prototypes:
+            - name: 'Interface {#IFNAME}: Admin status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}'
+              key: 'net.if.down.status[ifAdminStatus.{#SNMPINDEX}]'
+              delay: 30s
+              history: 1d
+              trends: '0'
+              description: 'Shows if interface is administrative disabled.'
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+              trigger_prototypes:
+                - expression: 'last(/ONT-s508cl-8s/net.if.down.status[ifAdminStatus.{#SNMPINDEX}])=1'
+                  name: 'Port {#IFNAME} has gone UP!'
+                  priority: INFO
+                  description: 'Interface state has changed. This is most likely due to enabeling an interface.'
+        - name: 'Network Interfaces Discovery - Priority'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SNMPVALUE},1.3.6.1.2.1.2.2.1.8,{#IFADMINSTATUS},1.3.6.1.2.1.2.2.1.7,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18,{#IFNAME},1.3.6.1.2.1.31.1.1.1.1,{#IFDESCR},1.3.6.1.2.1.2.2.1.2,{#IFTYPE},1.3.6.1.2.1.2.2.1.3]'
+          key: net.if.prio.discovery
+          delay: '{$INT_LLD_UPDATE_INTERVAL}'
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: '{#IFALIAS}'
+                value: '^({$INT_PRIO_STRING}).*'
+              - macro: '{#IFNAME}'
+                value: '{$INT_NAME_PHYSICAL}'
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_NEVER
+          interface_ref: if1
+          item_prototypes:
+            - name: 'Interface {#IFNAME} (priority): Admin status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifAdminStatus.{#SNMPINDEX}]'
+              delay: 30s
+              history: 1w
+              trends: '0'
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME} (priority): Alias'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.31.1.1.1.18.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifDescription.{#SNMPINDEX}]'
+              delay: 1h
+              history: 1w
+              value_type: TEXT
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME} (priority): Inbound packets discarded'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifInDiscards.{#SNMPINDEX}]'
+              delay: 5s
+              history: 1w
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME} (priority): Inbound packets with errors'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifInErrors.{#SNMPINDEX}]'
+              delay: 5s
+              history: 1w
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME} (priority): Bits received'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.10.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifInOctets.{#SNMPINDEX}]'
+              delay: 5s
+              history: 30d
+              units: bps
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                - type: MULTIPLIER
+                  parameters:
+                    - '8'
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME} (priority): Operational status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifOperStatus.{#SNMPINDEX}]'
+              delay: 30s
+              history: 1w
+              trends: '0'
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+              trigger_prototypes:
+                - expression: 'avg(/ONT-s508cl-8s/net.if.prio.status[ifOperStatus.{#SNMPINDEX}],3600s)<>2 and last(/ONT-s508cl-8s/net.if.prio.status[ifOperStatus.{#SNMPINDEX}])=2'
+                  name: 'Interface status has changed on host {HOST.NAME} port {#IFNAME}: {#SNMPVALUE}'
+                  priority: AVERAGE
+            - name: 'Interface {#IFNAME} (priority): Outbound packets discarded'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifOutDiscards.{#SNMPINDEX}]'
+              delay: 5s
+              history: 1w
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME} (priority): Outbound packets with errors'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifOutErrors.{#SNMPINDEX}]'
+              delay: 5s
+              history: 1w
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME} (priority): Bits sent'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.16.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifOutOctets.{#SNMPINDEX}]'
+              delay: 5s
+              history: 30d
+              units: bps
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                - type: MULTIPLIER
+                  parameters:
+                    - '8'
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME} (priority): Speed'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.5.{#SNMPINDEX}'
+              key: 'net.if.prio.status[ifSpeed.{#SNMPINDEX}]'
+              delay: 30s
+              history: 1w
+              units: bps
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+          trigger_prototypes:
+            - expression: |
+                avg(/ONT-s508cl-8s/net.if.prio.status[ifInOctets.{#SNMPINDEX}],10m)>(({$INT_BANDWIDTH_WARNING:"{#IFNAME}"}/100)*last(/ONT-s508cl-8s/net.if.prio.status[ifSpeed.{#SNMPINDEX}])) or
+                avg(/ONT-s508cl-8s/net.if.prio.status[ifOutOctets.{#SNMPINDEX}],10m)>(({$INT_BANDWIDTH_WARNING:"{#IFNAME}"}/100)*last(/ONT-s508cl-8s/net.if.prio.status[ifSpeed.{#SNMPINDEX}])) and last(/ONT-s508cl-8s/net.if.prio.status[ifSpeed.{#SNMPINDEX}])>0
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: |
+                avg(/ONT-s508cl-8s/net.if.prio.status[ifInOctets.{#SNMPINDEX}],10m)<((({$INT_BANDWIDTH_WARNING:"{#IFNAME}"}-3)/100)*last(/ONT-s508cl-8s/net.if.prio.status[ifSpeed.{#SNMPINDEX}])) or
+                avg(/ONT-s508cl-8s/net.if.prio.status[ifOutOctets.{#SNMPINDEX}],10m)<((({$INT_BANDWIDTH_WARNING:"{#IFNAME}"}-3)/100)*last(/ONT-s508cl-8s/net.if.prio.status[ifSpeed.{#SNMPINDEX}]))
+              name: 'Interface {#IFNAME}: Bandwidth usage over {$INT_BANDWIDTH_WARNING:"{#IFNAME}"}%'
+              priority: WARNING
+              description: 'Triggers when incoming or outgoing traffic exceeds limit of the INT_BANDWIDTH_WARNING macro.'
+            - expression: |
+                avg(/ONT-s508cl-8s/net.if.prio.status[ifInErrors.{#SNMPINDEX}],5m)>{$INT_ERRORS_WARN} or
+                avg(/ONT-s508cl-8s/net.if.prio.status[ifOutErrors.{#SNMPINDEX}],5m)>{$INT_ERRORS_WARN}
+              name: 'Interface {#IFNAME}: High error rate'
+              priority: WARNING
+          graph_prototypes:
+            - name: 'Interface {#IFNAME} (priority): Network traffic'
+              graph_items:
+                - drawtype: GRADIENT_LINE
+                  color: 1A7C11
+                  item:
+                    host: ONT-s508cl-8s
+                    key: 'net.if.prio.status[ifInOctets.{#SNMPINDEX}]'
+                - sortorder: '1'
+                  drawtype: BOLD_LINE
+                  color: 2774A4
+                  item:
+                    host: ONT-s508cl-8s
+                    key: 'net.if.prio.status[ifOutOctets.{#SNMPINDEX}]'
+                - sortorder: '2'
+                  color: F63100
+                  yaxisside: RIGHT
+                  item:
+                    host: ONT-s508cl-8s
+                    key: 'net.if.prio.status[ifInDiscards.{#SNMPINDEX}]'
+                - sortorder: '3'
+                  color: FC6EA3
+                  yaxisside: RIGHT
+                  item:
+                    host: ONT-s508cl-8s
+                    key: 'net.if.prio.status[ifOutDiscards.{#SNMPINDEX}]'
+                - sortorder: '4'
+                  color: A54F10
+                  yaxisside: RIGHT
+                  item:
+                    host: ONT-s508cl-8s
+                    key: 'net.if.prio.status[ifInErrors.{#SNMPINDEX}]'
+                - sortorder: '5'
+                  color: 6C59DC
+                  yaxisside: RIGHT
+                  item:
+                    host: ONT-s508cl-8s
+                    key: 'net.if.prio.status[ifOutErrors.{#SNMPINDEX}]'
+        - name: 'Network Interfaces Discovery - Virtual'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SNMPVALUE},1.3.6.1.2.1.2.2.1.8,{#IFADMINSTATUS},1.3.6.1.2.1.2.2.1.7,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18,{#IFNAME},1.3.6.1.2.1.31.1.1.1.1,{#IFDESCR},1.3.6.1.2.1.2.2.1.2,{#IFTYPE},1.3.6.1.2.1.2.2.1.3]'
+          key: net.if.virt.discovery
+          delay: '{$INT_LLD_UPDATE_INTERVAL}'
+          filter:
+            conditions:
+              - macro: '{#IFALIAS}'
+                value: '^(?!{$INT_PRIO_STRING}).*'
+              - macro: '{#IFNAME}'
+                value: '^(Po|VI|Vl|Tu)[0-9]*$'
+              - macro: '{#IFNAME}'
+                value: '^bond[0-9]+$'
+              - macro: '{#IFNAME}'
+                value: '^irb\.[0-9]{1,4}$'
+              - macro: '{#IFNAME}'
+                value: '^VLAN-(?!100[2-5])[0-9]+$'
+              - macro: '{#IFNAME}'
+                value: '^[A-Z|a-z]{2}-?[0-9]\/[0-9]{1,2}(\/[0-9]{1,2})?\.[A-Z|0-9]+$'
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_NEVER
+          interface_ref: if1
+          item_prototypes:
+            - name: 'Interface {#IFNAME}: Admin status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}'
+              key: 'net.if.virt.status[ifAdminStatus.{#SNMPINDEX}]'
+              delay: 30s
+              history: 1w
+              trends: '0'
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME}: Alias'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.31.1.1.1.18.{#SNMPINDEX}'
+              key: 'net.if.virt.status[ifAlias.{#SNMPINDEX}]'
+              delay: 1h
+              history: 1w
+              value_type: TEXT
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME}: Bits received'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.10.{#SNMPINDEX}'
+              key: 'net.if.virt.status[ifInOctets.{#SNMPINDEX}]'
+              delay: 5s
+              history: 30d
+              value_type: FLOAT
+              units: bps
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                - type: MULTIPLIER
+                  parameters:
+                    - '8'
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+            - name: 'Interface {#IFNAME}: Operational status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}'
+              key: 'net.if.virt.status[ifOperStatus.{#SNMPINDEX}]'
+              delay: 30s
+              history: 1w
+              trends: '0'
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+              trigger_prototypes:
+                - expression: |
+                    avg(/ONT-s508cl-8s/net.if.virt.status[ifOperStatus.{#SNMPINDEX}],3600s)<>2 and
+                    last(/ONT-s508cl-8s/net.if.virt.status[ifOperStatus.{#SNMPINDEX}])=2
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/ONT-s508cl-8s/net.if.virt.status[ifOperStatus.{#SNMPINDEX}])<>2'
+                  name: 'Interface status has changed on port {#IFNAME}'
+                  priority: WARNING
+                  description: 'Triggers when the interface state changes.'
+            - name: 'Interface {#IFNAME}: Bits sent'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.16.{#SNMPINDEX}'
+              key: 'net.if.virt.status[ifOutOctets.{#SNMPINDEX}]'
+              delay: 5s
+              history: 30d
+              value_type: FLOAT
+              units: bps
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                - type: MULTIPLIER
+                  parameters:
+                    - '8'
+              interface_ref: if1
+              tags:
+                - tag: Application
+                  value: 'Network Interfaces'
+          graph_prototypes:
+            - name: 'Interface {#IFNAME}: Network traffic'
+              graph_items:
+                - drawtype: GRADIENT_LINE
+                  color: 1A7C11
+                  item:
+                    host: ONT-s508cl-8s
+                    key: 'net.if.virt.status[ifInOctets.{#SNMPINDEX}]'
+                - sortorder: '1'
+                  drawtype: BOLD_LINE
+                  color: 2774A4
+                  item:
+                    host: ONT-s508cl-8s
+                    key: 'net.if.virt.status[ifOutOctets.{#SNMPINDEX}]'
+    - host: pve1
+      name: pve1
+      templates:
+        - name: 'Linux by Zabbix agent'
+        - name: 'Linux Kernel and Hardware Telemetry by Zabbix agent'
+        - name: 'OS processes by Zabbix agent'
+        - name: 'Proxmox VE by HTTP'
+        - name: 'SMART by Zabbix agent 2'
+        - name: 'Systemd by Zabbix agent 2'
+      groups:
+        - name: 'Discovered hosts'
+        - name: Hypervisors
+        - name: 'Linux servers'
+        - name: network
+        - name: 'Virtual machines'
+      interfaces:
+        - ip: 192.168.0.25
+          interface_ref: if1
+      macros:
+        - macro: '{$PVE.TOKEN.ID}'
+          value: zabbix@pve!zabbix
+        - macro: '{$PVE.TOKEN.SECRET}'
+          type: SECRET_TEXT
+        - macro: '{$PVE.URL.HOST}'
+          value: 192.168.0.25
+        - macro: '{$PVE.URL.PORT}'
+          value: '8006'
+        - macro: '{$PVE.VERIFY_SSL}'
+          value: '0'
+    - host: RB5009UG
+      name: RB5009UG
+      templates:
+        - name: 'Mikrotik by SNMP'
+        - name: 'SNMPv2 Interfaces packets per second'
+      groups:
+        - name: network
+      interfaces:
+        - type: SNMP
+          ip: 192.168.0.1
+          port: '161'
+          details:
+            community: public
+          interface_ref: if1
+    - host: 'Zabbix server'
+      name: 'Zabbix server'
+      templates:
+        - name: 'Linux by Zabbix agent'
+        - name: 'Linux Kernel and Hardware Telemetry by Zabbix agent'
+        - name: 'OS processes by Zabbix agent'
+        - name: 'PostgreSQL by Zabbix agent 2'
+        - name: 'Zabbix server health'
+        - name: 'Zabbix Server PostgreSQL and Web by Zabbix agent'
+      groups:
+        - name: 'Zabbix servers'
+      interfaces:
+        - interface_ref: if1
+      items:
+        - name: 'Zabbix CSV archive: service result'
+          key: zabbix.archive.service.result
+          delay: 5m
+          history: 90d
+          value_type: CHAR
+          description: 'Resultat systemd (Result) de zabbix-archive-csv.service (attendu: success). Ajoute pour C5.'
+          interface_ref: if1
+        - name: 'Zabbix CSV archive: service state'
+          key: zabbix.archive.service.state
+          delay: 5m
+          history: 90d
+          value_type: CHAR
+          description: 'Etat systemd (ActiveState) de zabbix-archive-csv.service. Ajoute pour C5.'
+          interface_ref: if1
+      macros:
+        - macro: '{$PG.CONNSTRING.AGENT2}'
+          value: 'unix:///run/postgresql/.s.PGSQL.5432'
+        - macro: '{$PG.DATABASE}'
+          value: zabbix
+        - macro: '{$PG.PASSWORD}'
+        - macro: '{$PG.USER}'
+          value: zabbix
+      inventory_mode: AUTOMATIC
+      inventory:
+        name: ol95zabbix1
+        os: 'Linux version 6.12.0-208.112.5.2.el9uek.x86_64 (mockbuild@host-100-100-224-67) (gcc (GCC) 14.2.1 20250110 (Red Hat 14.2.1-13), G'
+        location_lat: '56.95387'
+        location_lon: '24.22067'
+  triggers:
+    - expression: 'last(/Zabbix server/zabbix.archive.service.result)<>"success" or last(/Zabbix server/zabbix.archive.service.state)="failed"'
+      name: 'Zabbix CSV archive: service zabbix-archive-csv.service failed'
+      priority: AVERAGE
+      description: 'L archivage mensuel CSV/ZIP vers //192.168.0.9/csv-zabbix a echoue (Result != success ou ActiveState = failed). Verifier journalctl -u zabbix-archive-csv.service et findmnt /mnt/csv-zabbix.'
+      manual_close: 'YES'
