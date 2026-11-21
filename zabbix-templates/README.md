@@ -14,7 +14,6 @@ Les anciens exports serveur Zabbix 8.0 sont archivés dans `legacy/` (et leurs s
 | `linux-kernel-hw/` | `10713` | `Linux Kernel and Hardware Telemetry by Zabbix agent` | Plugin Go natif Agent 2 `zabbix-agent2-plugin-linux-telemetry` (0 fork/s) | `Zabbix server`, `pve1`, `debian13zfs1`, `agy-cli` |
 | `linux-zfs-nas/` | `10714` | `Linux ZFS Storage and File Services by Zabbix agent` | Plugin Go natif Agent 2 `zabbix-agent2-plugin-linux-telemetry` | `debian13zfs1` |
 | `linux-zfs-pcp/` | `10715` | `Linux ZFS and Storage PCP Telemetry by Zabbix agent 2` | Plugin Go natif Agent 2 universel `zabbix-agent2-plugin-pcp` (`libpcp.so.3`, socket Unix `local:`, tout PMDA présent/futur) | `debian13zfs1` |
+| `linux-workstation-pcp/` | `10716` | `Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2` | Plugin Go natif Agent 2 `zabbix-agent2-plugin-pcp` (`libpcp.so.3`, profils `workstation-fast`/`slow`, LLD NFSv4/RDMA client à la demande) | `debian13z640eti` |
 | `dell-idrac6/` | `10717` | `Dell iDRAC6 by SNMP` | SNMPv2 (`Dell-RAC-MIB` `.10892.2.*` + `SNMPv2-MIB`, `30s`) | `idrac6` |
 | `tplink-eap225-outdoor/` | `10718` | `TP-Link EAP225-Outdoor by SNMP` | SNMPv2 (`1.3.6.1.4.1.11863.10.*`, `IP/TCP/UDP`, `IF-MIB::ifTable`, `1s`/`30s` en `walk[...]`) | `my-eap225` |
-
-> Non encore packagé ici : [`zabbix-setup/z640-agent2-pcp/template_linux_workstation_pcp_agent2.yaml`](../zabbix-setup/z640-agent2-pcp/template_linux_workstation_pcp_agent2.yaml) (`10716`, `debian13z640eti`).
