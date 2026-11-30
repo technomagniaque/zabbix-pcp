@@ -575,6 +575,35 @@ Source: {REPO_URL}
 License: MIT
 Template version: {TEMPLATE_VERSION}"""
 
+    lld_temps = {
+        "uuid": uid("lld/temps"),
+        "name": "Temperature sensors discovery",
+        "key": "linux.telemetry[temp.discovery]",
+        "delay": "1h",
+        "lifetime": "7d",
+        "description": "Discovers all hardware temperature sensors exposed under /sys/class/hwmon/hwmon*/temp*_input.",
+        "item_prototypes": [
+            {
+                "uuid": uid("proto/hwmon_temp"),
+                "name": "Temperature: {#TEMP.CHIP} {#TEMP.LABEL}",
+                "type": "DEPENDENT",
+                "key": "linux.hwmon.temp[{#TEMP.ID}]",
+                "delay": "0",
+                "history": "{$LKH.HISTORY.SLOW}",
+                "trends": "{$LKH.TRENDS}",
+                "value_type": "FLOAT",
+                "units": "°C",
+                "description": "Temperature reading for {#TEMP.CHIP} ({#TEMP.LABEL}) from /sys/class/hwmon.",
+                "master_item": {"key": MASTER_SLOW},
+                "preprocessing": [
+                    jsonpath("$.temps['{#TEMP.ID}']", discard_on_fail=True),
+                    heartbeat("{$LKH.HEARTBEAT}"),
+                ],
+                "tags": tags(("component", "temperature")),
+            }
+        ],
+    }
+
     tpl = {
         "uuid": uid("template"),
         "template": T,
@@ -583,6 +612,7 @@ Template version: {TEMPLATE_VERSION}"""
         "vendor": {"name": AUTHOR, "version": TEMPLATE_VERSION},
         "groups": [{"name": GROUP}],
         "items": all_items,
+        "discovery_rules": [lld_temps],
         "tags": tags(("class", "os"), ("target", "linux")),
         "macros": [{"macro": m, "value": v, "description": d} for m, v, d in MACROS],
         "dashboards": [dashboard],

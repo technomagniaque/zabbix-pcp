@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -42,10 +43,19 @@ type linuxFast struct {
 }
 
 type linuxSlow struct {
-	SystemdFailed int      `json:"systemd_failed"`
-	SystemdActive int      `json:"systemd_active"`
-	HwmonCPUMaxC  *float64 `json:"hwmon_cpu_max_c,omitempty"`
-	HwmonNVMeMaxC *float64 `json:"hwmon_nvme_max_c,omitempty"`
+	SystemdFailed int                `json:"systemd_failed"`
+	SystemdActive int                `json:"systemd_active"`
+	HwmonCPUMaxC  *float64           `json:"hwmon_cpu_max_c,omitempty"`
+	HwmonCPU1MaxC *float64           `json:"hwmon_cpu1_max_c,omitempty"`
+	HwmonCPU2MaxC *float64           `json:"hwmon_cpu2_max_c,omitempty"`
+	HwmonNVMeMaxC *float64           `json:"hwmon_nvme_max_c,omitempty"`
+	Temps         map[string]float64 `json:"temps,omitempty"`
+}
+
+type tempDiscoveryEntry struct {
+	ID    string `json:"{#TEMP.ID}"`
+	Chip  string `json:"{#TEMP.CHIP}"`
+	Label string `json:"{#TEMP.LABEL}"`
 }
 
 type nasFast struct {
@@ -296,28 +306,39 @@ func collectLinuxSlow() (string, error) {
 		}
 	}
 
-	out.HwmonCPUMaxC, out.HwmonNVMeMaxC = readHwmonMax("/sys/class/hwmon")
+	out.HwmonCPUMaxC, out.HwmonCPU1MaxC, out.HwmonCPU2MaxC, out.HwmonNVMeMaxC, out.Temps = readHwmonAll("/sys/class/hwmon")
 
 	data, err := json.Marshal(out)
 	return string(data), err
 }
 
-func readHwmonMax(hwmonBase string) (*float64, *float64) {
+func readHwmonAll(hwmonBase string) (*float64, *float64, *float64, *float64, map[string]float64) {
 	var cpuMaxMilli, nvmeMaxMilli int64
 	var hasCPU, hasNVMe bool
+	var cpuSockets []int64
+	tempsMap := make(map[string]float64)
+	chipCounts := make(map[string]int)
+
 	hwmons, _ := filepath.Glob(filepath.Join(hwmonBase, "hwmon*"))
+	sort.Strings(hwmons)
 	for _, h := range hwmons {
 		nb, err := os.ReadFile(filepath.Join(h, "name"))
 		if err != nil {
 			continue
 		}
 		name := strings.TrimSpace(string(nb))
-		isCPU := name == "coretemp" || name == "k10temp" || name == "zenpower" || name == "acpitz"
-		isNVMe := name == "nvme"
-		if !isCPU && !isNVMe {
+		if name == "" {
 			continue
 		}
+		chipIdx := chipCounts[name]
+		chipCounts[name]++
+		isCPU := name == "coretemp" || name == "k10temp" || name == "zenpower" || name == "acpitz"
+		isNVMe := name == "nvme"
+		var sockMax int64
+		var hasSock bool
+
 		temps, _ := filepath.Glob(filepath.Join(h, "temp*_input"))
+		sort.Strings(temps)
 		for _, tf := range temps {
 			tb, err := os.ReadFile(tf)
 			if err != nil {
@@ -327,26 +348,130 @@ func readHwmonMax(hwmonBase string) (*float64, *float64) {
 			if err != nil {
 				continue
 			}
-			if isCPU && (!hasCPU || v > cpuMaxMilli) {
-				cpuMaxMilli = v
-				hasCPU = true
+			base := strings.TrimSuffix(filepath.Base(tf), "_input")
+			lbl := base
+			if lb, err := os.ReadFile(strings.TrimSuffix(tf, "_input") + "_label"); err == nil {
+				if s := strings.TrimSpace(string(lb)); s != "" {
+					lbl = s
+				}
+			}
+			safeLbl := strings.NewReplacer(" ", "_", "/", "_", ":", "_").Replace(lbl)
+			id := fmt.Sprintf("%s_%d_%s", name, chipIdx, safeLbl)
+			tempsMap[id] = math.Round(float64(v)/100.0) / 10.0
+
+			if isCPU {
+				if !hasCPU || v > cpuMaxMilli {
+					cpuMaxMilli = v
+					hasCPU = true
+				}
+				if !hasSock || v > sockMax {
+					sockMax = v
+					hasSock = true
+				}
 			}
 			if isNVMe && (!hasNVMe || v > nvmeMaxMilli) {
 				nvmeMaxMilli = v
 				hasNVMe = true
 			}
 		}
+		if isCPU && hasSock {
+			cpuSockets = append(cpuSockets, sockMax)
+		}
 	}
-	var cpuOut, nvmeOut *float64
+	var cpuOut, cpu1Out, cpu2Out, nvmeOut *float64
 	if hasCPU {
 		v := math.Round(float64(cpuMaxMilli)/100.0) / 10.0
 		cpuOut = &v
+	}
+	if len(cpuSockets) >= 1 {
+		v1 := math.Round(float64(cpuSockets[0])/100.0) / 10.0
+		cpu1Out = &v1
+	}
+	if len(cpuSockets) >= 2 {
+		v2 := math.Round(float64(cpuSockets[1])/100.0) / 10.0
+		cpu2Out = &v2
+	} else if len(cpuSockets) == 1 {
+		v2 := *cpu1Out
+		cpu2Out = &v2
 	}
 	if hasNVMe {
 		v := math.Round(float64(nvmeMaxMilli)/100.0) / 10.0
 		nvmeOut = &v
 	}
-	return cpuOut, nvmeOut
+	return cpuOut, cpu1Out, cpu2Out, nvmeOut, tempsMap
+}
+
+func discoverLinuxTemps() (string, error) {
+	list := make([]tempDiscoveryEntry, 0)
+	hwmons, _ := filepath.Glob("/sys/class/hwmon/hwmon*")
+	sort.Strings(hwmons)
+	chipCounts := make(map[string]int)
+	cpuIdx := 0
+	for _, h := range hwmons {
+		nb, err := os.ReadFile(filepath.Join(h, "name"))
+		if err != nil {
+			continue
+		}
+		name := strings.TrimSpace(string(nb))
+		if name == "" {
+			continue
+		}
+		chipIdx := chipCounts[name]
+		chipCounts[name]++
+		isCPU := name == "coretemp" || name == "k10temp" || name == "zenpower"
+		chipLabel := fmt.Sprintf("%s #%d", name, chipIdx)
+		if isCPU {
+			cpuIdx++
+			chipLabel = fmt.Sprintf("CPU %d", cpuIdx)
+		}
+		temps, _ := filepath.Glob(filepath.Join(h, "temp*_input"))
+		sort.Strings(temps)
+		for _, tf := range temps {
+			if _, err := os.ReadFile(tf); err != nil {
+				continue
+			}
+			base := strings.TrimSuffix(filepath.Base(tf), "_input")
+			lbl := base
+			if lb, err := os.ReadFile(strings.TrimSuffix(tf, "_input") + "_label"); err == nil {
+				if s := strings.TrimSpace(string(lb)); s != "" {
+					lbl = s
+				}
+			}
+			safeLbl := strings.NewReplacer(" ", "_", "/", "_", ":", "_").Replace(lbl)
+			id := fmt.Sprintf("%s_%d_%s", name, chipIdx, safeLbl)
+			list = append(list, tempDiscoveryEntry{
+				ID:    id,
+				Chip:  chipLabel,
+				Label: lbl,
+			})
+		}
+	}
+	data, err := json.Marshal(list)
+	return string(data), err
+}
+
+func readSingleTemp(mode, id string) (string, error) {
+	_, cpu1, cpu2, _, temps := readHwmonAll("/sys/class/hwmon")
+	switch mode {
+	case "cpu1_temp":
+		if cpu1 == nil {
+			return "0", nil
+		}
+		return strconv.FormatFloat(*cpu1, 'f', -1, 64), nil
+	case "cpu2_temp":
+		if cpu2 == nil {
+			return "0", nil
+		}
+		return strconv.FormatFloat(*cpu2, 'f', -1, 64), nil
+	case "temp":
+		v, ok := temps[id]
+		if !ok {
+			return "", fmt.Errorf("temperature sensor %q not found", id)
+		}
+		return strconv.FormatFloat(v, 'f', -1, 64), nil
+	default:
+		return "", fmt.Errorf("unknown temp mode %q", mode)
+	}
 }
 
 func countTCPEstablished(ports []int) map[int]uint64 {

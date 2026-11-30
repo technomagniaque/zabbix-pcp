@@ -563,6 +563,37 @@ zabbix_export:
         value: memory
       value_type: FLOAT
       units: pages/s
+    discovery_rules:
+    - uuid: 0cdee4c569024689a66df87c9ab28e1b
+      name: Temperature sensors discovery
+      key: linux.telemetry[temp.discovery]
+      delay: 1h
+      lifetime: 7d
+      description: Discovers all hardware temperature sensors exposed under /sys/class/hwmon/hwmon*/temp*_input.
+      item_prototypes:
+      - uuid: d1b9afc86d0a45bc85019e591cfe242e
+        name: 'Temperature: {#TEMP.CHIP} {#TEMP.LABEL}'
+        type: DEPENDENT
+        key: linux.hwmon.temp[{#TEMP.ID}]
+        delay: '0'
+        history: '{$LKH.HISTORY.SLOW}'
+        trends: '{$LKH.TRENDS}'
+        value_type: FLOAT
+        units: °C
+        description: Temperature reading for {#TEMP.CHIP} ({#TEMP.LABEL}) from /sys/class/hwmon.
+        master_item:
+          key: linux.telemetry[slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.temps['{#TEMP.ID}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LKH.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: temperature
     tags:
     - tag: class
       value: os

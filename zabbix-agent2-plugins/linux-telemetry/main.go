@@ -45,10 +45,10 @@ func (p *Plugin) Validate(options any) error {
 
 func (p *Plugin) Export(key string, params []string, _ plugin.ContextProvider) (any, error) {
 	mode := "fast"
-	if len(params) > 1 {
+	if len(params) > 2 {
 		return nil, errors.New("too many parameters")
 	}
-	if len(params) == 1 && params[0] != "" {
+	if len(params) >= 1 && params[0] != "" {
 		mode = params[0]
 	}
 	switch key {
@@ -58,8 +58,17 @@ func (p *Plugin) Export(key string, params []string, _ plugin.ContextProvider) (
 			return collectLinuxFast()
 		case "slow":
 			return collectLinuxSlow()
+		case "temp.discovery":
+			return discoverLinuxTemps()
+		case "cpu1_temp", "cpu2_temp":
+			return readSingleTemp(mode, "")
+		case "temp":
+			if len(params) < 2 || params[1] == "" {
+				return nil, errors.New("missing sensor id for linux.telemetry[temp,<id>]")
+			}
+			return readSingleTemp("temp", params[1])
 		default:
-			return nil, fmt.Errorf("unsupported mode %q (expected fast or slow)", mode)
+			return nil, fmt.Errorf("unsupported mode %q (expected fast, slow, temp.discovery, cpu1_temp, cpu2_temp, or temp)", mode)
 		}
 	case "nas.telemetry":
 		cfg := p.options.ConfigFile
@@ -94,6 +103,8 @@ func main() {
 			out, err = collectLinuxFast()
 		case "linux.slow":
 			out, err = collectLinuxSlow()
+		case "linux.temps":
+			out, err = discoverLinuxTemps()
 		case "nas.fast":
 			out, err = collectNASFast(*cfgPath)
 		case "nas.slow":
