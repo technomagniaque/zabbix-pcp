@@ -2,7 +2,7 @@
 # Full validation of template_cisco_sg300_snmp.yaml (used by CI and by hand).
 #
 #   tools/run_checks.sh [--versions "7.0 7.4 8.0"] [--cache DIR] [--offline] [--static-only]
-#                       [--deny-file FILE]
+#                       [--deny-file FILE] [--php-docker]
 #
 # 1. tools/generate_template.py --check: the YAML is exactly what the generator produces.
 # 2. tools/validate_template.py: structure, UUIDs, references, macros, OIDs (CISCOSB OIDs
@@ -15,10 +15,13 @@
 # 5. Unless --static-only: tools/zabbix_import_check.php sends the template through the real
 #    import code of each Zabbix release (reader, strict schema validator, version converters,
 #    normalizer) and every trigger expression, key and interval through the API parsers.
+#    --php-docker runs php in the php:8.3-cli container (needs docker; the cache must stay inside
+#    the template directory, which is mounted read-only). Without php-cli, docker is used if present.
 #    Downloads (cached in --cache, default .cache/): sparse checkouts of github.com/zabbix/zabbix
 #    (release/<version>, ui/include only) and symfony/yaml 6.4. Nothing is installed system-wide.
 #
-# Requirements: bash, python3 + PyYAML; node or dukpy (optional); git + php-cli >= 8.0 for step 5.
+# Requirements: bash, python3 + PyYAML; node or dukpy (optional); git + php-cli >= 8.0 (or docker)
+# for step 5.
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
@@ -29,6 +32,7 @@ CACHE="$ROOT/.cache"
 OFFLINE=0
 STATIC_ONLY=0
 DENY_FILE="${SG300_DENY_FILE:-}"
+PHP_DOCKER=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -37,7 +41,8 @@ while [ $# -gt 0 ]; do
         --offline) OFFLINE=1; shift ;;
         --static-only) STATIC_ONLY=1; shift ;;
         --deny-file) DENY_FILE="$2"; shift 2 ;;
-        -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+        --php-docker) PHP_DOCKER=1; shift ;;
+        -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -72,10 +77,27 @@ fi
 echo "  clean"
 
 if [ "$STATIC_ONLY" -eq 0 ]; then
-    if ! command -v php >/dev/null 2>&1; then
-        echo "FAIL: php-cli is required for Zabbix import checks (7.0, 7.4, 8.0). Pass --static-only to skip." >&2
+    if [ "$PHP_DOCKER" -eq 0 ] && ! command -v php >/dev/null 2>&1 && command -v docker >/dev/null 2>&1; then
+        PHP_DOCKER=1
+    fi
+    if [ "$PHP_DOCKER" -eq 0 ] && ! command -v php >/dev/null 2>&1; then
+        echo "FAIL: php-cli or docker is required for Zabbix import checks (7.0, 7.4, 8.0). Pass --static-only to skip." >&2
         exit 1
     fi
+    run_php() { # script ui symfony template (absolute paths under $ROOT)
+        if [ "$PHP_DOCKER" -eq 1 ]; then
+            local args=() a
+            for a in "$@"; do
+                case "$a" in
+                    "$ROOT"/*) args+=("/w/${a#"$ROOT"/}") ;;
+                    *) echo "FAIL: $a is outside $ROOT (not visible in the container)" >&2; return 1 ;;
+                esac
+            done
+            docker run --rm -v "$ROOT":/w:ro -w /w php:8.3-cli php "${args[@]}"
+        else
+            php "$@"
+        fi
+    }
     SYMFONY="$CACHE/symfony-yaml"
     mkdir -p "$CACHE"
     if [ ! -d "$SYMFONY" ]; then
@@ -92,7 +114,7 @@ if [ "$STATIC_ONLY" -eq 0 ]; then
             git -C "$d" sparse-checkout set --no-cone '/ui/include/classes/' \
                 '/ui/include/defines.inc.php' '/ui/include/func.inc.php' >&2
         fi
-        php "$HERE/zabbix_import_check.php" "$d/ui" "$SYMFONY" "$TEMPLATE"
+        run_php "$HERE/zabbix_import_check.php" "$d/ui" "$SYMFONY" "$TEMPLATE"
     done
 fi
 echo "ALL CHECKS PASSED"
