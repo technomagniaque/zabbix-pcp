@@ -5,7 +5,7 @@ Les anciens exports serveur Zabbix 8.0 sont archivés dans `legacy/` (et leurs s
 
 | Répertoire | TemplateID | Nom du template | Collecteur | Hôtes liés |
 | --- | --- | --- | --- | --- |
-| `rmon/` | `10707` | `RMON by SNMP` | SNMPv2/v3 (RFC 2819 + HC-RMON RFC 3273) | `ONT-s508cl-8s` |
+| `rmon/` | `10707` (ol95) / `10840` (ffjd) | `RMON by SNMP` | SNMPv2/v3 (RFC 2819 + HC-RMON RFC 3273) | `ONT-s508cl-8s` (ol95), `sg300-10p` (ffjd) |
 | `nut/` | `10708` | `NUT UPS by Zabbix agent` | `zabbix-nut-exporter` (Python persistant TCP 3493, 0 fork/s) | `nut` |
 | `nut-energy/` | `10709` | `NUT Energy and Cost by Zabbix agent` | Contrat JSON versionné `/run/nut-ipmi-web/energie.json` | `nut` |
 | `zabbix-server-pg-web/` | `10710` | `Zabbix Server PostgreSQL and Web by Zabbix agent` | `zabbix-server-extra-exporter` (Python persistant, 0 fork/s) | `Zabbix server` |
@@ -20,3 +20,5 @@ Les anciens exports serveur Zabbix 8.0 sont archivés dans `legacy/` (et leurs s
 | `mikrotik-mib/` | `10719` (ol95) / `10832` (ffjd) | `MikroTik RouterOS by SNMP (MIKROTIK-MIB)` | SNMPv2 (`MIKROTIK-MIB` `.14988` + IF-MIB 64 bits + HOST-RESOURCES, 4 `walk[...]` `1s`/`30s`) | `RB5009UG` (ol95), `router.ffjd.lan` (ffjd) |
 | `qnap-qts/` | `10833` (ffjd) | `QNAP QTS-MIB by SNMP` | SNMPv2 (`QTS-MIB` `.55062` + `NAS-MIB` `.24681`, 3 `walk[...]` `10s`/`30s`/`5m`) | `qnap` / `ffjdqnap` (ffjd) |
 | `ubiquiti-airmax-ac/` | `10837` (ffjd) | `Ubiquiti airMAX AC by SNMP` | SNMPv1/v2 (`UBNT-AirMAX-MIB` `.41112` + IF-MIB, `1s`/`30s` en `walk[...]`) | `airmax-maison`, `airmax-ferme` (ffjd) |
+| `cisco-sg300/` | `10841` (ffjd) | `Cisco SG300 by SNMP` | SNMPv2 (`CISCOSB` CPU/environnement/PoE + POWER-ETHERNET-MIB + IF/EtherLike + ENTITY-MIB, `1m`/`1h`) — **complément de `RMON by SNMP`** (remplace `Cisco IOS by SNMP`) | `sg300-10p` (ffjd) |
+| `xikestor-sks8300/` | `10720` (ol95) | `XikeStor SKS8300 by SNMP` | SNMPv2 (OID privés UNIPOE `.52208` CPU/mémoire/flash + IF/EtherLike + ENTITY-MIB, `1m`/`1h`) — **complément de `RMON by SNMP`** | `ONT-s508cl-8s` (ol95) |

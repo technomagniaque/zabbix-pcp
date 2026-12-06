@@ -306,7 +306,9 @@ def env_lld() -> tuple[dict, list[dict]]:
         "preprocessing": [
             {"type": "SNMP_WALK_TO_JSON", "parameters": [
                 "{#FAN.DESCR}", oid("rlEnvMonFanStatusDescr"), "0",
-                "{#FAN.STATE}", oid("rlEnvMonFanState"), "0"]},
+                "{#FAN.STATE}", oid("rlEnvMonFanState"), "0"],
+             # Absent table (e.g. no power supply table on the SG300-10P): empty discovery, not unsupported.
+             "error_handler": "CUSTOM_VALUE", "error_handler_params": "[]"},
             sc.heartbeat(C.m("LLD.HEARTBEAT")),
         ],
         "item_prototypes": [dependent(
@@ -330,7 +332,9 @@ def env_lld() -> tuple[dict, list[dict]]:
         "preprocessing": [
             {"type": "SNMP_WALK_TO_JSON", "parameters": [
                 "{#PSU.DESCR}", oid("rlEnvMonSupplyStatusDescr"), "0",
-                "{#PSU.STATE}", oid("rlEnvMonSupplyState"), "0"]},
+                "{#PSU.STATE}", oid("rlEnvMonSupplyState"), "0"],
+             # Absent table (e.g. no power supply table on the SG300-10P): empty discovery, not unsupported.
+             "error_handler": "CUSTOM_VALUE", "error_handler_params": "[]"},
             sc.heartbeat(C.m("LLD.HEARTBEAT")),
         ],
         "item_prototypes": [
