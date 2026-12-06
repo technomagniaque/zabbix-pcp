@@ -28,7 +28,7 @@ TEMPLATE_VERSION = "7.0-0"
 TEMPLATE = "Ubiquiti airMAX AC by SNMP"
 T = TEMPLATE
 GROUP = "Templates/Network devices"
-GROUP_UUID = "36bff6c29af64692839d077febfc707a"
+GROUP_UUID = "36bff6c29af64692839d077febfc7079"
 AUTHOR = "technomagniaque"
 UUID_NAMESPACE = uuid.UUID("a19a50ac-4111-4280-9e54-6d7a00000001")
 

@@ -22,7 +22,7 @@ TEMPLATE_VERSION = "7.0-0"
 TEMPLATE = "TP-Link EAP225-Outdoor by SNMP"
 T = TEMPLATE
 GROUP = "Templates/Network devices"
-GROUP_UUID = "36bff6c29af64692839d077febfc707a"
+GROUP_UUID = "36bff6c29af64692839d077febfc7079"
 AUTHOR = "technomagniaque"
 UUID_NAMESPACE = uuid.UUID("e2250000-120b-4c80-9e54-6d7a00000001")
 
