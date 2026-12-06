@@ -1,6 +1,9 @@
 #!/bin/sh
 # Lightweight POSIX sh + awk telemetry collector (1s / 30s) for Zabbix agent / agent 2.
 # Usage: linux-telemetry.sh [fast|slow]
+# A source that cannot be read makes the script exit non-zero (item unsupported with the
+# error message) instead of reporting invented zeros. cpu_freq_avg_hz is 0 when the kernel
+# exposes no cpufreq policy (typical in VMs).
 # SPDX-License-Identifier: MIT
 set -eu
 
@@ -13,13 +16,13 @@ if [ "$MODE" = "fast" ]; then
     $1=="pgfault"    { pgfault=$2 }
     $1=="pgmajfault" { pgmajfault=$2 }
     END { printf "\"vm_pswpin\":%d,\"vm_pswpout\":%d,\"vm_pgfault\":%d,\"vm_pgmajfault\":%d", pswpin+0, pswpout+0, pgfault+0, pgmajfault+0 }
-  ' /proc/vmstat 2>/dev/null || echo '"vm_pswpin":0,"vm_pswpout":0,"vm_pgfault":0,"vm_pgmajfault":0')
+  ' /proc/vmstat)
 
   snmp_json=$(awk '
     $1=="Tcp:" && $2!="RtoAlgorithm" { tcpe=$10; tcpi=$11; tcpo=$12; tcpr=$13 }
     $1=="Udp:" && $2!="InDatagrams"  { udpi=$2; udpo=$5; udpe=$6 }
     END { printf "\"tcp_curr_estab\":%d,\"tcp_in_segs\":%d,\"tcp_out_segs\":%d,\"tcp_retrans_segs\":%d,\"udp_in_dgrams\":%d,\"udp_out_dgrams\":%d,\"udp_rcvbuf_errs\":%d", tcpe+0, tcpi+0, tcpo+0, tcpr+0, udpi+0, udpo+0, udpe+0 }
-  ' /proc/net/snmp 2>/dev/null || echo '"tcp_curr_estab":0,"tcp_in_segs":0,"tcp_out_segs":0,"tcp_retrans_segs":0,"udp_in_dgrams":0,"udp_out_dgrams":0,"udp_rcvbuf_errs":0')
+  ' /proc/net/snmp)
 
   softnet_json=$(awk '
     function hex2dec(h,    i, c, v, res) {
@@ -39,17 +42,17 @@ if [ "$MODE" = "fast" ]; then
       sqz += hex2dec($3)
     }
     END { printf "\"softnet_packets\":%.0f,\"softnet_dropped\":%.0f,\"softnet_time_squeeze\":%.0f", pkt+0, drp+0, sqz+0 }
-  ' /proc/net/softnet_stat 2>/dev/null || echo '"softnet_packets":0,"softnet_dropped":0,"softnet_time_squeeze":0')
+  ' /proc/net/softnet_stat)
 
   # Note: do NOT replace cat with shell builtin "read": dash reads byte-by-byte
   # and /proc/sys sysctl nodes would return only the first character.
-  entropy=$(cat /proc/sys/kernel/random/entropy_avail 2>/dev/null || echo 0)
-  file_nr=$(awk '{print $1}' /proc/sys/fs/file-nr 2>/dev/null || echo 0)
+  entropy=$(cat /proc/sys/kernel/random/entropy_avail)
+  file_nr=$(awk '{print $1}' /proc/sys/fs/file-nr)
 
   cpu_freq_avg=0
   set -- /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq
   if [ -r "$1" ]; then
-    cpu_freq_avg=$(awk '{ sum += $1 * 1000; n++ } END { printf "%d", (n>0 ? int(sum/n) : 0) }' /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq 2>/dev/null || echo 0)
+    cpu_freq_avg=$(awk '{ sum += $1 * 1000; n++ } END { printf "%d", (n>0 ? int(sum/n) : 0) }' /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq)
   fi
 
   printf '{%s,%s,%s,"entropy_avail":%s,"file_nr_alloc":%s,"cpu_freq_avg_hz":%s}\n' \
@@ -58,8 +61,11 @@ if [ "$MODE" = "fast" ]; then
 fi
 
 if [ "$MODE" = "slow" ]; then
-  sys_failed=$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | wc -l || echo 0)
-  sys_active=$(systemctl list-units --state=active --no-legend --plain 2>/dev/null | wc -l || echo 0)
+  # Capture first, count after: a failing systemctl must fail the item, not read as "0 units".
+  failed_units=$(systemctl list-units --state=failed --no-legend --plain)
+  active_units=$(systemctl list-units --state=active --no-legend --plain)
+  sys_failed=$(printf '%s' "$failed_units" | grep -c . || [ $? -eq 1 ])
+  sys_active=$(printf '%s' "$active_units" | grep -c . || [ $? -eq 1 ])
 
   cpu_max_mv=""
   nvme_max_mv=""
