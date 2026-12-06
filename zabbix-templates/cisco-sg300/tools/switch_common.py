@@ -237,15 +237,16 @@ def entity_lld(c: Ctx) -> tuple[dict, dict]:
             "preprocessing": [walk_value(f"{c.oid(oid_name)}.{{#SNMPINDEX}}"), heartbeat("12h")],
             "master_item": {"key": c.k("entity.walk")}, "tags": tags("inventory"),
         }
-        if inventory:
-            p["inventory_link"] = inventory
+        # `inventory` is kept in the signature for compatibility but not exported: Zabbix refuses
+        # inventory_link on item prototypes (the host inventory is filled by sysName/sysDescr/... items).
+        del inventory
         if trigger:
             p["trigger_prototypes"] = [trigger]
         return p
 
     sw_key = c.k("chassis.software[{#SNMPINDEX}]")
     lld = {
-        "uuid": c.u4("lld:entity"), "name": "Chassis discovery (ENTITY-MIB)", "type": "DEPENDENT",
+        "uuid": c.u4("lld:entity"), "name": "ENTITY-MIB chassis discovery", "type": "DEPENDENT",
         "key": c.k("chassis.discovery"), "delay": "0", "lifetime": "7d", "enabled_lifetime": "0",
         "description": "Discovers chassis entries (entPhysicalClass = chassis(3)): one per switch or stack unit.",
         "filter": lld_filter([{"macro": "{#ENT.CLASS}", "value": "^3$"}]),

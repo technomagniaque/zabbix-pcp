@@ -1,0 +1,1587 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 36bff6c29af64692839d077febfc7079
+    name: Templates/Network devices
+  templates:
+  - uuid: f6e9d68f3beb4f2eb95ca40a4a558541
+    template: Cisco SG300 by SNMP
+    name: Cisco SG300 by SNMP
+    description: |-
+      Cisco Small Business SG300 / Sx300 series switches (CISCOSB MIBs, firmware 1.x) by SNMP.
+      COMPLEMENT of the "RMON by SNMP" template: link BOTH templates to the switch. RMON by SNMP collects per-port traffic, packets, broadcast/multicast and frame errors; this template collects everything else and never collects traffic or error counters: ICMP/SNMP availability, system and ENTITY-MIB inventory, CPU utilization (CISCOSB-rndMng), fan and power supply states (CISCOSB-HWENVIROMENT), PoE budget and per-port PoE status, power, voltage and current (RFC 3621 + CISCOSB-POE-MIB), link state, admin state, speed and duplex per port.
+      Replaces "Cisco IOS by SNMP", which does not fit these switches (they implement CISCOSB-MIB, not the Cisco IOS MIBs).
+
+      Author: technomagniaque
+      Source: https://github.com/technomagniaque/zabbix-template-cisco-sg300
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Network devices
+    items:
+    - uuid: 8d55198c843147e38aa7cd80563e5dc7
+      name: ICMP ping
+      type: SIMPLE
+      key: icmpping
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '{$SG300.HISTORY}'
+      trends: '0'
+      description: ICMP reachability of the switch management address.
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: e6330fbef02742dda52a9d81a7dd6a0e
+        expression: max(/Cisco SG300 by SNMP/icmpping,#3)=0
+        name: 'Cisco SG300: Unavailable by ICMP ping'
+        opdata: 'Ping: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The switch did not answer 3 consecutive ICMP probes.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c8380ff65d184b4da7fc8acbc2e7b994
+      name: ICMP loss
+      type: SIMPLE
+      key: icmppingloss
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '{$SG300.HISTORY}'
+      trends: '{$SG300.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Percentage of lost ICMP packets.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: d8acc0d56780467db05b8050b8bdc018
+        expression: min(/Cisco SG300 by SNMP/icmppingloss,5m)>{$SG300.ICMP.LOSS.WARN} and min(/Cisco SG300 by SNMP/icmppingloss,5m)<100
+        name: 'Cisco SG300: High ICMP ping loss'
+        opdata: 'Loss: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: ICMP loss above {$SG300.ICMP.LOSS.WARN}% for 5 minutes.
+        dependencies:
+        - name: 'Cisco SG300: Unavailable by ICMP ping'
+          expression: max(/Cisco SG300 by SNMP/icmpping,#3)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 5177f013e64a4041acf64acb286e1bd8
+      name: ICMP response time
+      type: SIMPLE
+      key: icmppingsec
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '{$SG300.HISTORY}'
+      trends: '{$SG300.TRENDS}'
+      value_type: FLOAT
+      units: s
+      description: Average ICMP round-trip time.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 8d9f1d6e059549b3af4dbeab28cb946e
+        expression: avg(/Cisco SG300 by SNMP/icmppingsec,5m)>{$SG300.ICMP.RESPONSE.TIME.WARN}
+        name: 'Cisco SG300: High ICMP ping response time'
+        opdata: 'Latency: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Average ICMP latency above {$SG300.ICMP.RESPONSE.TIME.WARN}s for 5 minutes.
+        dependencies:
+        - name: 'Cisco SG300: High ICMP ping loss'
+          expression: min(/Cisco SG300 by SNMP/icmppingloss,5m)>{$SG300.ICMP.LOSS.WARN} and min(/Cisco SG300 by SNMP/icmppingloss,5m)<100
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 5942dcb04550459f94f600e0c08ef281
+      name: Get CPU data
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.9.6.1.101.1.6,1.3.6.1.4.1.9.6.1.101.1.7,1.3.6.1.4.1.9.6.1.101.1.8,1.3.6.1.4.1.9.6.1.101.1.9]
+      key: sg300.cpu.get
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master walk of CISCOSB-rndMng rlCpuUtilEnable and rlCpuUtilDuringLast* (one request).
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 7a03da614b2f430894cb2e9147408dbf
+      name: CPU utilization measurement
+      type: DEPENDENT
+      key: sg300.cpu.measurement[rlCpuUtilEnable]
+      delay: '0'
+      history: '{$SG300.HISTORY}'
+      description: 'MIB: CISCOSB-rndMng::rlCpuUtilEnable. When false, the device does not measure its CPU utilization and the CPU items get no data.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.9.6.1.101.1.6.0
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      master_item:
+        key: sg300.cpu.get
+      tags:
+      - tag: component
+        value: cpu
+      trends: '0'
+      valuemap:
+        name: SNMPv2-TC::TruthValue
+      triggers:
+      - uuid: e935869457f642a6a637ac0f76124eee
+        expression: last(/Cisco SG300 by SNMP/sg300.cpu.measurement[rlCpuUtilEnable])=2
+        name: 'Cisco SG300: CPU utilization measurement is disabled'
+        opdata: 'Enabled: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: 'rlCpuUtilEnable is false, so the CPU items stay empty. Enable it on the switch (CLI: ''service cpu-utilization'').'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 1f36138ed38a454481786b5c70bb6cf2
+      name: CPU utilization (5 minutes average)
+      type: DEPENDENT
+      key: sg300.cpu.util[rlCpuUtilDuringLast5Minutes]
+      delay: '0'
+      history: '{$SG300.HISTORY}'
+      description: 'MIB: CISCOSB-rndMng::rlCpuUtilDuringLast5Minutes. Device CPU utilization over the last 5 minutes. The dummy value 101 (measurement disabled) is discarded.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.9.6.1.101.1.9.0
+        - '0'
+      - type: IN_RANGE
+        parameters: &id001
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: sg300.cpu.get
+      tags:
+      - tag: component
+        value: cpu
+      trends: '{$SG300.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      triggers:
+      - uuid: b4f166d392bc4d48b2bfcbfb188d5f73
+        expression: min(/Cisco SG300 by SNMP/sg300.cpu.util[rlCpuUtilDuringLast5Minutes],{$SG300.CPU.UTIL.WINDOW})>{$SG300.CPU.UTIL.CRIT}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Cisco SG300 by SNMP/sg300.cpu.util[rlCpuUtilDuringLast5Minutes],{$SG300.CPU.UTIL.WINDOW})<={$SG300.CPU.UTIL.CRIT}
+        name: 'Cisco SG300: High CPU utilization'
+        event_name: 'Cisco SG300: High CPU utilization (over {$SG300.CPU.UTIL.CRIT}% for {$SG300.CPU.UTIL.WINDOW})'
+        opdata: 'Current utilization: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The 5-minute CPU average stayed above the threshold for the whole window. SG300 switches run their management CPU high on their own (70-85 % is common when idle) and fast SNMP polling raises it further: check the polling intervals of every template linked to the switch (RMON included) before suspecting a fault. Recovers once the average stayed at or below the threshold for a whole window.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: cbcc09b877f4421399b4fdf385775f1d
+      name: CPU utilization (1 minute average)
+      type: DEPENDENT
+      key: sg300.cpu.util[rlCpuUtilDuringLastMinute]
+      delay: '0'
+      history: '{$SG300.HISTORY}'
+      description: 'MIB: CISCOSB-rndMng::rlCpuUtilDuringLastMinute. Device CPU utilization over the last 1 minute. The dummy value 101 (measurement disabled) is discarded.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.9.6.1.101.1.8.0
+        - '0'
+      - type: IN_RANGE
+        parameters: *id001
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: sg300.cpu.get
+      tags:
+      - tag: component
+        value: cpu
+      trends: '{$SG300.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+    - uuid: 585de00b66dc4d71bfe0880ca0b94b1b
+      name: CPU utilization (1 second average)
+      type: DEPENDENT
+      key: sg300.cpu.util[rlCpuUtilDuringLastSecond]
+      delay: '0'
+      history: '{$SG300.HISTORY}'
+      description: 'MIB: CISCOSB-rndMng::rlCpuUtilDuringLastSecond. Device CPU utilization over the last 1 second. The dummy value 101 (measurement disabled) is discarded.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.9.6.1.101.1.7.0
+        - '0'
+      - type: IN_RANGE
+        parameters: *id001
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: sg300.cpu.get
+      tags:
+      - tag: component
+        value: cpu
+      trends: '{$SG300.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+    - uuid: aa2ad46c836843359eea5b8a0afc16d1
+      name: Get ENTITY-MIB data (inventory)
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.47.1.1.1.1.2,1.3.6.1.2.1.47.1.1.1.1.5,1.3.6.1.2.1.47.1.1.1.1.7,1.3.6.1.2.1.47.1.1.1.1.8,1.3.6.1.2.1.47.1.1.1.1.9,1.3.6.1.2.1.47.1.1.1.1.10,1.3.6.1.2.1.47.1.1.1.1.11,1.3.6.1.2.1.47.1.1.1.1.13]
+      key: sg300.entity.walk
+      delay: '{$SG300.INTERVAL.INVENTORY}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master walk of ENTITY-MIB entPhysicalTable columns used by the chassis discovery.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 81e9e4fad39344c6a3ffb15e564ada58
+      name: Get environment data
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.9.6.1.101.83.1]
+      key: sg300.env.get
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: 'Master walk of CISCOSB-HWENVIROMENT rlEnvPhysicalDescription: fan and power supply status tables in one request (a model without power supply table simply returns no row for it).'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 1a71f9d3e8d3425c9e9d05b4799c6049
+      name: Get interface state data
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.31.1.1.1.18,1.3.6.1.2.1.2.2.1.3,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.2.1.10.7.2.1.19]
+      key: sg300.if.walk
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master walk of IF-MIB names and states and EtherLike-MIB duplex. Traffic and error counters are left to the RMON by SNMP template.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 13cd9238575f47c99f41872b9941cbf3
+      name: Get PoE data
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.105.1.1.1.3,1.3.6.1.2.1.105.1.1.1.6,1.3.6.1.2.1.105.1.1.1.10,1.3.6.1.2.1.105.1.3.1.1.2,1.3.6.1.2.1.105.1.3.1.1.3,1.3.6.1.2.1.105.1.3.1.1.4,1.3.6.1.2.1.105.1.3.1.1.5,1.3.6.1.2.1.31.1.1.1.1]
+      key: sg300.poe.get
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: 'Master walk of POWER-ETHERNET-MIB (RFC 3621) PSE and PSE port columns, plus IF-MIB ifName to name the PoE ports. Not supported on models without PoE: disable it there.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: a9a4108a6dda489a9be45c2606d2e889
+      name: Get PoE port measurements
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.9.6.1.101.108.1.1.3,1.3.6.1.4.1.9.6.1.101.108.1.1.4,1.3.6.1.4.1.9.6.1.101.108.1.1.5]
+      key: sg300.poe.port.get
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master walk of CISCOSB-POE-MIB rlPethPsePortTable voltage, current and power columns.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 201323d54f27412b9dcadac415faf3c8
+      name: System contact
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.4.0]
+      key: sg300.system.contact
+      delay: '{$SG300.INTERVAL.INVENTORY}'
+      history: '{$SG300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysContact.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: CONTACT
+    - uuid: e0a7ce78074a417d9567dacd4dd81e5c
+      name: System description
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.1.0]
+      key: sg300.system.descr
+      delay: '{$SG300.INTERVAL.INVENTORY}'
+      history: '{$SG300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysDescr.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: OS
+    - uuid: 3ff4d5c9f72c4b8282e92827661bca57
+      name: System location
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.6.0]
+      key: sg300.system.location
+      delay: '{$SG300.INTERVAL.INVENTORY}'
+      history: '{$SG300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysLocation.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: LOCATION
+    - uuid: 7771eb62c6844988a6ba3254051741bc
+      name: System name
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.5.0]
+      key: sg300.system.name
+      delay: '{$SG300.INTERVAL.INVENTORY}'
+      history: '{$SG300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysName.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: NAME
+    - uuid: d8c00b567cfb4ec5ba8e3e4703a64ab5
+      name: System object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: sg300.system.objectid
+      delay: '{$SG300.INTERVAL.INVENTORY}'
+      history: '{$SG300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysObjectID.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: e74f0d29e2a842ac9a92fdd541c7fd21
+      name: System uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: sg300.system.uptime
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '{$SG300.HISTORY}'
+      trends: '0'
+      units: uptime
+      description: 'MIB: SNMPv2-MIB::sysUpTime, in seconds (time since the SNMP agent started).'
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: e51bc398dd6f489283b448c33937d00c
+        expression: last(/Cisco SG300 by SNMP/sg300.system.uptime)<10m
+        name: 'Cisco SG300: Device has been restarted'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: INFO
+        manual_close: 'YES'
+        description: 'Uptime is under 10 minutes: the switch (or its SNMP agent) restarted.'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 8cdfa5aab594463d93c15b54ae7f9b72
+      name: SNMP agent availability
+      type: INTERNAL
+      key: zabbix[host,snmp,available]
+      delay: '{$SG300.INTERVAL.SLOW}'
+      history: '{$SG300.HISTORY}'
+      trends: '0'
+      description: Availability of the SNMP agent (0 = not available, 1 = available).
+      valuemap:
+        name: zabbix.host.available
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 5eb14ef5b99f457c9d3d663b266c215b
+        expression: max(/Cisco SG300 by SNMP/zabbix[host,snmp,available],{$SG300.SNMP.TIMEOUT})=0
+        name: 'Cisco SG300: No SNMP data collection'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: SNMP polling failed for {$SG300.SNMP.TIMEOUT}. Check the community and the ACL.
+        dependencies:
+        - name: 'Cisco SG300: Unavailable by ICMP ping'
+          expression: max(/Cisco SG300 by SNMP/icmpping,#3)=0
+        tags:
+        - tag: scope
+          value: availability
+    discovery_rules:
+    - uuid: 17aeed19d2f04f73972ff80e5c1581b1
+      name: ENTITY-MIB chassis discovery
+      type: DEPENDENT
+      key: sg300.chassis.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime: '0'
+      description: 'Discovers chassis entries (entPhysicalClass = chassis(3)): one per switch or stack unit.'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#ENT.CLASS}'
+          value: ^3$
+          formulaid: A
+      master_item:
+        key: sg300.entity.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#ENT.NAME}'
+        - 1.3.6.1.2.1.47.1.1.1.1.7
+        - '0'
+        - '{#ENT.DESCR}'
+        - 1.3.6.1.2.1.47.1.1.1.1.2
+        - '0'
+        - '{#ENT.CLASS}'
+        - 1.3.6.1.2.1.47.1.1.1.1.5
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$SG300.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: bc907cf1b1ab43809728ffe25d3b6cbb
+        name: 'Chassis {#ENT.NAME}: Model'
+        type: DEPENDENT
+        key: sg300.chassis.model[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalModelName of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.13.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sg300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+      - uuid: 4786aaaf26b04d5bb64c5064a99ff5c8
+        name: 'Chassis {#ENT.NAME}: Serial number'
+        type: DEPENDENT
+        key: sg300.chassis.serial[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalSerialNum of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.11.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sg300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+      - uuid: 236cc0b0b81d491bb116107bb861e24f
+        name: 'Chassis {#ENT.NAME}: Hardware revision'
+        type: DEPENDENT
+        key: sg300.chassis.hardware[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalHardwareRev of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.8.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sg300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+      - uuid: 58cd3a8774264e549b0b1da45258edc1
+        name: 'Chassis {#ENT.NAME}: Boot / firmware revision'
+        type: DEPENDENT
+        key: sg300.chassis.firmware[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalFirmwareRev of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.9.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sg300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+      - uuid: 617b1e80b8114448b41d32499a214bf5
+        name: 'Chassis {#ENT.NAME}: Software version'
+        type: DEPENDENT
+        key: sg300.chassis.software[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalSoftwareRev of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.10.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sg300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+        trigger_prototypes:
+        - uuid: b83916c4ca2f436c8d88cf221d1297d4
+          expression: change(/Cisco SG300 by SNMP/sg300.chassis.software[{#SNMPINDEX}])=1 and length(last(/Cisco SG300 by SNMP/sg300.chassis.software[{#SNMPINDEX}]))>0
+          name: 'Cisco SG300: Chassis {#ENT.NAME}: Software version has changed'
+          event_name: 'Cisco SG300: Chassis {#ENT.NAME}: Software version changed ({ITEM.VALUE})'
+          opdata: 'Version: {ITEM.LASTVALUE1}'
+          priority: INFO
+          manual_close: 'YES'
+          description: The software version changed, usually after a firmware upgrade.
+          tags:
+          - tag: scope
+            value: notice
+    - uuid: 107802deb5084e7db1c0f408c1ec69de
+      name: Fan discovery
+      type: DEPENDENT
+      key: sg300.fan.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime: '0'
+      description: Discovers fans from CISCOSB-HWENVIROMENT rlEnvMonFanStatusTable. Fan slots reported as notPresent are skipped ({$SG300.FAN.STATE.NOT_MATCHES}), so fanless models discover none.
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#FAN.STATE}'
+          value: '{$SG300.FAN.STATE.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: A
+      master_item:
+        key: sg300.env.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#FAN.DESCR}'
+        - 1.3.6.1.4.1.9.6.1.101.83.1.1.1.2
+        - '0'
+        - '{#FAN.STATE}'
+        - 1.3.6.1.4.1.9.6.1.101.83.1.1.1.3
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$SG300.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 437b8bd4b04d4dcf9168352cf17f8200
+        name: 'Fan {#FAN.DESCR}: State'
+        type: DEPENDENT
+        key: sg300.fan.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: CISCOSB-HWENVIROMENT::rlEnvMonFanState.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.9.6.1.101.83.1.1.1.3.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.env.get
+        tags:
+        - tag: component
+          value: fan
+        - tag: fan
+          value: '{#FAN.DESCR}'
+        trends: '0'
+        valuemap:
+          name: CISCOSB-HWENVIROMENT::RlEnvMonState
+        trigger_prototypes:
+        - uuid: e110310b33d24a82a7272c3f945f6e71
+          expression: last(/Cisco SG300 by SNMP/sg300.fan.status[{#SNMPINDEX}])=3 or last(/Cisco SG300 by SNMP/sg300.fan.status[{#SNMPINDEX}])=4
+          name: 'Cisco SG300: Fan {#FAN.DESCR}: State is critical'
+          opdata: 'Current state: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: The switch reports the fan as critical(3) or shutdown(4).
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: 9d9b91fe1d3543d7bcacd3f530ecd925
+          expression: last(/Cisco SG300 by SNMP/sg300.fan.status[{#SNMPINDEX}])=2 or last(/Cisco SG300 by SNMP/sg300.fan.status[{#SNMPINDEX}])=6
+          name: 'Cisco SG300: Fan {#FAN.DESCR}: State is warning'
+          opdata: 'Current state: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: The switch reports the fan as warning(2) or notFunctioning(6).
+          tags:
+          - tag: scope
+            value: availability
+    - uuid: 57dc8467c050481f9b1fe59c3ea7fbe7
+      name: Network interfaces discovery
+      type: DEPENDENT
+      key: sg300.if.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime: '0'
+      description: Discovers Ethernet ports (ifType filter) by IF-MIB::ifName and ifAlias.
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFTYPE}'
+          value: '{$SG300.IF.TYPE.MATCHES}'
+          formulaid: A
+        - macro: '{#IFNAME}'
+          value: '{$SG300.IF.NAME.MATCHES}'
+          formulaid: B
+        - macro: '{#IFNAME}'
+          value: '{$SG300.IF.NAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: C
+      master_item:
+        key: sg300.if.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFALIAS}'
+        - 1.3.6.1.2.1.31.1.1.1.18
+        - '0'
+        - '{#IFTYPE}'
+        - 1.3.6.1.2.1.2.2.1.3
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$SG300.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 6ad2f0438a4a4993a13faec6a122ac3f
+        name: 'Interface {#IFNAME}({#IFALIAS}): Operational status'
+        type: DEPENDENT
+        key: sg300.if.status[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifOperStatus.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.if.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        trigger_prototypes:
+        - uuid: e52b68520126403ba7e789367b083873
+          expression: '{$SG300.IFCONTROL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}])=2 and (last(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}],#1)<>last(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}],#2))'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: last(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}])<>2 or {$SG300.IFCONTROL:"{#IFNAME}"}=0
+          name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Link down'
+          opdata: 'Current state: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          manual_close: 'YES'
+          description: The link went down (it fires on the change, so unused ports do not alarm). Set {$SG300.IFCONTROL} with the interface context to 0 to mute a port.
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 4feb160158fa4ce2967b99df7ba22361
+        name: 'Interface {#IFNAME}({#IFALIAS}): Admin status'
+        type: DEPENDENT
+        key: sg300.if.admin[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifAdminStatus.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.if.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        valuemap:
+          name: IF-MIB::ifAdminStatus
+      - uuid: dfc825ebc46f4781be93d19056705b1f
+        name: 'Interface {#IFNAME}({#IFALIAS}): Speed'
+        type: DEPENDENT
+        key: sg300.if.speed[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifHighSpeed (Mbit/s, converted to bit/s).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '0'
+        - type: MULTIPLIER
+          parameters:
+          - '1000000'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.if.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        units: bps
+      - uuid: 4bda8e2f3b474369b8d75bc596f865a3
+        name: 'Interface {#IFNAME}({#IFALIAS}): Duplex status'
+        type: DEPENDENT
+        key: sg300.if.duplex[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        trends: '0'
+        description: 'MIB: EtherLike-MIB::dot3StatsDuplexStatus. Reported as unknown(1) when the agent has no dot3StatsTable entry for the port.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.10.7.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: CUSTOM_VALUE
+          error_handler_params: '1'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.if.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        valuemap:
+          name: EtherLike-MIB::dot3StatsDuplexStatus
+        trigger_prototypes:
+        - uuid: 452ca94262bd41fdb9dc66f95fe54614
+          expression: last(/Cisco SG300 by SNMP/sg300.if.duplex[{#IFNAME}])=2 and last(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}])=1
+          name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): In half-duplex mode'
+          opdata: 'Duplex: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          manual_close: 'YES'
+          description: 'The port negotiated half duplex while the link is up: usually an auto-negotiation mismatch or a faulty cable. Down ports are ignored (some firmwares report half duplex for ports without link).'
+          tags:
+          - tag: scope
+            value: performance
+    - uuid: 82f20788c4da4d2eb12750f1ccf72ac6
+      name: PoE port discovery
+      type: DEPENDENT
+      key: sg300.poe.port.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime: '0'
+      description: 'Discovers PoE ports (pethPsePortTable) and names them with IF-MIB ifName: on Cisco Small Business switches pethPsePortIndex is the ifIndex of the port.'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFNAME}'
+          value: '{$SG300.POE.IFNAME.MATCHES}'
+          formulaid: A
+        - macro: '{#IFNAME}'
+          value: '{$SG300.POE.IFNAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      master_item:
+        key: sg300.poe.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#POE.ADMIN}'
+        - 1.3.6.1.2.1.105.1.1.1.3
+        - '0'
+        - '{#IF.NAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          // Input: "SNMP walk to JSON" of pethPsePortAdminEnable (index group.port) and IF-MIB ifName
+          // (index ifIndex). On Cisco Small Business switches pethPsePortIndex is the ifIndex of the port,
+          // so each PoE row is named after the matching ifName; a PoE port without a match keeps a
+          // "PoE <group>/<port>" name.
+          var rows = JSON.parse(value), names = {}, out = [], i, r, idx, parts;
+          for (i = 0; i < rows.length; i++) {
+              r = rows[i];
+              if (r['{#IF.NAME}'] !== undefined) {
+                  names[String(r['{#SNMPINDEX}'])] = String(r['{#IF.NAME}']);
+              }
+          }
+          for (i = 0; i < rows.length; i++) {
+              r = rows[i];
+              if (r['{#POE.ADMIN}'] === undefined) {
+                  continue;
+              }
+              idx = String(r['{#SNMPINDEX}']);
+              parts = idx.split('.');
+              if (parts.length !== 2) {
+                  continue;
+              }
+              out.push({
+                  '{#SNMPINDEX}': idx,
+                  '{#PSE.GROUP}': parts[0],
+                  '{#IFINDEX}': parts[1],
+                  '{#IFNAME}': names[parts[1]] || ('PoE ' + parts[0] + '/' + parts[1])
+              });
+          }
+          out.sort(function (a, b) {
+              return (parseInt(a['{#PSE.GROUP}'], 10) - parseInt(b['{#PSE.GROUP}'], 10))
+                  || (parseInt(a['{#IFINDEX}'], 10) - parseInt(b['{#IFINDEX}'], 10));
+          });
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$SG300.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 1e872954d4ce4c6ba233ee577d88eca1
+        name: 'Interface {#IFNAME}: PoE enabled'
+        type: DEPENDENT
+        key: sg300.poe.port.admin[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: POWER-ETHERNET-MIB::pethPsePortAdminEnable. true when PoE is enabled on the port.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.1.1.3.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.poe.get
+        tags:
+        - tag: component
+          value: power
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '0'
+        valuemap:
+          name: SNMPv2-TC::TruthValue
+      - uuid: ac892dfa0b974084891a5884e58c3747
+        name: 'Interface {#IFNAME}: PoE detection status'
+        type: DEPENDENT
+        key: sg300.poe.port.status[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: POWER-ETHERNET-MIB::pethPsePortDetectionStatus. disabled, searching, deliveringPower, fault, test or otherFault. Cisco SG300 firmwares report otherFault(6) for most ports without a powered device: it is not alarmed.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.1.1.6.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.poe.get
+        tags:
+        - tag: component
+          value: power
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '0'
+        valuemap:
+          name: POWER-ETHERNET-MIB::pethPsePortDetectionStatus
+        trigger_prototypes:
+        - uuid: f1a5e557e75f40e48dd238c9fcbe0c9e
+          expression: last(/Cisco SG300 by SNMP/sg300.poe.port.status[{#IFNAME}])=4
+          name: 'Cisco SG300: Interface {#IFNAME}: PoE fault'
+          opdata: 'Detection status: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'pethPsePortDetectionStatus is fault(4): the PSE detected a fault (short circuit, overload, invalid signature) on the port.'
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: 446180a0495d497e80368f62aa7d94d0
+          expression: '{$SG300.POE.CONTROL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP/sg300.poe.port.status[{#IFNAME}])<>3 and last(/Cisco SG300 by SNMP/sg300.poe.port.status[{#IFNAME}])<>1 and last(/Cisco SG300 by SNMP/sg300.poe.port.status[{#IFNAME}],#2)=3'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: last(/Cisco SG300 by SNMP/sg300.poe.port.status[{#IFNAME}])=3 or {$SG300.POE.CONTROL:"{#IFNAME}"}=0
+          name: 'Cisco SG300: Interface {#IFNAME}: PoE stopped delivering power'
+          opdata: 'Detection status: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          manual_close: 'YES'
+          description: The port was delivering power and stopped (the powered device was unplugged, failed or exceeded its class). Disabling PoE on the port does not raise it. Set {$SG300.POE.CONTROL} with the interface context to 0 to mute a port.
+          dependencies:
+          - name: 'Cisco SG300: Interface {#IFNAME}: PoE fault'
+            expression: last(/Cisco SG300 by SNMP/sg300.poe.port.status[{#IFNAME}])=4
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 94deafd4b66b4dee971228f39515a44d
+        name: 'Interface {#IFNAME}: PoE power class'
+        type: DEPENDENT
+        key: sg300.poe.port.class[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: POWER-ETHERNET-MIB::pethPsePortPowerClassifications. IEEE 802.3af/at class of the powered device (class0 to class4).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.1.1.10.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.poe.get
+        tags:
+        - tag: component
+          value: power
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '0'
+        valuemap:
+          name: POWER-ETHERNET-MIB::pethPsePortPowerClassifications
+      - uuid: d1d7a4e1c9ae47518602217af1ce04a3
+        name: 'Interface {#IFNAME}: PoE output power'
+        type: DEPENDENT
+        key: sg300.poe.port.power[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: CISCOSB-POE-MIB::rlPethPsePortOutputPower. Power delivered to the powered device (mW, converted to W).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.9.6.1.101.108.1.1.5.{#SNMPINDEX}
+          - '0'
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        master_item:
+          key: sg300.poe.port.get
+        tags:
+        - tag: component
+          value: power
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$SG300.TRENDS}'
+        value_type: FLOAT
+        units: W
+      - uuid: 0781465943144a578924cfb61efe07ac
+        name: 'Interface {#IFNAME}: PoE output voltage'
+        type: DEPENDENT
+        key: sg300.poe.port.voltage[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: CISCOSB-POE-MIB::rlPethPsePortOutputVoltage. Output voltage (mV, converted to V).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.9.6.1.101.108.1.1.3.{#SNMPINDEX}
+          - '0'
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        master_item:
+          key: sg300.poe.port.get
+        tags:
+        - tag: component
+          value: power
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$SG300.TRENDS}'
+        value_type: FLOAT
+        units: V
+      - uuid: ea834c0e3b874076a8f125daeda5a58a
+        name: 'Interface {#IFNAME}: PoE output current'
+        type: DEPENDENT
+        key: sg300.poe.port.current[{#IFNAME}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: CISCOSB-POE-MIB::rlPethPsePortOutputCurrent. Output current (mA, converted to A).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.9.6.1.101.108.1.1.4.{#SNMPINDEX}
+          - '0'
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        master_item:
+          key: sg300.poe.port.get
+        tags:
+        - tag: component
+          value: power
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$SG300.TRENDS}'
+        value_type: FLOAT
+        units: A
+    - uuid: 5062c6693e864629855271677c287c75
+      name: PoE PSE discovery
+      type: DEPENDENT
+      key: sg300.poe.pse.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime: '0'
+      description: 'Discovers the PoE power sourcing equipment groups (pethMainPseTable): one per switch or stack unit with PoE.'
+      master_item:
+        key: sg300.poe.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#PSE.POWER}'
+        - 1.3.6.1.2.1.105.1.3.1.1.2
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$SG300.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 8dcc4d3c4dba443eb3c4ad0f681409f9
+        name: 'PoE PSE {#SNMPINDEX}: Nominal power'
+        type: DEPENDENT
+        key: sg300.poe.pse.power[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: POWER-ETHERNET-MIB::pethMainPsePower. PoE power budget of the PSE, in watts.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.3.1.1.2.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.poe.get
+        tags:
+        - tag: component
+          value: power
+        - tag: pse
+          value: '{#SNMPINDEX}'
+        units: W
+        trends: '0'
+      - uuid: 3c7a1c15671f45878841f61a6c5cc685
+        name: 'PoE PSE {#SNMPINDEX}: Consumed power'
+        type: DEPENDENT
+        key: sg300.poe.pse.consumption[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: POWER-ETHERNET-MIB::pethMainPseConsumptionPower. Power currently delivered by the PSE to all its ports, in watts.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.3.1.1.4.{#SNMPINDEX}
+          - '0'
+        master_item:
+          key: sg300.poe.get
+        tags:
+        - tag: component
+          value: power
+        - tag: pse
+          value: '{#SNMPINDEX}'
+        units: W
+        trends: '{$SG300.TRENDS}'
+      - uuid: 125b414755b342f8aad4247a3c7173c1
+        name: 'PoE PSE {#SNMPINDEX}: Usage threshold'
+        type: DEPENDENT
+        key: sg300.poe.pse.threshold[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: POWER-ETHERNET-MIB::pethMainPseUsageThreshold. Usage threshold configured on the switch (it sends its own notification above it), in %.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.3.1.1.5.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.poe.get
+        tags:
+        - tag: component
+          value: power
+        - tag: pse
+          value: '{#SNMPINDEX}'
+        units: '%'
+        trends: '0'
+      - uuid: fc6e75ed81bc4a93966bd750eb9ac8ac
+        name: 'PoE PSE {#SNMPINDEX}: Operational status'
+        type: DEPENDENT
+        key: sg300.poe.pse.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: POWER-ETHERNET-MIB::pethMainPseOperStatus. on(1), off(2) or faulty(3).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.3.1.1.3.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.poe.get
+        tags:
+        - tag: component
+          value: power
+        - tag: pse
+          value: '{#SNMPINDEX}'
+        trends: '0'
+        valuemap:
+          name: POWER-ETHERNET-MIB::pethMainPseOperStatus
+        trigger_prototypes:
+        - uuid: dc01b00a008347b28b0d34f55cd58139
+          expression: last(/Cisco SG300 by SNMP/sg300.poe.pse.status[{#SNMPINDEX}])=3
+          name: 'Cisco SG300: PoE PSE {#SNMPINDEX}: PSE is faulty'
+          opdata: 'Status: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: 'pethMainPseOperStatus is faulty(3): the switch cannot deliver PoE.'
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: 125fbeaa1c8d42bfa4a60bc6023d8ae2
+          expression: last(/Cisco SG300 by SNMP/sg300.poe.pse.status[{#SNMPINDEX}])=2
+          name: 'Cisco SG300: PoE PSE {#SNMPINDEX}: PSE is off'
+          opdata: 'Status: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'pethMainPseOperStatus is off(2): no port receives PoE.'
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: b6ec135e4d6e4c9cae4d97790cd6a4b7
+        name: 'PoE PSE {#SNMPINDEX}: Power budget usage'
+        type: DEPENDENT
+        key: sg300.poe.pse.util[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: Consumed power / nominal power x 100 (pethMainPseConsumptionPower / pethMainPsePower).
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            // PoE budget usage in % = pethMainPseConsumptionPower / pethMainPsePower x 100 for PSE {#SNMPINDEX}.
+            // Input: the raw walk of the PoE master item. Returns 0 when the nominal power is 0.
+            var lines = value.split('\n'), want = '.{#SNMPINDEX}', power = null, used = null, i, m;
+            var re = /^\.?1\.3\.6\.1\.2\.1\.105\.1\.3\.1\.1\.([24])(\.\d+)\s*=\s*(?:[A-Za-z0-9-]+:\s*)?(\d+)/;
+            for (i = 0; i < lines.length; i++) {
+                m = re.exec(lines[i]);
+                if (m && m[2] === want) {
+                    if (m[1] === '2') {
+                        power = parseInt(m[3], 10);
+                    }
+                    else {
+                        used = parseInt(m[3], 10);
+                    }
+                }
+            }
+            if (power === null || used === null) {
+                throw 'pethMainPsePower or pethMainPseConsumptionPower missing for PSE {#SNMPINDEX}';
+            }
+            return power > 0 ? Math.round(used * 10000 / power) / 100 : 0;
+        master_item:
+          key: sg300.poe.get
+        tags:
+        - tag: component
+          value: power
+        - tag: pse
+          value: '{#SNMPINDEX}'
+        trends: '{$SG300.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        trigger_prototypes:
+        - uuid: 11e269ae3b7840298b3b1c8939838038
+          expression: min(/Cisco SG300 by SNMP/sg300.poe.pse.util[{#SNMPINDEX}],5m)>{$SG300.POE.UTIL.WARN}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/Cisco SG300 by SNMP/sg300.poe.pse.util[{#SNMPINDEX}],5m)<={$SG300.POE.UTIL.WARN}
+          name: 'Cisco SG300: PoE PSE {#SNMPINDEX}: High power budget usage'
+          event_name: 'Cisco SG300: PoE PSE {#SNMPINDEX}: High power budget usage (over {$SG300.POE.UTIL.WARN}% for 5m)'
+          opdata: 'Usage: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The PoE devices use most of the power budget: a new or more demanding device may not be powered.'
+          tags:
+          - tag: scope
+            value: capacity
+      graph_prototypes:
+      - uuid: 2166204ec41941818b679706698da932
+        name: 'Cisco SG300: PoE PSE {#SNMPINDEX}: Power'
+        graph_items:
+        - color: 199C0D
+          item:
+            host: Cisco SG300 by SNMP
+            key: sg300.poe.pse.consumption[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Cisco SG300 by SNMP
+            key: sg300.poe.pse.power[{#SNMPINDEX}]
+    - uuid: ad220c0a59ea44bcbf4237f8ae01cf98
+      name: Power supply discovery
+      type: DEPENDENT
+      key: sg300.psu.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime: '0'
+      description: 'Discovers power supplies from CISCOSB-HWENVIROMENT rlEnvMonSupplyStatusTable. Empty slots (notPresent) are skipped ({$SG300.PSU.STATE.NOT_MATCHES}). Some models, the SG300-10P for example, do not implement the table: nothing is discovered there.'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#PSU.STATE}'
+          value: '{$SG300.PSU.STATE.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: A
+      master_item:
+        key: sg300.env.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#PSU.DESCR}'
+        - 1.3.6.1.4.1.9.6.1.101.83.1.2.1.2
+        - '0'
+        - '{#PSU.STATE}'
+        - 1.3.6.1.4.1.9.6.1.101.83.1.2.1.3
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$SG300.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: f90cc9a0b7ec48d2ad7096eaafb94451
+        name: 'Power supply {#PSU.DESCR}: State'
+        type: DEPENDENT
+        key: sg300.psu.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: CISCOSB-HWENVIROMENT::rlEnvMonSupplyState.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.9.6.1.101.83.1.2.1.3.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.env.get
+        tags:
+        - tag: component
+          value: power
+        - tag: psu
+          value: '{#PSU.DESCR}'
+        trends: '0'
+        valuemap:
+          name: CISCOSB-HWENVIROMENT::RlEnvMonState
+        trigger_prototypes:
+        - uuid: f2769b6ffdf44417ae52ce9155359742
+          expression: last(/Cisco SG300 by SNMP/sg300.psu.status[{#SNMPINDEX}])=3 or last(/Cisco SG300 by SNMP/sg300.psu.status[{#SNMPINDEX}])=4
+          name: 'Cisco SG300: Power supply {#PSU.DESCR}: State is critical'
+          opdata: 'Current state: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: The switch reports the power supply as critical(3) or shutdown(4).
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: 437fc3ff11394ab29b675055b10ee3e6
+          expression: last(/Cisco SG300 by SNMP/sg300.psu.status[{#SNMPINDEX}])=2 or last(/Cisco SG300 by SNMP/sg300.psu.status[{#SNMPINDEX}])=6
+          name: 'Cisco SG300: Power supply {#PSU.DESCR}: State is warning'
+          opdata: 'Current state: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: The switch reports the power supply as warning(2) or notFunctioning(6).
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 082f43e84a844cf5837170c15b0f37fe
+        name: 'Power supply {#PSU.DESCR}: Source'
+        type: DEPENDENT
+        key: sg300.psu.source[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$SG300.HISTORY}'
+        description: 'MIB: CISCOSB-HWENVIROMENT::rlEnvMonSupplySource (ac, dc, external, internal redundant).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.9.6.1.101.83.1.2.1.4.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sg300.env.get
+        tags:
+        - tag: component
+          value: power
+        - tag: psu
+          value: '{#PSU.DESCR}'
+        trends: '0'
+        valuemap:
+          name: CISCOSB-HWENVIROMENT::rlEnvMonSupplySource
+    tags:
+    - tag: class
+      value: network
+    - tag: target
+      value: cisco
+    - tag: target
+      value: sg300
+    macros:
+    - macro: '{$SG300.CPU.UTIL.CRIT}'
+      value: '90'
+      description: 'CPU utilization threshold, in %, of the 5-minute average (rlCpuUtilDuringLast5Minutes). SG300 switches commonly idle at 70-85 %: keep it high.'
+    - macro: '{$SG300.CPU.UTIL.WINDOW}'
+      value: 15m
+      description: The 5-minute CPU average must stay above the threshold for this whole period to raise a problem, and below it for the same period to recover.
+    - macro: '{$SG300.FAN.STATE.NOT_MATCHES}'
+      value: ^5$
+      description: 'Fan states (RlEnvMonState) left out of the discovery. 5 = notPresent: fanless models report every fan slot as notPresent.'
+    - macro: '{$SG300.HISTORY}'
+      value: 7d
+      description: History storage period of the items.
+    - macro: '{$SG300.ICMP.LOSS.WARN}'
+      value: '20'
+      description: Warning threshold of the ICMP loss, in %.
+    - macro: '{$SG300.ICMP.RESPONSE.TIME.WARN}'
+      value: '0.15'
+      description: Warning threshold of the ICMP response time, in seconds.
+    - macro: '{$SG300.IF.NAME.MATCHES}'
+      value: ^.*$
+      description: Interface names to discover.
+    - macro: '{$SG300.IF.NAME.NOT_MATCHES}'
+      value: ^$
+      description: Interface names to ignore.
+    - macro: '{$SG300.IF.TYPE.MATCHES}'
+      value: ^6$
+      description: ifType values to discover (6 = ethernetCsmacd).
+    - macro: '{$SG300.IFCONTROL}'
+      value: '1'
+      description: 'Link down trigger switch: 1 = enabled, 0 = disabled. Use it with the interface context.'
+    - macro: '{$SG300.INTERVAL.INVENTORY}'
+      value: 1h
+      description: Polling interval of inventory data (system strings, ENTITY-MIB).
+    - macro: '{$SG300.INTERVAL.SLOW}'
+      value: 1m
+      description: Polling interval of state data (interfaces, environment, PoE, availability).
+    - macro: '{$SG300.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discovery data is processed only when it changes, or at least once per this period.
+    - macro: '{$SG300.POE.CONTROL}'
+      value: '1'
+      description: '''Stopped delivering power'' trigger switch: 1 = enabled, 0 = disabled. Use it with the interface name as context to mute a port.'
+    - macro: '{$SG300.POE.IFNAME.MATCHES}'
+      value: ^.*$
+      description: PoE ports to discover (regular expression on the interface name).
+    - macro: '{$SG300.POE.IFNAME.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: PoE ports to ignore (regular expression on the interface name).
+    - macro: '{$SG300.POE.UTIL.WARN}'
+      value: '90'
+      description: PoE budget usage threshold, in % of the PSE nominal power (pethMainPsePower).
+    - macro: '{$SG300.PSU.STATE.NOT_MATCHES}'
+      value: ^5$
+      description: Power supply states (RlEnvMonState) left out of the discovery. 5 = notPresent (empty redundant slot). Set CHANGE_IF_NEEDED to monitor empty slots too.
+    - macro: '{$SG300.SNMP.TIMEOUT}'
+      value: 5m
+      description: Window of the 'No SNMP data collection' trigger.
+    - macro: '{$SG300.TRENDS}'
+      value: 365d
+      description: Trend storage period of the numeric items.
+    valuemaps:
+    - uuid: 9678fcbb5f39484c9020e27b640a5179
+      name: CISCOSB-HWENVIROMENT::RlEnvMonState
+      mappings:
+      - value: '1'
+        newvalue: normal
+      - value: '2'
+        newvalue: warning
+      - value: '3'
+        newvalue: critical
+      - value: '4'
+        newvalue: shutdown
+      - value: '5'
+        newvalue: notPresent
+      - value: '6'
+        newvalue: notFunctioning
+    - uuid: 7702162ec4fb44409223e30d64afa770
+      name: CISCOSB-HWENVIROMENT::rlEnvMonSupplySource
+      mappings:
+      - value: '1'
+        newvalue: unknown
+      - value: '2'
+        newvalue: ac
+      - value: '3'
+        newvalue: dc
+      - value: '4'
+        newvalue: externalPowerSupply
+      - value: '5'
+        newvalue: internalRedundant
+    - uuid: 6b1b5120069e484f9cced6b0e218b329
+      name: EtherLike-MIB::dot3StatsDuplexStatus
+      mappings:
+      - value: '1'
+        newvalue: unknown
+      - value: '2'
+        newvalue: halfDuplex
+      - value: '3'
+        newvalue: fullDuplex
+    - uuid: 1a3aa32fe5de44c3a40ce336715860ac
+      name: IF-MIB::ifAdminStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+    - uuid: eaa05a0424534ad2b21242a323a51e42
+      name: IF-MIB::ifOperStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+      - value: '4'
+        newvalue: unknown
+      - value: '5'
+        newvalue: dormant
+      - value: '6'
+        newvalue: notPresent
+      - value: '7'
+        newvalue: lowerLayerDown
+    - uuid: e6b219946c6942388c221f70b0b709df
+      name: POWER-ETHERNET-MIB::pethMainPseOperStatus
+      mappings:
+      - value: '1'
+        newvalue: 'on'
+      - value: '2'
+        newvalue: 'off'
+      - value: '3'
+        newvalue: faulty
+    - uuid: fe78d1d8f88f437a9d1680d2aaf29a5a
+      name: POWER-ETHERNET-MIB::pethPsePortDetectionStatus
+      mappings:
+      - value: '1'
+        newvalue: disabled
+      - value: '2'
+        newvalue: searching
+      - value: '3'
+        newvalue: deliveringPower
+      - value: '4'
+        newvalue: fault
+      - value: '5'
+        newvalue: test
+      - value: '6'
+        newvalue: otherFault
+    - uuid: 24d32cffe29d42b68d7706c096096ab2
+      name: POWER-ETHERNET-MIB::pethPsePortPowerClassifications
+      mappings:
+      - value: '1'
+        newvalue: class0
+      - value: '2'
+        newvalue: class1
+      - value: '3'
+        newvalue: class2
+      - value: '4'
+        newvalue: class3
+      - value: '5'
+        newvalue: class4
+    - uuid: adf0cdab7b94476bb5eeef71585cf155
+      name: SNMPv2-TC::TruthValue
+      mappings:
+      - value: '1'
+        newvalue: 'true'
+      - value: '2'
+        newvalue: 'false'
+    - uuid: 4ad50c081e814a5995567fe27079eddc
+      name: Service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
+    - uuid: 5a286220b6c446acac49a1d8d1a9df73
+      name: zabbix.host.available
+      mappings:
+      - value: '0'
+        newvalue: not available
+      - value: '1'
+        newvalue: available
+      - value: '2'
+        newvalue: unknown
+  graphs:
+  - uuid: 54e48036949e4b98930d4e3d57b447da
+    name: 'Cisco SG300: CPU utilization'
+    ymin_type_1: FIXED
+    ymax_type_1: FIXED
+    graph_items:
+    - color: 2774A4
+      item:
+        host: Cisco SG300 by SNMP
+        key: sg300.cpu.util[rlCpuUtilDuringLastSecond]
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: Cisco SG300 by SNMP
+        key: sg300.cpu.util[rlCpuUtilDuringLastMinute]
+    - sortorder: '2'
+      color: 199C0D
+      item:
+        host: Cisco SG300 by SNMP
+        key: sg300.cpu.util[rlCpuUtilDuringLast5Minutes]
