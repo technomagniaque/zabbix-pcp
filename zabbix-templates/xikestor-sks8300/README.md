@@ -59,7 +59,7 @@ Hardware (OpenWrt device page `xikestor/sks8300-8x`): Realtek **RTL9303** SoC (1
 SNMP identity: `sysObjectID` = `1.3.6.1.4.1.52208.1.1.1.1024`, `sysDescr` and `sysName` = `Switch`
 (until you change the host name). Built and checked against firmware `V300SP10250312`
 (2025-03-12, boot ROM `V2.00`). Other firmware versions of the same family are expected to work;
-open an issue with an SNMP walk if they do not.
+please report the ones that do not, with an SNMP walk of `1.3.6.1.4.1.52208`.
 
 ## Requirements
 
