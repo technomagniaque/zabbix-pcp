@@ -39,4 +39,5 @@ Generic, self-contained Zabbix template (**7.0 / 7.4 / 8.0**) exploiting the ful
 ```bash
 python3 tools/generate_template.py --check
 python3 tools/validate_template.py
+MIKROTIK_MIB=/path/to/MIKROTIK-MIB.mib python3 -m unittest tools/test_mib_oids.py
 ```

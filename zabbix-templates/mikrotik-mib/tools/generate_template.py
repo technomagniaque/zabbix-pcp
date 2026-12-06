@@ -21,7 +21,7 @@ from pathlib import Path
 
 import yaml
 
-TEMPLATE_VERSION = "7.0-1"
+TEMPLATE_VERSION = "7.0-2"
 EXPORT_VERSION = "7.0"
 TEMPLATE = "MikroTik RouterOS MIKROTIK-MIB by SNMP"
 TEMPLATE_NAME = "MikroTik RouterOS by SNMP (MIKROTIK-MIB)"
@@ -80,8 +80,8 @@ OIDS = {
     "mtxrLicLevel": f"{MT}.4.3.0",
     "mtxrLicVersion": f"{MT}.4.4.0",
     "mtxrLicUpgradableTo": f"{MT}.4.5.0",
-    "mtxrHotspotActiveUsers": f"{MT}.5.2.0",
-    "mtxrHotspotTotalUsers": f"{MT}.5.3.0",
+    "mtxrHotspotActiveUserCount": f"{MT}.5.2.0",
+    "mtxrHotspotHostCount": f"{MT}.5.3.0",
     "mtxrDHCPLeaseCount": f"{MT}.6.1.0",
     "mtxrSerialNumber": f"{MT}.7.3.0",
     "mtxrFirmwareVersion": f"{MT}.7.4.0",
@@ -108,11 +108,10 @@ OIDS = {
     "mtxrPOEVoltage": f"{MT}.15.1.1.4",
     "mtxrPOECurrent": f"{MT}.15.1.1.5",
     "mtxrPOEPower": f"{MT}.15.1.1.6",
-    # LTE Modem
-    "mtxrLTEModemName": f"{MT}.16.1.1.2",
-    "mtxrLTEModemSignalRSSI": f"{MT}.16.1.1.3",
-    "mtxrLTEModemSignalRSRQ": f"{MT}.16.1.1.4",
-    "mtxrLTEModemSignalRSRP": f"{MT}.16.1.1.5",
+    # LTE Modem (the table has no name column: rows are indexed by ifIndex)
+    "mtxrLTEModemSignalRSSI": f"{MT}.16.1.1.2",
+    "mtxrLTEModemSignalRSRQ": f"{MT}.16.1.1.3",
+    "mtxrLTEModemSignalRSRP": f"{MT}.16.1.1.4",
     "mtxrLTEModemSignalSINR": f"{MT}.16.1.1.7",
     # Partitions
     "mtxrPartitionName": f"{MT}.17.1.1.2",
@@ -133,8 +132,8 @@ OIDS = {
     "mtxrOpticalVendorName": f"{MT}.19.1.1.11",
     "mtxrOpticalVendorSerial": f"{MT}.19.1.1.12",
     "mtxrOpticalModulePresent": f"{MT}.19.1.1.13",
-    # IPsec
-    "mtxrIpsecActiveTunnels": f"{MT}.20.1.1.0",
+    # IPsec (mtxrIPSec): number of IKE security associations (scalar)
+    "mtxrIkeSACount": f"{MT}.20.1.0",
     # Wi-Fi Wave2 (wifi-qcom)
     "mtxrWifiCapsmanEnabled": f"{MT}.21.1.1.0",
     "mtxrCapEnabled": f"{MT}.21.2.1.0",
@@ -282,7 +281,7 @@ SVC_WALK_OIDS = [
     f"{MT}.5",              # mtxrHotspot
     f"{MT}.11.1",           # mtxrNeighborTable
     f"{MT}.16.1",           # mtxrLTEModemTable
-    f"{MT}.20.1",           # mtxrIPSec scalars
+    f"{MT}.20.1",           # mtxrIkeSACount (scalar)
     f"{MT}.21",             # mtxrWifi (Wave2 / CAPsMAN / clients)
     f"{MT}.23.1",           # mtxrIpPoolTable
     f"{MT}.24.1",           # mtxrInterfaceTable
@@ -290,12 +289,10 @@ SVC_WALK_OIDS = [
     f"{MT}.26.1",           # mtxrNetwatchTable
 ]
 
+# Only the columns used by items: the driver byte/packet counters duplicate IF-MIB 64-bit
+# counters already polled by the fast walk.
 IFSTATS_WALK_OIDS = [
     OIDS["mtxrIfStatsName"],
-    OIDS["mtxrIfStatsDriverRxBytes"],
-    OIDS["mtxrIfStatsDriverTxBytes"],
-    OIDS["mtxrIfStatsDriverRxPkts"],
-    OIDS["mtxrIfStatsDriverTxPkts"],
     OIDS["mtxrIfStatsRxTooShort"],
     OIDS["mtxrIfStatsRxTooLong"],
 ]
@@ -304,13 +301,11 @@ JS_GAUGE_DISCO = """
 var rows = JSON.parse(value);
 var out = [];
 var units = {'1': '°C', '2': 'rpm', '3': 'V', '4': 'A', '5': 'W', '6': ''};
-var mults = {'1': '1', '2': '1', '3': '0.1', '4': '0.1', '5': '0.1', '6': '1'};
 for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
     if (!r['{#GAUGE.NAME}']) continue;
     var u = String(r['{#GAUGE.UNIT.ID}'] || '6');
     r['{#GAUGE.UNIT}'] = units[u] !== undefined ? units[u] : '';
-    r['{#GAUGE.MULT}'] = mults[u] !== undefined ? mults[u] : '1';
     r['{#GAUGE.TYPE}'] = u === '1' ? 'temperature' : (u === '2' ? 'fan' : (u === '3' ? 'voltage' : (u === '4' ? 'current' : (u === '5' ? 'power' : 'status'))));
     out.push(r);
 }
@@ -603,9 +598,9 @@ def build_items() -> list[dict]:
         dep_item("mikrotik.ct.ipv6", "Connection tracking: IPv6 entries", FAST_MASTER, OIDS["mtxrCtIP6Entries"], history="{$MIKROTIK.HISTORY.FAST}", item_tags=tags(("component", "network"), ("component", "firewall"))),
         dep_item("mikrotik.dhcp.leases", "DHCP: Active leases", FAST_MASTER, OIDS["mtxrDHCPLeaseCount"], history="{$MIKROTIK.HISTORY.FAST}", item_tags=tags(("component", "dhcp"))),
         # Slow scalars: IPsec, Hotspot, Wi-Fi CAPsMAN/CAP
-        dep_item("mikrotik.ipsec.tunnels", "IPsec: Active tunnels", SVC_MASTER, OIDS["mtxrIpsecActiveTunnels"], item_tags=tags(("component", "ipsec"))),
-        dep_item("mikrotik.hotspot.active", "Hotspot: Active users", SVC_MASTER, OIDS["mtxrHotspotActiveUsers"], item_tags=tags(("component", "hotspot"))),
-        dep_item("mikrotik.hotspot.total", "Hotspot: Total users", SVC_MASTER, OIDS["mtxrHotspotTotalUsers"], item_tags=tags(("component", "hotspot"))),
+        dep_item("mikrotik.ipsec.tunnels", "IPsec: Active IKE SAs", SVC_MASTER, OIDS["mtxrIkeSACount"], item_tags=tags(("component", "ipsec")), desc="mtxrIkeSACount: number of IKE security associations."),
+        dep_item("mikrotik.hotspot.active", "Hotspot: Active users", SVC_MASTER, OIDS["mtxrHotspotActiveUserCount"], item_tags=tags(("component", "hotspot"))),
+        dep_item("mikrotik.hotspot.total", "Hotspot: Hosts", SVC_MASTER, OIDS["mtxrHotspotHostCount"], item_tags=tags(("component", "hotspot")), desc="mtxrHotspotHostCount: number of hosts known to the hotspot (authorized or not)."),
         dep_item("mikrotik.wifi.capsman.enabled", "Wi-Fi: CAPsMAN enabled", SVC_MASTER, OIDS["mtxrWifiCapsmanEnabled"], valuemap="TruthValue", discard_hb="1h", item_tags=tags(("component", "wifi"))),
         dep_item("mikrotik.wifi.cap.enabled", "Wi-Fi: CAP mode enabled", SVC_MASTER, OIDS["mtxrCapEnabled"], valuemap="TruthValue", discard_hb="1h", item_tags=tags(("component", "wifi"))),
     ]
@@ -860,15 +855,6 @@ def build_discovery_rules() -> list[dict]:
                 OIDS["mtxrGaugeValue"] + ".{#SNMPINDEX}", vtype="FLOAT", units="{#GAUGE.UNIT}",
                 extra_pre=[{"type": "JAVASCRIPT", "parameters": [JS_GAUGE_SCALE]}],
                 item_tags=tags(("component", "health"), ("sensor", "{#GAUGE.NAME}"), ("sensor_type", "{#GAUGE.TYPE}")),
-                triggers=[
-                    {
-                        "uuid": uid("tp:gauge.temp.warn"),
-                        "expression": f'"{{"#GAUGE.TYPE"}}"="temperature" and min(/{T}/mikrotik.health.gauge[{{#SNMPINDEX}}],5m)>{{$MIKROTIK.TEMP.WARN}}',
-                        "name": "Sensor {#GAUGE.NAME}: High temperature (>{$MIKROTIK.TEMP.WARN}°C)",
-                        "opdata": "Current: {ITEM.LASTVALUE1}",
-                        "priority": "WARNING",
-                    }
-                ] if False else [],
             ),
         ],
         js=JS_GAUGE_DISCO,
@@ -1178,11 +1164,12 @@ def build_discovery_rules() -> list[dict]:
     # 15. LTE Modems (mtxrLTEModemTable)
     rules.append(lld_rule(
         "mikrotik.lte.discovery", "LTE modems discovery (mtxrLTEModemTable)", SVC_MASTER,
-        ["{#LTE.NAME}", OIDS["mtxrLTEModemName"], "0"],
+        ["{#LTE.RSSI}", OIDS["mtxrLTEModemSignalRSSI"], "0"],
         [
-            dep_item("mikrotik.lte.rsrp[{#SNMPINDEX}]", "LTE [{#LTE.NAME}]: RSRP", SVC_MASTER, OIDS["mtxrLTEModemSignalRSRP"] + ".{#SNMPINDEX}", vtype="FLOAT", units="dBm", item_tags=tags(("component", "lte"))),
-            dep_item("mikrotik.lte.rsrq[{#SNMPINDEX}]", "LTE [{#LTE.NAME}]: RSRQ", SVC_MASTER, OIDS["mtxrLTEModemSignalRSRQ"] + ".{#SNMPINDEX}", vtype="FLOAT", units="dB", item_tags=tags(("component", "lte"))),
-            dep_item("mikrotik.lte.sinr[{#SNMPINDEX}]", "LTE [{#LTE.NAME}]: SINR", SVC_MASTER, OIDS["mtxrLTEModemSignalSINR"] + ".{#SNMPINDEX}", vtype="FLOAT", units="dB", item_tags=tags(("component", "lte"))),
+            dep_item("mikrotik.lte.rssi[{#SNMPINDEX}]", "LTE [ifIndex {#SNMPINDEX}]: RSSI", SVC_MASTER, OIDS["mtxrLTEModemSignalRSSI"] + ".{#SNMPINDEX}", vtype="FLOAT", units="dBm", item_tags=tags(("component", "lte"))),
+            dep_item("mikrotik.lte.rsrp[{#SNMPINDEX}]", "LTE [ifIndex {#SNMPINDEX}]: RSRP", SVC_MASTER, OIDS["mtxrLTEModemSignalRSRP"] + ".{#SNMPINDEX}", vtype="FLOAT", units="dBm", item_tags=tags(("component", "lte"))),
+            dep_item("mikrotik.lte.rsrq[{#SNMPINDEX}]", "LTE [ifIndex {#SNMPINDEX}]: RSRQ", SVC_MASTER, OIDS["mtxrLTEModemSignalRSRQ"] + ".{#SNMPINDEX}", vtype="FLOAT", units="dB", item_tags=tags(("component", "lte"))),
+            dep_item("mikrotik.lte.sinr[{#SNMPINDEX}]", "LTE [ifIndex {#SNMPINDEX}]: SINR", SVC_MASTER, OIDS["mtxrLTEModemSignalSINR"] + ".{#SNMPINDEX}", vtype="FLOAT", units="dB", item_tags=tags(("component", "lte"))),
         ],
     ))
 
@@ -1217,6 +1204,9 @@ def build_valuemaps() -> list[dict]:
             {"value": "1", "newvalue": "disabled"}, {"value": "2", "newvalue": "waitingForLoad"},
             {"value": "3", "newvalue": "poweredOn"}, {"value": "4", "newvalue": "overload"},
             {"value": "5", "newvalue": "shortCircuit"}, {"value": "6", "newvalue": "voltageTooLow"}, {"value": "7", "newvalue": "currentTooLow"},
+            {"value": "8", "newvalue": "powerReset"}, {"value": "9", "newvalue": "voltageTooHigh"}, {"value": "10", "newvalue": "controllerError"},
+            {"value": "11", "newvalue": "controllerUpgrade"}, {"value": "12", "newvalue": "poeInDetected"}, {"value": "13", "newvalue": "noValidPsu"},
+            {"value": "14", "newvalue": "controllerInit"}, {"value": "15", "newvalue": "lowVoltageTooLow"},
         ]},
         {"uuid": uid("vm:vrrp"), "name": "MIKROTIK-MIB::mtxrVrrpState", "mappings": [
             {"value": "0", "newvalue": "init"}, {"value": "1", "newvalue": "master"}, {"value": "2", "newvalue": "backup"}, {"value": "3", "newvalue": "fail"},

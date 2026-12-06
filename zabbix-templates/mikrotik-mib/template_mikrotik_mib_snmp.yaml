@@ -16,7 +16,7 @@ zabbix_export:
       Author: technomagniaque | License: MIT'
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Network devices
     items:
@@ -64,7 +64,7 @@ zabbix_export:
     - uuid: 14ef376ec442423c82b169bf776484ef
       name: 'MikroTik: Hardware interface stats walk (mtxrInterfaceStatsTable)'
       type: SNMP_AGENT
-      snmp_oid: walk[1.3.6.1.4.1.14988.1.1.14.1.1.2,1.3.6.1.4.1.14988.1.1.14.1.1.11,1.3.6.1.4.1.14988.1.1.14.1.1.13,1.3.6.1.4.1.14988.1.1.14.1.1.12,1.3.6.1.4.1.14988.1.1.14.1.1.14,1.3.6.1.4.1.14988.1.1.14.1.1.33,1.3.6.1.4.1.14988.1.1.14.1.1.41]
+      snmp_oid: walk[1.3.6.1.4.1.14988.1.1.14.1.1.2,1.3.6.1.4.1.14988.1.1.14.1.1.33,1.3.6.1.4.1.14988.1.1.14.1.1.41]
       key: mikrotik.ifstats.get
       delay: '{$MIKROTIK.INTERVAL.IFSTATS}'
       history: '0'
@@ -593,7 +593,7 @@ zabbix_export:
         value: dhcp
       trends: '{$MIKROTIK.TRENDS}'
     - uuid: 9874c78c91d84b418f01b700d1b342b0
-      name: 'IPsec: Active tunnels'
+      name: 'IPsec: Active IKE SAs'
       type: DEPENDENT
       key: mikrotik.ipsec.tunnels
       delay: '0'
@@ -603,13 +603,14 @@ zabbix_export:
       preprocessing:
       - type: SNMP_WALK_VALUE
         parameters:
-        - 1.3.6.1.4.1.14988.1.1.20.1.1.0
+        - 1.3.6.1.4.1.14988.1.1.20.1.0
         - '0'
         error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: ipsec
       trends: '{$MIKROTIK.TRENDS}'
+      description: 'mtxrIkeSACount: number of IKE security associations.'
     - uuid: 379d92316349441ebe6799bfd954657f
       name: 'Hotspot: Active users'
       type: DEPENDENT
@@ -629,7 +630,7 @@ zabbix_export:
         value: hotspot
       trends: '{$MIKROTIK.TRENDS}'
     - uuid: b4c4b1ae2e504b70b7aff0de944b6cf3
-      name: 'Hotspot: Total users'
+      name: 'Hotspot: Hosts'
       type: DEPENDENT
       key: mikrotik.hotspot.total
       delay: '0'
@@ -646,6 +647,7 @@ zabbix_export:
       - tag: component
         value: hotspot
       trends: '{$MIKROTIK.TRENDS}'
+      description: 'mtxrHotspotHostCount: number of hosts known to the hotspot (authorized or not).'
     - uuid: e64a074a01174e11a9075204e506a87b
       name: 'Wi-Fi: CAPsMAN enabled'
       type: DEPENDENT
@@ -1174,12 +1176,10 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - "var rows = JSON.parse(value);\nvar out = [];\nvar units = {'1': '°C', '2': 'rpm', '3': 'V', '4': 'A', '5': 'W',\
-          \ '6': ''};\nvar mults = {'1': '1', '2': '1', '3': '0.1', '4': '0.1', '5': '0.1', '6': '1'};\nfor (var i = 0; i\
-          \ < rows.length; i++) {\n    var r = rows[i];\n    if (!r['{#GAUGE.NAME}']) continue;\n    var u = String(r['{#GAUGE.UNIT.ID}']\
-          \ || '6');\n    r['{#GAUGE.UNIT}'] = units[u] !== undefined ? units[u] : '';\n    r['{#GAUGE.MULT}'] = mults[u]\
-          \ !== undefined ? mults[u] : '1';\n    r['{#GAUGE.TYPE}'] = u === '1' ? 'temperature' : (u === '2' ? 'fan' : (u\
-          \ === '3' ? 'voltage' : (u === '4' ? 'current' : (u === '5' ? 'power' : 'status'))));\n    out.push(r);\n}\nreturn\
-          \ JSON.stringify(out);"
+          \ '6': ''};\nfor (var i = 0; i < rows.length; i++) {\n    var r = rows[i];\n    if (!r['{#GAUGE.NAME}']) continue;\n\
+          \    var u = String(r['{#GAUGE.UNIT.ID}'] || '6');\n    r['{#GAUGE.UNIT}'] = units[u] !== undefined ? units[u] :\
+          \ '';\n    r['{#GAUGE.TYPE}'] = u === '1' ? 'temperature' : (u === '2' ? 'fan' : (u === '3' ? 'voltage' : (u ===\
+          \ '4' ? 'current' : (u === '5' ? 'power' : 'status'))));\n    out.push(r);\n}\nreturn JSON.stringify(out);"
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - '{$MIKROTIK.LLD.HEARTBEAT}'
@@ -2295,7 +2295,7 @@ zabbix_export:
       preprocessing:
       - type: SNMP_WALK_TO_JSON
         parameters:
-        - '{#LTE.NAME}'
+        - '{#LTE.RSSI}'
         - 1.3.6.1.4.1.14988.1.1.16.1.1.2
         - '0'
         error_handler: DISCARD_VALUE
@@ -2303,10 +2303,10 @@ zabbix_export:
         parameters:
         - '{$MIKROTIK.LLD.HEARTBEAT}'
       item_prototypes:
-      - uuid: d182452d9e524290bae3f0446a6c7f2b
-        name: 'LTE [{#LTE.NAME}]: RSRP'
+      - uuid: 0c4140328faa4f3bb5aa725a5d4046cd
+        name: 'LTE [ifIndex {#SNMPINDEX}]: RSSI'
         type: DEPENDENT
-        key: mikrotik.lte.rsrp[{#SNMPINDEX}]
+        key: mikrotik.lte.rssi[{#SNMPINDEX}]
         delay: '0'
         history: '{$MIKROTIK.HISTORY.SLOW}'
         master_item:
@@ -2314,7 +2314,7 @@ zabbix_export:
         preprocessing:
         - type: SNMP_WALK_VALUE
           parameters:
-          - 1.3.6.1.4.1.14988.1.1.16.1.1.5.{#SNMPINDEX}
+          - 1.3.6.1.4.1.14988.1.1.16.1.1.2.{#SNMPINDEX}
           - '0'
           error_handler: DISCARD_VALUE
         tags:
@@ -2323,10 +2323,10 @@ zabbix_export:
         value_type: FLOAT
         trends: '{$MIKROTIK.TRENDS}'
         units: dBm
-      - uuid: f40c638c05b34fee93463be5e7c54d90
-        name: 'LTE [{#LTE.NAME}]: RSRQ'
+      - uuid: d182452d9e524290bae3f0446a6c7f2b
+        name: 'LTE [ifIndex {#SNMPINDEX}]: RSRP'
         type: DEPENDENT
-        key: mikrotik.lte.rsrq[{#SNMPINDEX}]
+        key: mikrotik.lte.rsrp[{#SNMPINDEX}]
         delay: '0'
         history: '{$MIKROTIK.HISTORY.SLOW}'
         master_item:
@@ -2342,9 +2342,29 @@ zabbix_export:
           value: lte
         value_type: FLOAT
         trends: '{$MIKROTIK.TRENDS}'
+        units: dBm
+      - uuid: f40c638c05b34fee93463be5e7c54d90
+        name: 'LTE [ifIndex {#SNMPINDEX}]: RSRQ'
+        type: DEPENDENT
+        key: mikrotik.lte.rsrq[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.16.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: lte
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
         units: dB
       - uuid: 16109d33119a425f9c73307d04273fac
-        name: 'LTE [{#LTE.NAME}]: SINR'
+        name: 'LTE [ifIndex {#SNMPINDEX}]: SINR'
         type: DEPENDENT
         key: mikrotik.lte.sinr[{#SNMPINDEX}]
         delay: '0'
@@ -2664,6 +2684,22 @@ zabbix_export:
         newvalue: voltageTooLow
       - value: '7'
         newvalue: currentTooLow
+      - value: '8'
+        newvalue: powerReset
+      - value: '9'
+        newvalue: voltageTooHigh
+      - value: '10'
+        newvalue: controllerError
+      - value: '11'
+        newvalue: controllerUpgrade
+      - value: '12'
+        newvalue: poeInDetected
+      - value: '13'
+        newvalue: noValidPsu
+      - value: '14'
+        newvalue: controllerInit
+      - value: '15'
+        newvalue: lowVoltageTooLow
     - uuid: ecfcaa14cec84f2596267f46165b9846
       name: MIKROTIK-MIB::mtxrVrrpState
       mappings:
