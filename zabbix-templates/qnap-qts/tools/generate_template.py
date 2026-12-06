@@ -318,8 +318,14 @@ def lld_rule(
     js: str | None = None,
     filters: list[dict] | None = None,
     graph_protos: list[dict] | None = None,
+    optional: bool = False,
 ) -> dict:
-    pre: list[dict] = [{"type": "SNMP_WALK_TO_JSON", "parameters": walk_map, "error_handler": "DISCARD_VALUE"}]
+    # optional=True: the table may not exist at all on a model (e.g. no iSCSI LUN). An empty discovery is then
+    # reported instead of discarding the value, which would leave a stale "unsupported" error on the rule.
+    walk_step = {"type": "SNMP_WALK_TO_JSON", "parameters": walk_map, "error_handler": "DISCARD_VALUE"}
+    if optional:
+        walk_step.update(error_handler="CUSTOM_VALUE", error_handler_params="[]")
+    pre: list[dict] = [walk_step]
     if js:
         pre.append({"type": "JAVASCRIPT", "parameters": [js]})
     pre.append({"type": "DISCARD_UNCHANGED_HEARTBEAT", "parameters": ["{$QNAP.LLD.HEARTBEAT}"]})
@@ -823,6 +829,7 @@ def build_discovery_rules() -> list[dict]:
                     }],
                 ),
             ],
+            optional=True,
         ),
         # 12. Installed QPKG Applications (QTS-MIB 55062.1.15.1)
         lld_rule(
