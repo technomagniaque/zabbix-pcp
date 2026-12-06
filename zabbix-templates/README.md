@@ -16,4 +16,7 @@ Les anciens exports serveur Zabbix 8.0 sont archivés dans `legacy/` (et leurs s
 | `linux-zfs-pcp/` | `10715` | `Linux ZFS and Storage PCP Telemetry by Zabbix agent 2` | Plugin Go natif Agent 2 universel `zabbix-agent2-plugin-pcp` (`libpcp.so.3`, socket Unix `local:`, tout PMDA présent/futur) | `debian13zfs1` |
 | `linux-workstation-pcp/` | `10716` | `Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2` | Plugin Go natif Agent 2 `zabbix-agent2-plugin-pcp` (`libpcp.so.3`, profils `workstation-fast`/`slow`, LLD NFSv4/RDMA client à la demande) | `debian13z640eti` |
 | `dell-idrac6/` | `10717` | `Dell iDRAC6 by SNMP` | SNMPv2 (`Dell-RAC-MIB` `.10892.2.*` + `SNMPv2-MIB`, `30s`) | `idrac6` |
-| `tplink-eap225-outdoor/` | `10718` | `TP-Link EAP225-Outdoor by SNMP` | SNMPv2 (`1.3.6.1.4.1.11863.10.*`, `IP/TCP/UDP`, `IF-MIB::ifTable`, `1s`/`30s` en `walk[...]`) | `my-eap225` |
+| `tplink-eap225-outdoor/` | `10718` | `TP-Link EAP225-Outdoor by SNMP` | SNMPv2 (`1.3.6.1.4.1.11863.10.*`, `IP/TCP/UDP`, `IF-MIB::ifTable`, `1s`/`30s` en `walk[...]`) | `my-eap225` (ol95), `eap225-ferme`, `eap225-maison` (ffjd, `10834`) |
+| `mikrotik-mib/` | `10719` (ol95) / `10832` (ffjd) | `MikroTik RouterOS by SNMP (MIKROTIK-MIB)` | SNMPv2 (`MIKROTIK-MIB` `.14988` + IF-MIB 64 bits + HOST-RESOURCES, 4 `walk[...]` `1s`/`30s`) | `RB5009UG` (ol95), `router.ffjd.lan` (ffjd) |
+| `qnap-qts/` | `10833` (ffjd) | `QNAP QTS-MIB by SNMP` | SNMPv2 (`QTS-MIB` `.55062` + `NAS-MIB` `.24681`, 3 `walk[...]` `10s`/`30s`/`5m`) | `qnap` / `ffjdqnap` (ffjd) |
+| `ubiquiti-airmax-ac/` | `10837` (ffjd) | `Ubiquiti airMAX AC by SNMP` | SNMPv1/v2 (`UBNT-AirMAX-MIB` `.41112` + IF-MIB, `1s`/`30s` en `walk[...]`) | `airmax-maison`, `airmax-ferme` (ffjd) |
