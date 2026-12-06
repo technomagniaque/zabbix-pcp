@@ -16,7 +16,7 @@ zabbix_export:
       Author: technomagniaque | License: MIT'
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Storage
     items:
@@ -533,6 +533,7 @@ zabbix_export:
         tags:
         - tag: component
           value: fan
+        value_type: FLOAT
         trends: '{$QNAP.TRENDS}'
         valuemap:
           name: QNAP Alarm state
@@ -588,6 +589,7 @@ zabbix_export:
         tags:
         - tag: component
           value: power
+        value_type: FLOAT
         trends: '{$QNAP.TRENDS}'
         valuemap:
           name: QNAP Alarm state
@@ -1208,11 +1210,15 @@ zabbix_export:
           error_handler: DISCARD_VALUE
         tags:
         - tag: component
-          value: pool
+          value: system
+        value_type: FLOAT
         trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP Storage pool status
         trigger_prototypes:
         - uuid: f185a132c75d451b90c71e65e8294c92
-          expression: last(/QNAP QTS-MIB by SNMP/qnap.pool.status[{#SNMPINDEX}])<>0
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.pool.status[{#SNMPINDEX}])<0
+          opdata: 'State: {ITEM.LASTVALUE1}'
           name: 'Pool #{#POOL.ID}: Faulty state'
           priority: HIGH
     - uuid: 8f662e864fe74b8a8062b409e122f0be
@@ -1324,7 +1330,7 @@ zabbix_export:
         value_type: CHAR
         trends: '0'
       - uuid: de85c7e081d84002b348975796a4ad61
-        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): Status code'
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): SSD cache enabled'
         type: DEPENDENT
         key: qnap.volume.status[{#SNMPINDEX}]
         delay: '0'
@@ -1337,15 +1343,15 @@ zabbix_export:
           - 1.3.6.1.4.1.55062.1.10.9.1.6.{#SNMPINDEX}
           - '0'
           error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
         tags:
         - tag: component
           value: volume
         trends: '{$QNAP.TRENDS}'
-        trigger_prototypes:
-        - uuid: 9ebdc60386ad443fba4e64467230c07d
-          expression: last(/QNAP QTS-MIB by SNMP/qnap.volume.status[{#SNMPINDEX}])<>0
-          name: 'Volume {#VOL.NAME}: Faulty state'
-          priority: DISASTER
+        valuemap:
+          name: QNAP No/Yes
     - uuid: 2ffc2dda414a45369fb2e1f48c5a8f6d
       name: iSCSI LUNs discovery
       type: DEPENDENT
@@ -1403,13 +1409,14 @@ zabbix_export:
         tags:
         - tag: component
           value: iscsi
+        value_type: FLOAT
         trends: '{$QNAP.TRENDS}'
         valuemap:
           name: QNAP LUN Status
         trigger_prototypes:
         - uuid: 738bb8b658334e9491f605bdedfcaa5e
           expression: last(/QNAP QTS-MIB by SNMP/qnap.lun.status[{#SNMPINDEX}])<0
-          name: 'LUN #{#LUN.IDX}: Disconnected'
+          name: 'LUN #{#LUN.IDX}: Offline'
           priority: WARNING
     - uuid: e67630fe9bcd4147918183f8df6febcd
       name: Installed QPKG applications discovery (QTS-MIB)
@@ -1452,7 +1459,7 @@ zabbix_export:
         value_type: CHAR
         trends: '0'
       - uuid: 4b3f19b136e7458bb1003f04e76fea0f
-        name: 'App [{#APP.NAME}]: Status'
+        name: 'App [{#APP.NAME}]: Display permission'
         type: DEPENDENT
         key: qnap.app.status[{#SNMPINDEX}]
         delay: '0'
@@ -1473,7 +1480,7 @@ zabbix_export:
           value: application
         trends: '{$QNAP.TRENDS}'
         valuemap:
-          name: QNAP App Status
+          name: QNAP App display permission
       filter:
         evaltype: AND
         conditions:
@@ -1874,6 +1881,8 @@ zabbix_export:
     - uuid: c53eb84899be4a18856562360582fea0
       name: QNAP Alarm state
       mappings:
+      - value: '-1'
+        newvalue: Fail
       - value: '0'
         newvalue: Ok
       - value: '1'
@@ -1888,8 +1897,10 @@ zabbix_export:
     - uuid: 173bd694e65f4e25b05e108643a01110
       name: QNAP LUN Status
       mappings:
+      - value: '-1'
+        newvalue: Offline
       - value: '0'
-        newvalue: Disconnected
+        newvalue: Ready
       - value: '1'
         newvalue: Connected
     - uuid: 916340e705974fff8376256102f37b8e
@@ -1904,9 +1915,35 @@ zabbix_export:
       - value: '2'
         newvalue: Abnormal
     - uuid: c60f146825fd4f1fac8d5208ea526199
-      name: QNAP App Status
+      name: QNAP App display permission
       mappings:
+      - value: '0'
+        newvalue: Admin only
       - value: '1'
-        newvalue: Enabled
+        newvalue: Admin group
       - value: '2'
-        newvalue: Disabled
+        newvalue: Every user
+    - uuid: 101a66c3e99c49c1ad0a318fc080c663
+      name: QNAP No/Yes
+      mappings:
+      - value: '0'
+        newvalue: 'No'
+      - value: '1'
+        newvalue: 'Yes'
+    - uuid: a32bdffedddd40feb3ce57adbd7639b6
+      name: QNAP Storage pool status
+      mappings:
+      - value: '-6'
+        newvalue: SED locked
+      - value: '-5'
+        newvalue: Detaching
+      - value: '-4'
+        newvalue: Removing / SED locked (QuTS hero)
+      - value: '-3'
+        newvalue: Error
+      - value: '-2'
+        newvalue: Not ready
+      - value: '-1'
+        newvalue: Warning
+      - value: '0'
+        newvalue: Ready

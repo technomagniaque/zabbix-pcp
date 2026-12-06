@@ -11,7 +11,7 @@ Generic, self-contained Zabbix template (**7.0 / 7.4 / 8.0**) exploiting the ful
 - **3 SNMP bulk walks + dependent items & LLD** (`fast`, `slow`, `smart` with `history: 0` on raw masters): minimal load on ARM/x86 QNAP SNMP agents and **zero unsupported items** for absent hardware features (redundant PSUs, iSCSI LUNs, multiple enclosures/volumes).
 - **Real-world QTS fixes validated against QTS 5.2**:
   - Volume capacity/free counters (`55062.1.10.9.1.{3,4}`) are reported in **KiB** → multiplied by `1024` for true bytes.
-  - Volume state text (`.5`, `"Ready"`) separated from numeric status code (`.6`, `0 = OK`) with DISASTER trigger on `.6 <> 0`.
+  - Volume state text (`.5`, `"Ready"`). Column `.6` is `volumeSSDCache` (0/1), exposed as `SSD cache enabled` (QTS-MIB has no numeric volume status).
   - RAID level (`.7`, `"Single"`/`"RAID1"`…) and status (`.4`, `"Ready"`) typed as `CHAR`.
   - Synthetic `BOOT`/`USB` enclosures filtered via `{$QNAP.ENCLOSURE.NOT_MATCHES}`; dummy desktop PSU entries filtered automatically.
 - **Full `QTS-MIB` coverage**:
@@ -21,7 +21,7 @@ Generic, self-contained Zabbix template (**7.0 / 7.4 / 8.0**) exploiting the ful
   - Physical disks (vendor, model, serial, type, capacity, temperature, SMART state, hot spare).
   - **Detailed SMART attributes** (`diskSMARTInfoTable`, `55062.1.10.3`): raw value (`Counter64`), normalized value, and per-attribute status (`"Good"`, HIGH trigger on abnormal status).
   - Disk performance (`diskPerformanceTable`): IOPS & latency per block device/volume.
-  - RAID groups, Storage Pools (free % + WARN/CRIT), Volumes (free % + WARN/CRIT + DISASTER status), iSCSI LUNs, and installed QPKG applications (`applicationsTable`).
+  - RAID groups, Storage Pools (free % + WARN/CRIT), Volumes (free % + WARN/CRIT, state text, SSD cache), iSCSI LUNs, and installed QPKG applications (`applicationsTable`: version, display permission).
   - `IF-MIB` 64-bit network interfaces with traffic graphs and link-down triggers.
 
 ## Zabbix Template Guidelines Compliance
@@ -41,4 +41,5 @@ Generic, self-contained Zabbix template (**7.0 / 7.4 / 8.0**) exploiting the ful
 ```bash
 python3 tools/generate_template.py --check
 python3 tools/validate_template.py
+QNAP_MIB=/path/to/NAS.mib python3 -m unittest tools/test_template.py
 ```

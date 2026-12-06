@@ -18,4 +18,5 @@ Template Zabbix générique et autonome (**7.0 / 7.4 / 8.0**) exploitant le plei
 ```bash
 python3 tools/generate_template.py --check
 python3 tools/validate_template.py
+QNAP_MIB=/chemin/NAS.mib python3 -m unittest tools/test_template.py
 ```

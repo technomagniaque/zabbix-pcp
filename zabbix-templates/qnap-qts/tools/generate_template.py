@@ -22,7 +22,7 @@ from pathlib import Path
 
 import yaml
 
-TEMPLATE_VERSION = "7.0-1"
+TEMPLATE_VERSION = "7.0-2"
 EXPORT_VERSION = "7.0"
 TEMPLATE = "QNAP QTS-MIB by SNMP"
 TEMPLATE_NAME = "QNAP QTS by SNMP (QTS-MIB)"
@@ -121,7 +121,7 @@ OIDS = {
     "volCapacity": f"{QTS}.10.9.1.3",
     "volFree": f"{QTS}.10.9.1.4",
     "volStateStr": f"{QTS}.10.9.1.5",
-    "volStatusCode": f"{QTS}.10.9.1.6",
+    "volSSDCache": f"{QTS}.10.9.1.6",       # volumeSSDCache no(0)/yes(1): QTS-MIB has no numeric volume status
     "volName": f"{QTS}.10.9.1.8",
     # QTS-MIB (55062): iSCSI LUNs
     "lunIndex": f"{Q24}.4.1.1.2.1.11.2.1.1",
@@ -130,7 +130,7 @@ OIDS = {
     # QTS-MIB (55062): Applications (QPKG)
     "appName": f"{QTS}.15.1.1.2",
     "appVersion": f"{QTS}.15.1.1.3",
-    "appStatus": f"{QTS}.15.1.1.6",
+    "appDisplayPermission": f"{QTS}.15.1.1.6",  # adminOnly(0)/adminGroup(1)/everyUser(2): QTS-MIB has no app run state
 }
 
 _seen_uuid_names: set[str] = set()
@@ -566,7 +566,7 @@ def build_discovery_rules() -> list[dict]:
                 dep_item("qnap.fan.speed[{#SNMPINDEX}]", "FAN #{#FAN.IDX}: Speed", SLOW_MASTER, OIDS["fanSpeed"] + ".{#SNMPINDEX}", units="rpm", item_tags=tags(("component", "fan"))),
                 dep_item(
                     "qnap.fan.status[{#SNMPINDEX}]", "FAN #{#FAN.IDX}: Status", SLOW_MASTER,
-                    OIDS["fanStatus"] + ".{#SNMPINDEX}", valuemap="QNAP Alarm state",
+                    OIDS["fanStatus"] + ".{#SNMPINDEX}", vtype="FLOAT", valuemap="QNAP Alarm state",  # fail = -1 (signed)
                     item_tags=tags(("component", "fan")),
                     triggers=[{
                         "uuid": uid("tp:fan.status"),
@@ -588,7 +588,7 @@ def build_discovery_rules() -> list[dict]:
             [
                 dep_item(
                     "qnap.psu.status[{#SNMPINDEX}]", "PSU #{#PSU.IDX}: Status", SLOW_MASTER,
-                    OIDS["psuStatus"] + ".{#SNMPINDEX}", valuemap="QNAP Alarm state",
+                    OIDS["psuStatus"] + ".{#SNMPINDEX}", vtype="FLOAT", valuemap="QNAP Alarm state",  # fail = -1 (signed)
                     item_tags=tags(("component", "power")),
                     triggers=[{
                         "uuid": uid("tp:psu.status"),
@@ -745,10 +745,13 @@ def build_discovery_rules() -> list[dict]:
                 },
                 dep_item(
                     "qnap.pool.status[{#SNMPINDEX}]", "Pool #{#POOL.ID}: Status", SLOW_MASTER,
-                    OIDS["poolStatus"] + ".{#SNMPINDEX}", item_tags=tags(("component", "pool")),
+                    OIDS["poolStatus"] + ".{#SNMPINDEX}", vtype="FLOAT", valuemap="QNAP Storage pool status",  # faults are negative item_tags=tags(("component", "pool")),
                     triggers=[{
                         "uuid": uid("tp:pool.status"),
-                        "expression": f"last(/{T}/qnap.pool.status[{{#SNMPINDEX}}])<>0",
+                        # Negative values are faults (error/notReady/warning/removing/locked); positive
+                        # values are normal transitional states (Qtier, scrubbing, resilvering...).
+                        "expression": f"last(/{T}/qnap.pool.status[{{#SNMPINDEX}}])<0",
+                        "opdata": "State: {ITEM.LASTVALUE1}",
                         "name": "Pool #{#POOL.ID}: Faulty state",
                         "priority": "HIGH",
                     }],
@@ -792,15 +795,11 @@ def build_discovery_rules() -> list[dict]:
                     ],
                 },
                 dep_item("qnap.volume.state[{#SNMPINDEX}]", "Volume {#VOL.NAME} (#{#VOL.ID}): State", SLOW_MASTER, OIDS["volStateStr"] + ".{#SNMPINDEX}", vtype="CHAR", item_tags=tags(("component", "volume"))),
+                # Key kept for history continuity: this column is volumeSSDCache, not a status.
                 dep_item(
-                    "qnap.volume.status[{#SNMPINDEX}]", "Volume {#VOL.NAME} (#{#VOL.ID}): Status code", SLOW_MASTER,
-                    OIDS["volStatusCode"] + ".{#SNMPINDEX}", item_tags=tags(("component", "volume")),
-                    triggers=[{
-                        "uuid": uid("tp:vol.status"),
-                        "expression": f"last(/{T}/qnap.volume.status[{{#SNMPINDEX}}])<>0",
-                        "name": "Volume {#VOL.NAME}: Faulty state",
-                        "priority": "DISASTER",
-                    }],
+                    "qnap.volume.status[{#SNMPINDEX}]", "Volume {#VOL.NAME} (#{#VOL.ID}): SSD cache enabled", SLOW_MASTER,
+                    OIDS["volSSDCache"] + ".{#SNMPINDEX}", valuemap="QNAP No/Yes", discard_hb="1h",
+                    item_tags=tags(("component", "volume")),
                 ),
             ],
         ),
@@ -812,12 +811,12 @@ def build_discovery_rules() -> list[dict]:
                 dep_item("qnap.lun.name[{#SNMPINDEX}]", "LUN #{#LUN.IDX}: Name", SLOW_MASTER, OIDS["lunName"] + ".{#SNMPINDEX}", vtype="CHAR", discard_hb="1h", item_tags=tags(("component", "iscsi"))),
                 dep_item(
                     "qnap.lun.status[{#SNMPINDEX}]", "LUN #{#LUN.IDX}: Status", SLOW_MASTER,
-                    OIDS["lunStatus"] + ".{#SNMPINDEX}", valuemap="QNAP LUN Status",
+                    OIDS["lunStatus"] + ".{#SNMPINDEX}", vtype="FLOAT", valuemap="QNAP LUN Status",  # offline = -1 (signed)
                     item_tags=tags(("component", "iscsi")),
                     triggers=[{
                         "uuid": uid("tp:lun.status"),
                         "expression": f"last(/{T}/qnap.lun.status[{{#SNMPINDEX}}])<0",
-                        "name": "LUN #{#LUN.IDX}: Disconnected",
+                        "name": "LUN #{#LUN.IDX}: Offline",
                         "priority": "WARNING",
                     }],
                 ),
@@ -829,7 +828,7 @@ def build_discovery_rules() -> list[dict]:
             ["{#APP.NAME}", OIDS["appName"], "0"],
             [
                 dep_item("qnap.app.version[{#SNMPINDEX}]", "App [{#APP.NAME}]: Version", SMART_MASTER, OIDS["appVersion"] + ".{#SNMPINDEX}", vtype="CHAR", discard_hb="1d", item_tags=tags(("component", "application"))),
-                dep_item("qnap.app.status[{#SNMPINDEX}]", "App [{#APP.NAME}]: Status", SMART_MASTER, OIDS["appStatus"] + ".{#SNMPINDEX}", valuemap="QNAP App Status", discard_hb="1h", item_tags=tags(("component", "application"))),
+                dep_item("qnap.app.status[{#SNMPINDEX}]", "App [{#APP.NAME}]: Display permission", SMART_MASTER, OIDS["appDisplayPermission"] + ".{#SNMPINDEX}", valuemap="QNAP App display permission", discard_hb="1h", item_tags=tags(("component", "application"))),
             ],
             filters=[{"macro": "{#APP.NAME}", "value": "{$QNAP.APP.NAME.MATCHES}", "formulaid": "A"}],
         ),
@@ -889,13 +888,18 @@ def build_valuemaps() -> list[dict]:
             {"value": "1", "newvalue": "up"}, {"value": "2", "newvalue": "down"}, {"value": "3", "newvalue": "testing"},
             {"value": "4", "newvalue": "unknown"}, {"value": "5", "newvalue": "dormant"}, {"value": "6", "newvalue": "notPresent"}, {"value": "7", "newvalue": "lowerLayerDown"},
         ]},
-        {"uuid": uid("vm:alarm"), "name": "QNAP Alarm state", "mappings": [{"value": "0", "newvalue": "Ok"}, {"value": "1", "newvalue": "Alarm"}]},
+        {"uuid": uid("vm:alarm"), "name": "QNAP Alarm state", "mappings": [{"value": "-1", "newvalue": "Fail"}, {"value": "0", "newvalue": "Ok"}, {"value": "1", "newvalue": "Alarm"}]},
         {"uuid": uid("vm:hotspare"), "name": "QNAP Hot Spare", "mappings": [{"value": "0", "newvalue": "No"}, {"value": "1", "newvalue": "Yes"}]},
-        {"uuid": uid("vm:lun"), "name": "QNAP LUN Status", "mappings": [{"value": "0", "newvalue": "Disconnected"}, {"value": "1", "newvalue": "Connected"}]},
+        {"uuid": uid("vm:lun"), "name": "QNAP LUN Status", "mappings": [{"value": "-1", "newvalue": "Offline"}, {"value": "0", "newvalue": "Ready"}, {"value": "1", "newvalue": "Connected"}]},
         {"uuid": uid("vm:smart"), "name": "QNAP S.M.A.R.T State", "mappings": [
             {"value": "-1", "newvalue": "Error"}, {"value": "0", "newvalue": "Good"}, {"value": "1", "newvalue": "Warning"}, {"value": "2", "newvalue": "Abnormal"},
         ]},
-        {"uuid": uid("vm:app"), "name": "QNAP App Status", "mappings": [{"value": "1", "newvalue": "Enabled"}, {"value": "2", "newvalue": "Disabled"}]},
+        {"uuid": uid("vm:app"), "name": "QNAP App display permission", "mappings": [{"value": "0", "newvalue": "Admin only"}, {"value": "1", "newvalue": "Admin group"}, {"value": "2", "newvalue": "Every user"}]},
+        {"uuid": uid("vm:noyes"), "name": "QNAP No/Yes", "mappings": [{"value": "0", "newvalue": "No"}, {"value": "1", "newvalue": "Yes"}]},
+        {"uuid": uid("vm:pool"), "name": "QNAP Storage pool status", "mappings": [
+            {"value": "-6", "newvalue": "SED locked"}, {"value": "-5", "newvalue": "Detaching"}, {"value": "-4", "newvalue": "Removing / SED locked (QuTS hero)"},
+            {"value": "-3", "newvalue": "Error"}, {"value": "-2", "newvalue": "Not ready"}, {"value": "-1", "newvalue": "Warning"}, {"value": "0", "newvalue": "Ready"},
+        ]},
     ]
 
 
