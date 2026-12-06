@@ -3,6 +3,9 @@
 # for Linux ZFS storage and file services (SMB, NFS/RDMA, application WebUI).
 # Usage: nas-telemetry.sh [fast|slow]
 #
+# A source that cannot be read (kstat file, ss, rdma, zpool) makes the script exit non-zero:
+# the master item turns unsupported with the error instead of reporting invented zeros.
+#
 # SPDX-License-Identifier: MIT
 set -eu
 
@@ -51,8 +54,7 @@ if [ "$MODE" = "fast" ]; then
       printf "\"arc_size_b\":%s,\"arc_c_max_b\":%s,\"arc_hits\":%s,\"arc_misses\":%s,\"arc_hit_pct\":%.2f,\"l2_hits\":%s,\"l2_misses\":%s",
         sz+0, cmax+0, hits+0, misses+0, pct, l2h+0, l2m+0
     }
-  ' "$ZFS_KSTAT_DIR/arcstats" 2>/dev/null \
-    || echo '"arc_size_b":0,"arc_c_max_b":0,"arc_hits":0,"arc_misses":0,"arc_hit_pct":0,"l2_hits":0,"l2_misses":0')
+  ' "$ZFS_KSTAT_DIR/arcstats")
 
   pool_io_json=$(awk '
     $1=="arc_read_count"     { rc=$3 }
@@ -65,27 +67,35 @@ if [ "$MODE" = "fast" ]; then
       printf "\"pool_arc_read_ops\":%s,\"pool_arc_read_bytes\":%s,\"pool_arc_write_ops\":%s,\"pool_arc_write_bytes\":%s,\"pool_direct_read_bytes\":%s,\"pool_direct_write_bytes\":%s",
         rc+0, rb+0, wc+0, wb+0, drb+0, dwb+0
     }
-  ' "$ZFS_KSTAT_DIR/$POOL/iostats" 2>/dev/null \
-    || echo '"pool_arc_read_ops":0,"pool_arc_read_bytes":0,"pool_arc_write_ops":0,"pool_arc_write_bytes":0,"pool_direct_read_bytes":0,"pool_direct_write_bytes":0')
+  ' "$ZFS_KSTAT_DIR/$POOL/iostats")
 
   # Note: avoid gawk-only regex extensions (e.g. \>) for mawk compatibility
-  tcp_json=$(ss -Htn state established "( sport = :$SMB_PORT or sport = :$APP_WEBUI_PORT )" 2>/dev/null | awk -v sp=":$SMB_PORT$" -v ap=":$APP_WEBUI_PORT$" '
+  # Capture each command before parsing: a failing command must fail the item, not read as 0.
+  ss_out=$(ss -Htn state established "( sport = :$SMB_PORT or sport = :$APP_WEBUI_PORT )")
+  tcp_json=$(printf '%s\n' "$ss_out" | awk -v sp=":$SMB_PORT$" -v ap=":$APP_WEBUI_PORT$" '
     $3 ~ sp { smb++ }
     $3 ~ ap { app++ }
     END { printf "\"smb_conns\":%d,\"app_webui_conns\":%d", smb+0, app+0 }
-  ' || echo '"smb_conns":0,"app_webui_conns":0')
+  ')
 
-  nfs_rdma_conns=$(rdma res show cm_id 2>/dev/null | awk -v port="$NFS_RDMA_PORT" '
-    /state CONNECT/ && /\[rpcrdma\]/ && $0 ~ ("src-addr [^ ]*:" port "( |$)") { c++ }
-    END { printf "%d", c+0 }
-  ' || echo 0)
+  # No RDMA device configured (RDMA_DEV empty): no NFS/RDMA connection is possible.
+  nfs_rdma_conns=0
+  if [ -n "$RDMA_DEV" ]; then
+    rdma_out=$(rdma res show cm_id)
+    nfs_rdma_conns=$(printf '%s\n' "$rdma_out" | awk -v port="$NFS_RDMA_PORT" '
+      /state CONNECT/ && /\[rpcrdma\]/ && $0 ~ ("src-addr [^ ]*:" port "( |$)") { c++ }
+      END { printf "%d", c+0 }
+    ')
+  fi
 
   printf '{%s,%s,%s,"nfs_rdma_conns":%d}\n' "$arc_json" "$pool_io_json" "$tcp_json" "$nfs_rdma_conns"
   exit 0
 fi
 
 if [ "$MODE" = "slow" ]; then
-  pool_json=$(zpool list -Hp -o size,alloc,free,frag,cap,health "$POOL" 2>/dev/null | awk '
+  zpool_out=$(zpool list -Hp -o size,alloc,free,frag,cap,health "$POOL")
+  [ -n "$zpool_out" ] || { echo "zpool list returned nothing for pool $POOL" >&2; exit 1; }
+  pool_json=$(printf '%s\n' "$zpool_out" | awk '
     { sz=$1; al=$2; fr=$3; fg=$4; cp=$5; ok=($6 == "ONLINE") ? 1 : 0 }
     END {
       printf "\"pool_size_b\":%.0f,\"pool_alloc_b\":%.0f,\"pool_free_b\":%.0f,\"pool_frag_pct\":%d,\"pool_cap_pct\":%d,\"pool_healthy\":%d",
