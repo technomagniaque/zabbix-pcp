@@ -1,0 +1,1032 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 36bff6c29af64692839d077febfc7079
+    name: Templates/Network devices
+  templates:
+  - uuid: 9f0d105025b54b71b9792503b637c600
+    template: XikeStor SKS8300 by SNMP
+    name: XikeStor SKS8300 by SNMP
+    description: |-
+      XikeStor SKS8300-8X family (8 x SFP+ 10G, Realtek RTL9303, UNIPOE firmware, sysObjectID 1.3.6.1.4.1.52208.1.1.1.*): also sold as ONTi ONT-S508CL-8S, JT-COM JT-FG6700-8TFM and Hicomdata HK-ES3058-8P-L.
+      COMPLEMENT of the "RMON by SNMP" template: link both to the switch. RMON provides every per-port traffic, packet and error rate; this template provides availability (ICMP, SNMP), system and chassis inventory (ENTITY-MIB), CPU, memory and flash usage (private UNIPOE OIDs), and per-port link state, admin state, speed and duplex. It collects no traffic counter.
+      Not covered (not exposed by the firmware): temperature, fans, power supplies, PoE.
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Network devices
+    items:
+    - uuid: cbc472c6edb647859c24c0feca0baf89
+      name: ICMP ping
+      type: SIMPLE
+      key: icmpping
+      delay: '{$SKS8300.INTERVAL.SLOW}'
+      history: '{$SKS8300.HISTORY}'
+      trends: '0'
+      description: ICMP reachability of the switch management address.
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 0921bb2324d04e9fa1550c66e8611f12
+        expression: max(/XikeStor SKS8300 by SNMP/icmpping,#3)=0
+        name: 'XikeStor SKS8300: Unavailable by ICMP ping'
+        opdata: 'Ping: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The switch did not answer 3 consecutive ICMP probes.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: e3532da671d94afebf02fda7155ddbc2
+      name: ICMP loss
+      type: SIMPLE
+      key: icmppingloss
+      delay: '{$SKS8300.INTERVAL.SLOW}'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Percentage of lost ICMP packets.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 748fae5c1bfa48ae8abc6631eb60b744
+        expression: min(/XikeStor SKS8300 by SNMP/icmppingloss,5m)>{$SKS8300.ICMP.LOSS.WARN} and min(/XikeStor SKS8300 by SNMP/icmppingloss,5m)<100
+        name: 'XikeStor SKS8300: High ICMP ping loss'
+        opdata: 'Loss: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: ICMP loss above {$SKS8300.ICMP.LOSS.WARN}% for 5 minutes.
+        dependencies:
+        - name: 'XikeStor SKS8300: Unavailable by ICMP ping'
+          expression: max(/XikeStor SKS8300 by SNMP/icmpping,#3)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 6de322a0a90949d3838c7d4660e11122
+      name: ICMP response time
+      type: SIMPLE
+      key: icmppingsec
+      delay: '{$SKS8300.INTERVAL.SLOW}'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      value_type: FLOAT
+      units: s
+      description: Average ICMP round-trip time.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: acc4cd499a1a4cb7b144ef33e7b53258
+        expression: avg(/XikeStor SKS8300 by SNMP/icmppingsec,5m)>{$SKS8300.ICMP.RESPONSE.TIME.WARN}
+        name: 'XikeStor SKS8300: High ICMP ping response time'
+        opdata: 'Latency: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Average ICMP latency above {$SKS8300.ICMP.RESPONSE.TIME.WARN}s for 5 minutes.
+        dependencies:
+        - name: 'XikeStor SKS8300: High ICMP ping loss'
+          expression: min(/XikeStor SKS8300 by SNMP/icmppingloss,5m)>{$SKS8300.ICMP.LOSS.WARN} and min(/XikeStor SKS8300 by SNMP/icmppingloss,5m)<100
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 326a51319ef145f991fbd64d6465894e
+      name: Switch chip (reported by the firmware)
+      type: DEPENDENT
+      key: sks8300.chip.name
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '0'
+      value_type: CHAR
+      description: 'Switch chip family string reported by the firmware. On the SKS8300-8X family it reads ''RTL8390'' although the hardware is a Realtek RTL9303: informational only. Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.1.0 (no public MIB, identified against the CLI).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.1.0
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: system
+    - uuid: 76da1b95e9914c29b7237eac0f04007e
+      name: CPU utilization (1 minute average)
+      type: DEPENDENT
+      key: sks8300.cpu.util[1m]
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      value_type: FLOAT
+      description: Busy share of the management CPU over the last 1 minute, as computed by the switch (the CLI reports the idle share, which is 100 minus this value). Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.15.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.15.0
+        - '0'
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: cpu
+      units: '%'
+      triggers:
+      - uuid: 4ee6b044c5114f40a6b1d9c6aad2c25e
+        expression: min(/XikeStor SKS8300 by SNMP/sks8300.cpu.util[1m],5m)>{$SKS8300.CPU.UTIL.CRIT}
+        name: 'XikeStor SKS8300: High CPU utilization'
+        event_name: 'XikeStor SKS8300: High CPU utilization (over {$SKS8300.CPU.UTIL.CRIT}% for 5m)'
+        opdata: 'Current utilization: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The 1-minute CPU utilization stayed above the threshold for 5 minutes. The single-core management CPU also answers SNMP, the web UI and the CLI: check the polling intervals of every template linked to the switch.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 7a47a0322a124c5f92827ac88db8335b
+      name: CPU utilization (30 seconds average)
+      type: DEPENDENT
+      key: sks8300.cpu.util[30s]
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      value_type: FLOAT
+      description: Busy share of the management CPU over the last 30 seconds, as computed by the switch (the CLI reports the idle share, which is 100 minus this value). Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.14.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.14.0
+        - '0'
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: cpu
+      units: '%'
+    - uuid: 6e86c6fe189647f6b8ebbdeb815a7bec
+      name: CPU utilization (5 minutes average)
+      type: DEPENDENT
+      key: sks8300.cpu.util[5m]
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      value_type: FLOAT
+      description: Busy share of the management CPU over the last 5 minutes, as computed by the switch (the CLI reports the idle share, which is 100 minus this value). Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.16.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.16.0
+        - '0'
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: cpu
+      units: '%'
+    - uuid: a4ec7bce2f3543c18f476a00fc5090b7
+      name: CPU utilization (5 seconds average)
+      type: DEPENDENT
+      key: sks8300.cpu.util[5s]
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      value_type: FLOAT
+      description: Busy share of the management CPU over the last 5 seconds, as computed by the switch (the CLI reports the idle share, which is 100 minus this value). Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.10.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.10.0
+        - '0'
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: cpu
+      units: '%'
+    - uuid: 55874447fdfd4a759c8036d77ced7350
+      name: Get ENTITY-MIB data (inventory)
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.47.1.1.1.1.2,1.3.6.1.2.1.47.1.1.1.1.5,1.3.6.1.2.1.47.1.1.1.1.7,1.3.6.1.2.1.47.1.1.1.1.8,1.3.6.1.2.1.47.1.1.1.1.9,1.3.6.1.2.1.47.1.1.1.1.10,1.3.6.1.2.1.47.1.1.1.1.11,1.3.6.1.2.1.47.1.1.1.1.13]
+      key: sks8300.entity.walk
+      delay: '{$SKS8300.INTERVAL.INVENTORY}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master walk of ENTITY-MIB entPhysicalTable columns used by the chassis discovery.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: b773267d294345e4b27ca46fa6280f30
+      name: Flash free space
+      type: DEPENDENT
+      key: sks8300.flash.free
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      description: Free space of the flash file system, parsed from the 'Size/Used/Available' line of the flash information text (printed in M with one decimal, converted to bytes). Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.12.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.12.0
+        - '0'
+      - type: REGEX
+        parameters:
+        - Available:\s*([0-9]+(?:\.[0-9]+)?)M
+        - \1
+      - type: MULTIPLIER
+        parameters:
+        - '1048576'
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    - uuid: 589cd6a813e24982ade4fe64cca01fce
+      name: Flash total size
+      type: DEPENDENT
+      key: sks8300.flash.total
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      description: Total size of the flash file system, parsed from the 'Size/Used/Available' line of the flash information text (printed in M with one decimal, converted to bytes). Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.12.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.12.0
+        - '0'
+      - type: REGEX
+        parameters:
+        - Size:\s*([0-9]+(?:\.[0-9]+)?)M
+        - \1
+      - type: MULTIPLIER
+        parameters:
+        - '1048576'
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    - uuid: 02b5e6e13d4143fcabbec4335be1cfca
+      name: Flash used space
+      type: DEPENDENT
+      key: sks8300.flash.used
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      description: Used space of the flash file system, parsed from the 'Size/Used/Available' line of the flash information text (printed in M with one decimal, converted to bytes). Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.12.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.12.0
+        - '0'
+      - type: REGEX
+        parameters:
+        - Used:\s*([0-9]+(?:\.[0-9]+)?)M
+        - \1
+      - type: MULTIPLIER
+        parameters:
+        - '1048576'
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    - uuid: 374c57f047ff4cdbb4bdbd0f0f55228c
+      name: Flash utilization
+      type: DEPENDENT
+      key: sks8300.flash.util
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      value_type: FLOAT
+      description: Used share of the flash file system, parsed from 'Use:NN%' in the flash information text. Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.12.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.12.0
+        - '0'
+      - type: REGEX
+        parameters:
+        - Use:\s*([0-9]+(?:\.[0-9]+)?)%
+        - \1
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: storage
+      units: '%'
+      triggers:
+      - uuid: c86480ec50ae42ca9b3fadd63f28dd10
+        expression: last(/XikeStor SKS8300 by SNMP/sks8300.flash.util)>{$SKS8300.FLASH.UTIL.WARN}
+        name: 'XikeStor SKS8300: High flash utilization'
+        event_name: 'XikeStor SKS8300: High flash utilization (>{$SKS8300.FLASH.UTIL.WARN}%)'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The flash file system is almost full: saving the configuration or uploading a new firmware image may fail. Remove unneeded files from the flash with the CLI.'
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 09b65030c47d418783b0b328f6bb529d
+      name: Get interface state data
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.31.1.1.1.18,1.3.6.1.2.1.2.2.1.3,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.2.1.10.7.2.1.19]
+      key: sks8300.if.walk
+      delay: '{$SKS8300.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master walk of IF-MIB names and states and EtherLike-MIB duplex. Traffic and error counters are left to the RMON by SNMP template.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 74aecc8408b8485c8231e1b2fa992161
+      name: Total memory
+      type: DEPENDENT
+      key: sks8300.memory.total
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      description: Total RAM of the switch, in bytes. Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.6.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.6.0
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: memory
+      units: B
+    - uuid: 1ee716eb0434444dae495a856abce8c9
+      name: Used memory
+      type: DEPENDENT
+      key: sks8300.memory.used
+      delay: '0'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      description: Used RAM, in bytes (total minus the free bytes reported by the CLI). Private UNIPOE OID 1.3.6.1.4.1.52208.100.1.11.7.0 (no public MIB, identified against the CLI).
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.52208.100.1.11.7.0
+        - '0'
+      master_item:
+        key: sks8300.unipoe.walk
+      tags:
+      - tag: component
+        value: memory
+      units: B
+    - uuid: f0d8f20d3a4e4facb01d2d8ce56cb592
+      name: Memory utilization
+      type: CALCULATED
+      key: sks8300.memory.util
+      delay: '{$SKS8300.INTERVAL.PERF}'
+      history: '{$SKS8300.HISTORY}'
+      trends: '{$SKS8300.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      params: last(//sks8300.memory.used)*100/last(//sks8300.memory.total)
+      description: Used memory as a percentage of the total memory (same value as the memory usage of the CLI).
+      tags:
+      - tag: component
+        value: memory
+      triggers:
+      - uuid: f36863b9f28d4c128cde997ce2df7f1d
+        expression: min(/XikeStor SKS8300 by SNMP/sks8300.memory.util,5m)>{$SKS8300.MEMORY.UTIL.MAX}
+        name: 'XikeStor SKS8300: High memory utilization'
+        event_name: 'XikeStor SKS8300: High memory utilization (>{$SKS8300.MEMORY.UTIL.MAX}% for 5m)'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: Memory utilization stayed above the threshold for 5 minutes. The switch may stop answering management requests or drop table entries.
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: eaa5aa667e3249a8978ace2c44a922f7
+      name: System contact
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.4.0]
+      key: sks8300.system.contact
+      delay: '{$SKS8300.INTERVAL.INVENTORY}'
+      history: '{$SKS8300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysContact.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: CONTACT
+    - uuid: 0a6efa2af8bd4974884190f80de78053
+      name: System description
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.1.0]
+      key: sks8300.system.descr
+      delay: '{$SKS8300.INTERVAL.INVENTORY}'
+      history: '{$SKS8300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysDescr.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: OS
+    - uuid: 46524d5d176c4dd4a89cf0eb02aaee74
+      name: System location
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.6.0]
+      key: sks8300.system.location
+      delay: '{$SKS8300.INTERVAL.INVENTORY}'
+      history: '{$SKS8300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysLocation.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: LOCATION
+    - uuid: 2453ce3b433e43d698fba8a02630622b
+      name: System name
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.5.0]
+      key: sks8300.system.name
+      delay: '{$SKS8300.INTERVAL.INVENTORY}'
+      history: '{$SKS8300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysName.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: NAME
+    - uuid: 4fc5576b5a334429ba71fe2df35d6353
+      name: System object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: sks8300.system.objectid
+      delay: '{$SKS8300.INTERVAL.INVENTORY}'
+      history: '{$SKS8300.HISTORY}'
+      value_type: CHAR
+      trends: '0'
+      description: 'MIB: SNMPv2-MIB::sysObjectID.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: 87ef154059134faa876d16c85feee79c
+      name: System uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: sks8300.system.uptime
+      delay: '{$SKS8300.INTERVAL.SLOW}'
+      history: '{$SKS8300.HISTORY}'
+      trends: '0'
+      units: uptime
+      description: 'MIB: SNMPv2-MIB::sysUpTime, in seconds (time since the SNMP agent started).'
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: ab3d5727707d4488befcf77314c6f352
+        expression: last(/XikeStor SKS8300 by SNMP/sks8300.system.uptime)<10m
+        name: 'XikeStor SKS8300: Device has been restarted'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: INFO
+        manual_close: 'YES'
+        description: 'Uptime is under 10 minutes: the switch (or its SNMP agent) restarted.'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 637e357b2d8b4a0182ef9c80e68d3dcf
+      name: Get UNIPOE system data (CPU, memory, flash)
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.52208.100.1.11]
+      key: sks8300.unipoe.walk
+      delay: '{$SKS8300.INTERVAL.PERF}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: 'Master item: one SNMP walk of the private UNIPOE subtree 1.3.6.1.4.1.52208.100.1.11 (about 17 scalars). CPU, memory and flash items are dependent items of this walk.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 7a01451af22644ad87e0d5f7bfbdddbd
+      name: SNMP agent availability
+      type: INTERNAL
+      key: zabbix[host,snmp,available]
+      delay: '{$SKS8300.INTERVAL.SLOW}'
+      history: '{$SKS8300.HISTORY}'
+      trends: '0'
+      description: Availability of the SNMP agent (0 = not available, 1 = available).
+      valuemap:
+        name: zabbix.host.available
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 29c7eeb5e34f4f7b8eed11c362bd0554
+        expression: max(/XikeStor SKS8300 by SNMP/zabbix[host,snmp,available],{$SKS8300.SNMP.TIMEOUT})=0
+        name: 'XikeStor SKS8300: No SNMP data collection'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: SNMP polling failed for {$SKS8300.SNMP.TIMEOUT}. Check the community and the ACL.
+        dependencies:
+        - name: 'XikeStor SKS8300: Unavailable by ICMP ping'
+          expression: max(/XikeStor SKS8300 by SNMP/icmpping,#3)=0
+        tags:
+        - tag: scope
+          value: availability
+    discovery_rules:
+    - uuid: ab8e2f5695254b5699268577a6ff4ad3
+      name: Chassis discovery (ENTITY-MIB)
+      type: DEPENDENT
+      key: sks8300.chassis.discovery
+      lifetime: 7d
+      enabled_lifetime: '0'
+      description: 'Discovers chassis entries (entPhysicalClass = chassis(3)): one per switch or stack unit.'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#ENT.CLASS}'
+          value: ^3$
+      master_item:
+        key: sks8300.entity.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#ENT.NAME}'
+        - 1.3.6.1.2.1.47.1.1.1.1.7
+        - '0'
+        - '{#ENT.DESCR}'
+        - 1.3.6.1.2.1.47.1.1.1.1.2
+        - '0'
+        - '{#ENT.CLASS}'
+        - 1.3.6.1.2.1.47.1.1.1.1.5
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$SKS8300.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 6311a4194fae49e8a90bc30717dc8d9f
+        name: 'Chassis {#ENT.NAME}: Model'
+        type: DEPENDENT
+        key: sks8300.chassis.model[{#SNMPINDEX}]
+        history: '{$SKS8300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalModelName of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.13.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sks8300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+      - uuid: fafccb3855b04824b8e4e40f760a8ad6
+        name: 'Chassis {#ENT.NAME}: Serial number'
+        type: DEPENDENT
+        key: sks8300.chassis.serial[{#SNMPINDEX}]
+        history: '{$SKS8300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalSerialNum of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.11.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sks8300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+      - uuid: 6a0d8b33042243caa19643768f547507
+        name: 'Chassis {#ENT.NAME}: Hardware revision'
+        type: DEPENDENT
+        key: sks8300.chassis.hardware[{#SNMPINDEX}]
+        history: '{$SKS8300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalHardwareRev of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.8.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sks8300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+      - uuid: a16ceadf9806429c9f97718864176a3b
+        name: 'Chassis {#ENT.NAME}: Boot / firmware revision'
+        type: DEPENDENT
+        key: sks8300.chassis.firmware[{#SNMPINDEX}]
+        history: '{$SKS8300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalFirmwareRev of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.9.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sks8300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+      - uuid: 5812069b112a4e4c9adb4286fbc21a02
+        name: 'Chassis {#ENT.NAME}: Software version'
+        type: DEPENDENT
+        key: sks8300.chassis.software[{#SNMPINDEX}]
+        history: '{$SKS8300.HISTORY}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: ENTITY-MIB::entPhysicalSoftwareRev of chassis {#ENT.NAME} ({#ENT.DESCR}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.10.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: sks8300.entity.walk
+        tags:
+        - tag: component
+          value: inventory
+        trigger_prototypes:
+        - uuid: f1c765136e434c01a42c8190d5c0d61d
+          expression: change(/XikeStor SKS8300 by SNMP/sks8300.chassis.software[{#SNMPINDEX}])=1 and length(last(/XikeStor SKS8300 by SNMP/sks8300.chassis.software[{#SNMPINDEX}]))>0
+          name: 'XikeStor SKS8300: Chassis {#ENT.NAME}: Software version has changed'
+          event_name: 'XikeStor SKS8300: Chassis {#ENT.NAME}: Software version changed ({ITEM.VALUE})'
+          opdata: 'Version: {ITEM.LASTVALUE1}'
+          priority: INFO
+          manual_close: 'YES'
+          description: The software version changed, usually after a firmware upgrade.
+          tags:
+          - tag: scope
+            value: notice
+    - uuid: 1c14e899b39d4f5199818f3b0849eec0
+      name: Network interfaces discovery
+      type: DEPENDENT
+      key: sks8300.if.discovery
+      lifetime: 7d
+      enabled_lifetime: '0'
+      description: Discovers Ethernet ports (ifType filter) by IF-MIB::ifName and ifAlias.
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFTYPE}'
+          value: '{$SKS8300.IF.TYPE.MATCHES}'
+        - macro: '{#IFNAME}'
+          value: '{$SKS8300.IF.NAME.MATCHES}'
+        - macro: '{#IFNAME}'
+          value: '{$SKS8300.IF.NAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+      master_item:
+        key: sks8300.if.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFALIAS}'
+        - 1.3.6.1.2.1.31.1.1.1.18
+        - '0'
+        - '{#IFTYPE}'
+        - 1.3.6.1.2.1.2.2.1.3
+        - '0'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$SKS8300.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 7adfba7df6e440dfac74c94aede56450
+        name: 'Interface {#IFNAME}({#IFALIAS}): Operational status'
+        type: DEPENDENT
+        key: sks8300.if.status[{#IFNAME}]
+        history: '{$SKS8300.HISTORY}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifOperStatus.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sks8300.if.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        trigger_prototypes:
+        - uuid: fa71ff9c72a24433ac4b754f315936f2
+          expression: '{$SKS8300.IFCONTROL:"{#IFNAME}"}=1 and last(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}])=2 and (last(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}],#1)<>last(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}],#2))'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: last(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}])<>2 or {$SKS8300.IFCONTROL:"{#IFNAME}"}=0
+          name: 'XikeStor SKS8300: Interface {#IFNAME}({#IFALIAS}): Link down'
+          opdata: 'Current state: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          manual_close: 'YES'
+          description: The link went down (it fires on the change, so unused ports do not alarm). Set {$SKS8300.IFCONTROL} with the interface context to 0 to mute a port.
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 9db6419865424d58b2377aef48b00f5a
+        name: 'Interface {#IFNAME}({#IFALIAS}): Admin status'
+        type: DEPENDENT
+        key: sks8300.if.admin[{#IFNAME}]
+        history: '{$SKS8300.HISTORY}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifAdminStatus.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sks8300.if.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        valuemap:
+          name: IF-MIB::ifAdminStatus
+      - uuid: 829b5912e09847269d211ce61e5c6bba
+        name: 'Interface {#IFNAME}({#IFALIAS}): Speed'
+        type: DEPENDENT
+        key: sks8300.if.speed[{#IFNAME}]
+        history: '{$SKS8300.HISTORY}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifHighSpeed (Mbit/s, converted to bit/s).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '0'
+        - type: MULTIPLIER
+          parameters:
+          - '1000000'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sks8300.if.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        units: bps
+      - uuid: ab68126f37954921883f139a9f58d11e
+        name: 'Interface {#IFNAME}({#IFALIAS}): Duplex status'
+        type: DEPENDENT
+        key: sks8300.if.duplex[{#IFNAME}]
+        history: '{$SKS8300.HISTORY}'
+        trends: '0'
+        description: 'MIB: EtherLike-MIB::dot3StatsDuplexStatus.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.10.7.2.1.19.{#SNMPINDEX}
+          - '0'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: sks8300.if.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        valuemap:
+          name: EtherLike-MIB::dot3StatsDuplexStatus
+        trigger_prototypes:
+        - uuid: 518e24ef672a4a85932d5886c09d02bb
+          expression: last(/XikeStor SKS8300 by SNMP/sks8300.if.duplex[{#IFNAME}])=2 and last(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}])=1
+          name: 'XikeStor SKS8300: Interface {#IFNAME}({#IFALIAS}): In half-duplex mode'
+          opdata: 'Duplex: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          manual_close: 'YES'
+          description: 'The port negotiated half duplex while the link is up: usually an auto-negotiation mismatch or a faulty cable. Down ports are ignored (some firmwares report half duplex for ports without link).'
+          tags:
+          - tag: scope
+            value: performance
+    tags:
+    - tag: class
+      value: network
+    - tag: target
+      value: xikestor
+    - tag: target
+      value: sks8300
+    macros:
+    - macro: '{$SKS8300.CPU.UTIL.CRIT}'
+      value: '90'
+      description: CPU utilization threshold (%), 1-minute average, held for 5 minutes.
+    - macro: '{$SKS8300.FLASH.UTIL.WARN}'
+      value: '90'
+      description: Flash utilization threshold (%). A firmware upgrade needs free flash space.
+    - macro: '{$SKS8300.HISTORY}'
+      value: 7d
+      description: History storage period of the items.
+    - macro: '{$SKS8300.ICMP.LOSS.WARN}'
+      value: '20'
+      description: Warning threshold of the ICMP loss, in %.
+    - macro: '{$SKS8300.ICMP.RESPONSE.TIME.WARN}'
+      value: '0.15'
+      description: Warning threshold of the ICMP response time, in seconds.
+    - macro: '{$SKS8300.IF.NAME.MATCHES}'
+      value: ^.*$
+      description: Interface names to discover.
+    - macro: '{$SKS8300.IF.NAME.NOT_MATCHES}'
+      value: ^$
+      description: Interface names to ignore.
+    - macro: '{$SKS8300.IF.TYPE.MATCHES}'
+      value: ^6$
+      description: ifType values to discover (6 = ethernetCsmacd).
+    - macro: '{$SKS8300.IFCONTROL}'
+      value: '1'
+      description: 'Link down trigger switch: 1 = enabled, 0 = disabled. Use it with the interface context.'
+    - macro: '{$SKS8300.INTERVAL.INVENTORY}'
+      value: 1h
+      description: Polling interval of inventory data (system strings, ENTITY-MIB).
+    - macro: '{$SKS8300.INTERVAL.PERF}'
+      value: 1m
+      description: 'Polling interval of the private UNIPOE walk (CPU, memory, flash). The management CPU is a single 800 MHz core: avoid going below 30s.'
+    - macro: '{$SKS8300.INTERVAL.SLOW}'
+      value: 1m
+      description: Polling interval of state data (interface states, uptime, availability).
+    - macro: '{$SKS8300.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discovery data is processed only when it changes, or at least once per this period.
+    - macro: '{$SKS8300.MEMORY.UTIL.MAX}'
+      value: '90'
+      description: Memory utilization threshold (%), held for 5 minutes.
+    - macro: '{$SKS8300.SNMP.TIMEOUT}'
+      value: 5m
+      description: Window of the 'No SNMP data collection' trigger.
+    - macro: '{$SKS8300.TRENDS}'
+      value: 365d
+      description: Trend storage period of the numeric items.
+    valuemaps:
+    - uuid: 3c59f06c97d24f49b8346e2f8af8c10a
+      name: EtherLike-MIB::dot3StatsDuplexStatus
+      mappings:
+      - value: '1'
+        newvalue: unknown
+      - value: '2'
+        newvalue: halfDuplex
+      - value: '3'
+        newvalue: fullDuplex
+    - uuid: e79cb9133c6a48b88dda5652d382c11b
+      name: IF-MIB::ifAdminStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+    - uuid: cd14cf62a85b4c27b2ceb5e720eda7f4
+      name: IF-MIB::ifOperStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+      - value: '4'
+        newvalue: unknown
+      - value: '5'
+        newvalue: dormant
+      - value: '6'
+        newvalue: notPresent
+      - value: '7'
+        newvalue: lowerLayerDown
+    - uuid: 490cf0cbdf4b4bbe86d024d989a50243
+      name: Service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
+    - uuid: 96d3861755fb479992c49430defeb508
+      name: zabbix.host.available
+      mappings:
+      - value: '0'
+        newvalue: not available
+      - value: '1'
+        newvalue: available
+      - value: '2'
+        newvalue: unknown
+  graphs:
+  - uuid: a57f6412cd58433fad10556e18a39e6c
+    name: CPU utilization
+    graph_items:
+    - color: 199C0D
+      item:
+        host: XikeStor SKS8300 by SNMP
+        key: sks8300.cpu.util[5s]
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: XikeStor SKS8300 by SNMP
+        key: sks8300.cpu.util[30s]
+    - sortorder: '2'
+      color: 2774A4
+      item:
+        host: XikeStor SKS8300 by SNMP
+        key: sks8300.cpu.util[1m]
+    - sortorder: '3'
+      color: F7941D
+      item:
+        host: XikeStor SKS8300 by SNMP
+        key: sks8300.cpu.util[5m]
+  - uuid: 42f00b957ede48038045657997eb25af
+    name: Memory usage
+    graph_items:
+    - color: 199C0D
+      item:
+        host: XikeStor SKS8300 by SNMP
+        key: sks8300.memory.total
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: XikeStor SKS8300 by SNMP
+        key: sks8300.memory.used
+  - uuid: c359e4c3b07e474895a97af672d96844
+    name: Flash usage
+    graph_items:
+    - color: 199C0D
+      item:
+        host: XikeStor SKS8300 by SNMP
+        key: sks8300.flash.total
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: XikeStor SKS8300 by SNMP
+        key: sks8300.flash.used
