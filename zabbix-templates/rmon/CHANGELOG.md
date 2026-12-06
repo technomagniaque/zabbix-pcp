@@ -2,6 +2,14 @@
 
 All notable changes to this template. Versions are `<Zabbix export version>-<revision>`.
 
+## 7.0-2 — 2026-12-06
+
+### Changed
+- `{$RMON.INTERVAL.FAST}` default: `1s` → `5s`. Measured on a Cisco SG300-10P, one walk of
+  `etherStatsTable` takes 2.35 s: at 1 s the management CPU stayed at 95-99 % and the walks overlapped.
+  5 s keeps short storms visible and 32-bit wraps harmless up to ~6.8 Gbit/s. Set `1s` per host on
+  devices that answer the walk well under a second.
+
 ## 7.0-1 — 2026-11-18
 
 First public version, rewritten from an internal Zabbix 8.0 export ("RMON-MIB by SNMP").

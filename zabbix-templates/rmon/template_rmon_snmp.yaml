@@ -11,15 +11,15 @@ zabbix_export:
       Generic RMON template (RFC 2819 RMON-MIB statistics group, RFC 3273 HC-RMON-MIB 64-bit counters).
       Discovers etherStatsTable entries and maps them to interface names; collects traffic, packets, broadcast/multicast, frame errors and frame-size distribution from a single SNMP walk; alerts on frame errors, broadcast/multicast storms (fixed thresholds with hysteresis) and on anomalies versus the previous weeks (trend baselines).
       Works with any SNMP device implementing RMON-MIB etherStatsTable. Vendor independent.
-      Set {$RMON.INTERVAL.FAST} according to the device size (default 1s, see README).
+      Set {$RMON.INTERVAL.FAST} according to the device size (default 5s, see README).
 
       Author: technomagniaque
       Source: https://github.com/technomagniaque/zabbix-template-rmon
       License: MIT
-      Template version: 7.0-1
+      Template version: 7.0-2
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Network devices
     items:
@@ -1232,8 +1232,8 @@ zabbix_export:
       value: rmon
     macros:
     - macro: '{$RMON.INTERVAL.FAST}'
-      value: 1s
-      description: 'Polling interval of the etherStatsTable walk (all traffic, packet and error rates). 1s gives true per-second rates and makes 32-bit counter wraps harmless up to ~34 Gbit/s, but costs one SNMP bulk walk per second per device: use 10s-60s on large or weak devices (see README, ''Load warning'').'
+      value: 5s
+      description: Polling interval of the etherStatsTable walk (all traffic, packet and error rates). 5s keeps short storms visible and 32-bit counter wraps harmless up to ~6.8 Gbit/s, while leaving the management CPU of small switches usable (a 10-port Cisco SG300 needs ~2.4 s per walk). Use 1s only on devices that answer the walk in well under a second, 10s-60s on large or weak devices (see README, 'Load warning').
     - macro: '{$RMON.INTERVAL.SLOW}'
       value: 30s
       description: Polling interval of the discovery walk (etherStats control columns + IF-MIB names and speeds).

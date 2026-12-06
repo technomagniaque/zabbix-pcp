@@ -61,15 +61,18 @@ table vide déclenche l'alerte INFO *etherStatsTable is empty*.
   plupart des implémentations ne comptent que le sens reçu, certaines les deux sens : à garder en
   tête pour lire le trafic et régler `{$RMON.STORM.UTIL.CRIT}`.
 
-### Avertissement de charge (`{$RMON.INTERVAL.FAST}` = 1s par défaut)
+### Avertissement de charge (`{$RMON.INTERVAL.FAST}` = 5s par défaut)
 
-1 s donne de vrais débits par seconde et attrape les tempêtes courtes, mais c'est **un bulk walk
-SNMP d'`etherStatsTable` par seconde** : environ 21 varbinds × ports (×2 avec HC-RMON) par seconde
+La valeur par défaut est de 5 s depuis la version 7.0-2 (elle était de 1 s). Mesure sur un Cisco
+SG300-10P : un walk d'`etherStatsTable` (378 valeurs) prend **2,35 s** ; à 1 s, le processeur de
+gestion restait à 95-99 % et les données ne pouvaient de toute façon pas arriver plus vite. À 1 s,
+le template fait **un bulk walk SNMP d'`etherStatsTable` par seconde** : environ 21 varbinds × ports (×2 avec HC-RMON) par seconde
 traités par le processeur de l'équipement, et environ 20 valeurs par port et par seconde écrites
 dans la base Zabbix (48 ports ≈ 1 000 valeurs/s). Les petits ou vieux switchs répondent au SNMP avec
 un processeur de gestion faible et peuvent ralentir ou perdre des requêtes. Pour les gros ou petits
 équipements, utiliser `10s` à `60s` (en 32 bits, rester sous le temps de tour ci-dessus), par hôte :
-`{$RMON.INTERVAL.FAST}` = `10s`.
+`{$RMON.INTERVAL.FAST}` = `10s`, ou `1s` sur un équipement qui répond au walk en bien moins
+d'une seconde (le chronométrer d'abord avec `snmpbulkwalk`).
 
 ## Macros
 
@@ -78,7 +81,7 @@ dans [README.md](README.md#macros). Résumé :
 
 | Famille | Macros | Défaut |
 | --- | --- | --- |
-| Intervalles | `{$RMON.INTERVAL.FAST}`, `{$RMON.INTERVAL.SLOW}`, `{$RMON.LLD.HEARTBEAT}` | 1s, 30s, 1h |
+| Intervalles | `{$RMON.INTERVAL.FAST}`, `{$RMON.INTERVAL.SLOW}`, `{$RMON.LLD.HEARTBEAT}` | 5s, 30s, 1h |
 | Stockage | `{$RMON.HISTORY}`, `{$RMON.TRENDS}`, `{$RMON.NODATA.TIMEOUT}` | 7d, 365d, 5m |
 | Filtres LLD | `{$RMON.LLD.FILTER.IFNAME.MATCHES}`, `…NOT_MATCHES`, `{$RMON.LLD.FILTER.STATUS.MATCHES}` | `.*`, `CHANGE_IF_NEEDED`, `^1$` |
 | Erreurs (par s, moyenne sur `{$RMON.ERRORS.WINDOW}` = 5m) | `CRC.WARN` / `CRC.HIGH`, `UNDERSIZE`, `FRAGMENTS`, `JABBERS` (`.WARN`), `OVERSIZE.WARN`, `COLLISIONS.WARN`, `DROPS.WARN` | 0.01 / 1, 0.01, 0.01, 0.01, 1, 0.1, 0.1 |

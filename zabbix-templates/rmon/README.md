@@ -60,20 +60,23 @@ table raises the INFO trigger *etherStatsTable is empty*.
   implementations count the received direction only, some count both directions: keep that in mind
   when reading traffic values and when tuning `{$RMON.STORM.UTIL.CRIT}`.
 
-### Load warning (`{$RMON.INTERVAL.FAST}` = 1s by default)
+### Load warning (`{$RMON.INTERVAL.FAST}` = 5s by default)
 
-1 s gives true per-second rates and catches short storms, but it means **one SNMP bulk walk of
-`etherStatsTable` per second**: about 21 varbinds × ports (×2 with HC-RMON) per second handled by
+The default is 5 s since version 7.0-2 (it was 1 s). Measured on a Cisco SG300-10P: one walk of
+`etherStatsTable` (378 values) takes **2.35 s**, so a 1 s interval kept the management CPU at
+95-99 % and the data could not be collected faster anyway. At 1 s the template makes **one SNMP
+bulk walk of `etherStatsTable` per second**: about 21 varbinds × ports (×2 with HC-RMON) per second handled by
 the device CPU, and about 20 values per port per second written to the Zabbix database (48 ports ≈
 1 000 values/s). Small or old switches answer SNMP on a weak management CPU and may slow down or
 drop requests. For large or weak devices use `10s` to `60s` (with 32-bit counters, stay under the
-wrap time above). Set it per host: `{$RMON.INTERVAL.FAST}` = `10s`.
+wrap time above). Set it per host: `{$RMON.INTERVAL.FAST}` = `10s`, or `1s` on a device that answers the walk well
+under a second (time it with `snmpbulkwalk` first).
 
 ## Macros
 
 | Macro | Default | Description |
 | --- | --- | --- |
-| `{$RMON.INTERVAL.FAST}` | `1s` | Polling interval of the etherStatsTable walk (all traffic, packet and error rates). 1s gives true per-second rates and makes 32-bit counter wraps harmless up to ~34 Gbit/s, but costs one SNMP bulk walk per second per device: use 10s-60s on large or weak devices (see README, 'Load warning'). |
+| `{$RMON.INTERVAL.FAST}` | `5s` | Polling interval of the etherStatsTable walk (all traffic, packet and error rates). 5s keeps short storms visible and 32-bit counter wraps harmless up to ~6.8 Gbit/s, while leaving the management CPU of small switches usable (a 10-port Cisco SG300 needs ~2.4 s per walk). Use 1s only on devices that answer the walk in well under a second, 10s-60s on large or weak devices (see README, 'Load warning'). |
 | `{$RMON.INTERVAL.SLOW}` | `30s` | Polling interval of the discovery walk (etherStats control columns + IF-MIB names and speeds). |
 | `{$RMON.LLD.HEARTBEAT}` | `1h` | The discovery data is processed only when it changes, or at least once per this period. |
 | `{$RMON.HISTORY}` | `7d` | History storage period of the per-interface rate items. |
@@ -233,7 +236,7 @@ community-template requirements (<https://www.zabbix.com/documentation/guideline
 | `component` tag from the official list on every item (`raw` for masters, `network` otherwise) | OK; extra tags `interface` and `rmon` (metric family) |
 | Master/dependent items to reduce load; *Discard unchanged with heartbeat* on rarely changing fields | OK (status, counter width, LLD) ; the entries item keeps a 1 min heartbeat so that `nodata()` works |
 | History/trends: keep defaults | **Deviation**: `{$RMON.HISTORY}` = 7d instead of 31d, because the default 1 s interval stores ~20 values/s per port; trends keep 365d. Both are macros. Masters have history 0 |
-| Update intervals with suffixes | OK; `{$RMON.INTERVAL.FAST}` = 1s is a deliberate choice for storm detection, documented in *Load warning* |
+| Update intervals with suffixes | OK; `{$RMON.INTERVAL.FAST}` = 5s (1s possible on fast devices), documented in *Load warning* |
 | LLD: name ends with "discovery", key `.discovery`, filters with user macros, lifetime 7d, heartbeat 1h after JavaScript strips volatile fields | OK |
 | LLD update interval 1h | **Deviation**: the rule is dependent; its master also feeds the entry-status items, so it runs every `{$RMON.INTERVAL.SLOW}` (30s); *Discard unchanged with heartbeat* `{$RMON.LLD.HEARTBEAT}` (1h) keeps LLD processing as rare as a 1h rule |
 | Trigger names prefixed and short, details in event name, no `{ITEM.LASTVALUE}` in names, `opdata` with values | OK (`opdata` on every trigger except *No statistics data*, which has no value to show) |

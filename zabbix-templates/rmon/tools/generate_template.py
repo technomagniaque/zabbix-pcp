@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-TEMPLATE_VERSION = "7.0-1"          # <zabbix export version>-<template revision>
+TEMPLATE_VERSION = "7.0-2"          # <zabbix export version>-<template revision>
 EXPORT_VERSION = "7.0"
 TEMPLATE = "RMON by SNMP"
 T = TEMPLATE                         # short alias used in expressions
@@ -114,10 +114,11 @@ def uid(name: str) -> str:
 # --------------------------------------------------------------------------
 MACROS: list[tuple[str, str, str]] = [
     # (macro, default, description)
-    ("{$RMON.INTERVAL.FAST}", "1s",
+    ("{$RMON.INTERVAL.FAST}", "5s",
      "Polling interval of the etherStatsTable walk (all traffic, packet and error rates). "
-     "1s gives true per-second rates and makes 32-bit counter wraps harmless up to ~34 Gbit/s, "
-     "but costs one SNMP bulk walk per second per device: use 10s-60s on large or weak devices "
+     "5s keeps short storms visible and 32-bit counter wraps harmless up to ~6.8 Gbit/s, "
+     "while leaving the management CPU of small switches usable (a 10-port Cisco SG300 needs ~2.4 s per walk). "
+     "Use 1s only on devices that answer the walk in well under a second, 10s-60s on large or weak devices "
      "(see README, 'Load warning')."),
     ("{$RMON.INTERVAL.SLOW}", "30s",
      "Polling interval of the discovery walk (etherStats control columns + IF-MIB names and speeds)."),
@@ -815,7 +816,7 @@ def build_template() -> dict:
         "frame errors, broadcast/multicast storms (fixed thresholds with hysteresis) and on anomalies "
         "versus the previous weeks (trend baselines).\n"
         "Works with any SNMP device implementing RMON-MIB etherStatsTable. Vendor independent.\n"
-        "Set {$RMON.INTERVAL.FAST} according to the device size (default 1s, see README).\n\n"
+        "Set {$RMON.INTERVAL.FAST} according to the device size (default 5s, see README).\n\n"
         f"Author: {AUTHOR}\nSource: {REPO_URL}\nLicense: MIT\n"
         f"Template version: {TEMPLATE_VERSION}"
     )
