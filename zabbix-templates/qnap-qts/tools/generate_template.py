@@ -209,7 +209,9 @@ FAST_WALK_OIDS = [
 ]
 
 SLOW_WALK_OIDS = [
-    "1.3.6.1.2.1.1",            # SNMPv2-MIB system
+    # SNMPv2-MIB system scalars only: QTS answers sysORTable (1.3.6.1.2.1.1.9) partially, which made the
+    # whole master walk "only partial data received" (name, uptime and LUN discovery unsupported).
+    *(OIDS[k][:-2] for k in ("sysDescr", "sysUpTime", "sysContact", "sysName", "sysLocation")),  # without ".0": 512-char snmp_oid limit
     OIDS["ifName"],
     OIDS["ifDescr"],
     OIDS["ifAlias"],
