@@ -31,13 +31,13 @@ if [ ! -f "$CONF_DST" ] || [ "${FORCE_CONF:-0}" = "1" ]; then
 fi
 
 if command -v restorecon >/dev/null 2>&1; then
-  restorecon -v "$BIN_DST" "$CONF_DST" "$UNIT_DST" 2>/dev/null || true
+  restorecon -v "$BIN_DST" "$CONF_DST" "$UNIT_DST"
 fi
 
 mkdir -p /run/zabbix
 chown zabbix:zabbix /run/zabbix
 if command -v restorecon >/dev/null 2>&1; then
-  restorecon -v /run/zabbix 2>/dev/null || true
+  restorecon -v /run/zabbix
 fi
 
 systemctl daemon-reload
