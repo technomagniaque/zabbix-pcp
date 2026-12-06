@@ -1,0 +1,1912 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 9f1d2f418a914c69a2c4f67b8e1102a1
+    name: Templates/Storage
+  templates:
+  - uuid: 8fc22514f06b4adea3930f239a79c1eb
+    template: QNAP QTS-MIB by SNMP
+    name: QNAP QTS by SNMP (QTS-MIB)
+    description: 'Generic QNAP QTS NAS template exploiting QTS-MIB (NAS.mib, enterprises.55062), QNAP Storage/System MIB (enterprises.24681),
+      HOST-RESOURCES-MIB, IF-MIB 64-bit and ICMP ping.
+
+      Uses SNMP bulk walks with dependent items and dependent LLD (enclosures, CPU, RAM, fans, PSUs, disks, detailed SMART
+      attributes, RAID, pools, volumes, disk IOPS/latency, iSCSI LUNs, QPKG apps).
+
+      Author: technomagniaque | License: MIT'
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Storage
+    items:
+    - uuid: 26547f231ea64771b334c58a923b2420
+      name: 'QNAP: Fast SNMP walk (interfaces, CPU, RAM, disk performance)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.31.1.1.1.7,1.3.6.1.2.1.31.1.1.1.11,1.3.6.1.2.1.2.2.1.8,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19,1.3.6.1.2.1.25.2.3.1.5.1,1.3.6.1.2.1.25.2.3.1.5.11,1.3.6.1.4.1.24681.1.2.1.0,1.3.6.1.4.1.24681.1.4.1.1.1.1.4.3,1.3.6.1.4.1.24681.1.4.1.11.5.6.2]
+      key: qnap.fast.get
+      delay: '{$QNAP.INTERVAL.FAST}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 79177ad47c6243da92148d426aa7f2a0
+      name: 'QNAP: Slow SNMP walk (QTS-MIB enclosures, disks, RAID, pools, volumes, fans, PSUs)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.31.1.1.1.18,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.4.1.55062.1.10.2,1.3.6.1.4.1.55062.1.10.5,1.3.6.1.4.1.55062.1.10.7,1.3.6.1.4.1.55062.1.10.9,1.3.6.1.4.1.55062.1.10.34,1.3.6.1.4.1.55062.1.12.9,1.3.6.1.4.1.24681.1.4.1.1.1.1.2.2,1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2,1.3.6.1.4.1.24681.1.4.1.1.1.1.5.2.1.5,1.3.6.1.4.1.24681.1.4.1.1.1.1.5.2.1.7,1.3.6.1.4.1.24681.1.4.1.1.2.1.11.2]
+      key: qnap.slow.get
+      delay: '{$QNAP.INTERVAL.SLOW}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: ab5ff917c62a4a14824456d6ca4fc08c
+      name: 'QNAP: SMART attributes and QPKG apps walk (QTS-MIB)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.55062.1.10.3,1.3.6.1.4.1.55062.1.15.1]
+      key: qnap.smart.get
+      delay: '{$QNAP.INTERVAL.SMART}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: e7a4fda7ac2b4039ac9bde13e78457b6
+      name: ICMP ping
+      type: SIMPLE
+      key: icmpping
+      delay: '{$QNAP.INTERVAL.ICMP}'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: network
+      triggers:
+      - uuid: 726baf3644e3458d972ef26291700bcb
+        expression: max(/QNAP QTS-MIB by SNMP/icmpping,#3)=0
+        name: Unavailable by ICMP ping
+        priority: HIGH
+    - uuid: 9af2534eb3094161b4591f3a8e9db854
+      name: ICMP loss
+      type: SIMPLE
+      key: icmppingloss
+      delay: '{$QNAP.INTERVAL.ICMP}'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: network
+      triggers:
+      - uuid: 800a27f6a93c4381955898a523f97661
+        expression: min(/QNAP QTS-MIB by SNMP/icmppingloss,5m)>{$QNAP.ICMP.LOSS.WARN} and min(/QNAP QTS-MIB by SNMP/icmppingloss,5m)<100
+        name: High ICMP ping loss
+        priority: WARNING
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/QNAP QTS-MIB by SNMP/icmpping,#3)=0
+    - uuid: dcb1528eb8c7471cab4bb791280b19ec
+      name: ICMP response time
+      type: SIMPLE
+      key: icmppingsec
+      delay: '{$QNAP.INTERVAL.ICMP}'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      value_type: FLOAT
+      units: s
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: network
+      triggers:
+      - uuid: 479346d17e2b488b82dcb289446860ce
+        expression: avg(/QNAP QTS-MIB by SNMP/icmppingsec,5m)>{$QNAP.ICMP.RESP.WARN}
+        name: High ICMP ping response time
+        priority: WARNING
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/QNAP QTS-MIB by SNMP/icmpping,#3)=0
+    - uuid: f7f08bd509204b88a85e919881bff6e9
+      name: SNMP agent availability
+      type: INTERNAL
+      key: zabbix[host,snmp,available]
+      delay: '{$QNAP.INTERVAL.SLOW}'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      valuemap:
+        name: zabbix.host.available
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: b054e17d94114b49af2d9e32da4654f7
+        expression: max(/QNAP QTS-MIB by SNMP/zabbix[host,snmp,available],{$QNAP.SNMP.TIMEOUT})=0
+        name: No SNMP data collection
+        priority: WARNING
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/QNAP QTS-MIB by SNMP/icmpping,#3)=0
+    - uuid: 1db7c987f1a94efa80844e25277c8cd2
+      name: System uptime
+      type: DEPENDENT
+      key: qnap.system.uptime
+      delay: '0'
+      history: '{$QNAP.HISTORY.SLOW}'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: system
+      trends: '{$QNAP.TRENDS}'
+      units: uptime
+      triggers:
+      - uuid: 5f7f7c195a9540da9afe80e053035615
+        expression: last(/QNAP QTS-MIB by SNMP/qnap.system.uptime)<10m
+        name: '{HOST.NAME} has been restarted (uptime < 10m)'
+        priority: WARNING
+        manual_close: 'YES'
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/QNAP QTS-MIB by SNMP/zabbix[host,snmp,available],{$QNAP.SNMP.TIMEOUT})=0
+    - uuid: 87b2aef2e03d4b0cad05c8b9ab051df1
+      name: System name
+      type: DEPENDENT
+      key: qnap.system.name
+      delay: '0'
+      history: '{$QNAP.HISTORY.SLOW}'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.5.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: NAME
+    - uuid: 602b3697ca4949d39288e2f57ecc56fe
+      name: System description (QTS version)
+      type: DEPENDENT
+      key: qnap.system.descr
+      delay: '0'
+      history: '{$QNAP.HISTORY.SLOW}'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: OS
+    - uuid: 93f59f6706b44f0d858e43a743d66ae6
+      name: 'CPU: Utilization'
+      type: DEPENDENT
+      key: qnap.cpu.util
+      delay: '0'
+      history: '{$QNAP.HISTORY.FAST}'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.24681.1.2.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: REGEX
+        parameters:
+        - ([0-9.]+)
+        - \1
+      tags:
+      - tag: component
+        value: cpu
+      value_type: FLOAT
+      trends: '{$QNAP.TRENDS}'
+      units: '%'
+      triggers:
+      - uuid: a9def5db52304ecf9d17a7116a01dd9e
+        expression: min(/QNAP QTS-MIB by SNMP/qnap.cpu.util,15m)>={$QNAP.CPU.UTIL.WARN}
+        name: High CPU utilization (>={$QNAP.CPU.UTIL.WARN}% for 15m)
+        opdata: 'Current: {ITEM.LASTVALUE1}'
+        priority: WARNING
+    - uuid: 6b910b8622db41419d9c9921d7e4180d
+      name: 'Memory: Total'
+      type: DEPENDENT
+      key: qnap.memory.total
+      delay: '0'
+      history: '{$QNAP.HISTORY.FAST}'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.25.2.3.1.5.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: memory
+      trends: '{$QNAP.TRENDS}'
+      units: B
+    - uuid: d0561ac0de5e49439f61f9d33ace2acd
+      name: 'Memory: Available'
+      type: DEPENDENT
+      key: qnap.memory.available
+      delay: '0'
+      history: '{$QNAP.HISTORY.FAST}'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.25.2.3.1.5.11
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      trends: '{$QNAP.TRENDS}'
+      units: B
+    - uuid: e404b70c84c04e15ba7ea89af4ea2fdb
+      name: 'Memory: Utilization'
+      type: CALCULATED
+      key: qnap.memory.util
+      delay: '{$QNAP.INTERVAL.FAST}'
+      history: '{$QNAP.HISTORY.FAST}'
+      trends: '{$QNAP.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      params: 100-(last(//qnap.memory.available)/last(//qnap.memory.total)*100)
+      tags:
+      - tag: component
+        value: memory
+      triggers:
+      - uuid: afef71727b714a67a794964b38b9ca22
+        expression: min(/QNAP QTS-MIB by SNMP/qnap.memory.util,15m)>={$QNAP.MEM.UTIL.WARN}
+        name: High memory utilization (>={$QNAP.MEM.UTIL.WARN}% for 15m)
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: WARNING
+      - uuid: 62dc0b74385e4f22822ab44f9ebf80c3
+        expression: min(/QNAP QTS-MIB by SNMP/qnap.memory.util,15m)>={$QNAP.MEM.UTIL.CRIT}
+        name: Critical memory utilization (>={$QNAP.MEM.UTIL.CRIT}% for 15m)
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+    discovery_rules:
+    - uuid: 0595788b70114a9194a9abe462516e50
+      name: Enclosures discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.enclosure.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#ENC.MODEL}'
+        - 1.3.6.1.4.1.55062.1.10.34.1.3
+        - '0'
+        - '{#ENC.NAME}'
+        - 1.3.6.1.4.1.55062.1.10.34.1.6
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 9501cc789e6243ffbc30a8181aa043ce
+        name: 'Enclosure #{#SNMPINDEX}: Model'
+        type: DEPENDENT
+        key: qnap.enc.model[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.34.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: hardware
+        value_type: CHAR
+        trends: '0'
+      - uuid: a831c439423d40cca10eb960787c281a
+        name: 'Enclosure #{#SNMPINDEX}: Serial number'
+        type: DEPENDENT
+        key: qnap.enc.serial[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.34.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: hardware
+        value_type: CHAR
+        trends: '0'
+      - uuid: e0724e24033645468881f785e841a574
+        name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Temperature'
+        type: DEPENDENT
+        key: qnap.enc.temp[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.34.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: temperature
+        trends: '{$QNAP.TRENDS}'
+        units: °C
+        trigger_prototypes:
+        - uuid: a088edc8024a41718905f48537ce10e0
+          expression: min(/QNAP QTS-MIB by SNMP/qnap.enc.temp[{#SNMPINDEX}],10m)>={$QNAP.ENC.TEMP.WARN}
+          name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): High temperature (>={$QNAP.ENC.TEMP.WARN}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+        - uuid: 240860d9713c402692ca1d09bcae1691
+          expression: min(/QNAP QTS-MIB by SNMP/qnap.enc.temp[{#SNMPINDEX}],5m)>={$QNAP.ENC.TEMP.CRIT}
+          name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Critical temperature (>={$QNAP.ENC.TEMP.CRIT}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: HIGH
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#ENC.MODEL}'
+          value: '{$QNAP.ENCLOSURE.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: A
+    - uuid: c3c09669ef09422ca1e5db6325c97594
+      name: CPU cores discovery
+      type: DEPENDENT
+      key: qnap.cpu.core.discovery
+      delay: '0'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#CPU.IDX}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.4.3.1.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 4cf92a2ea2234fdeac95989506bccbbd
+        name: 'CPU core #{#CPU.IDX}: Utilization'
+        type: DEPENDENT
+        key: qnap.cpu.core.util[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.4.3.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        trends: '{$QNAP.TRENDS}'
+        units: '%'
+    - uuid: 2797c996b795445496196e50cda928a2
+      name: Fans discovery
+      type: DEPENDENT
+      key: qnap.fan.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#FAN.IDX}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.2.2.1.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 98b67d5c44d7400e99da6407e7afb4e7
+        name: 'FAN #{#FAN.IDX}: Name'
+        type: DEPENDENT
+        key: qnap.fan.name[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.12.9.1.2.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: fan
+        value_type: CHAR
+        trends: '0'
+      - uuid: 920bb0fce51c44738aaae278ad4f7d60
+        name: 'FAN #{#FAN.IDX}: Speed'
+        type: DEPENDENT
+        key: qnap.fan.speed[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.2.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: fan
+        trends: '{$QNAP.TRENDS}'
+        units: rpm
+      - uuid: 31a4d216f59a4427ab5c90e45e2a7fb5
+        name: 'FAN #{#FAN.IDX}: Status'
+        type: DEPENDENT
+        key: qnap.fan.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.2.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: fan
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP Alarm state
+        trigger_prototypes:
+        - uuid: b49c637fdc534cd7a8915a30313be0a0
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.fan.status[{#SNMPINDEX}])<>0
+          name: 'FAN #{#FAN.IDX}: Alarm state'
+          priority: HIGH
+    - uuid: 5171c3521c8446f3b3dd7ff7399a9e9a
+      name: Power supplies discovery
+      type: DEPENDENT
+      key: qnap.psu.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#PSU.IDX}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.1
+        - '0'
+        - '{#PSU.FAN}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.5
+        - '0'
+        - '{#PSU.TEMP}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.6
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - "var rows = JSON.parse(value);\nvar out = [];\nfor (var i = 0; i < rows.length; i++) {\n    var r = rows[i];\n \
+          \   // Exclude desktop/dummy enclosures where fan speed and temp are both -1 or 0 without a real PSU\n    if (String(r['{#PSU.FAN}'])\
+          \ === '-1' && String(r['{#PSU.TEMP}']) === '-1') continue;\n    if (String(r['{#PSU.FAN}']) === '0' && String(r['{#PSU.TEMP}'])\
+          \ === '0') continue;\n    out.push(r);\n}\nreturn JSON.stringify(out);"
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: ec63deb6a0d24868b34bff3ad7f65224
+        name: 'PSU #{#PSU.IDX}: Status'
+        type: DEPENDENT
+        key: qnap.psu.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP Alarm state
+        trigger_prototypes:
+        - uuid: 3a161b95d65045ef83adf8e1df5fa9dd
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.psu.status[{#SNMPINDEX}])<>0
+          name: 'PSU #{#PSU.IDX}: Faulty power supply'
+          priority: HIGH
+      - uuid: e7aea8272a0a4238a105ade8dbcf1a96
+        name: 'PSU #{#PSU.IDX}: Fan speed'
+        type: DEPENDENT
+        key: qnap.psu.fan[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        trends: '{$QNAP.TRENDS}'
+        units: rpm
+      - uuid: 93f124153b3149a79ac03089e8474ae1
+        name: 'PSU #{#PSU.IDX}: Temperature'
+        type: DEPENDENT
+        key: qnap.psu.temp[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        trends: '{$QNAP.TRENDS}'
+        units: °C
+    - uuid: c75d700cc7744736b4ff4d868f47ce0b
+      name: Physical disks discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.disk.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#DISK.ID}'
+        - 1.3.6.1.4.1.55062.1.10.2.1.2
+        - '0'
+        - '{#DISK.MODEL}'
+        - 1.3.6.1.4.1.55062.1.10.2.1.4
+        - '0'
+        - '{#DISK.SERIAL}'
+        - 1.3.6.1.4.1.55062.1.10.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 8c4d8ca0bee5401a8aeec5405a2dd002
+        name: 'Disk #{#DISK.ID}: Vendor'
+        type: DEPENDENT
+        key: qnap.disk.vendor[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+      - uuid: 91a9002f71e24a19a560dcc58d1701c0
+        name: 'Disk #{#DISK.ID}: Model'
+        type: DEPENDENT
+        key: qnap.disk.model[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+      - uuid: 1ba0a9364ad0480d8ebf2a3369c490d7
+        name: 'Disk #{#DISK.ID}: Serial number'
+        type: DEPENDENT
+        key: qnap.disk.serial[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+      - uuid: c09bf7cab8714a078a8a95142a7ce6ad
+        name: 'Disk #{#DISK.ID}: Type'
+        type: DEPENDENT
+        key: qnap.disk.type[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+      - uuid: 6997d0609abe47a386e256ce65e04c76
+        name: 'Disk #{#DISK.ID}: Capacity'
+        type: DEPENDENT
+        key: qnap.disk.capacity[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: 8761e992a6cd42bbb229e08833a28842
+        name: 'Disk #{#DISK.ID}: Status text'
+        type: DEPENDENT
+        key: qnap.disk.status.str[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+      - uuid: 899be75d9d6e4be6ba1948ef974105f6
+        name: 'Disk #{#DISK.ID}: Hot spare'
+        type: DEPENDENT
+        key: qnap.disk.hotspare[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.5.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: disk
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP Hot Spare
+      - uuid: 4cb7e48d0800413abfa88bea4a4bd0a3
+        name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): SMART state'
+        type: DEPENDENT
+        key: qnap.disk.smart[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.5.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: disk
+        - tag: component
+          value: smart
+        value_type: FLOAT
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP S.M.A.R.T State
+        trigger_prototypes:
+        - uuid: 43b9948df14d40a1a09f675bb4584535
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.disk.smart[{#SNMPINDEX}])<>0
+          name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Faulty SMART state'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: HIGH
+      - uuid: 19aa64aacc9a4737964638d20376da80
+        name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Temperature'
+        type: DEPENDENT
+        key: qnap.disk.temp[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: disk
+        - tag: component
+          value: temperature
+        trends: '{$QNAP.TRENDS}'
+        units: °C
+        trigger_prototypes:
+        - uuid: 92de1755979242b6a25e6eb67fd41dfb
+          expression: min(/QNAP QTS-MIB by SNMP/qnap.disk.temp[{#SNMPINDEX}],10m)>={$QNAP.HDD.TEMP.WARN}
+          name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): High temperature (>={$QNAP.HDD.TEMP.WARN}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+        - uuid: 20d03d5c01f148fea04d4e8b4aa20095
+          expression: min(/QNAP QTS-MIB by SNMP/qnap.disk.temp[{#SNMPINDEX}],5m)>={$QNAP.HDD.TEMP.CRIT}
+          name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Critical temperature (>={$QNAP.HDD.TEMP.CRIT}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: HIGH
+    - uuid: fbc52d04e29d45ddab8e26210841695d
+      name: Disk performance discovery
+      type: DEPENDENT
+      key: qnap.disk.perf.discovery
+      delay: '0'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#PERF.BLV}'
+        - 1.3.6.1.4.1.24681.1.4.1.11.5.6.2.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 5e7f986992f341c7a79bbf520cb65ae3
+        name: 'Disk perf #{#PERF.BLV}: IOPS'
+        type: DEPENDENT
+        key: qnap.disk.iops[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.11.5.6.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        trends: '{$QNAP.TRENDS}'
+        units: iops
+      - uuid: 431f1268ab49406a97b16c1aa95dccec
+        name: 'Disk perf #{#PERF.BLV}: Latency'
+        type: DEPENDENT
+        key: qnap.disk.latency[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.11.5.6.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        trends: '{$QNAP.TRENDS}'
+    - uuid: baca01e670904fd297b67829c659ffb9
+      name: SMART attributes discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.smart.attr.discovery
+      delay: '0'
+      master_item:
+        key: qnap.smart.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#SMART.DISK}'
+        - 1.3.6.1.4.1.55062.1.10.3.1.2
+        - '0'
+        - '{#SMART.NAME}'
+        - 1.3.6.1.4.1.55062.1.10.3.1.3
+        - '0'
+        - '{#SMART.ID}'
+        - 1.3.6.1.4.1.55062.1.10.3.1.4
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: ff4d0ba54bc54a979d9f374ca5d98eb1
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME} (ID {#SMART.ID}): Raw value'
+        type: DEPENDENT
+        key: qnap.smart.raw[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.3.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#SMART.DISK}'
+        trends: '{$QNAP.TRENDS}'
+      - uuid: 75bdc3c52ca14e22aff6f8c6c26e344a
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME} (ID {#SMART.ID}): Value'
+        type: DEPENDENT
+        key: qnap.smart.val[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.3.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#SMART.DISK}'
+        trends: '{$QNAP.TRENDS}'
+      - uuid: 0ac3fadd5ddb4ec8af91bfccf2972d5a
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME} (ID {#SMART.ID}): Status'
+        type: DEPENDENT
+        key: qnap.smart.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.3.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#SMART.DISK}'
+        value_type: CHAR
+        trends: '0'
+        trigger_prototypes:
+        - uuid: 92a98aff811a4072b8c87816a070bf6c
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.smart.status[{#SNMPINDEX}])<>"Good"
+          name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Abnormal status ({ITEM.LASTVALUE1})'
+          priority: HIGH
+    - uuid: 43345a60e0f049f5bce2ecc556d0c7ac
+      name: RAID groups discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.raid.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#RAID.ID}'
+        - 1.3.6.1.4.1.55062.1.10.5.1.2
+        - '0'
+        - '{#RAID.DEV}'
+        - 1.3.6.1.4.1.55062.1.10.5.1.3
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: a3a64d5a84b740cab4453638c5aa043f
+        name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Capacity'
+        type: DEPENDENT
+        key: qnap.raid.capacity[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.5.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: raid
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: 4a70066af6c2471997ad9af61aed3bc4
+        name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Level'
+        type: DEPENDENT
+        key: qnap.raid.level[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.5.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: raid
+        value_type: CHAR
+        trends: '0'
+      - uuid: 87ab708c4c444dfaa863c41f108541c5
+        name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Status'
+        type: DEPENDENT
+        key: qnap.raid.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.5.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: raid
+        value_type: CHAR
+        trends: '0'
+        trigger_prototypes:
+        - uuid: e87e2ef8db3e4dbb9286bd87ffd2683b
+          expression: find(/QNAP QTS-MIB by SNMP/qnap.raid.status[{#SNMPINDEX}],,"iregexp","^(Ready|Synchronizing)")=0
+          name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Degraded or faulty state ({ITEM.LASTVALUE1})'
+          priority: HIGH
+          manual_close: 'YES'
+    - uuid: a148639ef22744c4b69b8af7be45f899
+      name: Storage pools discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.pool.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#POOL.ID}'
+        - 1.3.6.1.4.1.55062.1.10.7.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 0213371b090f4172bd10da89f40bb53d
+        name: 'Pool #{#POOL.ID}: Capacity'
+        type: DEPENDENT
+        key: qnap.pool.capacity[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.7.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pool
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: 272db01e80144867a8e817fb9f5f79a9
+        name: 'Pool #{#POOL.ID}: Free size'
+        type: DEPENDENT
+        key: qnap.pool.free[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.7.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pool
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: 361e38d7d6f64270bf9092a245359ef6
+        name: 'Pool #{#POOL.ID}: Free space in %'
+        type: CALCULATED
+        key: qnap.pool.freepct[{#SNMPINDEX}]
+        delay: '{$QNAP.INTERVAL.SLOW}'
+        history: '{$QNAP.HISTORY.SLOW}'
+        trends: '{$QNAP.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        params: last(//qnap.pool.free[{#SNMPINDEX}])/last(//qnap.pool.capacity[{#SNMPINDEX}])*100
+        tags:
+        - tag: component
+          value: pool
+        trigger_prototypes:
+        - uuid: f8ce2141cd0244a9919fc8ac3b8c1a7d
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.pool.freepct[{#SNMPINDEX}])<{$QNAP.POOL.FREE.WARN}
+          name: 'Pool #{#POOL.ID}: Low free space (<{$QNAP.POOL.FREE.WARN}%)'
+          opdata: 'Free: {ITEM.LASTVALUE1}'
+          priority: WARNING
+        - uuid: dcddf2855cb94acba096c7fd83d81233
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.pool.freepct[{#SNMPINDEX}])<{$QNAP.POOL.FREE.CRIT}
+          name: 'Pool #{#POOL.ID}: Critical free space (<{$QNAP.POOL.FREE.CRIT}%)'
+          opdata: 'Free: {ITEM.LASTVALUE1}'
+          priority: HIGH
+      - uuid: 6672704a01ed4693b796f2280568f1ce
+        name: 'Pool #{#POOL.ID}: Status'
+        type: DEPENDENT
+        key: qnap.pool.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.7.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pool
+        trends: '{$QNAP.TRENDS}'
+        trigger_prototypes:
+        - uuid: f185a132c75d451b90c71e65e8294c92
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.pool.status[{#SNMPINDEX}])<>0
+          name: 'Pool #{#POOL.ID}: Faulty state'
+          priority: HIGH
+    - uuid: 8f662e864fe74b8a8062b409e122f0be
+      name: Volumes discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.volume.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#VOL.ID}'
+        - 1.3.6.1.4.1.55062.1.10.9.1.2
+        - '0'
+        - '{#VOL.NAME}'
+        - 1.3.6.1.4.1.55062.1.10.9.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: e90c5cb5b2b54d0e992ceed83354cf05
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): Capacity'
+        type: DEPENDENT
+        key: qnap.volume.capacity[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.9.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: volume
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: b7c306242fd343d3a857723197f52c04
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): Free space'
+        type: DEPENDENT
+        key: qnap.volume.free[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.9.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: volume
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: 31a4b54af45d4e89a9531ce55afabee5
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): Free space in %'
+        type: CALCULATED
+        key: qnap.volume.freepct[{#SNMPINDEX}]
+        delay: '{$QNAP.INTERVAL.SLOW}'
+        history: '{$QNAP.HISTORY.SLOW}'
+        trends: '{$QNAP.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        params: last(//qnap.volume.free[{#SNMPINDEX}])/last(//qnap.volume.capacity[{#SNMPINDEX}])*100
+        tags:
+        - tag: component
+          value: volume
+        trigger_prototypes:
+        - uuid: f85d8f0dfd104387a75f1fa3ff30edfb
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.WARN}
+          name: 'Volume {#VOL.NAME}: Low free space (<{$QNAP.VOLUME.FREE.WARN}%)'
+          opdata: 'Free: {ITEM.LASTVALUE1}'
+          priority: WARNING
+        - uuid: 90f3b72504de472e83cda07bf455dc15
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.CRIT}
+          name: 'Volume {#VOL.NAME}: Critical free space (<{$QNAP.VOLUME.FREE.CRIT}%)'
+          opdata: 'Free: {ITEM.LASTVALUE1}'
+          priority: HIGH
+      - uuid: 83e479b9ed604c7d8d195f4222ccf609
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): State'
+        type: DEPENDENT
+        key: qnap.volume.state[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.9.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: volume
+        value_type: CHAR
+        trends: '0'
+      - uuid: de85c7e081d84002b348975796a4ad61
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): Status code'
+        type: DEPENDENT
+        key: qnap.volume.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.9.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: volume
+        trends: '{$QNAP.TRENDS}'
+        trigger_prototypes:
+        - uuid: 9ebdc60386ad443fba4e64467230c07d
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.volume.status[{#SNMPINDEX}])<>0
+          name: 'Volume {#VOL.NAME}: Faulty state'
+          priority: DISASTER
+    - uuid: 2ffc2dda414a45369fb2e1f48c5a8f6d
+      name: iSCSI LUNs discovery
+      type: DEPENDENT
+      key: qnap.lun.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#LUN.IDX}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.2.1.11.2.1.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 5c4f82319da84c43916ac36aa353a85c
+        name: 'LUN #{#LUN.IDX}: Name'
+        type: DEPENDENT
+        key: qnap.lun.name[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.2.1.11.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: iscsi
+        value_type: CHAR
+        trends: '0'
+      - uuid: a061d83c0a974a4ab5852cd839e6a6b9
+        name: 'LUN #{#LUN.IDX}: Status'
+        type: DEPENDENT
+        key: qnap.lun.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.2.1.11.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: iscsi
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP LUN Status
+        trigger_prototypes:
+        - uuid: 738bb8b658334e9491f605bdedfcaa5e
+          expression: last(/QNAP QTS-MIB by SNMP/qnap.lun.status[{#SNMPINDEX}])<0
+          name: 'LUN #{#LUN.IDX}: Disconnected'
+          priority: WARNING
+    - uuid: e67630fe9bcd4147918183f8df6febcd
+      name: Installed QPKG applications discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.app.discovery
+      delay: '0'
+      master_item:
+        key: qnap.smart.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#APP.NAME}'
+        - 1.3.6.1.4.1.55062.1.15.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 08ecc1634ca04245bd491fc0645b919a
+        name: 'App [{#APP.NAME}]: Version'
+        type: DEPENDENT
+        key: qnap.app.version[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.15.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: application
+        value_type: CHAR
+        trends: '0'
+      - uuid: 4b3f19b136e7458bb1003f04e76fea0f
+        name: 'App [{#APP.NAME}]: Status'
+        type: DEPENDENT
+        key: qnap.app.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.15.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: application
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP App Status
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#APP.NAME}'
+          value: '{$QNAP.APP.NAME.MATCHES}'
+          formulaid: A
+    - uuid: 213235cbbfac4b9cace0e86caf0eb25d
+      name: Network interfaces discovery (IF-MIB 64-bit)
+      type: DEPENDENT
+      key: qnap.net.if.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFALIAS}'
+        - 1.3.6.1.2.1.31.1.1.1.18
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - "var rows = JSON.parse(value);\nvar out = [];\nfor (var i = 0; i < rows.length; i++) {\n    var r = rows[i];\n \
+          \   r['{#IFNAME}'] = r['{#IFNAME}'] || r['{#IFDESCR}'] || ('if' + r['{#SNMPINDEX}']);\n    r['{#IFALIAS}'] = r['{#IFALIAS}']\
+          \ || '';\n    out.push(r);\n}\nreturn JSON.stringify(out);"
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 303fa8a6a2464a46a611fccb2b9a4ffc
+        name: 'Interface {#IFNAME}: Bits received'
+        type: DEPENDENT
+        key: qnap.net.if.in[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+        units: bps
+      - uuid: 69476be05e60416fb401cf82ca3c50a9
+        name: 'Interface {#IFNAME}: Bits sent'
+        type: DEPENDENT
+        key: qnap.net.if.out[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+        units: bps
+      - uuid: c288ced4499544b5adea65f2ce5bfa6c
+        name: 'Interface {#IFNAME}: Inbound errors'
+        type: DEPENDENT
+        key: qnap.net.if.in.err[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+      - uuid: 28705edde17d428dadfad4f7a9024771
+        name: 'Interface {#IFNAME}: Outbound errors'
+        type: DEPENDENT
+        key: qnap.net.if.out.err[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+      - uuid: ecb2f460cddc408dafcbb22fb09a0925
+        name: 'Interface {#IFNAME}: Operational status'
+        type: DEPENDENT
+        key: qnap.net.if.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        trigger_prototypes:
+        - uuid: 1ba23583bd4c43bf862c751d754caabb
+          expression: '{$QNAP.IFCONTROL:"{#IFNAME}"} = 1 and (last(/QNAP QTS-MIB by SNMP/qnap.net.if.status[{#SNMPINDEX}])=2
+            and (last(/QNAP QTS-MIB by SNMP/qnap.net.if.status[{#SNMPINDEX}],#1)<>last(/QNAP QTS-MIB by SNMP/qnap.net.if.status[{#SNMPINDEX}],#2))=1)'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: last(/QNAP QTS-MIB by SNMP/qnap.net.if.status[{#SNMPINDEX}])<>2 or {$QNAP.IFCONTROL:"{#IFNAME}"}
+            = 0
+          name: 'Interface {#IFNAME}: Link down'
+          priority: AVERAGE
+          manual_close: 'YES'
+      - uuid: 71ce2311b4c549d3890d022002ec123d
+        name: 'Interface {#IFNAME}: Speed'
+        type: DEPENDENT
+        key: qnap.net.if.speed[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000000'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+        units: bps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFNAME}'
+          value: '{$QNAP.IF.NAME.MATCHES}'
+          formulaid: A
+        - macro: '{#IFNAME}'
+          value: '{$QNAP.IF.NAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      graph_prototypes:
+      - uuid: 2b69411e814a4dda8298baecd3879862
+        name: 'Interface {#IFNAME}: Network traffic'
+        graph_items:
+        - drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: QNAP QTS-MIB by SNMP
+            key: qnap.net.if.in[{#SNMPINDEX}]
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: 2774A4
+          item:
+            host: QNAP QTS-MIB by SNMP
+            key: qnap.net.if.out[{#SNMPINDEX}]
+    tags:
+    - tag: class
+      value: storage
+    - tag: target
+      value: qnap
+    macros:
+    - macro: '{$QNAP.INTERVAL.FAST}'
+      value: 10s
+      description: Fast SNMP bulk walk interval (interfaces 64-bit, CPU, RAM, disk IOPS/latency). 10s avoids overloading ARM
+        QNAP SNMP agents (~3s walk time); lower to 1s-5s on x86 QNAP models.
+    - macro: '{$QNAP.INTERVAL.SLOW}'
+      value: 30s
+      description: Slow SNMP bulk walk interval (enclosures, fans, PSUs, disks, RAID, pools, volumes, LUNs).
+    - macro: '{$QNAP.INTERVAL.SMART}'
+      value: 5m
+      description: SNMP bulk walk interval for detailed QTS-MIB SMART attribute table and QPKG applications.
+    - macro: '{$QNAP.INTERVAL.ICMP}'
+      value: 30s
+      description: ICMP ping / loss / response time interval.
+    - macro: '{$QNAP.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast metrics.
+    - macro: '{$QNAP.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow metrics.
+    - macro: '{$QNAP.TRENDS}'
+      value: 1095d
+      description: Trends retention period.
+    - macro: '{$QNAP.LLD.HEARTBEAT}'
+      value: 1h
+      description: Heartbeat for LLD unchanged-data discarding.
+    - macro: '{$QNAP.SNMP.TIMEOUT}'
+      value: 5m
+      description: SNMP unavailability trigger window.
+    - macro: '{$QNAP.ICMP.LOSS.WARN}'
+      value: '20'
+      description: ICMP packet loss warning threshold (%).
+    - macro: '{$QNAP.ICMP.RESP.WARN}'
+      value: '0.15'
+      description: ICMP response time warning threshold (s).
+    - macro: '{$QNAP.CPU.UTIL.WARN}'
+      value: '90'
+      description: CPU utilization warning threshold (%).
+    - macro: '{$QNAP.MEM.UTIL.WARN}'
+      value: '85'
+      description: Memory utilization warning threshold (%).
+    - macro: '{$QNAP.MEM.UTIL.CRIT}'
+      value: '95'
+      description: Memory utilization critical threshold (%).
+    - macro: '{$QNAP.ENC.TEMP.WARN}'
+      value: '60'
+      description: Enclosure temperature warning threshold (°C).
+    - macro: '{$QNAP.ENC.TEMP.CRIT}'
+      value: '70'
+      description: Enclosure temperature critical threshold (°C).
+    - macro: '{$QNAP.HDD.TEMP.WARN}'
+      value: '48'
+      description: Disk temperature warning threshold (°C).
+    - macro: '{$QNAP.HDD.TEMP.CRIT}'
+      value: '55'
+      description: Disk temperature critical threshold (°C).
+    - macro: '{$QNAP.POOL.FREE.WARN}'
+      value: '15'
+      description: Storage pool low free space warning threshold (%).
+    - macro: '{$QNAP.POOL.FREE.CRIT}'
+      value: '5'
+      description: Storage pool critical free space threshold (%).
+    - macro: '{$QNAP.VOLUME.FREE.WARN}'
+      value: '15'
+      description: Volume low free space warning threshold (%).
+    - macro: '{$QNAP.VOLUME.FREE.CRIT}'
+      value: '5'
+      description: Volume critical free space threshold (%).
+    - macro: '{$QNAP.IFCONTROL}'
+      value: '1'
+      description: Set to 0 (with interface context) to suppress link-down alerts on unused ports.
+    - macro: '{$QNAP.IF.NAME.MATCHES}'
+      value: ^.*$
+      description: Regex of network interfaces to discover.
+    - macro: '{$QNAP.IF.NAME.NOT_MATCHES}'
+      value: ^(lo|dummy[0-9]*|docker[0-9]*|lxc.*|veth.*)$
+      description: Regex of network interfaces to exclude.
+    - macro: '{$QNAP.ENCLOSURE.NOT_MATCHES}'
+      value: ^(BOOT|USB)$
+      description: Regex of synthetic enclosure models (BOOT/USB) to exclude.
+    - macro: '{$QNAP.APP.NAME.MATCHES}'
+      value: ^.*$
+      description: Regex of QPKG applications to discover (set to '^$' to disable QPKG discovery).
+    dashboards:
+    - uuid: 96c309321bd944d7a9a04b6693fd15b8
+      name: QNAP QTS Overview
+      pages:
+      - name: CPU & Memory
+        widgets:
+        - type: svggraph
+          name: CPU utilization
+          width: '12'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'CPU: Utilization'
+          - type: STRING
+            name: ds.0.color.0
+            value: 1A7C11
+        - type: svggraph
+          name: Memory utilization
+          x: '12'
+          width: '12'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'Memory: Utilization'
+          - type: STRING
+            name: ds.0.color.0
+            value: 2774A4
+      - name: Network Interfaces
+        widgets:
+        - type: graphprototype
+          name: Interfaces traffic
+          width: '24'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: source_type
+            value: '2'
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '2'
+          - type: GRAPH_PROTOTYPE
+            name: graphid
+            value:
+              host: QNAP QTS-MIB by SNMP
+              name: 'Interface {#IFNAME}: Network traffic'
+    valuemaps:
+    - uuid: ec09af5b446b43bdb52cee59d57907c9
+      name: Service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
+    - uuid: 101f51ff86b34d189a00a4961786a178
+      name: zabbix.host.available
+      mappings:
+      - value: '0'
+        newvalue: not available
+      - value: '1'
+        newvalue: available
+      - value: '2'
+        newvalue: unknown
+    - uuid: d0755177dd04414c839e9877d081950d
+      name: IF-MIB::ifOperStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+      - value: '4'
+        newvalue: unknown
+      - value: '5'
+        newvalue: dormant
+      - value: '6'
+        newvalue: notPresent
+      - value: '7'
+        newvalue: lowerLayerDown
+    - uuid: c53eb84899be4a18856562360582fea0
+      name: QNAP Alarm state
+      mappings:
+      - value: '0'
+        newvalue: Ok
+      - value: '1'
+        newvalue: Alarm
+    - uuid: 9c46f3b352d74aabbb38e52b39644fad
+      name: QNAP Hot Spare
+      mappings:
+      - value: '0'
+        newvalue: 'No'
+      - value: '1'
+        newvalue: 'Yes'
+    - uuid: 173bd694e65f4e25b05e108643a01110
+      name: QNAP LUN Status
+      mappings:
+      - value: '0'
+        newvalue: Disconnected
+      - value: '1'
+        newvalue: Connected
+    - uuid: 916340e705974fff8376256102f37b8e
+      name: QNAP S.M.A.R.T State
+      mappings:
+      - value: '-1'
+        newvalue: Error
+      - value: '0'
+        newvalue: Good
+      - value: '1'
+        newvalue: Warning
+      - value: '2'
+        newvalue: Abnormal
+    - uuid: c60f146825fd4f1fac8d5208ea526199
+      name: QNAP App Status
+      mappings:
+      - value: '1'
+        newvalue: Enabled
+      - value: '2'
+        newvalue: Disabled

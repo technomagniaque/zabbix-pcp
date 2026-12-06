@@ -1,0 +1,2694 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 36bff6c29af64692839d077febfc7079
+    name: Templates/Network devices
+  templates:
+  - uuid: a3fbf811974a4dc2b7ef81cc1afbd7e7
+    template: MikroTik RouterOS MIKROTIK-MIB by SNMP
+    name: MikroTik RouterOS by SNMP (MIKROTIK-MIB)
+    description: 'Generic MikroTik RouterOS template exploiting the full MIKROTIK-MIB (enterprises.14988) plus IF-MIB 64-bit,
+      HOST-RESOURCES-MIB and ICMP ping.
+
+      Uses SNMP bulk walks with dependent items and dependent LLD so absent hardware features (SFP, PoE, Wi-Fi Wave2, VRRP,
+      Netwatch, LTE, IP pools, queues) produce zero unsupported items.
+
+      Author: technomagniaque | License: MIT'
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Network devices
+    items:
+    - uuid: bed85c56a9ac435f9d1d544eb15d09f7
+      name: 'MikroTik: Fast SNMP walk (interfaces, CPU, conntrack, DHCP)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.31.1.1.1.7,1.3.6.1.2.1.31.1.1.1.11,1.3.6.1.2.1.2.2.1.8,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19,1.3.6.1.2.1.25.3.3.1.2,1.3.6.1.4.1.14988.1.1.22,1.3.6.1.4.1.14988.1.1.6.1.0]
+      key: mikrotik.fast.get
+      delay: '{$MIKROTIK.INTERVAL.FAST}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      description: Master SNMP bulk walk for high-frequency counters (IF-MIB 64-bit, hrProcessorLoad, mtxrCT, mtxrDHCP).
+      tags:
+      - tag: component
+        value: raw
+    - uuid: b3ff1ef532ad4a08b2fc3c1fff1c9d82
+      name: 'MikroTik: System & hardware SNMP walk (health, PoE, SFP, storage)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1,1.3.6.1.2.1.25.2.3,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.31.1.1.1.18,1.3.6.1.2.1.2.2.1.3,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.4.1.14988.1.1.3,1.3.6.1.4.1.14988.1.1.4,1.3.6.1.4.1.14988.1.1.7,1.3.6.1.4.1.14988.1.1.15.1,1.3.6.1.4.1.14988.1.1.17.1,1.3.6.1.4.1.14988.1.1.19.1]
+      key: mikrotik.system.get
+      delay: '{$MIKROTIK.INTERVAL.SLOW}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      description: Master SNMP bulk walk covering SNMPv2-MIB, HOST-RESOURCES storage, IF-MIB metadata, and MIKROTIK-MIB hardware
+        tables.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: a7903c4c254c47cebb4872d16643747a
+      name: 'MikroTik: Services SNMP walk (Wi-Fi, IP pools, VRRP, Netwatch, Queues, IPsec, LTE)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.14988.1.1.2,1.3.6.1.4.1.14988.1.1.5,1.3.6.1.4.1.14988.1.1.11.1,1.3.6.1.4.1.14988.1.1.16.1,1.3.6.1.4.1.14988.1.1.20.1,1.3.6.1.4.1.14988.1.1.21,1.3.6.1.4.1.14988.1.1.23.1,1.3.6.1.4.1.14988.1.1.24.1,1.3.6.1.4.1.14988.1.1.25.1,1.3.6.1.4.1.14988.1.1.26.1]
+      key: mikrotik.services.get
+      delay: '{$MIKROTIK.INTERVAL.SLOW}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      description: Master SNMP bulk walk covering MIKROTIK-MIB service tables (Wi-Fi Wave2, IP pools, VRRP, Netwatch, Neighbors,
+        Queues, IPsec, Hotspot, LTE).
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 14ef376ec442423c82b169bf776484ef
+      name: 'MikroTik: Hardware interface stats walk (mtxrInterfaceStatsTable)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.14988.1.1.14.1.1.2,1.3.6.1.4.1.14988.1.1.14.1.1.11,1.3.6.1.4.1.14988.1.1.14.1.1.13,1.3.6.1.4.1.14988.1.1.14.1.1.12,1.3.6.1.4.1.14988.1.1.14.1.1.14,1.3.6.1.4.1.14988.1.1.14.1.1.33,1.3.6.1.4.1.14988.1.1.14.1.1.41]
+      key: mikrotik.ifstats.get
+      delay: '{$MIKROTIK.INTERVAL.IFSTATS}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      description: Master SNMP bulk walk for 64-bit hardware interface counters (mtxrInterfaceStatsTable).
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 7ac657b460ed4be5b21d9cd4d55ce9ce
+      name: ICMP ping
+      type: SIMPLE
+      key: icmpping
+      delay: '{$MIKROTIK.INTERVAL.ICMP}'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      trends: '{$MIKROTIK.TRENDS}'
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: network
+      triggers:
+      - uuid: 029a840bef44426295aad1d17fcc95a4
+        expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmpping,#3)=0
+        name: Unavailable by ICMP ping
+        priority: HIGH
+        description: Last three ICMP ping attempts timed out.
+    - uuid: 8f10163ce78b4f09baf07c07f85cf453
+      name: ICMP loss
+      type: SIMPLE
+      key: icmppingloss
+      delay: '{$MIKROTIK.INTERVAL.ICMP}'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      trends: '{$MIKROTIK.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: network
+      triggers:
+      - uuid: 57e4b1acc42f415b887dffc8c2903921
+        expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmppingloss,5m)>{$MIKROTIK.ICMP.LOSS.WARN} and min(/MikroTik
+          RouterOS MIKROTIK-MIB by SNMP/icmppingloss,5m)<100
+        name: High ICMP ping loss
+        priority: WARNING
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmpping,#3)=0
+    - uuid: c0cf787eb6d7433b901f7b92725b26fa
+      name: ICMP response time
+      type: SIMPLE
+      key: icmppingsec
+      delay: '{$MIKROTIK.INTERVAL.ICMP}'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      trends: '{$MIKROTIK.TRENDS}'
+      value_type: FLOAT
+      units: s
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: network
+      triggers:
+      - uuid: fbc69b46db7e4401a8168b6c6958f8f4
+        expression: avg(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmppingsec,5m)>{$MIKROTIK.ICMP.RESP.WARN}
+        name: High ICMP ping response time
+        priority: WARNING
+        dependencies:
+        - name: High ICMP ping loss
+          expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmppingloss,5m)>{$MIKROTIK.ICMP.LOSS.WARN} and min(/MikroTik
+            RouterOS MIKROTIK-MIB by SNMP/icmppingloss,5m)<100
+        - name: Unavailable by ICMP ping
+          expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmpping,#3)=0
+    - uuid: afd12085bad7442498f3a1f95bfd655e
+      name: SNMP agent availability
+      type: INTERNAL
+      key: zabbix[host,snmp,available]
+      delay: '{$MIKROTIK.INTERVAL.SLOW}'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      trends: '{$MIKROTIK.TRENDS}'
+      valuemap:
+        name: zabbix.host.available
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: e353acca68e64a33b659d4255e2e5eb7
+        expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/zabbix[host,snmp,available],{$MIKROTIK.SNMP.TIMEOUT})=0
+        name: No SNMP data collection
+        priority: WARNING
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmpping,#3)=0
+    - uuid: 07d3c2f85bfb4badbc3f1ec4aa1ab7d0
+      name: System uptime
+      type: DEPENDENT
+      key: mikrotik.system.uptime
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: system
+      trends: '{$MIKROTIK.TRENDS}'
+      units: uptime
+      triggers:
+      - uuid: dee479d955fc4452bfcf7f623b0e8538
+        expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.system.uptime)<10m
+        name: '{HOST.NAME} has been restarted (uptime < 10m)'
+        priority: WARNING
+        manual_close: 'YES'
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/zabbix[host,snmp,available],{$MIKROTIK.SNMP.TIMEOUT})=0
+    - uuid: a008c5d7a92e4b25a8e448b8148c9bbb
+      name: System name
+      type: DEPENDENT
+      key: mikrotik.system.name
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.5.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: NAME
+    - uuid: cc147cbfea4143f5953e64258f355688
+      name: System description
+      type: DEPENDENT
+      key: mikrotik.system.descr
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+    - uuid: eaa2a8fa2620492da3e15c8ff64519c5
+      name: System contact
+      type: DEPENDENT
+      key: mikrotik.system.contact
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.4.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: CONTACT
+    - uuid: 8ee5ead5084a464999534a34ca954512
+      name: System location
+      type: DEPENDENT
+      key: mikrotik.system.location
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.6.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: LOCATION
+    - uuid: 73e0ffff361d464bbb92fa28318d6e20
+      name: Hardware display name
+      type: DEPENDENT
+      key: mikrotik.hw.model
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.7.8.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: MODEL
+    - uuid: deba71c7f1814f0e9d7ef366f35d26cd
+      name: Hardware board name
+      type: DEPENDENT
+      key: mikrotik.hw.board
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.7.9.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: HARDWARE
+    - uuid: e820c7714cc4443a9cae468f622f44e0
+      name: Hardware serial number
+      type: DEPENDENT
+      key: mikrotik.hw.serial
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.7.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: SERIALNO_A
+    - uuid: 5eaffdd2103b48fcbc59b7ec77e9ba46
+      name: RouterOS version
+      type: DEPENDENT
+      key: mikrotik.sw.version
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.4.4.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: OS
+    - uuid: a8a6f271e05f462bbca65957898cb163
+      name: RouterOS build time
+      type: DEPENDENT
+      key: mikrotik.sw.build_time
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.7.6.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+    - uuid: fecc03137c6e4fff8a8fb567597de4a1
+      name: License software ID
+      type: DEPENDENT
+      key: mikrotik.license.id
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.4.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+    - uuid: 456524bb200d4aaaa6f086863d29d663
+      name: License level
+      type: DEPENDENT
+      key: mikrotik.license.level
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.4.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      trends: '{$MIKROTIK.TRENDS}'
+    - uuid: 8a9cc06f78274152bea597b590ecd2ad
+      name: RouterBOOT firmware version (current)
+      type: DEPENDENT
+      key: mikrotik.fw.current
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.7.4.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: SOFTWARE
+    - uuid: e4c225bb37574770970118b35a230849
+      name: RouterBOOT firmware version (available)
+      type: DEPENDENT
+      key: mikrotik.fw.upgrade
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.7.7.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+    - uuid: a06f27f89a6449419367bf9dbbeade27
+      name: CPU frequency
+      type: DEPENDENT
+      key: mikrotik.cpu.freq
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.3.14.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1000000'
+      tags:
+      - tag: component
+        value: cpu
+      trends: '{$MIKROTIK.TRENDS}'
+      units: Hz
+    - uuid: 9207573bb2bd443ba7985169cc8c56d5
+      name: 'Connection tracking: Total entries'
+      type: DEPENDENT
+      key: mikrotik.ct.total
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.FAST}'
+      master_item:
+        key: mikrotik.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.22.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: component
+        value: firewall
+      trends: '{$MIKROTIK.TRENDS}'
+      triggers:
+      - uuid: e34265fb79374a12a929d980f3a05694
+        expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.ct.total,5m)>{$MIKROTIK.CT.WARN}
+        name: High connection tracking table entries (>{$MIKROTIK.CT.WARN})
+        opdata: 'Current: {ITEM.LASTVALUE1}'
+        priority: WARNING
+    - uuid: 8989415a33d843ef859e22f09a719401
+      name: 'Connection tracking: IPv4 entries'
+      type: DEPENDENT
+      key: mikrotik.ct.ipv4
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.FAST}'
+      master_item:
+        key: mikrotik.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.22.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: component
+        value: firewall
+      trends: '{$MIKROTIK.TRENDS}'
+    - uuid: fe1ecf3bd88d4114ac3219b051ed270d
+      name: 'Connection tracking: IPv6 entries'
+      type: DEPENDENT
+      key: mikrotik.ct.ipv6
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.FAST}'
+      master_item:
+        key: mikrotik.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.22.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: component
+        value: firewall
+      trends: '{$MIKROTIK.TRENDS}'
+    - uuid: 185a3b15a51a43a2adf8ef038109f3c4
+      name: 'DHCP: Active leases'
+      type: DEPENDENT
+      key: mikrotik.dhcp.leases
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.FAST}'
+      master_item:
+        key: mikrotik.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.6.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: dhcp
+      trends: '{$MIKROTIK.TRENDS}'
+    - uuid: 9874c78c91d84b418f01b700d1b342b0
+      name: 'IPsec: Active tunnels'
+      type: DEPENDENT
+      key: mikrotik.ipsec.tunnels
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.20.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: ipsec
+      trends: '{$MIKROTIK.TRENDS}'
+    - uuid: 379d92316349441ebe6799bfd954657f
+      name: 'Hotspot: Active users'
+      type: DEPENDENT
+      key: mikrotik.hotspot.active
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.5.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: hotspot
+      trends: '{$MIKROTIK.TRENDS}'
+    - uuid: b4c4b1ae2e504b70b7aff0de944b6cf3
+      name: 'Hotspot: Total users'
+      type: DEPENDENT
+      key: mikrotik.hotspot.total
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.5.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: hotspot
+      trends: '{$MIKROTIK.TRENDS}'
+    - uuid: e64a074a01174e11a9075204e506a87b
+      name: 'Wi-Fi: CAPsMAN enabled'
+      type: DEPENDENT
+      key: mikrotik.wifi.capsman.enabled
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.21.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: wifi
+      trends: '{$MIKROTIK.TRENDS}'
+      valuemap:
+        name: TruthValue
+    - uuid: 5c361933568843cd9f56aad6f256377f
+      name: 'Wi-Fi: CAP mode enabled'
+      type: DEPENDENT
+      key: mikrotik.wifi.cap.enabled
+      delay: '0'
+      history: '{$MIKROTIK.HISTORY.SLOW}'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.14988.1.1.21.2.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: wifi
+      trends: '{$MIKROTIK.TRENDS}'
+      valuemap:
+        name: TruthValue
+    discovery_rules:
+    - uuid: 4ddc5ed9443f4c2788d620cbbde6b1a3
+      name: CPU core discovery
+      type: DEPENDENT
+      key: mikrotik.cpu.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.fast.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#CPU.LOAD}'
+        - 1.3.6.1.2.1.25.3.3.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 0fa7e2524580482099674fe867ec9bed
+        name: 'CPU core #{#SNMPINDEX}: Utilization'
+        type: DEPENDENT
+        key: mikrotik.cpu.util[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.25.3.3.1.2.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        trends: '{$MIKROTIK.TRENDS}'
+        units: '%'
+        trigger_prototypes:
+        - uuid: 56dcb7cef7464669bbfb4357e3d85312
+          expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.cpu.util[{#SNMPINDEX}],5m)>{$MIKROTIK.CPU.UTIL.WARN}
+          name: 'CPU core #{#SNMPINDEX}: High utilization (>{$MIKROTIK.CPU.UTIL.WARN}% for 5m)'
+          priority: WARNING
+    - uuid: d759a362871d4115b50a48d2fadedfcd
+      name: Memory and storage discovery
+      type: DEPENDENT
+      key: mikrotik.storage.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#STORAGE.DESCR}'
+        - 1.3.6.1.2.1.25.2.3.1.3
+        - '0'
+        - '{#STORAGE.TYPE}'
+        - 1.3.6.1.2.1.25.2.3.1.2
+        - '0'
+        - '{#STORAGE.UNIT}'
+        - 1.3.6.1.2.1.25.2.3.1.4
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - "var rows = JSON.parse(value);\nvar out = [];\nfor (var i = 0; i < rows.length; i++) {\n    var r = rows[i];\n \
+          \   var descr = r['{#STORAGE.DESCR}'] || '';\n    if (!descr) continue;\n    var t = r['{#STORAGE.TYPE}'] || '';\n\
+          \    r['{#STORAGE.KIND}'] = (t.indexOf('.25.2.1.2') !== -1 || descr.toLowerCase().indexOf('memory') !== -1) ? 'memory'\
+          \ : 'storage';\n    r['{#STORAGE.UNIT}'] = r['{#STORAGE.UNIT}'] || '1024';\n    out.push(r);\n}\nreturn JSON.stringify(out);"
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 6be200342382490488f16e9360595652
+        name: '{#STORAGE.DESCR}: Total size'
+        type: DEPENDENT
+        key: mikrotik.storage.total[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.25.2.3.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '{#STORAGE.UNIT}'
+        tags:
+        - tag: component
+          value: '{#STORAGE.KIND}'
+        trends: '{$MIKROTIK.TRENDS}'
+        units: B
+      - uuid: 796512b9c82c4beab0664f2f6ff08e8c
+        name: '{#STORAGE.DESCR}: Used size'
+        type: DEPENDENT
+        key: mikrotik.storage.used[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.25.2.3.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '{#STORAGE.UNIT}'
+        tags:
+        - tag: component
+          value: '{#STORAGE.KIND}'
+        trends: '{$MIKROTIK.TRENDS}'
+        units: B
+      - uuid: 5f72921721a9449590f27b5b69351753
+        name: '{#STORAGE.DESCR}: Utilization'
+        type: CALCULATED
+        key: mikrotik.storage.util[{#SNMPINDEX}]
+        delay: '{$MIKROTIK.INTERVAL.SLOW}'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        trends: '{$MIKROTIK.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        params: last(//mikrotik.storage.used[{#SNMPINDEX}])/last(//mikrotik.storage.total[{#SNMPINDEX}])*100
+        tags:
+        - tag: component
+          value: '{#STORAGE.KIND}'
+        trigger_prototypes:
+        - uuid: 0d15bed65c3c4f3c8af150d0f8c3dd56
+          expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.storage.util[{#SNMPINDEX}],5m)>{$MIKROTIK.STORAGE.UTIL.WARN}
+          name: '{#STORAGE.DESCR}: High utilization (>{$MIKROTIK.STORAGE.UTIL.WARN}%)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+        - uuid: 67a7f07d13084cef83b4f45ff697aaaf
+          expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.storage.util[{#SNMPINDEX}],5m)>{$MIKROTIK.STORAGE.UTIL.CRIT}
+          name: '{#STORAGE.DESCR}: Critical utilization (>{$MIKROTIK.STORAGE.UTIL.CRIT}%)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: HIGH
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#STORAGE.DESCR}'
+          value: '{$MIKROTIK.STORAGE.MATCHES}'
+          formulaid: A
+        - macro: '{#STORAGE.DESCR}'
+          value: '{$MIKROTIK.STORAGE.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+    - uuid: 9aa4cc283c0a40ccbb7154e42e237d7d
+      name: Network interfaces discovery (IF-MIB 64-bit)
+      type: DEPENDENT
+      key: mikrotik.net.if.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFALIAS}'
+        - 1.3.6.1.2.1.31.1.1.1.18
+        - '0'
+        - '{#IFADMIN}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - "var rows = JSON.parse(value);\nvar out = [];\nfor (var i = 0; i < rows.length; i++) {\n    var r = rows[i];\n \
+          \   var name = r['{#IFNAME}'] || r['{#IFDESCR}'] || ('if' + r['{#SNMPINDEX}']);\n    r['{#IFNAME}'] = name;\n  \
+          \  r['{#IFALIAS}'] = r['{#IFALIAS}'] || '';\n    out.push(r);\n}\nreturn JSON.stringify(out);"
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 4cd08758c81f491b8b71d36d57ac4785
+        name: 'Interface {#IFNAME}: Bits received'
+        type: DEPENDENT
+        key: mikrotik.net.if.in[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+        units: bps
+      - uuid: ea86cdef1c964bc9b90cf610b30bfb81
+        name: 'Interface {#IFNAME}: Bits sent'
+        type: DEPENDENT
+        key: mikrotik.net.if.out[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+        units: bps
+      - uuid: 5c64ec79484c4d73aaf0a904127d5f98
+        name: 'Interface {#IFNAME}: Packets received'
+        type: DEPENDENT
+        key: mikrotik.net.if.in.pkts[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+        units: pps
+      - uuid: f696cadc45654381991579d6d46eb377
+        name: 'Interface {#IFNAME}: Packets sent'
+        type: DEPENDENT
+        key: mikrotik.net.if.out.pkts[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.11.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+        units: pps
+      - uuid: 0a4460d60b37468e8918f5f558162b49
+        name: 'Interface {#IFNAME}: Inbound errors'
+        type: DEPENDENT
+        key: mikrotik.net.if.in.err[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+      - uuid: de997b98de7841bf8c91c13f001591ae
+        name: 'Interface {#IFNAME}: Outbound errors'
+        type: DEPENDENT
+        key: mikrotik.net.if.out.err[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+      - uuid: 9a7a08f42ff94a0392e0ed5d2786b1d6
+        name: 'Interface {#IFNAME}: Inbound discards'
+        type: DEPENDENT
+        key: mikrotik.net.if.in.discards[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+      - uuid: d1c7ca9ac94f4d9eb22817296fdc81b7
+        name: 'Interface {#IFNAME}: Outbound discards'
+        type: DEPENDENT
+        key: mikrotik.net.if.out.discards[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+      - uuid: 6332c27a3702487abea6d004ea4b7aeb
+        name: 'Interface {#IFNAME}: Operational status'
+        type: DEPENDENT
+        key: mikrotik.net.if.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.FAST}'
+        master_item:
+          key: mikrotik.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        trigger_prototypes:
+        - uuid: 31c7125bf297455e8f5df90872b43293
+          expression: '{$MIKROTIK.IFCONTROL:"{#IFNAME}"} = 1 and (last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.net.if.status[{#SNMPINDEX}])=2
+            and (last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.net.if.status[{#SNMPINDEX}],#1)<>last(/MikroTik RouterOS
+            MIKROTIK-MIB by SNMP/mikrotik.net.if.status[{#SNMPINDEX}],#2))=1)'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.net.if.status[{#SNMPINDEX}])<>2 or {$MIKROTIK.IFCONTROL:"{#IFNAME}"}
+            = 0
+          name: 'Interface {#IFNAME}: Link down'
+          priority: AVERAGE
+          manual_close: 'YES'
+      - uuid: ded07867a75a46a4b63c82fafcc196c5
+        name: 'Interface {#IFNAME}: Speed'
+        type: DEPENDENT
+        key: mikrotik.net.if.speed[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000000'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+        units: bps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFNAME}'
+          value: '{$MIKROTIK.IF.NAME.MATCHES}'
+          formulaid: A
+        - macro: '{#IFNAME}'
+          value: '{$MIKROTIK.IF.NAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      graph_prototypes:
+      - uuid: 4536e93913dd4690bf84c5f3bad65fbe
+        name: 'Interface {#IFNAME}: Network traffic'
+        graph_items:
+        - drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: MikroTik RouterOS MIKROTIK-MIB by SNMP
+            key: mikrotik.net.if.in[{#SNMPINDEX}]
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: 2774A4
+          item:
+            host: MikroTik RouterOS MIKROTIK-MIB by SNMP
+            key: mikrotik.net.if.out[{#SNMPINDEX}]
+    - uuid: c6dee04318824dbaa404572e61cc8b46
+      name: Health sensors discovery (mtxrGaugeTable)
+      type: DEPENDENT
+      key: mikrotik.health.gauge.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#GAUGE.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.3.100.1.2
+        - '0'
+        - '{#GAUGE.UNIT.ID}'
+        - 1.3.6.1.4.1.14988.1.1.3.100.1.4
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - "var rows = JSON.parse(value);\nvar out = [];\nvar units = {'1': '°C', '2': 'rpm', '3': 'V', '4': 'A', '5': 'W',\
+          \ '6': ''};\nvar mults = {'1': '1', '2': '1', '3': '0.1', '4': '0.1', '5': '0.1', '6': '1'};\nfor (var i = 0; i\
+          \ < rows.length; i++) {\n    var r = rows[i];\n    if (!r['{#GAUGE.NAME}']) continue;\n    var u = String(r['{#GAUGE.UNIT.ID}']\
+          \ || '6');\n    r['{#GAUGE.UNIT}'] = units[u] !== undefined ? units[u] : '';\n    r['{#GAUGE.MULT}'] = mults[u]\
+          \ !== undefined ? mults[u] : '1';\n    r['{#GAUGE.TYPE}'] = u === '1' ? 'temperature' : (u === '2' ? 'fan' : (u\
+          \ === '3' ? 'voltage' : (u === '4' ? 'current' : (u === '5' ? 'power' : 'status'))));\n    out.push(r);\n}\nreturn\
+          \ JSON.stringify(out);"
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: f773e4e1108c4205b8667ef875a74106
+        name: Sensor {#GAUGE.NAME} ({#GAUGE.TYPE})
+        type: DEPENDENT
+        key: mikrotik.health.gauge[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.3.100.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: JAVASCRIPT
+          parameters:
+          - 'var v = parseFloat(value);
+
+            if (isNaN(v)) throw ''NaN'';
+
+            var u = ''{#GAUGE.UNIT.ID}'';
+
+            if (u === ''3'' || u === ''4'' || u === ''5'') return v * 0.1;
+
+            return v;'
+        tags:
+        - tag: component
+          value: health
+        - tag: sensor
+          value: '{#GAUGE.NAME}'
+        - tag: sensor_type
+          value: '{#GAUGE.TYPE}'
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: '{#GAUGE.UNIT}'
+      description: Discovers all dynamic hardware gauges from mtxrGaugeTable (temperatures, fans, voltages, currents, power,
+        PSU status).
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#GAUGE.UNIT.ID}'
+          value: ^1$
+          operator: NOT_MATCHES_REGEX
+          formulaid: A
+    - uuid: db75e6cb337945f1b308866fd3ac9e74
+      name: Temperature sensors discovery (mtxrGaugeTable)
+      type: DEPENDENT
+      key: mikrotik.health.temp.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#GAUGE.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.3.100.1.2
+        - '0'
+        - '{#GAUGE.UNIT.ID}'
+        - 1.3.6.1.4.1.14988.1.1.3.100.1.4
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: dc28c5a7d42b4fa6973ee9c1ca3fc8a7
+        name: 'Temperature: {#GAUGE.NAME}'
+        type: DEPENDENT
+        key: mikrotik.health.temp[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.3.100.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: temperature
+        - tag: sensor
+          value: '{#GAUGE.NAME}'
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: °C
+        trigger_prototypes:
+        - uuid: 1163581286184c79babf6108b7901e3c
+          expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.health.temp[{#SNMPINDEX}],5m)>{$MIKROTIK.TEMP.WARN}
+          name: '{#GAUGE.NAME}: High temperature (>{$MIKROTIK.TEMP.WARN}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+        - uuid: 002a352d55764d6e8ebabe11a55c89bd
+          expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.health.temp[{#SNMPINDEX}],5m)>{$MIKROTIK.TEMP.CRIT}
+          name: '{#GAUGE.NAME}: Critical temperature (>{$MIKROTIK.TEMP.CRIT}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: HIGH
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#GAUGE.UNIT.ID}'
+          value: ^1$
+          formulaid: A
+    - uuid: a9a36f02e0ba4cc48d7551b57f63c0bc
+      name: PoE-Out ports discovery (mtxrPOETable)
+      type: DEPENDENT
+      key: mikrotik.poe.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#POE.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.15.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: f89bba85f8bd4d859b0278815291da92
+        name: 'PoE [{#POE.NAME}]: Status'
+        type: DEPENDENT
+        key: mikrotik.poe.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.15.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: poe
+        - tag: interface
+          value: '{#POE.NAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+        valuemap:
+          name: MIKROTIK-MIB::mtxrPOEStatus
+        trigger_prototypes:
+        - uuid: 8c371ec5a59549a8aa2617f0aa713182
+          expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.poe.status[{#SNMPINDEX}])=4 or last(/MikroTik
+            RouterOS MIKROTIK-MIB by SNMP/mikrotik.poe.status[{#SNMPINDEX}])=5
+          name: 'PoE [{#POE.NAME}]: Overload or short circuit'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: HIGH
+      - uuid: 8ffc72713e154d9db01d952b320cecaf
+        name: 'PoE [{#POE.NAME}]: Voltage'
+        type: DEPENDENT
+        key: mikrotik.poe.voltage[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.15.1.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: poe
+        - tag: interface
+          value: '{#POE.NAME}'
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: V
+      - uuid: a13ad0c94ac44c15b03459a5a30824cb
+        name: 'PoE [{#POE.NAME}]: Current'
+        type: DEPENDENT
+        key: mikrotik.poe.current[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.15.1.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: component
+          value: poe
+        - tag: interface
+          value: '{#POE.NAME}'
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: A
+      - uuid: a8141bccb5dd4b5389a0d576636221db
+        name: 'PoE [{#POE.NAME}]: Power'
+        type: DEPENDENT
+        key: mikrotik.poe.power[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.15.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: poe
+        - tag: interface
+          value: '{#POE.NAME}'
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: W
+    - uuid: 0b2b5ede4a60458989f79fc4c170f5d4
+      name: Optical SFP/SFP+ transceivers discovery (mtxrOpticalTable)
+      type: DEPENDENT
+      key: mikrotik.optical.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#SFP.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.19.1.1.2
+        - '0'
+        - '{#SFP.PRESENT}'
+        - 1.3.6.1.4.1.14988.1.1.19.1.1.13
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - "var rows = JSON.parse(value);\nvar out = [];\nfor (var i = 0; i < rows.length; i++) {\n    var r = rows[i];\n \
+          \   if (!r['{#SFP.NAME}']) continue;\n    if (String(r['{#SFP.PRESENT}']) === '0') continue;\n    out.push(r);\n\
+          }\nreturn JSON.stringify(out);"
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 020eb6c7a2d842f0a53d8f03913ef30a
+        name: 'SFP [{#SFP.NAME}]: RX Loss of Signal'
+        type: DEPENDENT
+        key: mikrotik.sfp.rxloss[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.19.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: optical
+        - tag: interface
+          value: '{#SFP.NAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+        valuemap:
+          name: BoolValue
+        trigger_prototypes:
+        - uuid: 20637d3a44794fd7b2b88b9604ef4a42
+          expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.sfp.rxloss[{#SNMPINDEX}])=1
+          name: 'SFP [{#SFP.NAME}]: RX Loss of Signal (LOS)'
+          priority: HIGH
+      - uuid: af7eec16effa42aa8253eaa5bf227aca
+        name: 'SFP [{#SFP.NAME}]: TX Fault'
+        type: DEPENDENT
+        key: mikrotik.sfp.txfault[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.19.1.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: optical
+        - tag: interface
+          value: '{#SFP.NAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+        valuemap:
+          name: BoolValue
+        trigger_prototypes:
+        - uuid: 789719f6c9e64bba8a93956e5d88d9d7
+          expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.sfp.txfault[{#SNMPINDEX}])=1
+          name: 'SFP [{#SFP.NAME}]: TX Fault'
+          priority: HIGH
+      - uuid: 39f23c8a015f409f9d976e745b401a8b
+        name: 'SFP [{#SFP.NAME}]: RX Power'
+        type: DEPENDENT
+        key: mikrotik.sfp.rxpower[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.19.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: component
+          value: optical
+        - tag: interface
+          value: '{#SFP.NAME}'
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: dBm
+        trigger_prototypes:
+        - uuid: e65951bf40c84713abc9828ca88eec35
+          expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.sfp.rxpower[{#SNMPINDEX}],5m)<{$MIKROTIK.SFP.RX.LOW}
+          name: 'SFP [{#SFP.NAME}]: Low RX optical power (<{$MIKROTIK.SFP.RX.LOW} dBm)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+      - uuid: c15c575da2854560a4896960c177d31d
+        name: 'SFP [{#SFP.NAME}]: TX Power'
+        type: DEPENDENT
+        key: mikrotik.sfp.txpower[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.19.1.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: component
+          value: optical
+        - tag: interface
+          value: '{#SFP.NAME}'
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: dBm
+      - uuid: f5a36a58834d401d97cea941ab1457b9
+        name: 'SFP [{#SFP.NAME}]: Temperature'
+        type: DEPENDENT
+        key: mikrotik.sfp.temp[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.19.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: optical
+        - tag: component
+          value: temperature
+        - tag: interface
+          value: '{#SFP.NAME}'
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: °C
+        trigger_prototypes:
+        - uuid: e16d80b1f0d646afac53a810afba67d1
+          expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.sfp.temp[{#SNMPINDEX}],5m)>{$MIKROTIK.SFP.TEMP.WARN}
+          name: 'SFP [{#SFP.NAME}]: High temperature (>{$MIKROTIK.SFP.TEMP.WARN}°C)'
+          priority: WARNING
+      - uuid: 595b09aa5d0e414083f9e3836b09c308
+        name: 'SFP [{#SFP.NAME}]: Supply voltage'
+        type: DEPENDENT
+        key: mikrotik.sfp.voltage[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.19.1.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: component
+          value: optical
+        - tag: interface
+          value: '{#SFP.NAME}'
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: V
+      - uuid: a0728ef7e788484685c0fa3a6e5490ac
+        name: 'SFP [{#SFP.NAME}]: Vendor'
+        type: DEPENDENT
+        key: mikrotik.sfp.vendor[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.19.1.1.11.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: optical
+        - tag: interface
+          value: '{#SFP.NAME}'
+        value_type: CHAR
+        trends: '0'
+      - uuid: ed1aeeeffe6d4acc91dd966866ff5674
+        name: 'SFP [{#SFP.NAME}]: Serial number'
+        type: DEPENDENT
+        key: mikrotik.sfp.serial[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.19.1.1.12.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: optical
+        - tag: interface
+          value: '{#SFP.NAME}'
+        value_type: CHAR
+        trends: '0'
+    - uuid: f22dc21364424dd38c336fe5641cd5d5
+      name: Wi-Fi Wave2 interfaces discovery (mtxrWifiInterfacesTable)
+      type: DEPENDENT
+      key: mikrotik.wifi.if.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#WIFI.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.21.5.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 2730b995d1e04561bb1742904852d61d
+        name: 'Wi-Fi [{#WIFI.NAME}]: SSID'
+        type: DEPENDENT
+        key: mikrotik.wifi.if.ssid[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.21.5.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: wifi
+        - tag: interface
+          value: '{#WIFI.NAME}'
+        value_type: CHAR
+        trends: '0'
+      - uuid: ce1b1d520c1c419bbe3821d2598701b0
+        name: 'Wi-Fi [{#WIFI.NAME}]: Current channel'
+        type: DEPENDENT
+        key: mikrotik.wifi.if.channel[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.21.5.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: wifi
+        - tag: interface
+          value: '{#WIFI.NAME}'
+        value_type: CHAR
+        trends: '0'
+    - uuid: dc41004cc6f6430dbfec3f252306da54
+      name: Wi-Fi Wave2 clients discovery (mtxrWifiRegistrationTable)
+      type: DEPENDENT
+      key: mikrotik.wifi.client.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#CLIENT.SSID}'
+        - 1.3.6.1.4.1.14988.1.1.21.4.1.3
+        - '0'
+        - '{#CLIENT.BAND}'
+        - 1.3.6.1.4.1.14988.1.1.21.4.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: d3fba6c16bf14da588ed12f546e7ea8a
+        name: 'Wi-Fi client [{#SNMPINDEX}] ({#CLIENT.SSID}): Signal'
+        type: DEPENDENT
+        key: mikrotik.wifi.client.signal[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.21.4.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: wifi
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: dBm
+      - uuid: 7310674b452b456180b9ee93f001f9a9
+        name: 'Wi-Fi client [{#SNMPINDEX}] ({#CLIENT.SSID}): TX rate'
+        type: DEPENDENT
+        key: mikrotik.wifi.client.txrate[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.21.4.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: wifi
+        trends: '{$MIKROTIK.TRENDS}'
+        units: bps
+      - uuid: 12e687447d4b4b94aa583d0cb19859db
+        name: 'Wi-Fi client [{#SNMPINDEX}] ({#CLIENT.SSID}): RX rate'
+        type: DEPENDENT
+        key: mikrotik.wifi.client.rxrate[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.21.4.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: wifi
+        trends: '{$MIKROTIK.TRENDS}'
+        units: bps
+    - uuid: cc9214337a9c42218bd72d17d14cb3fe
+      name: DHCP IP pools discovery (mtxrIpPoolTable)
+      type: DEPENDENT
+      key: mikrotik.ippool.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#POOL.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.23.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 41bdf63eafeb495e8bddbdf4594c7ab8
+        name: 'IP pool [{#POOL.NAME}]: Total addresses'
+        type: DEPENDENT
+        key: mikrotik.ippool.total[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.23.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: dhcp
+        trends: '{$MIKROTIK.TRENDS}'
+      - uuid: e2010efafc6549dfb14fea38a475f087
+        name: 'IP pool [{#POOL.NAME}]: Used addresses'
+        type: DEPENDENT
+        key: mikrotik.ippool.used[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.23.1.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: dhcp
+        trends: '{$MIKROTIK.TRENDS}'
+      - uuid: d9c37ecf3800487a938d22749f73152f
+        name: 'IP pool [{#POOL.NAME}]: Available addresses'
+        type: DEPENDENT
+        key: mikrotik.ippool.avail[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.23.1.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: dhcp
+        trends: '{$MIKROTIK.TRENDS}'
+      - uuid: fec33b8e954c428ea403197c27fd4cd1
+        name: 'IP pool [{#POOL.NAME}]: Utilization'
+        type: CALCULATED
+        key: mikrotik.ippool.util[{#SNMPINDEX}]
+        delay: '{$MIKROTIK.INTERVAL.SLOW}'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        trends: '{$MIKROTIK.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        params: last(//mikrotik.ippool.used[{#SNMPINDEX}])/last(//mikrotik.ippool.total[{#SNMPINDEX}])*100
+        tags:
+        - tag: component
+          value: dhcp
+        trigger_prototypes:
+        - uuid: ddbbccc2e96644e88b8ca4b663056f93
+          expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.ippool.util[{#SNMPINDEX}])>{$MIKROTIK.IPPOOL.UTIL.WARN}
+          name: 'IP pool [{#POOL.NAME}]: High utilization (>{$MIKROTIK.IPPOOL.UTIL.WARN}%)'
+          opdata: 'Used: {ITEM.LASTVALUE1}'
+          priority: WARNING
+    - uuid: d700fc242cef4a0eaf6faed2a5989936
+      name: Flash partitions discovery (mtxrPartitionTable)
+      type: DEPENDENT
+      key: mikrotik.partition.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.system.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#PART.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.17.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 35392d0ce0464fa7ae4f9addfba9d762
+        name: 'Partition [{#PART.NAME}]: Size'
+        type: DEPENDENT
+        key: mikrotik.partition.size[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.17.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1048576'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: storage
+        trends: '{$MIKROTIK.TRENDS}'
+        units: B
+      - uuid: f53836d4500d412bb2a7465d827a63e0
+        name: 'Partition [{#PART.NAME}]: Version'
+        type: DEPENDENT
+        key: mikrotik.partition.version[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.17.1.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: storage
+        value_type: CHAR
+        trends: '0'
+      - uuid: 32caa3a4960d4df093dc6c3e4061867d
+        name: 'Partition [{#PART.NAME}]: Running'
+        type: DEPENDENT
+        key: mikrotik.partition.running[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.system.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.17.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: storage
+        trends: '{$MIKROTIK.TRENDS}'
+        valuemap:
+          name: BoolValue
+    - uuid: f809a72145454b3a977fe12f60e4a1fc
+      name: VRRP instances discovery (mtxrVrrpTable)
+      type: DEPENDENT
+      key: mikrotik.vrrp.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#VRRP.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.25.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: bd14de27da18401490d39196bf2bfcad
+        name: 'VRRP [{#VRRP.NAME}]: State'
+        type: DEPENDENT
+        key: mikrotik.vrrp.state[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.25.1.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: vrrp
+        trends: '{$MIKROTIK.TRENDS}'
+        valuemap:
+          name: MIKROTIK-MIB::mtxrVrrpState
+        trigger_prototypes:
+        - uuid: 3ac7d77305174da58972005f00b42fab
+          expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.vrrp.state[{#SNMPINDEX}])=3
+          name: 'VRRP [{#VRRP.NAME}]: Failed state'
+          priority: HIGH
+        - uuid: ec668b4e290c45a4a22e9e6aabd9c648
+          expression: change(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.vrrp.state[{#SNMPINDEX}])<>0
+          name: 'VRRP [{#VRRP.NAME}]: State changed ({ITEM.LASTVALUE1})'
+          priority: WARNING
+          manual_close: 'YES'
+      - uuid: 009c1c9469d447e88b07827954ed3d03
+        name: 'VRRP [{#VRRP.NAME}]: Priority'
+        type: DEPENDENT
+        key: mikrotik.vrrp.priority[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.25.1.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: vrrp
+        trends: '{$MIKROTIK.TRENDS}'
+    - uuid: 7d77454d2c6e49e69ad2947031f8b19a
+      name: Netwatch probes discovery (mtxrNetwatchTable)
+      type: DEPENDENT
+      key: mikrotik.netwatch.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#NW.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.26.1.1.2
+        - '0'
+        - '{#NW.HOST}'
+        - 1.3.6.1.4.1.14988.1.1.26.1.1.3
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 6ed8dc25a71542f8aa9aee01806d650d
+        name: 'Netwatch [{#NW.NAME} / {#NW.HOST}]: Status'
+        type: DEPENDENT
+        key: mikrotik.netwatch.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.26.1.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: netwatch
+        trends: '{$MIKROTIK.TRENDS}'
+        valuemap:
+          name: MIKROTIK-MIB::mtxrNetwatchStatus
+        trigger_prototypes:
+        - uuid: 168b5ea7d47f47598edc5290bc9cdcee
+          expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.netwatch.status[{#SNMPINDEX}])=1
+          name: 'Netwatch [{#NW.NAME} / {#NW.HOST}]: Probe DOWN'
+          priority: AVERAGE
+      - uuid: 5ef4f47a682e438b8358d568bb853f56
+        name: 'Netwatch [{#NW.NAME} / {#NW.HOST}]: RTT avg'
+        type: DEPENDENT
+        key: mikrotik.netwatch.rtt[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.26.1.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.000001'
+        tags:
+        - tag: component
+          value: netwatch
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: s
+    - uuid: 258c054331b64d0b86bd1ab117f36054
+      name: MNDP/LLDP/CDP neighbors discovery (mtxrNeighborTable)
+      type: DEPENDENT
+      key: mikrotik.neighbor.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#NEIGH.ID}'
+        - 1.3.6.1.4.1.14988.1.1.11.1.1.6
+        - '0'
+        - '{#NEIGH.IP}'
+        - 1.3.6.1.4.1.14988.1.1.11.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 10ca356f1dee41fca888700d77ddb824
+        name: 'Neighbor [{#NEIGH.ID} / {#NEIGH.IP}]: Platform'
+        type: DEPENDENT
+        key: mikrotik.neighbor.platform[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.11.1.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: neighbor
+        value_type: CHAR
+        trends: '0'
+      - uuid: 7fdc395b2b7a4a5c9fe75ec296d96bf2
+        name: 'Neighbor [{#NEIGH.ID} / {#NEIGH.IP}]: Version'
+        type: DEPENDENT
+        key: mikrotik.neighbor.version[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.11.1.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: neighbor
+        value_type: CHAR
+        trends: '0'
+    - uuid: 90f8782f961246b786facf75659af2a5
+      name: Simple queues discovery (mtxrQueueSimpleTable)
+      type: DEPENDENT
+      key: mikrotik.queue.simple.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#QUEUE.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.2.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 31ec3aed3ee14e4988b9b1676d2850b6
+        name: 'Queue [{#QUEUE.NAME}]: Bits in'
+        type: DEPENDENT
+        key: mikrotik.queue.in[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.2.1.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: qos
+        trends: '{$MIKROTIK.TRENDS}'
+        units: bps
+      - uuid: de0efacd634245408e921c480293d35d
+        name: 'Queue [{#QUEUE.NAME}]: Bits out'
+        type: DEPENDENT
+        key: mikrotik.queue.out[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.2.1.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: qos
+        trends: '{$MIKROTIK.TRENDS}'
+        units: bps
+      - uuid: 06ef1632392d433c84585e25230a5841
+        name: 'Queue [{#QUEUE.NAME}]: Dropped in'
+        type: DEPENDENT
+        key: mikrotik.queue.drop.in[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.2.1.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: qos
+        trends: '{$MIKROTIK.TRENDS}'
+      - uuid: 07a68218631d4db9ade31c472d4e7ec5
+        name: 'Queue [{#QUEUE.NAME}]: Dropped out'
+        type: DEPENDENT
+        key: mikrotik.queue.drop.out[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.2.1.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: qos
+        trends: '{$MIKROTIK.TRENDS}'
+    - uuid: 2cc823b103b64e2888b0857dc26e5a62
+      name: LTE modems discovery (mtxrLTEModemTable)
+      type: DEPENDENT
+      key: mikrotik.lte.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.services.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#LTE.NAME}'
+        - 1.3.6.1.4.1.14988.1.1.16.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: d182452d9e524290bae3f0446a6c7f2b
+        name: 'LTE [{#LTE.NAME}]: RSRP'
+        type: DEPENDENT
+        key: mikrotik.lte.rsrp[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.16.1.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: lte
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: dBm
+      - uuid: f40c638c05b34fee93463be5e7c54d90
+        name: 'LTE [{#LTE.NAME}]: RSRQ'
+        type: DEPENDENT
+        key: mikrotik.lte.rsrq[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.16.1.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: lte
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: dB
+      - uuid: 16109d33119a425f9c73307d04273fac
+        name: 'LTE [{#LTE.NAME}]: SINR'
+        type: DEPENDENT
+        key: mikrotik.lte.sinr[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.services.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.16.1.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: lte
+        value_type: FLOAT
+        trends: '{$MIKROTIK.TRENDS}'
+        units: dB
+    - uuid: 0fbd73bd105a431287b604010d8feb71
+      name: Hardware interface stats discovery (mtxrInterfaceStatsTable)
+      type: DEPENDENT
+      key: mikrotik.ifstats.discovery
+      delay: '0'
+      master_item:
+        key: mikrotik.ifstats.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFNAME}'
+        - 1.3.6.1.4.1.14988.1.1.14.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$MIKROTIK.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 4f4dae970a0a48d78b3e7a8587e1701b
+        name: 'HW [{#IFNAME}]: RX frames too short'
+        type: DEPENDENT
+        key: mikrotik.ifstats.rx.tooshort[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.ifstats.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.14.1.1.33.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+      - uuid: 94b1012d7eac433083ecefc9219f2a7a
+        name: 'HW [{#IFNAME}]: RX frames too long'
+        type: DEPENDENT
+        key: mikrotik.ifstats.rx.toolong[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$MIKROTIK.HISTORY.SLOW}'
+        master_item:
+          key: mikrotik.ifstats.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.14988.1.1.14.1.1.41.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$MIKROTIK.TRENDS}'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFNAME}'
+          value: '{$MIKROTIK.IF.NAME.MATCHES}'
+          formulaid: A
+        - macro: '{#IFNAME}'
+          value: '{$MIKROTIK.IF.NAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+    tags:
+    - tag: class
+      value: network
+    - tag: target
+      value: mikrotik
+    macros:
+    - macro: '{$MIKROTIK.INTERVAL.FAST}'
+      value: 1s
+      description: Fast SNMP bulk walk interval (interfaces 64-bit, CPU load, connection tracking, DHCP leases).
+    - macro: '{$MIKROTIK.INTERVAL.SLOW}'
+      value: 30s
+      description: Slow SNMP bulk walk interval (system, health sensors, PoE, SFP, Wi-Fi, IP pools, VRRP, Netwatch, queues,
+        memory/storage).
+    - macro: '{$MIKROTIK.INTERVAL.IFSTATS}'
+      value: 30s
+      description: SNMP bulk walk interval for hardware interface error counters (mtxrInterfaceStatsTable).
+    - macro: '{$MIKROTIK.INTERVAL.ICMP}'
+      value: 30s
+      description: ICMP ping / loss / latency polling interval.
+    - macro: '{$MIKROTIK.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast-changing metrics.
+    - macro: '{$MIKROTIK.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow-changing metrics.
+    - macro: '{$MIKROTIK.TRENDS}'
+      value: 1095d
+      description: Trends retention period.
+    - macro: '{$MIKROTIK.LLD.HEARTBEAT}'
+      value: 1h
+      description: Heartbeat for LLD unchanged-data discarding.
+    - macro: '{$MIKROTIK.SNMP.TIMEOUT}'
+      value: 5m
+      description: SNMP unavailability trigger window.
+    - macro: '{$MIKROTIK.ICMP.LOSS.WARN}'
+      value: '20'
+      description: ICMP packet loss warning threshold (%).
+    - macro: '{$MIKROTIK.ICMP.RESP.WARN}'
+      value: '0.15'
+      description: ICMP response time warning threshold (s).
+    - macro: '{$MIKROTIK.CPU.UTIL.WARN}'
+      value: '90'
+      description: CPU core utilization warning threshold (%).
+    - macro: '{$MIKROTIK.MEM.UTIL.WARN}'
+      value: '85'
+      description: Memory utilization warning threshold (%).
+    - macro: '{$MIKROTIK.MEM.UTIL.CRIT}'
+      value: '95'
+      description: Memory utilization critical threshold (%).
+    - macro: '{$MIKROTIK.STORAGE.UTIL.WARN}'
+      value: '85'
+      description: Flash/disk utilization warning threshold (%).
+    - macro: '{$MIKROTIK.STORAGE.UTIL.CRIT}'
+      value: '95'
+      description: Flash/disk utilization critical threshold (%).
+    - macro: '{$MIKROTIK.TEMP.WARN}'
+      value: '70'
+      description: Temperature sensor warning threshold (°C).
+    - macro: '{$MIKROTIK.TEMP.CRIT}'
+      value: '85'
+      description: Temperature sensor critical threshold (°C).
+    - macro: '{$MIKROTIK.SFP.TEMP.WARN}'
+      value: '65'
+      description: SFP/SFP+ module temperature warning threshold (°C).
+    - macro: '{$MIKROTIK.SFP.RX.LOW}'
+      value: '-20'
+      description: SFP/SFP+ low optical RX power warning threshold (dBm).
+    - macro: '{$MIKROTIK.CT.WARN}'
+      value: '50000'
+      description: Connection tracking active entries warning threshold.
+    - macro: '{$MIKROTIK.IPPOOL.UTIL.WARN}'
+      value: '85'
+      description: DHCP IP pool utilization warning threshold (%).
+    - macro: '{$MIKROTIK.IF.UTIL.WARN}'
+      value: '90'
+      description: Interface bandwidth utilization warning threshold (%).
+    - macro: '{$MIKROTIK.IF.ERRORS.WARN}'
+      value: '2'
+      description: Interface error rate warning threshold (errors/s).
+    - macro: '{$MIKROTIK.IFCONTROL}'
+      value: '1'
+      description: Set to 0 (with interface context) to suppress link-down triggers on non-critical ports.
+    - macro: '{$MIKROTIK.IF.NAME.MATCHES}'
+      value: ^.*$
+      description: Regex of interface names to discover.
+    - macro: '{$MIKROTIK.IF.NAME.NOT_MATCHES}'
+      value: ^(lo|dummy[0-9]*)$
+      description: Regex of interface names to exclude from discovery.
+    - macro: '{$MIKROTIK.STORAGE.MATCHES}'
+      value: ^.*$
+      description: Regex of storage descriptions to discover.
+    - macro: '{$MIKROTIK.STORAGE.NOT_MATCHES}'
+      value: ^$
+      description: Regex of storage descriptions to exclude.
+    dashboards:
+    - uuid: 5266b762c05648959eccc17e67ff08e8
+      name: MikroTik RouterOS Overview
+      pages:
+      - name: System & Health
+        widgets:
+        - type: svggraph
+          name: Connection tracking (Total / IPv4 / IPv6)
+          width: '12'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'Connection tracking: Total entries'
+          - type: STRING
+            name: ds.0.items.1
+            value: 'Connection tracking: IPv4 entries'
+          - type: STRING
+            name: ds.0.items.2
+            value: 'Connection tracking: IPv6 entries'
+          - type: STRING
+            name: ds.0.color.0
+            value: 1A7C11
+          - type: STRING
+            name: ds.0.color.1
+            value: 2774A4
+          - type: STRING
+            name: ds.0.color.2
+            value: F63100
+        - type: svggraph
+          name: DHCP active leases
+          x: '12'
+          width: '12'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'DHCP: Active leases'
+          - type: STRING
+            name: ds.0.color.0
+            value: 2774A4
+      - name: Network Interfaces
+        widgets:
+        - type: graphprototype
+          name: Interfaces traffic
+          width: '24'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: source_type
+            value: '2'
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '2'
+          - type: GRAPH_PROTOTYPE
+            name: graphid
+            value:
+              host: MikroTik RouterOS MIKROTIK-MIB by SNMP
+              name: 'Interface {#IFNAME}: Network traffic'
+    valuemaps:
+    - uuid: 794b315dfd004fadb073cce4cfbb7d49
+      name: Service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
+    - uuid: bee90dcd9844430a956c41aa3c220f51
+      name: zabbix.host.available
+      mappings:
+      - value: '0'
+        newvalue: not available
+      - value: '1'
+        newvalue: available
+      - value: '2'
+        newvalue: unknown
+    - uuid: 9c9d30af50874909aea836cf4fac2d76
+      name: BoolValue
+      mappings:
+      - value: '0'
+        newvalue: 'false'
+      - value: '1'
+        newvalue: 'true'
+    - uuid: be9d6d6bcd834e4d8ed8b73e988bf943
+      name: TruthValue
+      mappings:
+      - value: '1'
+        newvalue: 'true'
+      - value: '2'
+        newvalue: 'false'
+    - uuid: 6c7c3838a4c048779c98bf7f36d59110
+      name: IF-MIB::ifOperStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+      - value: '4'
+        newvalue: unknown
+      - value: '5'
+        newvalue: dormant
+      - value: '6'
+        newvalue: notPresent
+      - value: '7'
+        newvalue: lowerLayerDown
+    - uuid: cf0c532a1ec547d5850e5f6730e44f16
+      name: MIKROTIK-MIB::mtxrPOEStatus
+      mappings:
+      - value: '1'
+        newvalue: disabled
+      - value: '2'
+        newvalue: waitingForLoad
+      - value: '3'
+        newvalue: poweredOn
+      - value: '4'
+        newvalue: overload
+      - value: '5'
+        newvalue: shortCircuit
+      - value: '6'
+        newvalue: voltageTooLow
+      - value: '7'
+        newvalue: currentTooLow
+    - uuid: ecfcaa14cec84f2596267f46165b9846
+      name: MIKROTIK-MIB::mtxrVrrpState
+      mappings:
+      - value: '0'
+        newvalue: init
+      - value: '1'
+        newvalue: master
+      - value: '2'
+        newvalue: backup
+      - value: '3'
+        newvalue: fail
+    - uuid: 9a8a2de387c645e7b015ac213fc6a3be
+      name: MIKROTIK-MIB::mtxrNetwatchStatus
+      mappings:
+      - value: '0'
+        newvalue: unknown
+      - value: '1'
+        newvalue: down
+      - value: '2'
+        newvalue: up
+  triggers:
+  - uuid: d8c3c7919f8c454b974d0baf89d631bc
+    expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.fw.current)<>last(/MikroTik RouterOS MIKROTIK-MIB by
+      SNMP/mikrotik.fw.upgrade) and length(last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.fw.upgrade))>0
+    name: RouterBOOT firmware upgrade available ({ITEM.VALUE1} -> {ITEM.VALUE2})
+    priority: INFO
+    description: RouterBOOT firmware differs from the installed RouterOS version. Run '/system routerboard upgrade' and reboot
+      during a maintenance window.
