@@ -7,7 +7,7 @@
 # 2. tools/validate_template.py: structure, UUIDs, references, macros, declared OIDs, and the
 #    "complement of RMON" rule (no traffic/packet/error counter is polled).
 # 3. tests/: preprocessing replayed on real device data (CPU, memory, flash).
-# 4. No lab-specific string in the published files.
+# 4. No site-specific data (private IPv4, MAC address, serial-like number) in any file.
 # 5. tools/zabbix_import_check.php (skipped with --static-only): the template goes through the
 #    real import pipeline of each Zabbix release and every expression, key and interval through
 #    the API parsers. Downloads (cached in --cache, default .cache/): sparse checkouts of
@@ -46,12 +46,27 @@ python3 -B "$HERE/validate_template.py"
 echo "== unit tests"
 (cd "$ROOT" && python3 -B -m unittest discover -s tests)
 
-echo "== lab-specific strings"
-if grep -niE '192\.168\.|ffjd|apart-lab|4362503250208|d0-aa-5f|d0:aa:5f|d0aa5f' \
-    "$TEMPLATE" "$ROOT/README.md" "$ROOT/README.fr.md" "$ROOT/CHANGELOG.md"; then
-    echo "FAIL: lab-specific strings found" >&2
-    exit 1
-fi
+echo "== site-specific data"
+# Generic patterns, scanned in every published file (scripts included): private IPv4 addresses
+# (RFC 1918), MAC addresses, and long digit runs that look like serial numbers.
+for f in "$TEMPLATE" "$ROOT/README.md" "$ROOT/README.fr.md" "$ROOT/CHANGELOG.md"; do
+    [ -f "$f" ] || { echo "FAIL: missing $f" >&2; exit 1; }
+done
+NB='(?<![0-9A-Za-z.:-])'
+NA='(?![0-9A-Za-z.:-])'
+PATTERNS=(
+    "${NB}10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}${NA}"
+    "${NB}172\.(1[6-9]|2[0-9]|3[01])\.[0-9]{1,3}\.[0-9]{1,3}${NA}"
+    "${NB}192\.168\.[0-9]{1,3}\.[0-9]{1,3}${NA}"
+    "${NB}([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}${NA}"
+    "${NB}[0-9]{12,}${NA}"
+)
+for p in "${PATTERNS[@]}"; do
+    if grep -rnP --exclude-dir=.cache --exclude-dir=__pycache__ "$p" "$ROOT"; then
+        echo "FAIL: site-specific data found (pattern $p)" >&2
+        exit 1
+    fi
+done
 
 if [ "$STATIC_ONLY" -eq 0 ]; then
     if ! command -v php >/dev/null 2>&1; then
