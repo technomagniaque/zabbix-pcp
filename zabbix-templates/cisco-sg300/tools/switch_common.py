@@ -93,6 +93,16 @@ def heartbeat(period: str) -> dict:
     return {"type": "DISCARD_UNCHANGED_HEARTBEAT", "parameters": [period]}
 
 
+def lld_filter(conditions: list[dict], evaltype: str = "AND") -> dict:
+    """LLD filter with the formulaid letters (A, B, C...) that a Zabbix export always carries."""
+    out = []
+    for i, cond in enumerate(conditions):
+        cond = dict(cond)
+        cond["formulaid"] = chr(ord("A") + i)
+        out.append(cond)
+    return {"evaltype": evaltype, "conditions": out}
+
+
 def valuemaps(c: Ctx, maps: dict) -> list[dict]:
     return [
         {"uuid": c.u4(f"vm:{name}"), "name": name,
@@ -221,7 +231,7 @@ def entity_lld(c: Ctx) -> tuple[dict, dict]:
     def proto(key, name, oid_name, inventory=None, trigger=None):
         p = {
             "uuid": c.u4(f"proto:{key}"), "name": f"Chassis {{#ENT.NAME}}: {name}", "type": "DEPENDENT",
-            "key": c.k(f"{key}[{{#SNMPINDEX}}]"), "history": c.m("HISTORY"), "trends": "0",
+            "key": c.k(f"{key}[{{#SNMPINDEX}}]"), "delay": "0", "history": c.m("HISTORY"), "trends": "0",
             "value_type": "CHAR",
             "description": f"MIB: ENTITY-MIB::{oid_name} of chassis {{#ENT.NAME}} ({{#ENT.DESCR}}).",
             "preprocessing": [walk_value(f"{c.oid(oid_name)}.{{#SNMPINDEX}}"), heartbeat("12h")],
@@ -236,9 +246,9 @@ def entity_lld(c: Ctx) -> tuple[dict, dict]:
     sw_key = c.k("chassis.software[{#SNMPINDEX}]")
     lld = {
         "uuid": c.u4("lld:entity"), "name": "Chassis discovery (ENTITY-MIB)", "type": "DEPENDENT",
-        "key": c.k("chassis.discovery"), "lifetime": "7d", "enabled_lifetime": "0",
+        "key": c.k("chassis.discovery"), "delay": "0", "lifetime": "7d", "enabled_lifetime": "0",
         "description": "Discovers chassis entries (entPhysicalClass = chassis(3)): one per switch or stack unit.",
-        "filter": {"evaltype": "AND", "conditions": [{"macro": "{#ENT.CLASS}", "value": "^3$"}]},
+        "filter": lld_filter([{"macro": "{#ENT.CLASS}", "value": "^3$"}]),
         "master_item": {"key": c.k("entity.walk")},
         "preprocessing": [
             {"type": "SNMP_WALK_TO_JSON", "parameters": [
@@ -283,12 +293,23 @@ def interface_lld(c: Ctx) -> tuple[dict, dict]:
     duplex = c.k("if.duplex[{#IFNAME}]")
     ifctl = c.m('IFCONTROL:"{#IFNAME}"')
 
-    def proto(key, name, oid_name, desc, units=None, valuemap=None, value_type=None, triggers=None, hb="6h"):
+    def proto(key, name, oid_name, desc, units=None, valuemap=None, value_type=None, triggers=None, hb="6h",
+              multiplier=None, missing_value=None):
+        walk = walk_value(f"{c.oid(oid_name)}.{{#SNMPINDEX}}")
+        if missing_value is not None:
+            # The agent may not expose this column for every port: report a value instead of
+            # turning the item unsupported.
+            walk["error_handler"] = "CUSTOM_VALUE"
+            walk["error_handler_params"] = missing_value
+        steps = [walk]
+        if multiplier:
+            steps.append({"type": "MULTIPLIER", "parameters": [multiplier]})
+        steps.append(heartbeat(hb))
         p = {
             "uuid": c.u4(f"proto:{key}"), "name": f"Interface {{#IFNAME}}({{#IFALIAS}}): {name}",
-            "type": "DEPENDENT", "key": c.k(f"{key}[{{#IFNAME}}]"), "history": c.m("HISTORY"), "trends": "0",
+            "type": "DEPENDENT", "key": c.k(f"{key}[{{#IFNAME}}]"), "delay": "0", "history": c.m("HISTORY"), "trends": "0",
             "description": desc,
-            "preprocessing": [walk_value(f"{c.oid(oid_name)}.{{#SNMPINDEX}}"), heartbeat(hb)],
+            "preprocessing": steps,
             "master_item": {"key": c.k("if.walk")},
             "tags": tags("network", [("interface", "{#IFNAME}")]),
         }
@@ -318,9 +339,11 @@ def interface_lld(c: Ctx) -> tuple[dict, dict]:
         proto("if.admin", "Admin status", "ifAdminStatus", "MIB: IF-MIB::ifAdminStatus.",
               valuemap="IF-MIB::ifAdminStatus"),
         proto("if.speed", "Speed", "ifHighSpeed", "MIB: IF-MIB::ifHighSpeed (Mbit/s, converted to bit/s).",
-              units="bps"),
-        proto("if.duplex", "Duplex status", "dot3StatsDuplexStatus", "MIB: EtherLike-MIB::dot3StatsDuplexStatus.",
-              valuemap="EtherLike-MIB::dot3StatsDuplexStatus", triggers=[{
+              units="bps", multiplier="1000000"),
+        proto("if.duplex", "Duplex status", "dot3StatsDuplexStatus",
+              "MIB: EtherLike-MIB::dot3StatsDuplexStatus. Reported as unknown(1) when the agent has no "
+              "dot3StatsTable entry for the port.",
+              valuemap="EtherLike-MIB::dot3StatsDuplexStatus", missing_value="1", triggers=[{
                   "uuid": c.u4("trigproto:halfduplex"),
                   "expression": f"last(/{t}/{duplex})=2 and last(/{t}/{oper})=1",
                   "name": f"{c.label}: Interface {{#IFNAME}}({{#IFALIAS}}): In half-duplex mode",
@@ -331,16 +354,15 @@ def interface_lld(c: Ctx) -> tuple[dict, dict]:
                   "tags": [{"tag": "scope", "value": "performance"}],
               }]),
     ]
-    protos[2]["preprocessing"].insert(1, {"type": "MULTIPLIER", "parameters": ["1000000"]})
     lld = {
         "uuid": c.u4("lld:if"), "name": "Network interfaces discovery", "type": "DEPENDENT",
-        "key": c.k("if.discovery"), "lifetime": "7d", "enabled_lifetime": "0",
+        "key": c.k("if.discovery"), "delay": "0", "lifetime": "7d", "enabled_lifetime": "0",
         "description": "Discovers Ethernet ports (ifType filter) by IF-MIB::ifName and ifAlias.",
-        "filter": {"evaltype": "AND", "conditions": [
+        "filter": lld_filter([
             {"macro": "{#IFTYPE}", "value": c.m("IF.TYPE.MATCHES")},
             {"macro": "{#IFNAME}", "value": c.m("IF.NAME.MATCHES")},
             {"macro": "{#IFNAME}", "value": c.m("IF.NAME.NOT_MATCHES"), "operator": "NOT_MATCHES_REGEX"},
-        ]},
+        ]),
         "master_item": {"key": c.k("if.walk")},
         "preprocessing": [
             {"type": "SNMP_WALK_TO_JSON", "parameters": [
