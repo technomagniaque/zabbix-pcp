@@ -18,8 +18,12 @@ else
 fi
 
 mkdir -p "$DIST_DIR"
-# Vrai dossier Git (apart-lab est souvent un sous-module de pve : son .git n'est qu'un fichier de renvoi)
-GIT_DIR_REEL="$(git -C "$REPO_ROOT" rev-parse --absolute-git-dir)"
+# Copie Git nue temporaire du dépôt : apart-lab est souvent un sous-module de pve (son .git renvoie vers
+# pve/.git/modules/apart-lab, avec un core.worktree relatif inutilisable dans le conteneur).
+CLONE_TMP="$(mktemp -d)"
+trap 'rm -rf "$CLONE_TMP"' EXIT
+git clone --quiet --bare "$REPO_ROOT" "$CLONE_TMP/apart-lab.git"
+GIT_DIR_REEL="$CLONE_TMP/apart-lab.git"
 
 echo "=== [1/2] Building Arch builder image ($IMAGE_NAME) via $RUNTIME ==="
 "$RUNTIME" build -t "$IMAGE_NAME" -f "$HERE/Containerfile" "$HERE"
