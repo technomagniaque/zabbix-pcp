@@ -1,0 +1,2293 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 54d642efd32d4e4ba127e26fa5904e20
+    name: Templates/Operating systems
+  templates:
+  - uuid: cc4de517976949c988a90a6e4435f458
+    template: Linux atop-style Performance by PCP and Zabbix agent 2
+    name: Linux atop-style Performance by PCP and Zabbix agent 2
+    description: 'atop-style Linux performance telemetry via zabbix-agent2-plugin-pcp (0 forks/s): global and per-core CPU, load, memory/swap, PSI pressure, physical/NVMe and LVM/DM disks, NICs, process state counters, top 5 CPU/RAM process consumers, and RPC/NFS.'
+    vendor:
+      name: technomagniaque
+      version: 7.0-0
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: 65c711640ce04db086ce43640c456415
+      name: 'PCP atop (1s): Fast metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[atop-fast]
+      delay: '{$ATOP.FAST.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling atop-fast PCP profile over local libpcp Unix socket (0 forks/s).
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 047c66830e6f4bc7b51c272f67891a93
+      name: 'PCP atop (30s): Slow metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[atop-slow]
+      delay: '{$ATOP.SLOW.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling atop-slow PCP profile (hardware inventory, NIC link speed, top process hogs).
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 92fd286a84484464b8d4fd252d226e5a
+      name: 'PCP atop: pmcd connection OK'
+      type: DEPENDENT
+      key: pcp.atop.collector.pmcd.ok
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: 1 when zabbix-agent2-plugin-pcp fetches successfully from local pmcd, 0 otherwise.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 8efb8967a3904af1a6ca27c975da9ac1
+        expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.collector.pmcd.ok,30s)=0
+        name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+        opdata: pmcd_ok={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: zabbix-agent2-plugin-pcp cannot fetch from local pmcd.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 1a04f543d1f4434c8683066cb69f862f
+      name: 'PCP atop (1s): Fetch duration'
+      type: DEPENDENT
+      key: pcp.atop.collector.fetch_ms
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Round-trip duration of the atomic pmFetchHighRes call in milliseconds.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.fetch_ms
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      units: ms
+    - uuid: 945a082bce1743bca34cbbde12c9add2
+      name: 'PCP atop (1s): CPU utilization total'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.total
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total non-idle CPU percentage across all cores (100 - kernel.cpu.util.idle).
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var d = JSON.parse(value);
+
+          var idle = (d.metrics || {})[''kernel.cpu.util.idle''];
+
+          if (idle === undefined) throw ''missing cpu idle'';
+
+          return Math.round(Math.max(0, 100 - idle) * 100) / 100;'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: b578097b398b4a4ab8bd8718ef9486d8
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN}
+        name: 'PCP atop: CPU utilization high (>{$ATOP.CPU.WARN}%)'
+        opdata: '{ITEM.LASTVALUE1}%'
+        priority: WARNING
+        description: Total CPU utilization stayed above {$ATOP.CPU.WARN}% for 3 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies: &id001
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.collector.pmcd.ok,30s)=0
+    - uuid: e95dec1a5eda4d2eaa67fe9e2ea7c1f5
+      name: 'PCP atop (1s): Memory available %'
+      type: DEPENDENT
+      key: pcp.atop.mem.available.pct
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Percentage of physical memory available without swapping.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var d = JSON.parse(value);
+
+          var m = d.metrics || {};
+
+          var avail = m[''mem.util.available''];
+
+          var total = m[''mem.physmem''];
+
+          if (avail === undefined || !total || total <= 0) throw ''missing mem'';
+
+          return Math.round((avail / total) * 10000) / 100;'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 75237a6933394e9f97729bbfcc58ab7f
+        expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT}
+        name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
+        opdata: '{ITEM.LASTVALUE1}%'
+        priority: HIGH
+        description: Available Linux memory stayed below {$ATOP.MEM.AVAIL.PCT.CRIT}% of physical RAM for 3 minutes.
+        tags:
+        - tag: scope
+          value: capacity
+        dependencies: *id001
+    - uuid: 814d1196a9734f8483fd872abe16b7f3
+      name: 'PCP atop (30s): Logical CPU count'
+      type: DEPENDENT
+      key: pcp.atop.hinv.ncpu
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '{$ATOP.TRENDS}'
+      description: Number of logical CPUs reported by PCP.
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['hinv.ncpu']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ATOP.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: inventory
+      - tag: collector
+        value: pcp
+    - uuid: 32e7590490cd42c2a2eb16fae27deac1
+      name: 'PCP atop (30s): Block disk count'
+      type: DEPENDENT
+      key: pcp.atop.hinv.ndisk
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '{$ATOP.TRENDS}'
+      description: Number of block disk devices reported by PCP.
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['hinv.ndisk']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ATOP.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: inventory
+      - tag: collector
+        value: pcp
+    - uuid: b27f470c645b418494dd4b829b967452
+      name: 'PCP atop (30s): Network interface count'
+      type: DEPENDENT
+      key: pcp.atop.hinv.ninterface
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '{$ATOP.TRENDS}'
+      description: Number of network interfaces reported by PCP.
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['hinv.ninterface']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ATOP.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: inventory
+      - tag: collector
+        value: pcp
+    - uuid: 6b2578c1d88e4c7d833caa15a837f2c6
+      name: 'PCP atop (30s): System uptime'
+      type: DEPENDENT
+      key: pcp.atop.kernel.uptime
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '{$ATOP.TRENDS}'
+      description: Kernel uptime in seconds.
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.uptime']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: system
+      - tag: collector
+        value: pcp
+      units: uptime
+    - uuid: a01b8a20762e4ce3a5cbba0306f1a228
+      name: 'PCP atop (30s): Top 5 CPU consumers'
+      type: DEPENDENT
+      key: pcp.atop.proc.top_cpu
+      value_type: TEXT
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '0'
+      description: Top 5 processes ranked by proc.hog.cpu (% average CPU since process start, 0 forks).
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nvar m = (d.metrics || {})['proc.hog.cpu'] || {};\nvar rows = Object.keys(m).map(function (k) { return [k, Number(m[k])]; })\n  .filter(function (e) { return e[1] > 0; })\n  .sort(function (a, b) { return b[1] - a[1]; });\nif (!rows.length) return 'none';\nreturn rows.slice(0, 5).map(function (e, i) {\n  return (i + 1) + '. ' + e[1].toFixed(2) + '% ' + e[0];\n}).join('\\n');"
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: 93e1f0c960b545d3bad47f202f0eed1f
+      name: 'PCP atop (30s): Top 5 memory consumers'
+      type: DEPENDENT
+      key: pcp.atop.proc.top_mem
+      value_type: TEXT
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '0'
+      description: Top 5 processes ranked by proc.hog.mem (RSS + swap in MiB, 0 forks).
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nvar m = (d.metrics || {})['proc.hog.mem'] || {};\nvar rows = Object.keys(m).map(function (k) { return [k, Number(m[k])]; })\n  .filter(function (e) { return e[1] > 0; })\n  .sort(function (a, b) { return b[1] - a[1]; });\nif (!rows.length) return 'none';\nreturn rows.slice(0, 5).map(function (e, i) {\n  return (i + 1) + '. ' + Math.round(e[1] / 1024) + ' MiB ' + e[0];\n}).join('\\n');"
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: 37b955293c53459cac891ff5965d5f7d
+      name: 'PCP atop (1s): CPU user'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.user
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: User-space CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.user']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 919e0d9cea1642f2a27ca040b7645eef
+      name: 'PCP atop (1s): CPU nice'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.nice
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Niced user-space CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.nice']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 7a3c8a6016224c04985b4fc2d7825b7e
+      name: 'PCP atop (1s): CPU system'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.sys
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Kernel system CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.sys']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 24dd73dae9a845758f0b022db5955adc
+      name: 'PCP atop (1s): CPU idle'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.idle
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Idle CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.idle']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 0981ce457df745b5a79fa19b0b15ce16
+      name: 'PCP atop (1s): CPU I/O wait'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.wait
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: I/O wait CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.wait']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: a0e2b4296d604d5c8aecdab0b9723bbe
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.cpu.util.wait,3m)>{$ATOP.IOWAIT.WARN}
+        name: 'PCP atop: CPU I/O wait high (>{$ATOP.IOWAIT.WARN}%)'
+        opdata: '{ITEM.LASTVALUE1}%'
+        priority: WARNING
+        description: CPU time spent waiting on block I/O stayed above {$ATOP.IOWAIT.WARN}% for 3 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies: *id001
+    - uuid: 23a4e10ae43e4ebc8fda13953dadb57d
+      name: 'PCP atop (1s): CPU IRQ/softirq'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.intr
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Hardware and software interrupt CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.intr']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 36544aa082374b5ea5a87c12ee192ae6
+      name: 'PCP atop (1s): CPU steal'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.steal
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Hypervisor CPU steal utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.steal']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: f0583167263f4cf69ad96069fbf52521
+      name: 'PCP atop (1s): Hardware interrupts/s'
+      type: DEPENDENT
+      key: pcp.atop.kernel.intr
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: System-wide hardware interrupts per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.intr']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 063a126fde8f44aab5988f53af526b63
+      name: 'PCP atop (1s): Memory total'
+      type: DEPENDENT
+      key: pcp.atop.mem.total
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total physical memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.physmem']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 7da953e06cc449aaacb04317ebf6a647
+      name: 'PCP atop (1s): Memory used'
+      type: DEPENDENT
+      key: pcp.atop.mem.used
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Used physical memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.used']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: f7d3944da0cf4646a9cf82dc1a5f14e5
+      name: 'PCP atop (1s): Memory free'
+      type: DEPENDENT
+      key: pcp.atop.mem.free
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Completely unused physical memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.free']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 1c2c1ba5d26840e2830c4aaeccdeac90
+      name: 'PCP atop (1s): Page cache'
+      type: DEPENDENT
+      key: pcp.atop.mem.cached
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Filesystem page cache memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.cached']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: f7c91cbff64e4eab8729be5922911ae8
+      name: 'PCP atop (1s): Buffers'
+      type: DEPENDENT
+      key: pcp.atop.mem.buffers
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Kernel block buffer memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.bufmem']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 4f9cfc8dfea341fea3a6e79557001556
+      name: 'PCP atop (1s): Memory available'
+      type: DEPENDENT
+      key: pcp.atop.mem.available
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Estimate of memory available for starting new applications.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.available']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: a4e55aa478bf4a43918ee76a5ce8b02c
+      name: 'PCP atop (1s): Committed_AS'
+      type: DEPENDENT
+      key: pcp.atop.mem.committed
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total virtual memory committed by processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.committed_AS']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 6847e61648784518ae8ed690fc6b086c
+      name: 'PCP atop (1s): CommitLimit'
+      type: DEPENDENT
+      key: pcp.atop.mem.commit_limit
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Kernel overcommit memory limit.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.commitLimit']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 413d9029626b421c80fa294725afac54
+      name: 'PCP atop (1s): Pages paged in/s'
+      type: DEPENDENT
+      key: pcp.atop.mem.pgpgin
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: VM blocks paged in per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgpgin']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: b2b0c60363eb4b33a4d63865b4fbb3c8
+      name: 'PCP atop (1s): Pages paged out/s'
+      type: DEPENDENT
+      key: pcp.atop.mem.pgpgout
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: VM blocks paged out per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgpgout']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 270abc22d90641e3bb9d4d4f6fee4ea6
+      name: 'PCP atop (1s): Swap total'
+      type: DEPENDENT
+      key: pcp.atop.swap.total
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total swap space in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['swap.length']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 7ab33d5654794d3193f71474a2b78a5f
+      name: 'PCP atop (1s): Swap free'
+      type: DEPENDENT
+      key: pcp.atop.swap.free
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Free swap space in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['swap.free']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 4ed8644745a4415aae77e18bf1400272
+      name: 'PCP atop (1s): Swap pages in/s'
+      type: DEPENDENT
+      key: pcp.atop.swap.pagesin
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Pages swapped in per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['swap.pagesin']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: ff28c3f5c7e94661a755f4733873b536
+      name: 'PCP atop (1s): Swap pages out/s'
+      type: DEPENDENT
+      key: pcp.atop.swap.pagesout
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Pages swapped out per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['swap.pagesout']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: /s
+      triggers:
+      - uuid: d774065801fd4d6a876253001206e32b
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.swap.pagesout,3m)>{$ATOP.SWAP.OUT.WARN}
+        name: 'PCP atop: Active swap page-out activity'
+        opdata: '{ITEM.LASTVALUE1} pages/s'
+        priority: WARNING
+        description: Sustained swap page-out rate exceeded {$ATOP.SWAP.OUT.WARN}/s for 3 minutes.
+        tags:
+        - tag: scope
+          value: capacity
+        dependencies: *id001
+    - uuid: 2c911970d00847aab604a66e25c2e933
+      name: 'PCP atop (1s): Processes total'
+      type: DEPENDENT
+      key: pcp.atop.proc.total
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total number of processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.nprocs']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: 128638fecbd9468296df56e3296602e0
+      name: 'PCP atop (1s): Processes runnable (R)'
+      type: DEPENDENT
+      key: pcp.atop.proc.runnable
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Runnable processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.runnable']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: bc5d4461967e48c6a5a37b0fa0d29b46
+      name: 'PCP atop (1s): Processes uninterruptible (D)'
+      type: DEPENDENT
+      key: pcp.atop.proc.blocked
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Processes blocked in uninterruptible sleep.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.blocked']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 19be2c258bc641f19c37ed1ead087fa1
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN}
+        name: 'PCP atop: Uninterruptible (D-state) processes elevated'
+        opdata: blocked={ITEM.LASTVALUE1}
+        priority: WARNING
+        description: Number of processes blocked in uninterruptible I/O wait exceeded {$ATOP.PROC.BLOCKED.WARN} for 3 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies: *id001
+    - uuid: fab37db5574d413f821c620825381796
+      name: 'PCP atop (1s): Processes sleeping (S)'
+      type: DEPENDENT
+      key: pcp.atop.proc.sleeping
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Interruptible sleeping processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.sleeping']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: 4874359b437a4cba9d7159d1adeaf29b
+      name: 'PCP atop (1s): Processes stopped (T)'
+      type: DEPENDENT
+      key: pcp.atop.proc.stopped
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Stopped/traced processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.stopped']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: acad39bf43f8441cad07caf2fd7610c6
+      name: 'PCP atop (1s): Processes idle/swapped (I)'
+      type: DEPENDENT
+      key: pcp.atop.proc.swapped
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Idle kernel threads / swapped processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.swapped']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: f43ae83c50d74827afbaffaf749acb4e
+      name: 'PCP atop (1s): Processes zombie (Z)'
+      type: DEPENDENT
+      key: pcp.atop.proc.defunct
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Zombie (defunct) processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.defunct']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: ebf8ddcb6a6841b2b8d2fe54e1bb1c0e
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.proc.defunct,5m)>{$ATOP.PROC.ZOMBIE.WARN}
+        name: 'PCP atop: Zombie processes accumulated'
+        opdata: zombies={ITEM.LASTVALUE1}
+        priority: INFO
+        description: Number of zombie (defunct) processes exceeded {$ATOP.PROC.ZOMBIE.WARN} for 5 minutes.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies: *id001
+    - uuid: df878990cf744aa8ac1f7ca607a10344
+      name: 'PCP atop (1s): RPC client calls/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.client.ops
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC client calls per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.client.rpccnt']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 4f54576b43a84695bc131088cdba2275
+      name: 'PCP atop (1s): RPC client retransmits/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.client.retrans
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC client retransmissions per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.client.rpcretrans']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 48e0cacf269b431fb3193cecc3686bb7
+      name: 'PCP atop (1s): RPC server calls/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.server.ops
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC server calls per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpccnt']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: dc60e07209494ad2b9c03df17312733e
+      name: 'PCP atop (1s): RPC server errors/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.server.errors
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC server errors per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpcerr']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 090ca30e6a0b4a5d969e696d20cc572d
+      name: 'PCP atop (1s): NFS server read bytes/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.server.read
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC server read throughput.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.io_read']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: B/s
+    - uuid: c77500b2d8bc4954a97bf83dd6182aca
+      name: 'PCP atop (1s): NFS server write bytes/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.server.write
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC server write throughput.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.io_write']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: B/s
+    - uuid: ec359d10ce4b429789891db3923ec63b
+      name: 'PCP atop (1s): Load average 1m'
+      type: DEPENDENT
+      key: pcp.atop.load.1m
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: 1-minute system load average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.load']['1 minute']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 53d7e874b2df499098f8df587212b913
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.load.1m,5m)>(last(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.hinv.ncpu)*{$ATOP.LOAD.PER_CPU.WARN})
+        name: 'PCP atop: Load average high per CPU'
+        opdata: load={ITEM.LASTVALUE1}, ncpu={ITEM.LASTVALUE2}
+        priority: WARNING
+        description: 1-minute load average exceeded {$ATOP.LOAD.PER_CPU.WARN} * CPU cores for 5 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies: *id001
+    - uuid: 4281960daff649948e0622a6a44b1aae
+      name: 'PCP atop (1s): Load average 5m'
+      type: DEPENDENT
+      key: pcp.atop.load.5m
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: 5-minute system load average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.load']['5 minute']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: 56a6488007c7419f9f2c3fdc5842c2f5
+      name: 'PCP atop (1s): Load average 15m'
+      type: DEPENDENT
+      key: pcp.atop.load.15m
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: 15-minute system load average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.load']['15 minute']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: fb1fe4f3d9ba400882bd226b935385ca
+      name: 'PCP atop (1s): PSI CPU some (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.cpu.some.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI CPU some 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.cpu.some.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 1542617a52fd4f439dcb459739a0bd24
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN}
+        name: 'PCP atop: CPU PSI pressure elevated'
+        opdata: cpu.some.avg10={ITEM.LASTVALUE1}%
+        priority: WARNING
+        description: Linux PSI cpu some avg10 exceeded {$ATOP.PSI.CPU.WARN}% for 3 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies: *id001
+    - uuid: 66f4c63c3a924b1ebd00c4a3b5ef0a43
+      name: 'PCP atop (1s): PSI CPU some (60s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.cpu.some.60s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI CPU some 1m average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.cpu.some.avg']['1 minute']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 826e30b3db3f47e883ff096edc6bdfae
+      name: 'PCP atop (1s): PSI Memory some (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.memory.some.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI memory some 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.memory.some.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 0d72424ee904418bab8909260eeca528
+      name: 'PCP atop (1s): PSI Memory full (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.memory.full.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI memory full 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.memory.full.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 2b3c46d814d8472187ae0da22c2014fb
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT}
+        name: 'PCP atop: Memory PSI full stall critical'
+        opdata: mem.full.avg10={ITEM.LASTVALUE1}%
+        priority: HIGH
+        description: Linux PSI memory full avg10 exceeded {$ATOP.PSI.MEM.CRIT}% for 1 minute (thrashing).
+        tags:
+        - tag: scope
+          value: capacity
+        dependencies: *id001
+    - uuid: c32b3da9dbc2425ca572bcbe6f6549db
+      name: 'PCP atop (1s): PSI I/O some (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.io.some.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI I/O some 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.io.some.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 3e6d3d22abec47f7abbb78c9e0b391eb
+      name: 'PCP atop (1s): PSI I/O full (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.io.full.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI I/O full 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.io.full.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: f32b7c83f728487ca0da9cc5dd163916
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT}
+        name: 'PCP atop: I/O PSI full stall critical'
+        opdata: io.full.avg10={ITEM.LASTVALUE1}%
+        priority: HIGH
+        description: Linux PSI io full avg10 exceeded {$ATOP.PSI.IO.CRIT}% for 1 minute.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies: *id001
+    discovery_rules:
+    - uuid: f3d3181c363744f5978c2b5e63e19e6a
+      name: PCP atop per-CPU core discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[kernel.percpu.cpu.user]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      description: Discovers logical CPU cores from kernel.percpu metrics.
+      item_prototypes:
+      - uuid: 8ce9f2520fbf4496a73abb72c6a90ce7
+        name: 'PCP atop CPU [{#PCP.INST}] (1s): User'
+        type: DEPENDENT
+        key: pcp.atop.percpu.user[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Per-core user CPU utilization %.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.percpu.cpu.user']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: '%'
+      - uuid: 262fd7f1a75e4589ba655ced882a526b
+        name: 'PCP atop CPU [{#PCP.INST}] (1s): System'
+        type: DEPENDENT
+        key: pcp.atop.percpu.sys[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Per-core kernel system CPU utilization %.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.percpu.cpu.sys']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: '%'
+      - uuid: 3f8b8182d6c145a4a0d51710fd8c5624
+        name: 'PCP atop CPU [{#PCP.INST}] (1s): I/O wait'
+        type: DEPENDENT
+        key: pcp.atop.percpu.wait[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Per-core I/O wait CPU utilization %.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.percpu.cpu.wait.total']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: '%'
+      - uuid: 71756c0d9eab49b9a35c735ea765e318
+        name: 'PCP atop CPU [{#PCP.INST}] (1s): Idle'
+        type: DEPENDENT
+        key: pcp.atop.percpu.idle[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Per-core idle CPU utilization %.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.percpu.cpu.idle']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: '%'
+    - uuid: 46c954cf1ce842e1a45a10de4de2aea2
+      name: PCP atop physical/NVMe disk discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[disk.dev.read]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#PCP.INST}'
+          value: '{$ATOP.DISK.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#PCP.INST}'
+          value: '{$ATOP.DISK.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      description: Discovers physical block / NVMe devices from disk.dev.read.
+      item_prototypes:
+      - uuid: b456d7564a2c4f49b511ca9d630d1ff8
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Read IOPS'
+        type: DEPENDENT
+        key: pcp.atop.disk.read_iops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Read operations per second.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.read']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: 44b511c6b9b842e098f6077615cb9ed0
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Write IOPS'
+        type: DEPENDENT
+        key: pcp.atop.disk.write_iops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Write operations per second.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.write']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: 0b399716f41b457c9734d0da1c9290d9
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Read throughput'
+        type: DEPENDENT
+        key: pcp.atop.disk.read_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Read bytes per second.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.read_bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 0f9e4ed258534a27873c249112b7d833
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Write throughput'
+        type: DEPENDENT
+        key: pcp.atop.disk.write_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Write bytes per second.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.write_bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 9edc556a767148d89f096480ccc0770f
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Average await'
+        type: DEPENDENT
+        key: pcp.atop.disk.await[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Average I/O wait+service time in ms.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.await']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: ms
+        trigger_prototypes:
+        - uuid: d3adfc74370741beb506b7c87ad1c32d
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.disk.await[{#PCP.INST}],3m)>{$ATOP.DISK.AWAIT.WARN}
+          name: 'PCP atop Disk [{#PCP.INST}]: Latency await high (>{$ATOP.DISK.AWAIT.WARN} ms)'
+          opdata: '{ITEM.LASTVALUE1} ms'
+          priority: WARNING
+          description: Average block device I/O await latency exceeded {$ATOP.DISK.AWAIT.WARN} ms for 3 minutes.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies: *id001
+      - uuid: 8da2bd4d8caf48499b12b541a40bab1a
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Read await'
+        type: DEPENDENT
+        key: pcp.atop.disk.r_await[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Average read latency in ms.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.r_await']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: ms
+      - uuid: 05667d0c12024eff98836e42d5928d5e
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Write await'
+        type: DEPENDENT
+        key: pcp.atop.disk.w_await[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Average write latency in ms.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.w_await']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: ms
+      - uuid: 8e52f14a86474c4fa20ef86e9af4e9d1
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Busy %'
+        type: DEPENDENT
+        key: pcp.atop.disk.util[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Percentage of time device was busy.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.util']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: '%'
+        trigger_prototypes:
+        - uuid: 09cf3028f9f84eb29a5b7b8c403c9073
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.disk.util[{#PCP.INST}],3m)>{$ATOP.DISK.UTIL.WARN}
+          name: 'PCP atop Disk [{#PCP.INST}]: Utilization high (>{$ATOP.DISK.UTIL.WARN}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: WARNING
+          description: Disk busy percentage exceeded {$ATOP.DISK.UTIL.WARN}% for 3 minutes.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies: *id001
+      - uuid: 01f0e9be5fcb4c7fa380f2573c8e9d34
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Avg queue length'
+        type: DEPENDENT
+        key: pcp.atop.disk.avg_qlen[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Average request queue depth.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.avg_qlen']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+      - uuid: ad56813742ba44378ae8034c9c77e627
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Inflight I/Os'
+        type: DEPENDENT
+        key: pcp.atop.disk.inflight[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Currently active I/O requests.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.inflight']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+      graph_prototypes:
+      - uuid: 4a26e86d4fdf4057817f3d650bdade81
+        name: 'PCP atop Disk [{#PCP.INST}]: Throughput & Utilization'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2
+            key: pcp.atop.disk.read_bps[{#PCP.INST}]
+        - sortorder: '1'
+          color: 2774A4
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2
+            key: pcp.atop.disk.write_bps[{#PCP.INST}]
+        - sortorder: '2'
+          color: F63100
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2
+            key: pcp.atop.disk.util[{#PCP.INST}]
+    - uuid: c88b5fa9b68340c799a31ee1f431dc01
+      name: PCP atop LVM / Device Mapper discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[disk.dm.read]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      description: Discovers device-mapper / LVM logical volumes when present (empty with 0 errors otherwise).
+      item_prototypes:
+      - uuid: 0e73e49e3ab249329d88b376665fca42
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Read IOPS'
+        type: DEPENDENT
+        key: pcp.atop.dm.read_iops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM read IOPS.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.read']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: cb753bcd8ff346dcaae1e18f3f1cbc15
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Write IOPS'
+        type: DEPENDENT
+        key: pcp.atop.dm.write_iops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM write IOPS.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.write']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: b0608f6d9d164d3cba9b56e1379b6979
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Read throughput'
+        type: DEPENDENT
+        key: pcp.atop.dm.read_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM read bytes/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.read_bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 4d68bf7d877f423f9fd78a7bdb8ba91a
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Write throughput'
+        type: DEPENDENT
+        key: pcp.atop.dm.write_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM write bytes/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.write_bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 8977959d547a42838d27e448f55b4b48
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Average await'
+        type: DEPENDENT
+        key: pcp.atop.dm.await[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM average await latency in ms.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.await']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: ms
+      - uuid: 6b76048e3d0246138c0155b6411e0818
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Busy %'
+        type: DEPENDENT
+        key: pcp.atop.dm.util[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM busy percentage.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.util']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: '%'
+      - uuid: 2c00a9c6482244ba80dd49e6e377c658
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Avg queue length'
+        type: DEPENDENT
+        key: pcp.atop.dm.avg_qlen[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM average queue length.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.avg_qlen']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+    - uuid: bfb30830b124457bba5f312719d7eb22
+      name: PCP atop network interface discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[network.interface.in.bytes]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#PCP.INST}'
+          value: '{$ATOP.NET.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#PCP.INST}'
+          value: '{$ATOP.NET.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      description: Discovers network interfaces from network.interface metrics.
+      item_prototypes:
+      - uuid: 0b02bdc034c640e7956824204e488ce6
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Bits received/s'
+        type: DEPENDENT
+        key: pcp.atop.net.in.bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Inbound traffic rate in bps.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.in.bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: bps
+      - uuid: 4dab25cf43f747209d10e113956b3393
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Bits sent/s'
+        type: DEPENDENT
+        key: pcp.atop.net.out.bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Outbound traffic rate in bps.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.out.bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: bps
+      - uuid: df042ba958dd4520aac0f7147b4df524
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Packets received/s'
+        type: DEPENDENT
+        key: pcp.atop.net.in.pps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Inbound packet rate.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.in.packets']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: pps
+      - uuid: 837407b997e64b7d800d3fc2f553db82
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Packets sent/s'
+        type: DEPENDENT
+        key: pcp.atop.net.out.pps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Outbound packet rate.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.out.packets']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: pps
+      - uuid: 6576b13d7ab94d22a7322835c5bcc0b7
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): RX errors/s'
+        type: DEPENDENT
+        key: pcp.atop.net.in.errors[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Inbound errors/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.in.errors']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: /s
+        trigger_prototypes:
+        - uuid: e07b6c1b72264dc0b18f6f64f661a993
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.net.in.errors[{#PCP.INST}],1m)>0 or min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.net.out.errors[{#PCP.INST}],1m)>0
+          name: 'PCP atop NIC [{#PCP.INST}]: Interface errors detected'
+          opdata: rx={ITEM.LASTVALUE1}/s tx={ITEM.LASTVALUE2}/s
+          priority: WARNING
+          description: Network interface sustained RX or TX hardware/driver errors over 1 minute.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies: *id001
+      - uuid: 48b48cd727c0461c96bde7a746fb6066
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): TX errors/s'
+        type: DEPENDENT
+        key: pcp.atop.net.out.errors[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Outbound errors/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.out.errors']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: a82832ad71c649e28f20853f978cf97b
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): RX drops/s'
+        type: DEPENDENT
+        key: pcp.atop.net.in.drops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Inbound drops/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.in.drops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: /s
+        trigger_prototypes:
+        - uuid: cc9e1937018c4023901af94c4df9834e
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.net.in.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN} or min(/Linux atop-style Performance by PCP and Zabbix agent 2/pcp.atop.net.out.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN}
+          name: 'PCP atop NIC [{#PCP.INST}]: Packet drops detected'
+          opdata: rx={ITEM.LASTVALUE1}/s tx={ITEM.LASTVALUE2}/s
+          priority: WARNING
+          description: Network interface packet drops exceeded {$ATOP.NET.DROPS.WARN}/s over 1 minute.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies: *id001
+      - uuid: ff10ac8a6ea74d0ab39d3ad4f73aec51
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): TX drops/s'
+        type: DEPENDENT
+        key: pcp.atop.net.out.drops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Outbound drops/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.out.drops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: ca4d95925f01471ea7c32642ae2cb577
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Link up (IFF_UP)'
+        type: DEPENDENT
+        key: pcp.atop.net.up[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Administrative UP flag.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.up']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+      - uuid: 28c20af7299e44e1aa485c1d926f87a6
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Carrier running'
+        type: DEPENDENT
+        key: pcp.atop.net.running[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Operational carrier running flag.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.running']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+      - uuid: b9f8fa5c7fc54e6cab6c3b03c609cff0
+        name: 'PCP atop NIC [{#PCP.INST}] (30s): Link speed'
+        type: DEPENDENT
+        key: pcp.atop.net.speed[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$ATOP.HISTORY.SLOW}'
+        trends: '{$ATOP.TRENDS}'
+        description: Interface link speed in bps.
+        master_item:
+          key: pcp.fetch[atop-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.baudrate']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: bps
+      graph_prototypes:
+      - uuid: 03801f8768f4406da2040468292b2ab4
+        name: 'PCP atop NIC [{#PCP.INST}]: Traffic'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2
+            key: pcp.atop.net.in.bps[{#PCP.INST}]
+        - sortorder: '1'
+          color: 2774A4
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2
+            key: pcp.atop.net.out.bps[{#PCP.INST}]
+    - uuid: ab8fa2983d2d4b118f3c238b995fc169
+      name: PCP atop NFS client mount discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[nfsclient.bytes.read.server]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      description: Discovers active NFS client mounts when nfsclient PMDA is enabled (empty with 0 errors otherwise).
+      item_prototypes:
+      - uuid: 3eb6e349f4db4bf09c9aa9a15f59164d
+        name: 'PCP atop NFS [{#PCP.INST}] (1s): Read throughput'
+        type: DEPENDENT
+        key: pcp.atop.nfs.read_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: NFS server read bytes/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.bytes.read.server']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: a40ef123ede74b7aaa16e38c39de79ac
+        name: 'PCP atop NFS [{#PCP.INST}] (1s): Write throughput'
+        type: DEPENDENT
+        key: pcp.atop.nfs.write_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: NFS server write bytes/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.bytes.write.server']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: B/s
+    macros:
+    - macro: '{$ATOP.FAST.INTERVAL}'
+      value: 1s
+      description: Polling interval for fast atop-style telemetry.
+    - macro: '{$ATOP.SLOW.INTERVAL}'
+      value: 30s
+      description: Polling interval for slow inventory and top consumers.
+    - macro: '{$ATOP.LLD.INTERVAL}'
+      value: 1m
+      description: Low-level discovery interval for CPUs, disks, NICs, and mounts.
+    - macro: '{$ATOP.LLD.LIFETIME}'
+      value: 7d
+      description: Retention period for lost discovered resources.
+    - macro: '{$ATOP.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discard-unchanged heartbeat for static hardware inventory.
+    - macro: '{$ATOP.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast (1s) metrics.
+    - macro: '{$ATOP.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow (30s) metrics.
+    - macro: '{$ATOP.TRENDS}'
+      value: 1095d
+      description: Trends retention period (3 years).
+    - macro: '{$ATOP.CPU.WARN}'
+      value: '90'
+      description: Warning threshold (%) for total CPU utilization over 3m.
+    - macro: '{$ATOP.IOWAIT.WARN}'
+      value: '25'
+      description: Warning threshold (%) for CPU I/O wait over 3m.
+    - macro: '{$ATOP.LOAD.PER_CPU.WARN}'
+      value: '1.5'
+      description: Warning load1 / logical CPU multiplier over 5m.
+    - macro: '{$ATOP.MEM.AVAIL.PCT.CRIT}'
+      value: '10'
+      description: Critical threshold (%) for minimum available physical memory.
+    - macro: '{$ATOP.SWAP.OUT.WARN}'
+      value: '50'
+      description: Warning threshold (pages/s) for swap page-out activity.
+    - macro: '{$ATOP.PSI.CPU.WARN}'
+      value: '25'
+      description: Warning threshold (%) for PSI cpu.some.avg10.
+    - macro: '{$ATOP.PSI.MEM.CRIT}'
+      value: '10'
+      description: Critical threshold (%) for PSI memory.full.avg10.
+    - macro: '{$ATOP.PSI.IO.CRIT}'
+      value: '25'
+      description: Critical threshold (%) for PSI io.full.avg10.
+    - macro: '{$ATOP.PROC.BLOCKED.WARN}'
+      value: '8'
+      description: Warning threshold for uninterruptible D-state processes.
+    - macro: '{$ATOP.PROC.ZOMBIE.WARN}'
+      value: '20'
+      description: Info threshold for zombie (defunct) processes.
+    - macro: '{$ATOP.DISK.UTIL.WARN}'
+      value: '90'
+      description: Warning threshold (%) for disk busy utilization over 3m.
+    - macro: '{$ATOP.DISK.AWAIT.WARN}'
+      value: '40'
+      description: Warning threshold (ms) for disk average await latency over 3m.
+    - macro: '{$ATOP.NET.DROPS.WARN}'
+      value: '10'
+      description: Warning threshold (pkt/s) for NIC RX/TX drops.
+    - macro: '{$ATOP.DISK.FILTER.MATCHES}'
+      value: .*
+      description: Regex of physical block devices to discover.
+    - macro: '{$ATOP.DISK.FILTER.NOT_MATCHES}'
+      value: ^(loop|ram|zram|sr)[0-9]*$
+      description: Regex of pseudo block devices to exclude.
+    - macro: '{$ATOP.NET.FILTER.MATCHES}'
+      value: .*
+      description: Regex of network interfaces to discover.
+    - macro: '{$ATOP.NET.FILTER.NOT_MATCHES}'
+      value: ^lo$
+      description: Regex of network interfaces to exclude.
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux-pcp-atop
+    - tag: collector
+      value: zabbix-agent2-plugin-pcp
