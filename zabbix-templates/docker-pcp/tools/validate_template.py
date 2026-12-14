@@ -69,7 +69,8 @@ def eval_js_cases(t: dict, dr: dict) -> None:
     assert json.loads(run_js(js_lld, "[]")) == []
 
     by_key = {it["key"]: it["preprocessing"][0]["parameters"][0] for it in t["items"] if it.get("preprocessing")}
-    proto_by_key = {ip["key"]: ip["preprocessing"][0]["parameters"][0] for ip in dr["item_prototypes"] if ip.get("preprocessing")}
+    proto_item_by_key = {ip["key"]: ip for ip in dr["item_prototypes"] if ip.get("preprocessing")}
+    proto_by_key = {k: ip["preprocessing"][0]["parameters"][0] for k, ip in proto_item_by_key.items()}
 
     sample_ok = {
         "pmcd_ok": 1,
@@ -97,17 +98,75 @@ def eval_js_cases(t: dict, dr: dict) -> None:
     assert run_js(by_key["pcp.docker.containers.stopped"], json.dumps(sample_ok)) == "1"
     assert run_js(by_key["pcp.docker.containers.total"], json.dumps(sample_empty)) == "0"
 
+    mem_steps = proto_item_by_key["docker.memory_stats.usage.pct[{#PCP.INST}]"]["preprocessing"]
+    assert len(mem_steps) >= 2 and mem_steps[0]["type"] == "JAVASCRIPT"
+    assert mem_steps[1]["type"] == "MATCHES_REGEX" and mem_steps[1].get("error_handler") == "DISCARD_VALUE"
+    mem_regex = re.compile(mem_steps[1]["parameters"][0])
     mem_js = proto_by_key["docker.memory_stats.usage.pct[{#PCP.INST}]"].replace("{#PCP.INST}", cid)
     cpu_js = proto_by_key["docker.cpu_stats.host_pct[{#PCP.INST}]"].replace("{#PCP.INST}", cid)
-    assert run_js(mem_js, json.dumps(sample_ok)) == "50"
+
+    def eval_mem_pct(payload: dict) -> str | None:
+        raw = run_js(mem_js, json.dumps(payload))
+        return raw if mem_regex.search(raw) else None
+
+    assert eval_mem_pct(sample_ok) == "50"
     assert run_js(cpu_js, json.dumps(sample_ok)) == "12.5"
 
-    # Negative/error cases: must throw cleanly so Zabbix DISCARD_VALUE drops sample without error
+    # Running container on cgroup v2 (rss=0, cache=0, real usage/limit)
+    sample_cgroup_v2 = {
+        "pmcd_ok": 1,
+        "metrics": {
+            "docker.running": {cid: 1},
+            "docker.memory_stats.usage": {cid: 1974272},
+            "docker.memory_stats.limit": {cid: 268435456},
+            "docker.memory_stats.stats.rss": {cid: 0},
+            "docker.memory_stats.stats.cache": {cid: 0},
+            "docker.cpu_stats.cpu_usage.total_usage": {cid: 2e8},
+            "docker.cpu_stats.system_cpu_usage": {cid: 4e9},
+        },
+    }
+    assert eval_mem_pct(sample_cgroup_v2) == "0.74"
+    assert run_js(cpu_js, json.dumps(sample_cgroup_v2)) == "5"
+
+    # Stopped container (docker.running=0) with zeroed metrics or missing metrics: returns 0, never throws
+    sample_stopped_zero = {
+        "pmcd_ok": 1,
+        "metrics": {
+            "docker.running": {cid: 0},
+            "docker.memory_stats.usage": {cid: 0},
+            "docker.memory_stats.limit": {cid: 0},
+            "docker.cpu_stats.cpu_usage.total_usage": {cid: 0},
+            "docker.cpu_stats.system_cpu_usage": {cid: 0},
+        },
+    }
+    sample_stopped_missing = {"pmcd_ok": 1, "metrics": {"docker.running": {cid: 0}}}
+    for p in (sample_stopped_zero, sample_stopped_missing):
+        assert eval_mem_pct(p) == "0"
+        assert run_js(cpu_js, json.dumps(p)) == "0"
+
+    # Missing metrics / zero system CPU / zero or unlimited (> 2^62) memory limit: never throws
+    assert run_js(cpu_js, json.dumps({"pmcd_ok": 1, "metrics": {}})) == "0"
+    assert run_js(cpu_js, json.dumps({"pmcd_ok": 0, "metrics": {}})) == "0"
+    assert run_js(cpu_js, json.dumps({"pmcd_ok": 1, "metrics": {"docker.running": {cid: 1}, "docker.cpu_stats.cpu_usage.total_usage": {cid: 0}, "docker.cpu_stats.system_cpu_usage": {cid: 0}}})) == "0"
+
+    for p in (
+        {"pmcd_ok": 1, "metrics": {}},
+        {"pmcd_ok": 0, "metrics": {}},
+        {"pmcd_ok": 1, "metrics": {"docker.running": {cid: 1}}},
+        {"pmcd_ok": 1, "metrics": {"docker.memory_stats.usage": {cid: 10}, "docker.memory_stats.limit": {cid: 0}}},
+        {"pmcd_ok": 1, "metrics": {"docker.running": {cid: 1}, "docker.memory_stats.usage": {cid: 1974272}, "docker.memory_stats.limit": {cid: 0}}},
+        {"pmcd_ok": 1, "metrics": {"docker.running": {cid: 1}, "docker.memory_stats.usage": {cid: 1974272}, "docker.memory_stats.limit": {cid: 9223372036854771712}}},
+        {"pmcd_ok": 1, "metrics": {"docker.running": {cid: 1}, "docker.memory_stats.usage": {cid: 1974272}, "docker.memory_stats.limit": {cid: (1 << 62) + 4096}}},
+    ):
+        assert eval_mem_pct(p) is None, f"expected discarded (absent) percentage for {p}"
+
+    # Boundary: limit == 2^62 is still considered a finite limit
+    assert eval_mem_pct({"pmcd_ok": 1, "metrics": {"docker.running": {cid: 1}, "docker.memory_stats.usage": {cid: 1 << 61}, "docker.memory_stats.limit": {cid: 1 << 62}}}) == "50"
+
+    # Host-level health/summary JS: must throw on pmcd_ok=0 or docker PMDA absent
     for code, payload in [
         (by_key["pcp.docker.pmda.present"], json.dumps({"pmcd_ok": 0, "metrics": {}})),
         (by_key["pcp.docker.containers.total"], json.dumps(sample_absent)),
-        (mem_js, json.dumps({"pmcd_ok": 1, "metrics": {"docker.memory_stats.usage": {cid: 10}, "docker.memory_stats.limit": {cid: 0}}})),
-        (cpu_js, json.dumps({"pmcd_ok": 1, "metrics": {}})),
     ]:
         threw = False
         try:
@@ -115,7 +174,7 @@ def eval_js_cases(t: dict, dr: dict) -> None:
         except Exception:
             threw = True
         assert threw, "expected JS preprocessing to throw on absent/invalid input"
-    print(f"  {engine} JS discovery & preprocessing tests (incl. negative cases): OK")
+    print(f"  {engine} JS discovery & preprocessing tests (incl. stopped/unlimited/cgroup v2): OK")
 
 
 def main() -> int:

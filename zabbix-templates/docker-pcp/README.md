@@ -13,7 +13,7 @@ Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) for monitoring Docker Eng
 | Docker socket access | `zabbix` user must access `/var/run/docker.sock` (root-equivalent privilege) | **Zabbix Agent 2 never touches `/var/run/docker.sock`** (reads only local `pmcd`) |
 | Collection architecture | Dedicated Agent 2 Go plugin polling Docker API | **Upstream PCP `docker` PMDA (`0` Agent 2 forks/s) via shared `libpcp` bridge** |
 | Metric batching | Separate item polls per container/endpoint | **2 atomic `pcp.fetch` calls (`1s` fast + `30s` slow)** + `pcp.discovery[docker.name]` |
-| Stopped containers & cgroup v2 | Requires custom handling | **Missing `memory_stats`/`cpu_stats` fields cleanly discarded (`DISCARD_VALUE`, 0 errors)** |
+| Stopped containers & cgroup v2 | Requires custom handling | **Returns `0` when stopped; unlimited (`limit = 0` or `> 2^62`) / missing memory discarded cleanly (0 errors)** |
 
 ## Features
 
@@ -22,7 +22,7 @@ Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) for monitoring Docker Eng
 - **Host summary items**: `pcp.docker.containers.{total,running,stopped,paused,restarting}` computed in JS with zero extra polls.
 - **Container LLD**: `pcp.discovery[docker.name]` enriches `{#PCP.INST}` with 12-char `{#CONTAINER.SHORT_ID}`.
 - **Triggers**: `pmcd` unreachable, Agent 2 plugin stalled (`nodata`), `docker` PMDA absent/inactive (`pmcd.agent.status['docker'] != 0` or missing), `docker` PMDA / Docker daemon stalled, container stopped/paused/disappeared, container restarted or restarting (`docker.restarting=1` or distinct non-zero PIDs via `countunique`), memory near limit (`>80%` / `>90%`), `memory_stats.failcnt` increase, and high host CPU share.
-- **Upstream PCP `pmdadocker` notes**: `pmda_docker.so` exposes `cpu_stats` and `memory_stats` cumulative fields with `PM_SEM_INSTANT` semantics, so `:rate` suffixes in `docker-fast.metrics` let `zabbix-agent2-plugin-pcp` compute per-second rates cleanly. `docker.memory_stats.stats.dirty` reports KiB (`* 1024` to bytes). On cgroup v2 or upstream PCP versions with the `trottling_data` key typo, absent subfields are cleanly discarded without putting items in error.
+- **Upstream PCP `pmdadocker` & cgroup v2 notes**: `pmda_docker.so` exposes `cpu_stats` and `memory_stats` cumulative fields with `PM_SEM_INSTANT` semantics, so `:rate` suffixes in `docker-fast.metrics` let `zabbix-agent2-plugin-pcp` compute per-second rates cleanly. `docker.memory_stats.stats.dirty` reports KiB (`* 1024` to bytes). On **cgroup v2** (tested on Docker `29.10.2`, API `1.57`), `memory_stats.usage`, `memory_stats.limit`, and `cpu_stats.cpu_usage.total_usage` update normally for running containers, whereas `memory_stats.stats.rss` and `memory_stats.stats.cache` **always report `0`** — do not use `rss` or `cache` in calculations or triggers (retained only for cgroup v1 compatibility). For stopped containers (`docker.running = 0`), `pmdadocker` reports `0` or omits metrics: JS preprocessing returns `0` without throwing exceptions; for running containers without a memory limit (`limit = 0` or `limit > 2^62`) or with absent memory metrics, `docker.memory_stats.usage.pct` discards the sample cleanly (`MATCHES_REGEX` + `DISCARD_VALUE`) with zero item errors.
 
 ## Zabbix Guidelines Compliance
 

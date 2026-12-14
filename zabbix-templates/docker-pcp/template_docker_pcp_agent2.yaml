@@ -10,7 +10,7 @@ zabbix_export:
     description: Monitors Docker daemon and containers via the upstream PCP docker PMDA (/usr/lib/pcp/pmdas/docker) and zabbix-agent2-plugin-pcp (0 forks/s). Zabbix Agent 2 never accesses /var/run/docker.sock directly.
     vendor:
       name: technomagniaque
-      version: 7.0-0
+      version: 7.0-1
     groups:
     - name: Templates/Applications
     items:
@@ -118,7 +118,6 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nif (st && st.docker !== undefined) {\n  return Number(st.docker) === 0 ? 1 : 0;\n}\nreturn m['docker.control.timing'] !== undefined ? 1 : 0;"
-        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: health
@@ -153,7 +152,6 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar st = (d.metrics || {})['pmcd.agent.status'];\nif (!st || st.docker === undefined) {\n  return 255;\n}\nreturn Number(st.docker);"
-        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: health
@@ -231,7 +229,6 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'total';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
-        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
@@ -251,7 +248,6 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'running';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
-        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
@@ -271,7 +267,6 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'stopped';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
-        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
@@ -291,7 +286,6 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'paused';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
-        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
@@ -311,7 +305,6 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'restarting';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
-        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
@@ -728,14 +721,13 @@ zabbix_export:
         value_type: FLOAT
         history: '{$DOCKER.HISTORY.FAST}'
         trends: '{$DOCKER.TRENDS}'
-        description: Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100).
+        description: Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100; 0 when stopped or CPU metrics absent).
         master_item:
           key: pcp.fetch[docker-fast]
         preprocessing:
         - type: JAVASCRIPT
           parameters:
-          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar tot = (m['docker.cpu_stats.cpu_usage.total_usage'] || {})['{#PCP.INST}'];\nvar sys = (m['docker.cpu_stats.system_cpu_usage'] || {})['{#PCP.INST}'];\nif (tot === undefined || !sys || sys <= 0) {\n  throw 'CPU rate absent';\n}\nvar pct = (tot / sys) * 100;\nif (pct < 0) pct = 0;\nif (pct > 100) pct = 100;\nreturn Math.round(pct * 100) / 100;"
-          error_handler: DISCARD_VALUE
+          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar running = (m['docker.running'] || {})['{#PCP.INST}'];\nif (running !== undefined && Number(running) === 0) {\n  return 0;\n}\nvar tot = (m['docker.cpu_stats.cpu_usage.total_usage'] || {})['{#PCP.INST}'];\nvar sys = (m['docker.cpu_stats.system_cpu_usage'] || {})['{#PCP.INST}'];\nif (tot === undefined || tot === null || tot === '' ||\n    sys === undefined || sys === null || sys === '') {\n  return 0;\n}\ntot = Number(tot);\nsys = Number(sys);\nif (!isFinite(tot) || !isFinite(sys) || sys <= 0 || tot <= 0) {\n  return 0;\n}\nvar pct = (tot / sys) * 100;\nif (pct < 0) pct = 0;\nif (pct > 100) pct = 100;\nreturn Math.round(pct * 100) / 100;"
         tags:
         - tag: component
           value: cpu
@@ -903,13 +895,16 @@ zabbix_export:
         value_type: FLOAT
         history: '{$DOCKER.HISTORY.FAST}'
         trends: '{$DOCKER.TRENDS}'
-        description: Percentage of container cgroup memory limit currently used.
+        description: Percentage of container cgroup memory limit currently used (0 when stopped; discarded cleanly when limit is 0, > 2^62 / unlimited, or absent).
         master_item:
           key: pcp.fetch[docker-fast]
         preprocessing:
         - type: JAVASCRIPT
           parameters:
-          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar usage = (m['docker.memory_stats.usage'] || {})['{#PCP.INST}'];\nvar limit = (m['docker.memory_stats.limit'] || {})['{#PCP.INST}'];\nif (usage === undefined || !limit || limit <= 0) {\n  throw 'Memory metrics absent';\n}\nreturn Math.round((usage / limit) * 10000) / 100;"
+          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar running = (m['docker.running'] || {})['{#PCP.INST}'];\nif (running !== undefined && Number(running) === 0) {\n  return 0;\n}\nvar usage = (m['docker.memory_stats.usage'] || {})['{#PCP.INST}'];\nvar limit = (m['docker.memory_stats.limit'] || {})['{#PCP.INST}'];\nif (usage === undefined || usage === null || usage === '' ||\n    limit === undefined || limit === null || limit === '') {\n  return '';\n}\nusage = Number(usage);\nlimit = Number(limit);\nif (!isFinite(usage) || !isFinite(limit) || usage < 0 || limit <= 0 || limit > 4611686018427387904) {\n  return '';\n}\nreturn Math.round((usage / limit) * 10000) / 100;"
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+(\.[0-9]+)?$
           error_handler: DISCARD_VALUE
         tags:
         - tag: component
@@ -986,7 +981,7 @@ zabbix_export:
         value_type: UNSIGNED
         history: '{$DOCKER.HISTORY.FAST}'
         trends: '{$DOCKER.TRENDS}'
-        description: Anonymous and swap cache RSS memory in bytes (cgroup v1; discarded cleanly on cgroup v2).
+        description: Anonymous and swap cache RSS memory in bytes (cgroup v1 only; always 0 on cgroup v2, not used for calculations or triggers).
         master_item:
           key: pcp.fetch[docker-fast]
         preprocessing:
@@ -1009,7 +1004,7 @@ zabbix_export:
         value_type: UNSIGNED
         history: '{$DOCKER.HISTORY.FAST}'
         trends: '{$DOCKER.TRENDS}'
-        description: Page cache bytes (cgroup v1; discarded cleanly on cgroup v2).
+        description: Page cache bytes (cgroup v1 only; always 0 on cgroup v2, not used for calculations or triggers).
         master_item:
           key: pcp.fetch[docker-fast]
         preprocessing:

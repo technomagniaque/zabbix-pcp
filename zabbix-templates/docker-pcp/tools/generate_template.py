@@ -95,10 +95,20 @@ return n;
 JS_MEM_PCT = """
 var d = JSON.parse(value);
 var m = d.metrics || {};
+var running = (m['docker.running'] || {})['{#PCP.INST}'];
+if (running !== undefined && Number(running) === 0) {
+  return 0;
+}
 var usage = (m['docker.memory_stats.usage'] || {})['{#PCP.INST}'];
 var limit = (m['docker.memory_stats.limit'] || {})['{#PCP.INST}'];
-if (usage === undefined || !limit || limit <= 0) {
-  throw 'Memory metrics absent';
+if (usage === undefined || usage === null || usage === '' ||
+    limit === undefined || limit === null || limit === '') {
+  return '';
+}
+usage = Number(usage);
+limit = Number(limit);
+if (!isFinite(usage) || !isFinite(limit) || usage < 0 || limit <= 0 || limit > 4611686018427387904) {
+  return '';
 }
 return Math.round((usage / limit) * 10000) / 100;
 """
@@ -106,10 +116,20 @@ return Math.round((usage / limit) * 10000) / 100;
 JS_CPU_HOST_PCT = """
 var d = JSON.parse(value);
 var m = d.metrics || {};
+var running = (m['docker.running'] || {})['{#PCP.INST}'];
+if (running !== undefined && Number(running) === 0) {
+  return 0;
+}
 var tot = (m['docker.cpu_stats.cpu_usage.total_usage'] || {})['{#PCP.INST}'];
 var sys = (m['docker.cpu_stats.system_cpu_usage'] || {})['{#PCP.INST}'];
-if (tot === undefined || !sys || sys <= 0) {
-  throw 'CPU rate absent';
+if (tot === undefined || tot === null || tot === '' ||
+    sys === undefined || sys === null || sys === '') {
+  return 0;
+}
+tot = Number(tot);
+sys = Number(sys);
+if (!isFinite(tot) || !isFinite(sys) || sys <= 0 || tot <= 0) {
+  return 0;
 }
 var pct = (tot / sys) * 100;
 if (pct < 0) pct = 0;
@@ -140,8 +160,12 @@ def jp(path: str, discard: bool = True) -> dict:
     return s
 
 
-def js(code: str, discard: bool = True) -> dict:
-    s: dict = {"type": "JAVASCRIPT", "parameters": [code.strip()]}
+def js(code: str) -> dict:
+    return {"type": "JAVASCRIPT", "parameters": [code.strip()]}
+
+
+def matches_regex(pattern: str, discard: bool = True) -> dict:
+    s: dict = {"type": "MATCHES_REGEX", "parameters": [pattern]}
     if discard:
         s["error_handler"] = "DISCARD_VALUE"
     return s
@@ -652,7 +676,7 @@ def build() -> dict:
             f"{c_label} (1s): Host CPU utilization %",
             FAST_MASTER,
             [js(JS_CPU_HOST_PCT)],
-            "Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100).",
+            "Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100; 0 when stopped or CPU metrics absent).",
             units="%",
             comp="cpu",
             triggers=[tr_cpu_high],
@@ -718,8 +742,8 @@ def build() -> dict:
             f"docker.memory_stats.usage.pct[{inst}]",
             f"{c_label} (1s): Memory usage % of limit",
             FAST_MASTER,
-            [js(JS_MEM_PCT)],
-            "Percentage of container cgroup memory limit currently used.",
+            [js(JS_MEM_PCT), matches_regex(r"^[0-9]+(\.[0-9]+)?$")],
+            "Percentage of container cgroup memory limit currently used (0 when stopped; discarded cleanly when limit is 0, > 2^62 / unlimited, or absent).",
             units="%",
             comp="memory",
             triggers=[tr_mem_crit, tr_mem_warn],
@@ -739,7 +763,7 @@ def build() -> dict:
             f"{c_label} (1s): Memory RSS (cgroup v1)",
             FAST_MASTER,
             [jp(f"$.metrics['docker.memory_stats.stats.rss']['{inst}']")],
-            "Anonymous and swap cache RSS memory in bytes (cgroup v1; discarded cleanly on cgroup v2).",
+            "Anonymous and swap cache RSS memory in bytes (cgroup v1 only; always 0 on cgroup v2, not used for calculations or triggers).",
             units="B",
             value_type="UNSIGNED",
             comp="memory",
@@ -749,7 +773,7 @@ def build() -> dict:
             f"{c_label} (1s): Page cache (cgroup v1)",
             FAST_MASTER,
             [jp(f"$.metrics['docker.memory_stats.stats.cache']['{inst}']")],
-            "Page cache bytes (cgroup v1; discarded cleanly on cgroup v2).",
+            "Page cache bytes (cgroup v1 only; always 0 on cgroup v2, not used for calculations or triggers).",
             units="B",
             value_type="UNSIGNED",
             comp="memory",
@@ -951,7 +975,7 @@ def build() -> dict:
             "description": "Discovers Docker containers via pcp.discovery[docker.name] and adds 12-char {#CONTAINER.SHORT_ID}.",
             "item_prototypes": container_protos,
             "graph_prototypes": graph_protos,
-            "preprocessing": [js(JS_CONTAINER_DISCOVERY, discard=False), heartbeat("{$DOCKER.LLD.HEARTBEAT}")],
+            "preprocessing": [js(JS_CONTAINER_DISCOVERY), heartbeat("{$DOCKER.LLD.HEARTBEAT}")],
         }
     ]
 
@@ -989,7 +1013,7 @@ def build() -> dict:
                         "(/usr/lib/pcp/pmdas/docker) and zabbix-agent2-plugin-pcp (0 forks/s). "
                         "Zabbix Agent 2 never accesses /var/run/docker.sock directly."
                     ),
-                    "vendor": {"name": "technomagniaque", "version": "7.0-0"},
+                    "vendor": {"name": "technomagniaque", "version": "7.0-1"},
                     "groups": [{"name": GROUP_NAME}],
                     "items": items,
                     "discovery_rules": discovery_rules,
