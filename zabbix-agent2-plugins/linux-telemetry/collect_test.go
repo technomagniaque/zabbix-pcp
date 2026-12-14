@@ -9,7 +9,7 @@ import (
 
 func TestReadHwmonMaxAbsentOmittedInJSON(t *testing.T) {
 	dir := t.TempDir()
-	cpu, nvme := readHwmonMax(dir)
+	cpu, _, _, nvme, _ := readHwmonAll(dir)
 	if cpu != nil || nvme != nil {
 		t.Fatalf("expected nil sensors on empty hwmon dir, got cpu=%v nvme=%v", cpu, nvme)
 	}
@@ -52,7 +52,7 @@ func TestReadHwmonMaxPresentValues(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(hw1, "name"), []byte("nvme\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(hw1, "temp1_input"), []byte("39760\n"), 0o644)
 
-	cpu, nvme := readHwmonMax(dir)
+	cpu, _, _, nvme, _ := readHwmonAll(dir)
 	if cpu == nil || *cpu != 61.8 {
 		t.Fatalf("expected cpu=61.8, got %v", cpu)
 	}
