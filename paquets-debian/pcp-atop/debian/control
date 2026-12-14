@@ -1,0 +1,19 @@
+Source: pcp-atop
+Section: utils
+Priority: optional
+Maintainer: technomagniaque <technomagniaque@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+
+Package: pcp-atop
+Architecture: all
+Depends: pcp (>= 6.3), ${misc:Depends}
+Conflicts: atop
+Description: commandes atop et pcp-atop fournies par Performance Co-Pilot
+ Debian 13 livre pcp-atop dans le paquet pcp, mais seulement dans
+ /usr/lib/pcp/bin (on le lance par « pcp atop »). Ce paquet ajoute les
+ commandes pcp-atop, pcp-atopsar, atop et atopsar dans /usr/bin, ainsi que
+ les pages de manuel atop(1) et atopsar(1), toutes pointant vers la version
+ PCP. Il entre en conflit avec le paquet atop d'origine, qui fournit les
+ mêmes noms de commandes.

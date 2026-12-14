@@ -1,0 +1,3 @@
+# Les pages pcp-atop(1) et pcp-atopsar(1) sont livrées par le paquet pcp, dont ce paquet dépend.
+pcp-atop: no-manual-page [usr/bin/pcp-atop]
+pcp-atop: no-manual-page [usr/bin/pcp-atopsar]
