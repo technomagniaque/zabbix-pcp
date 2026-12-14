@@ -1,0 +1,201 @@
+# PCP help text source for the nvidiasmi PMDA (domain 240).
+# Converted by newhelp during ./Install after replacing NVIDIASMI. with 240.
+
+@ NVIDIASMI.0 NVIDIA GPUs discovered by nvidia-smi
+Instance domain of NVIDIA GPUs keyed by immutable UUID (falling back to
+gpu<index> when UUID is unavailable).
+
+@ NVIDIASMI.0.0 Number of detected NVIDIA GPUs
+Count of NVIDIA GPUs currently visible to nvidia-smi (0 when absent).
+
+@ NVIDIASMI.0.1 NVIDIA driver version
+Driver/KMD version reported by nvidia-smi.
+
+@ NVIDIASMI.0.2 Collector health status (1=up, 0=down/stale)
+1 when the persistent nvidia-smi process is alive and fresh within stale_seconds.
+
+@ NVIDIASMI.0.3 NVIDIA GPU presence flag (1=present, 0=absent)
+1 when at least one NVIDIA GPU is currently reported.
+
+@ NVIDIASMI.0.4 Seconds since last sample
+Elapsed seconds since the last nvidia-smi sample arrived.
+
+@ NVIDIASMI.0.5 Persistent nvidia-smi process restarts
+Number of times nvidia-smi exited and was restarted.
+
+@ NVIDIASMI.0.6 Samples collected
+Number of complete GPU sample batches processed.
+
+@ NVIDIASMI.0.7 Last collector error message
+Empty string when healthy, otherwise the latest error message.
+
+@ NVIDIASMI.1.0 Zero-based NVIDIA GPU index
+Zero-based index reported by nvidia-smi.
+
+@ NVIDIASMI.1.1 NVIDIA GPU immutable UUID
+Globally unique GPU UUID reported by nvidia-smi.
+
+@ NVIDIASMI.1.2 NVIDIA GPU product name
+Official NVIDIA GPU model name.
+
+@ NVIDIASMI.1.3 NVIDIA GPU PCI bus ID
+PCI bus address in domain:bus:device.function hex format.
+
+@ NVIDIASMI.1.4 NVIDIA driver/KMD version
+Installed NVIDIA kernel/display driver version.
+
+@ NVIDIASMI.1.5 NVIDIA GPU VBIOS version
+Video BIOS version programmed on the GPU.
+
+@ NVIDIASMI.1.6 NVIDIA GPU board serial
+Physical board serial number when supported.
+
+@ NVIDIASMI.1.10 GPU compute utilization (%)
+Percent of time kernels executed on the GPU.
+
+@ NVIDIASMI.1.11 GPU memory controller utilization (%)
+Percent of time global device memory was accessed.
+
+@ NVIDIASMI.1.12 GPU hardware encoder utilization (%)
+NVENC utilization percentage when supported.
+
+@ NVIDIASMI.1.13 GPU hardware decoder utilization (%)
+NVDEC utilization percentage when supported.
+
+@ NVIDIASMI.1.14 Total GPU framebuffer memory
+Total GPU memory in bytes (converted from nvidia-smi MiB).
+
+@ NVIDIASMI.1.15 Used GPU framebuffer memory
+Allocated GPU memory in bytes.
+
+@ NVIDIASMI.1.16 Free GPU framebuffer memory
+Unallocated GPU memory in bytes.
+
+@ NVIDIASMI.1.17 Reserved GPU framebuffer memory
+Driver/firmware reserved GPU memory in bytes.
+
+@ NVIDIASMI.1.20 GPU core temperature (C)
+Core GPU temperature in degrees Celsius.
+
+@ NVIDIASMI.1.21 GPU memory temperature (C)
+HBM/GDDR memory temperature in degrees Celsius when supported.
+
+@ NVIDIASMI.1.22 GPU thermal margin (tlimit C)
+Temperature headroom to thermal limit when supported.
+
+@ NVIDIASMI.1.23 GPU fan speed (%)
+Fan speed percentage (omitted on fanless/laptop GPUs reporting [N/A]).
+
+@ NVIDIASMI.1.24 GPU power draw (W)
+Current GPU board/package power draw in watts.
+
+@ NVIDIASMI.1.25 Configured GPU power limit (W)
+Requested software power limit in watts when supported.
+
+@ NVIDIASMI.1.26 Enforced GPU power limit (W)
+Active enforced power limit in watts.
+
+@ NVIDIASMI.1.27 Default GPU power limit (W)
+Factory default power limit in watts.
+
+@ NVIDIASMI.1.28 Maximum GPU power limit (W)
+Maximum configurable power limit in watts.
+
+@ NVIDIASMI.1.29 Effective GPU power limit (W)
+power.limit if supported, falling back to enforced.power.limit.
+
+@ NVIDIASMI.1.30 Current graphics clock (MHz)
+Current graphics clock frequency in MHz.
+
+@ NVIDIASMI.1.31 Current SM clock (MHz)
+Current streaming multiprocessor clock frequency in MHz.
+
+@ NVIDIASMI.1.32 Current memory clock (MHz)
+Current GPU memory clock frequency in MHz.
+
+@ NVIDIASMI.1.33 Current video clock (MHz)
+Current video encoder/decoder clock frequency in MHz.
+
+@ NVIDIASMI.1.34 Maximum graphics clock (MHz)
+Maximum graphics clock frequency in MHz.
+
+@ NVIDIASMI.1.35 Maximum SM clock (MHz)
+Maximum SM clock frequency in MHz.
+
+@ NVIDIASMI.1.36 Maximum memory clock (MHz)
+Maximum GPU memory clock frequency in MHz.
+
+@ NVIDIASMI.1.37 Numeric GPU performance state
+Numeric P-state (0=maximum performance .. 15=idle).
+
+@ NVIDIASMI.1.38 String GPU performance state
+Raw performance state string such as P0 or P8.
+
+@ NVIDIASMI.1.40 Current PCIe link generation
+Current negotiated PCIe link generation.
+
+@ NVIDIASMI.1.41 Maximum PCIe link generation
+Maximum PCIe link generation supported by GPU and host.
+
+@ NVIDIASMI.1.42 Current PCIe link width
+Current negotiated PCIe lane count (e.g. 8 or 16).
+
+@ NVIDIASMI.1.43 Maximum PCIe link width
+Maximum PCIe lane count supported.
+
+@ NVIDIASMI.1.50 Active clock event/throttle bitmask
+Bitmask from clocks_event_reasons.active / clocks_throttle_reasons.active.
+
+@ NVIDIASMI.1.51 Clock reduced because GPU is idle (0/1)
+1 when clocks_event_reasons.gpu_idle is Active.
+
+@ NVIDIASMI.1.52 Clock constrained by app clocks setting (0/1)
+1 when applications_clocks_setting is Active.
+
+@ NVIDIASMI.1.53 Software power cap throttling (0/1)
+1 when sw_power_cap clock event reason is Active.
+
+@ NVIDIASMI.1.54 Hardware slowdown throttling (0/1)
+1 when hw_slowdown (thermal/power/external) is Active.
+
+@ NVIDIASMI.1.55 Hardware thermal slowdown (0/1)
+1 when hw_thermal_slowdown is Active.
+
+@ NVIDIASMI.1.56 Hardware power brake slowdown (0/1)
+1 when hw_power_brake_slowdown is Active.
+
+@ NVIDIASMI.1.57 Software thermal slowdown (0/1)
+1 when sw_thermal_slowdown is Active.
+
+@ NVIDIASMI.1.58 Sync boost throttling (0/1)
+1 when sync_boost clock event reason is Active.
+
+@ NVIDIASMI.1.59 Board voltage/power limit active (0/1)
+1 when board_limit clock event reason is Active.
+
+@ NVIDIASMI.1.60 Voltage reliability limit active (0/1)
+1 when reliability clock event reason is Active.
+
+@ NVIDIASMI.1.65 Current ECC memory mode
+ECC memory mode (Enabled/Disabled) when supported.
+
+@ NVIDIASMI.1.66 Volatile corrected ECC errors
+Single-bit corrected volatile ECC errors since last reset/boot.
+
+@ NVIDIASMI.1.67 Volatile uncorrected ECC errors
+Double-bit uncorrected volatile ECC errors since last reset/boot.
+
+@ NVIDIASMI.1.68 Aggregate corrected ECC errors
+Lifetime aggregate single-bit corrected ECC errors.
+
+@ NVIDIASMI.1.69 Aggregate uncorrected ECC errors
+Lifetime aggregate double-bit uncorrected ECC errors.
+
+@ NVIDIASMI.1.70 Persistence mode enabled (0/1)
+1 when nvidia-smi persistence_mode is Enabled.
+
+@ NVIDIASMI.1.71 Display active on GPU (0/1)
+1 when a display is initialized on this GPU.
+
+@ NVIDIASMI.1.72 Active compute processes on GPU
+Distinct compute process PIDs reported by --query-compute-apps.

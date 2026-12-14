@@ -1,0 +1,8 @@
+/*
+ * Local PMNS root used by pmdaproc.sh / newhelp during Install.
+ */
+#include "domain.h"
+
+root {
+#include "pmns"
+}

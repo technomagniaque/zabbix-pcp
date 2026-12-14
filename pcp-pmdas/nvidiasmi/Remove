@@ -1,0 +1,15 @@
+#!/bin/sh
+#
+# Remove the nvidiasmi Python PMDA and/or PMNS.
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+
+. "$PCP_DIR/etc/pcp.env"
+. "$PCP_SHARE_DIR/lib/pmdaproc.sh"
+
+iam=nvidiasmi
+python_opt=true
+
+pmdaSetup
+pmdaRemove
+exit

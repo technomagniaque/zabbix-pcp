@@ -1,0 +1,31 @@
+#!/bin/sh
+#
+# Install the nvidiasmi Python PMDA and/or PMNS.
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+
+. "$PCP_DIR/etc/pcp.env"
+. "$PCP_SHARE_DIR/lib/pmdaproc.sh"
+
+iam=nvidiasmi
+python_opt=true
+daemon_opt=false
+
+if ! command -v nvidia-smi >/dev/null 2>&1; then
+    echo "Warning: nvidia-smi not found in PATH; PMDA will report absent GPU state until available." >&2
+fi
+
+domain=$(sed -n <domain.h -e '/define NVIDIASMI/{
+s/[ 	]*$//
+s/.*[ 	]//
+p
+}')
+if [ -n "$domain" ] && [ -d "$PCP_VAR_DIR/config/pmda" ] && [ ! -f "$PCP_VAR_DIR/config/pmda/$domain.0" ]; then
+    if ! "$PCP_BINADM_DIR/indomcachectl" -u "$PCP_USER" -g "$PCP_GROUP" "$domain.0"; then
+        echo "Warning: could not pre-create indom cache $domain.0; libpcp_pmda will initialize it on first run." >&2
+    fi
+fi
+
+pmdaSetup
+pmdaInstall
+exit

@@ -1,0 +1,1 @@
+#define NVIDIASMI 240

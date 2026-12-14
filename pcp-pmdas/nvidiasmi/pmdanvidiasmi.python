@@ -1,0 +1,372 @@
+#!/usr/bin/env pmpython
+"""PCP Python PMDA exposing NVIDIA GPU metrics via a single persistent nvidia-smi.
+
+Domain: 240 (custom/local range in PCP stdpmid, free of upstream conflicts).
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+from __future__ import annotations
+
+import atexit
+from ctypes import c_int
+import json
+import os
+import re
+import shutil
+import sys
+import time
+from typing import Any
+
+import cpmapi as c_api
+from pcp.pmapi import pmContext as PCP
+from pcp.pmapi import pmUnits
+from pcp.pmda import PMDA, pmdaIndom, pmdaInstid, pmdaMetric
+
+_HERE = os.path.dirname(os.path.realpath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from nvidiasmi_collector import CollectorConfig, NvidiaSmiCollector, NvidiaSnapshot  # noqa: E402
+
+DEFAULT_DOMAIN = 240
+
+_UNITS_NONE = pmUnits(0, 0, 0, 0, 0, 0)
+_UNITS_COUNT = pmUnits(0, 0, 1, 0, 0, c_api.PM_COUNT_ONE)
+_UNITS_BYTES = pmUnits(1, 0, 0, c_api.PM_SPACE_BYTE, 0, 0)
+_UNITS_SEC = pmUnits(0, 1, 0, 0, c_api.PM_TIME_SEC, 0)
+
+# (item_id, pcp_suffix, collector_key, pcp_type, pcp_sem, pcp_units, oneline, helptext)
+CLUSTER1_SPECS: tuple[tuple[int, str, str, int, int, pmUnits, str, str], ...] = (
+    (0, "gpu.index", "index", c_api.PM_TYPE_U32, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Zero-based NVIDIA GPU index", "Zero-based index reported by nvidia-smi."),
+    (1, "gpu.uuid", "uuid", c_api.PM_TYPE_STRING, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "NVIDIA GPU immutable UUID", "Globally unique GPU UUID reported by nvidia-smi."),
+    (2, "gpu.name", "name", c_api.PM_TYPE_STRING, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "NVIDIA GPU product name", "Official NVIDIA GPU model name."),
+    (3, "gpu.pci_bus_id", "pci_bus_id", c_api.PM_TYPE_STRING, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "NVIDIA GPU PCI bus ID", "PCI bus address in domain:bus:device.function hex format."),
+    (4, "gpu.driver_version", "driver_version", c_api.PM_TYPE_STRING, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "NVIDIA driver/KMD version", "Installed NVIDIA kernel/display driver version."),
+    (5, "gpu.vbios_version", "vbios_version", c_api.PM_TYPE_STRING, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "NVIDIA GPU VBIOS version", "Video BIOS version programmed on the GPU."),
+    (6, "gpu.serial", "serial", c_api.PM_TYPE_STRING, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "NVIDIA GPU board serial", "Physical board serial number when supported."),
+    (10, "gpu.utilization.gpu", "utilization.gpu", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "GPU compute utilization (%)", "Percent of time kernels executed on the GPU."),
+    (11, "gpu.utilization.memory", "utilization.memory", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "GPU memory controller utilization (%)", "Percent of time global device memory was accessed."),
+    (12, "gpu.utilization.encoder", "utilization.encoder", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "GPU hardware encoder utilization (%)", "NVENC utilization percentage when supported."),
+    (13, "gpu.utilization.decoder", "utilization.decoder", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "GPU hardware decoder utilization (%)", "NVDEC utilization percentage when supported."),
+    (14, "gpu.memory.total", "memory.total", c_api.PM_TYPE_U64, c_api.PM_SEM_DISCRETE, _UNITS_BYTES,
+     "Total GPU framebuffer memory", "Total GPU memory in bytes (converted from nvidia-smi MiB)."),
+    (15, "gpu.memory.used", "memory.used", c_api.PM_TYPE_U64, c_api.PM_SEM_INSTANT, _UNITS_BYTES,
+     "Used GPU framebuffer memory", "Allocated GPU memory in bytes."),
+    (16, "gpu.memory.free", "memory.free", c_api.PM_TYPE_U64, c_api.PM_SEM_INSTANT, _UNITS_BYTES,
+     "Free GPU framebuffer memory", "Unallocated GPU memory in bytes."),
+    (17, "gpu.memory.reserved", "memory.reserved", c_api.PM_TYPE_U64, c_api.PM_SEM_DISCRETE, _UNITS_BYTES,
+     "Reserved GPU framebuffer memory", "Driver/firmware reserved GPU memory in bytes."),
+    (20, "gpu.temperature.gpu", "temperature.gpu", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "GPU core temperature (C)", "Core GPU temperature in degrees Celsius."),
+    (21, "gpu.temperature.memory", "temperature.memory", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "GPU memory temperature (C)", "HBM/GDDR memory temperature in degrees Celsius when supported."),
+    (22, "gpu.temperature.tlimit", "temperature.tlimit", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "GPU thermal margin (tlimit C)", "Temperature headroom to thermal limit when supported."),
+    (23, "gpu.fan_speed", "fan_speed", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "GPU fan speed (%)", "Fan speed percentage (omitted on fanless/laptop GPUs reporting [N/A])."),
+    (24, "gpu.power.draw", "power.draw", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "GPU power draw (W)", "Current GPU board/package power draw in watts."),
+    (25, "gpu.power.limit", "power.limit", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Configured GPU power limit (W)", "Requested software power limit in watts when supported."),
+    (26, "gpu.power.enforced_limit", "power.enforced_limit", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Enforced GPU power limit (W)", "Active enforced power limit in watts."),
+    (27, "gpu.power.default_limit", "power.default_limit", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Default GPU power limit (W)", "Factory default power limit in watts."),
+    (28, "gpu.power.max_limit", "power.max_limit", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Maximum GPU power limit (W)", "Maximum configurable power limit in watts."),
+    (29, "gpu.power.effective_limit", "power.effective_limit", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Effective GPU power limit (W)", "power.limit if supported, falling back to enforced.power.limit."),
+    (30, "gpu.clocks.graphics", "clocks.graphics", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Current graphics clock (MHz)", "Current graphics clock frequency in MHz."),
+    (31, "gpu.clocks.sm", "clocks.sm", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Current SM clock (MHz)", "Current streaming multiprocessor clock frequency in MHz."),
+    (32, "gpu.clocks.memory", "clocks.memory", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Current memory clock (MHz)", "Current GPU memory clock frequency in MHz."),
+    (33, "gpu.clocks.video", "clocks.video", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Current video clock (MHz)", "Current video encoder/decoder clock frequency in MHz."),
+    (34, "gpu.clocks.max_graphics", "clocks.max_graphics", c_api.PM_TYPE_U32, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Maximum graphics clock (MHz)", "Maximum graphics clock frequency in MHz."),
+    (35, "gpu.clocks.max_sm", "clocks.max_sm", c_api.PM_TYPE_U32, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Maximum SM clock (MHz)", "Maximum SM clock frequency in MHz."),
+    (36, "gpu.clocks.max_memory", "clocks.max_memory", c_api.PM_TYPE_U32, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Maximum memory clock (MHz)", "Maximum GPU memory clock frequency in MHz."),
+    (37, "gpu.pstate", "pstate", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Numeric GPU performance state", "Numeric P-state (0=maximum performance .. 15=idle)."),
+    (38, "gpu.pstate_str", "pstate_str", c_api.PM_TYPE_STRING, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "String GPU performance state", "Raw performance state string such as P0 or P8."),
+    (40, "gpu.pcie.gen_current", "pcie.gen_current", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Current PCIe link generation", "Current negotiated PCIe link generation."),
+    (41, "gpu.pcie.gen_max", "pcie.gen_max", c_api.PM_TYPE_U32, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Maximum PCIe link generation", "Maximum PCIe link generation supported by GPU and host."),
+    (42, "gpu.pcie.width_current", "pcie.width_current", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Current PCIe link width", "Current negotiated PCIe lane count (e.g. 8 or 16)."),
+    (43, "gpu.pcie.width_max", "pcie.width_max", c_api.PM_TYPE_U32, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Maximum PCIe link width", "Maximum PCIe lane count supported."),
+    (50, "gpu.throttle.active_mask", "throttle.active_mask", c_api.PM_TYPE_U64, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Active clock event/throttle bitmask", "Bitmask from clocks_event_reasons.active / clocks_throttle_reasons.active."),
+    (51, "gpu.throttle.gpu_idle", "throttle.gpu_idle", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Clock reduced because GPU is idle (0/1)", "1 when clocks_event_reasons.gpu_idle is Active."),
+    (52, "gpu.throttle.applications_clocks", "throttle.applications_clocks", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Clock constrained by app clocks setting (0/1)", "1 when applications_clocks_setting is Active."),
+    (53, "gpu.throttle.sw_power_cap", "throttle.sw_power_cap", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Software power cap throttling (0/1)", "1 when sw_power_cap clock event reason is Active."),
+    (54, "gpu.throttle.hw_slowdown", "throttle.hw_slowdown", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Hardware slowdown throttling (0/1)", "1 when hw_slowdown (thermal/power/external) is Active."),
+    (55, "gpu.throttle.hw_thermal_slowdown", "throttle.hw_thermal_slowdown", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Hardware thermal slowdown (0/1)", "1 when hw_thermal_slowdown is Active."),
+    (56, "gpu.throttle.hw_power_brake_slowdown", "throttle.hw_power_brake_slowdown", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Hardware power brake slowdown (0/1)", "1 when hw_power_brake_slowdown is Active."),
+    (57, "gpu.throttle.sw_thermal_slowdown", "throttle.sw_thermal_slowdown", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Software thermal slowdown (0/1)", "1 when sw_thermal_slowdown is Active."),
+    (58, "gpu.throttle.sync_boost", "throttle.sync_boost", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Sync boost throttling (0/1)", "1 when sync_boost clock event reason is Active."),
+    (59, "gpu.throttle.board_limit", "throttle.board_limit", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Board voltage/power limit active (0/1)", "1 when board_limit clock event reason is Active."),
+    (60, "gpu.throttle.reliability", "throttle.reliability", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Voltage reliability limit active (0/1)", "1 when reliability clock event reason is Active."),
+    (65, "gpu.ecc.mode", "ecc.mode", c_api.PM_TYPE_STRING, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Current ECC memory mode", "ECC memory mode (Enabled/Disabled) when supported."),
+    (66, "gpu.ecc.corrected_volatile", "ecc.corrected_volatile", c_api.PM_TYPE_U64, c_api.PM_SEM_COUNTER, _UNITS_COUNT,
+     "Volatile corrected ECC errors", "Single-bit corrected volatile ECC errors since last reset/boot."),
+    (67, "gpu.ecc.uncorrected_volatile", "ecc.uncorrected_volatile", c_api.PM_TYPE_U64, c_api.PM_SEM_COUNTER, _UNITS_COUNT,
+     "Volatile uncorrected ECC errors", "Double-bit uncorrected volatile ECC errors since last reset/boot."),
+    (68, "gpu.ecc.corrected_aggregate", "ecc.corrected_aggregate", c_api.PM_TYPE_U64, c_api.PM_SEM_COUNTER, _UNITS_COUNT,
+     "Aggregate corrected ECC errors", "Lifetime aggregate single-bit corrected ECC errors."),
+    (69, "gpu.ecc.uncorrected_aggregate", "ecc.uncorrected_aggregate", c_api.PM_TYPE_U64, c_api.PM_SEM_COUNTER, _UNITS_COUNT,
+     "Aggregate uncorrected ECC errors", "Lifetime aggregate double-bit uncorrected ECC errors."),
+    (70, "gpu.persistence_mode", "persistence_mode", c_api.PM_TYPE_U32, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+     "Persistence mode enabled (0/1)", "1 when nvidia-smi persistence_mode is Enabled."),
+    (71, "gpu.display_active", "display_active", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+     "Display active on GPU (0/1)", "1 when a display is initialized on this GPU."),
+    (72, "gpu.compute_processes", "compute_processes", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_COUNT,
+     "Active compute processes on GPU", "Distinct compute process PIDs reported by --query-compute-apps."),
+)
+
+_CLUSTER1_ITEM_TO_KEY = {spec[0]: spec[2] for spec in CLUSTER1_SPECS}
+
+
+def _resolve_domain() -> int:
+    env_dom = os.environ.get("NVIDIASMI_DOMAIN")
+    if env_dom and env_dom.isdigit():
+        return int(env_dom, 10)
+    dom_file = os.path.join(_HERE, "domain.h")
+    if os.path.isfile(dom_file):
+        with open(dom_file, encoding="utf-8") as fh:
+            for line in fh:
+                m = re.match(r"^\s*#define\s+NVIDIASMI\s+(\d+)\s*$", line)
+                if m:
+                    return int(m.group(1), 10)
+    return DEFAULT_DOMAIN
+
+
+class NvidiaSmiPMDA(PMDA):
+    """PCP Performance Metrics Domain Agent backed by a persistent nvidia-smi process."""
+
+    @staticmethod
+    def is_pmda_setup() -> bool:
+        return (
+            "PCP_PYTHON_DOMAIN" in os.environ
+            or "PCP_PYTHON_PMNS" in os.environ
+            or "PCP_PYTHON_PROBE" in os.environ
+        )
+
+    def __init__(self, name: str, domain: int) -> None:
+        logfile = os.environ.get("NVIDIASMI_LOGFILE")
+        helpfile = os.path.join(_HERE, "help")
+        PMDA.__init__(self, name, domain, logfile=logfile, helpfile=helpfile)
+
+        conf_path = os.environ.get("NVIDIASMI_CONF") or os.path.join(_HERE, "nvidiasmi.conf")
+        self.cfg = CollectorConfig.from_file(conf_path)
+        self.collector = NvidiaSmiCollector(self.cfg)
+
+        self.gpu_indom = self.indom(0)
+        self._use_cache_indom = self._can_use_indom_cache()
+        self.gpu_insts = pmdaIndom(self.gpu_indom, {} if self._use_cache_indom else [])
+        self.add_indom(
+            self.gpu_insts,
+            "NVIDIA GPUs discovered by nvidia-smi",
+            "Instance domain of NVIDIA GPUs keyed by UUID (falling back to gpu<index>).",
+        )
+
+        self._last_inst_keys: tuple[str, ...] = ()
+        self._current_snap = NvidiaSnapshot()
+        self._setup_metrics(name)
+
+        self.set_fetch(self._on_fetch)
+        self.set_instance(self._on_instance)
+        self.set_fetch_callback(self._fetch_callback)
+        self.set_label(self._label_callback_domain)
+        self.set_label_callback(self._label_callback_inst)
+
+        if not self.is_pmda_setup():
+            self.connect_pmcd()
+            if os.geteuid() == 0:
+                pcp_user = PCP.pmGetConfig("PCP_USER") or "pcp"
+                self.set_user(pcp_user)
+            self.collector.start()
+            atexit.register(self.collector.stop)
+            # Wait briefly so initial pmFetch / discovery sees GPUs immediately on startup.
+            deadline = time.monotonic() + 2.5
+            while time.monotonic() < deadline:
+                snap = self.collector.get_snapshot()
+                if snap.samples > 0 or snap.last_error:
+                    break
+                time.sleep(0.05)
+            self._sync_indom(self.collector.get_snapshot())
+
+    def _can_use_indom_cache(self) -> bool:
+        if self.is_pmda_setup():
+            return False
+        var_dir = PCP.pmGetConfig("PCP_VAR_DIR") or "/var/lib/pcp"
+        cache_dir = os.path.join(var_dir, "config", "pmda")
+        return os.geteuid() == 0 or os.access(cache_dir, os.W_OK)
+
+    def domain_probe(self) -> int:
+        return 0 if shutil.which(self.cfg.nvidia_smi_bin) else 1
+
+    def _setup_metrics(self, name: str) -> None:
+        # Cluster 0: global collector & driver metrics
+        cluster0 = (
+            (0, "numcards", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_COUNT,
+             "Number of detected NVIDIA GPUs", "Count of NVIDIA GPUs currently visible to nvidia-smi."),
+            (1, "driver_version", c_api.PM_TYPE_STRING, c_api.PM_SEM_DISCRETE, _UNITS_NONE,
+             "NVIDIA driver version", "Driver/KMD version reported by nvidia-smi."),
+            (2, "collector.up", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+             "Collector health status (1=up, 0=down/stale)",
+             "1 when the persistent nvidia-smi process is alive and fresh within stale_seconds."),
+            (3, "collector.gpu_present", c_api.PM_TYPE_U32, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+             "NVIDIA GPU presence flag (1=present, 0=absent)",
+             "1 when at least one NVIDIA GPU is currently reported."),
+            (4, "collector.age", c_api.PM_TYPE_DOUBLE, c_api.PM_SEM_INSTANT, _UNITS_SEC,
+             "Seconds since last sample", "Elapsed seconds since the last nvidia-smi sample arrived."),
+            (5, "collector.restarts", c_api.PM_TYPE_U32, c_api.PM_SEM_COUNTER, _UNITS_COUNT,
+             "Persistent nvidia-smi process restarts", "Number of times nvidia-smi exited and was restarted."),
+            (6, "collector.samples", c_api.PM_TYPE_U64, c_api.PM_SEM_COUNTER, _UNITS_COUNT,
+             "Samples collected", "Number of complete GPU sample batches processed."),
+            (7, "collector.last_error", c_api.PM_TYPE_STRING, c_api.PM_SEM_INSTANT, _UNITS_NONE,
+             "Last collector error message", "Empty string when healthy, otherwise the latest error message."),
+        )
+        for item, suffix, mtype, sem, units, oneline, text in cluster0:
+            self.add_metric(
+                f"{name}.{suffix}",
+                pmdaMetric(self.pmid(0, item), mtype, c_api.PM_INDOM_NULL, sem, units),
+                oneline,
+                text,
+            )
+
+        # Cluster 1: per-GPU metrics
+        for item, suffix, _key, mtype, sem, units, oneline, text in CLUSTER1_SPECS:
+            self.add_metric(
+                f"{name}.{suffix}",
+                pmdaMetric(self.pmid(1, item), mtype, self.gpu_indom, sem, units),
+                oneline,
+                text,
+            )
+
+    def _sync_indom(self, snap: NvidiaSnapshot) -> None:
+        keys = tuple(sorted(snap.gpus.keys()))
+        if keys == self._last_inst_keys:
+            return
+        if self._use_cache_indom:
+            insts: Any = {k: c_int(1) for k in keys}
+        else:
+            insts = [pmdaInstid(self._stable_inst_id(k, snap.gpus[k]), k) for k in keys]
+        self.gpu_insts.set_instances(self.gpu_indom, insts)
+        self.replace_indom(self.gpu_indom, insts)
+        self._last_inst_keys = keys
+
+    @staticmethod
+    def _stable_inst_id(inst_key: str, metrics: dict[str, Any]) -> int:
+        idx = metrics.get("index")
+        if isinstance(idx, int) and idx >= 0:
+            return idx
+        return abs(hash(inst_key)) & 0x7FFFFFFF
+
+    def _on_fetch(self) -> None:
+        self._current_snap = self.collector.get_snapshot()
+        self._sync_indom(self._current_snap)
+
+    def _on_instance(self, serial: int) -> None:
+        if serial == 0:
+            self._current_snap = self.collector.get_snapshot()
+            self._sync_indom(self._current_snap)
+
+    def _fetch_callback(self, cluster: int, item: int, inst: int) -> list[Any]:
+        snap = self._current_snap
+        if cluster == 0:
+            if inst != c_api.PM_IN_NULL:
+                return [c_api.PM_ERR_INST, 0]
+            if item == 0:
+                return [snap.numcards, 1]
+            if item == 1:
+                return [snap.driver_version, 1] if snap.driver_version else [c_api.PM_ERR_VALUE, 0]
+            if item == 2:
+                return [1 if snap.is_up(stale_seconds=self.cfg.stale_seconds) else 0, 1]
+            if item == 3:
+                return [1 if snap.gpu_present else 0, 1]
+            if item == 4:
+                age = snap.age()
+                return [round(age, 3), 1] if age is not None else [c_api.PM_ERR_VALUE, 0]
+            if item == 5:
+                return [snap.restarts, 1]
+            if item == 6:
+                return [snap.samples, 1]
+            if item == 7:
+                return [snap.last_error, 1]
+            return [c_api.PM_ERR_PMID, 0]
+
+        if cluster == 1:
+            inst_name = self.gpu_insts.inst_name_lookup(inst)
+            if not inst_name or inst_name not in snap.gpus:
+                return [c_api.PM_ERR_INST, 0]
+            key = _CLUSTER1_ITEM_TO_KEY.get(item)
+            if key is None:
+                return [c_api.PM_ERR_PMID, 0]
+            val = snap.gpus[inst_name].get(key)
+            if val is None:
+                return [c_api.PM_ERR_VALUE, 0]
+            return [val, 1]
+
+        return [c_api.PM_ERR_PMID, 0]
+
+    def _label_callback_domain(self, ident: int, ltype: int) -> str:
+        if ltype == c_api.PM_LABEL_DOMAIN:
+            return '{"collector":"nvidia-smi","vendor":"nvidia"}'
+        if ltype == c_api.PM_LABEL_INDOM and ident == self.gpu_indom:
+            return '{"indom_name":"gpu"}'
+        return "{}"
+
+    def _label_callback_inst(self, indom: int, inst: int) -> str:
+        if indom != self.gpu_indom:
+            return "{}"
+        inst_name = self.gpu_insts.inst_name_lookup(inst)
+        if not inst_name:
+            return "{}"
+        gpu = self._current_snap.gpus.get(inst_name)
+        if not gpu:
+            return "{}"
+        payload = {
+            k: gpu[src]
+            for k, src in (
+                ("gpu_index", "index"),
+                ("gpu_uuid", "uuid"),
+                ("gpu_name", "name"),
+                ("pci_bus_id", "pci_bus_id"),
+            )
+            if src in gpu
+        }
+        return json.dumps(payload, separators=(",", ":"))
+
+
+if __name__ == "__main__":
+    NvidiaSmiPMDA("nvidiasmi", _resolve_domain()).run()
