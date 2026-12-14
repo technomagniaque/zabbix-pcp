@@ -18,6 +18,8 @@ else
 fi
 
 mkdir -p "$DIST_DIR"
+# Vrai dossier Git (apart-lab est souvent un sous-module de pve : son .git n'est qu'un fichier de renvoi)
+GIT_DIR_REEL="$(git -C "$REPO_ROOT" rev-parse --absolute-git-dir)"
 
 echo "=== [1/2] Building Arch builder image ($IMAGE_NAME) via $RUNTIME ==="
 "$RUNTIME" build -t "$IMAGE_NAME" -f "$HERE/Containerfile" "$HERE"
@@ -25,12 +27,14 @@ echo "=== [1/2] Building Arch builder image ($IMAGE_NAME) via $RUNTIME ==="
 for pkg in zabbix-agent2-plugin-linux-telemetry zabbix-agent2-plugin-pcp; do
   echo "=== [2/2] Building $pkg inside container ==="
   "$RUNTIME" run --rm \
-    -e APART_LAB_GIT_URL=file:///src \
+    -e APART_LAB_GIT_URL=file:///src.git \
+    -v "$GIT_DIR_REEL:/src.git:ro" \
     -v "$REPO_ROOT:/src:ro" \
     -v "$DIST_DIR:/out:rw" \
     "$IMAGE_NAME" \
     bash -ceu "
       git config --global --add safe.directory /src
+      git config --global --add safe.directory /src.git
       work=\$(mktemp -d)
       trap 'rm -rf \"\$work\"' EXIT
       cp -a /src/zabbix-agent2-plugins/arch/$pkg/. \"\$work/\"
