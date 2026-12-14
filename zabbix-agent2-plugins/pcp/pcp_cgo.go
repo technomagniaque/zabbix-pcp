@@ -15,7 +15,18 @@ package main
 static pmID pmid_at(pmID *arr, int i) { return arr[i]; }
 static void pmid_set(pmID *arr, int i, pmID v) { arr[i] = v; }
 static pmDesc desc_at(pmDesc *arr, int i) { return arr[i]; }
-static pmValueSet* vset_at(pmHighResResult *res, int i) { return res->vset[i]; }
+// PCP 6 (Debian 13) : résultat à la nanoseconde = pmHighResResult / pmFetchHighRes.
+// PCP 7 (PMAPI_VERSION_4, Arch/CachyOS) : pmResult porte lui-même un struct timespec ; les *HighRes* ont disparu.
+#ifdef PMAPI_VERSION_4
+typedef pmResult apl_result_t;
+static int apl_fetch(int n, pmID *ids, apl_result_t **r) { return pmFetch(n, ids, r); }
+static void apl_free(apl_result_t *r) { pmFreeResult(r); }
+#else
+typedef pmHighResResult apl_result_t;
+static int apl_fetch(int n, pmID *ids, apl_result_t **r) { return pmFetchHighRes(n, ids, r); }
+static void apl_free(apl_result_t *r) { pmFreeHighResResult(r); }
+#endif
+static pmValueSet* vset_at(apl_result_t *res, int i) { return res->vset[i]; }
 static pmValue* vlist_at(pmValueSet *vs, int i) { return &vs->vlist[i]; }
 static int inst_at(int *arr, int i) { return arr[i]; }
 static char* str_at(char **arr, int i) { return arr[i]; }
@@ -488,12 +499,12 @@ func (c *pcpClient) fetchOnceLocked(resolved []resolvedMetric) (float64, map[str
 		pmids[i] = rm.PMID
 	}
 
-	var res *C.pmHighResResult
-	sts := C.pmFetchHighRes(C.int(n), &pmids[0], &res)
+	var res *C.apl_result_t
+	sts := C.apl_fetch(C.int(n), &pmids[0], &res)
 	if sts < 0 {
-		return 0, nil, sts, fmt.Errorf("pmFetchHighRes: %s", pmErrStr(sts))
+		return 0, nil, sts, fmt.Errorf("pmFetch: %s", pmErrStr(sts))
 	}
-	defer C.pmFreeHighResResult(res)
+	defer C.apl_free(res)
 	if sts > 0 && (sts&(C.PMCD_ADD_AGENT|C.PMCD_DROP_AGENT|C.PMCD_NAMES_CHANGE)) != 0 {
 		c.indomCache = make(map[C.pmInDom]indomCacheEntry)
 	}
@@ -604,7 +615,7 @@ func (c *pcpClient) fetchOnceLocked(resolved []resolvedMetric) (float64, map[str
 }
 
 // Fetch retrieves all metrics in spec (profile name or comma-separated list/prefixes)
-// in a single atomic pmFetchHighRes call.
+// in a single atomic pmFetch (PCP 7) or pmFetchHighRes (PCP 6) call.
 func (c *pcpClient) Fetch(spec string) string {
 	start := time.Now()
 	c.mu.Lock()
