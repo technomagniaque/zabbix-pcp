@@ -1,0 +1,56 @@
+# Maintainer: technomagniaque <technomagniaque@gmail.com>
+
+pkgname=zabbix-agent2-plugin-linux-telemetry
+pkgver=1.0.0.r0.g0000000
+pkgrel=1
+pkgdesc='Native Go Zabbix Agent 2 plugin for zero-fork Linux kernel, hardware and ZFS/NAS telemetry'
+arch=('x86_64')
+url='https://github.com/technomagniaque/apart-lab'
+license=('MIT')
+depends=('zabbix-agent2')
+makedepends=('go' 'git')
+backup=(
+  'etc/zabbix/zabbix_agent2.d/plugins.d/linux-telemetry.conf'
+)
+_repo_url="${APART_LAB_GIT_URL:-https://github.com/technomagniaque/apart-lab.git}"
+source=("apart-lab::git+${_repo_url}")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/apart-lab"
+  printf "1.0.0.r%s.g%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd "$srcdir/apart-lab/zabbix-agent2-plugins/linux-telemetry"
+  go mod download
+}
+
+check() {
+  cd "$srcdir/apart-lab/zabbix-agent2-plugins/linux-telemetry"
+  go test -v ./...
+}
+
+build() {
+  cd "$srcdir/apart-lab/zabbix-agent2-plugins/linux-telemetry"
+  export CGO_ENABLED=0
+  export GOFLAGS="-trimpath -mod=readonly -modcacherw"
+  go build -ldflags="-s -w" \
+    -o "$srcdir/zabbix-agent2-plugin-linux-telemetry" .
+}
+
+package() {
+  local root="$srcdir/apart-lab"
+
+  install -Dm755 "$srcdir/zabbix-agent2-plugin-linux-telemetry" \
+    "$pkgdir/usr/lib/zabbix-agent2-plugins/zabbix-agent2-plugin-linux-telemetry"
+
+  install -dm755 "$pkgdir/etc/zabbix/zabbix_agent2.d/plugins.d"
+  sed 's|/usr/local/libexec/zabbix-agent2-plugins/zabbix-agent2-plugin-linux-telemetry|/usr/lib/zabbix-agent2-plugins/zabbix-agent2-plugin-linux-telemetry|g' \
+    "$root/zabbix-agent2-plugins/linux-telemetry/linux-telemetry.conf" \
+    > "$pkgdir/etc/zabbix/zabbix_agent2.d/plugins.d/linux-telemetry.conf"
+  chmod 0644 "$pkgdir/etc/zabbix/zabbix_agent2.d/plugins.d/linux-telemetry.conf"
+
+  install -Dm644 "$root/zabbix-agent2-plugins/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

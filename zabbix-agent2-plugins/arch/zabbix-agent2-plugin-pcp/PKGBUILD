@@ -1,0 +1,73 @@
+# Maintainer: technomagniaque <technomagniaque@gmail.com>
+
+pkgname=zabbix-agent2-plugin-pcp
+pkgver=1.0.0.r0.g0000000
+pkgrel=1
+pkgdesc='Native Go Zabbix Agent 2 plugin for Performance Co-Pilot (universal PMDA & derived metrics bridge)'
+arch=('x86_64')
+url='https://github.com/technomagniaque/apart-lab'
+license=('MIT')
+depends=('zabbix-agent2' 'pcp')
+makedepends=('go' 'gcc' 'pcp' 'git')
+backup=(
+  'etc/zabbix/zabbix_agent2.d/plugins.d/pcp.conf'
+  'etc/zabbix/pcp-profiles/workstation-fast.metrics'
+  'etc/zabbix/pcp-profiles/workstation-slow.metrics'
+  'etc/zabbix/pcp-profiles/zfs-fast.metrics'
+  'etc/zabbix/pcp-profiles/zfs-slow.metrics'
+  'etc/zabbix/pcp-profiles/nvidiasmi-fast.metrics'
+  'etc/zabbix/pcp-profiles/nvidiasmi-slow.metrics'
+  'etc/zabbix/pcp-profiles/atop-fast.metrics'
+  'etc/zabbix/pcp-profiles/atop-slow.metrics'
+)
+_repo_url="${APART_LAB_GIT_URL:-https://github.com/technomagniaque/apart-lab.git}"
+source=("apart-lab::git+${_repo_url}")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/apart-lab"
+  printf "1.0.0.r%s.g%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd "$srcdir/apart-lab/zabbix-agent2-plugins/pcp"
+  go mod download
+}
+
+build() {
+  cd "$srcdir/apart-lab/zabbix-agent2-plugins/pcp"
+  export CGO_ENABLED=1
+  export CGO_CPPFLAGS="$CPPFLAGS"
+  export CGO_CFLAGS="$CFLAGS"
+  export CGO_CXXFLAGS="$CXXFLAGS"
+  export CGO_LDFLAGS="$LDFLAGS"
+  export GOFLAGS="-trimpath -mod=readonly -modcacherw"
+  go build -ldflags="-s -w" \
+    -o "$srcdir/zabbix-agent2-plugin-pcp" .
+}
+
+package() {
+  local root="$srcdir/apart-lab"
+
+  install -Dm755 "$srcdir/zabbix-agent2-plugin-pcp" \
+    "$pkgdir/usr/lib/zabbix-agent2-plugins/zabbix-agent2-plugin-pcp"
+
+  install -dm755 "$pkgdir/etc/zabbix/zabbix_agent2.d/plugins.d"
+  sed 's|/usr/local/libexec/zabbix-agent2-plugins/zabbix-agent2-plugin-pcp|/usr/lib/zabbix-agent2-plugins/zabbix-agent2-plugin-pcp|g' \
+    "$root/zabbix-agent2-plugins/pcp/pcp.conf" \
+    > "$pkgdir/etc/zabbix/zabbix_agent2.d/plugins.d/pcp.conf"
+  chmod 0644 "$pkgdir/etc/zabbix/zabbix_agent2.d/plugins.d/pcp.conf"
+
+  install -dm755 "$pkgdir/etc/zabbix/pcp-profiles"
+  local profile
+  for profile in \
+    "$root/zabbix-templates/linux-workstation-pcp/files/"*.metrics \
+    "$root/zabbix-templates/linux-zfs-pcp/files/"*.metrics \
+    "$root/zabbix-templates/nvidia-gpu-pcp/files/"*.metrics \
+    "$root/zabbix-templates/linux-pcp-atop/files/"*.metrics; do
+    install -Dm644 "$profile" "$pkgdir/etc/zabbix/pcp-profiles/$(basename "$profile")"
+  done
+
+  install -Dm644 "$root/zabbix-agent2-plugins/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
