@@ -35,7 +35,7 @@ for pkg in zabbix-agent2-plugin-linux-telemetry zabbix-agent2-plugin-pcp; do
       trap 'rm -rf \"\$work\"' EXIT
       cp -a /src/zabbix-agent2-plugins/arch/$pkg/. \"\$work/\"
       cd \"\$work\"
-      PKGDEST=/out makepkg -f --noconfirm
+      PKGDEST=/out makepkg -f -s --noconfirm
     "
 done
 
