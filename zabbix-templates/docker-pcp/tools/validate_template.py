@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Static validator for template_docker_pcp_agent2.yaml."""
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TPL = ROOT / "template_docker_pcp_agent2.yaml"
+UUID_RE = re.compile(r"^[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}$")
+MACRO_RE = re.compile(r"\{\$[A-Z0-9_.]+\}")
+LLD_RE = re.compile(r"\{#[A-Z0-9_.]+\}")
+JSON_METRIC_RE = re.compile(r"\$\.metrics\['([^']+)'\]")
+JS_METRIC_RE = re.compile(r"m\['([^']+)'\]")
+FUNC_REF_RE = re.compile(r"\(/([^/]+)/((?:[^,()\[\]]|\[[^\]]*\])+)")
+
+
+def load_profile_metrics(path: pathlib.Path) -> set[str]:
+    out: set[str] = set()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        for tok in (":raw", ":rate"):
+            if line.endswith(tok):
+                line = line[: -len(tok)].strip()
+        out.add(line)
+    return out
+
+
+def eval_js_cases(t: dict, dr: dict) -> None:
+    def run_js(code: str, val_str: str) -> str:
+        try:
+            import dukpy  # type: ignore
+
+            return str(dukpy.evaljs(f"var value = {json.dumps(val_str)}; (function(){{ {code} }})()"))
+        except ImportError:
+            node = shutil.which("node")
+            if not node:
+                raise
+            script = (
+                f"const value = {json.dumps(val_str)};\n"
+                f"const res = (function(){{\n{code}\n}})();\n"
+                "process.stdout.write(String(res));\n"
+            )
+            return subprocess.check_output([node, "-e", script], text=True, stderr=subprocess.DEVNULL)
+
+    engine = None
+    try:
+        import dukpy  # type: ignore  # noqa: F401
+
+        engine = "dukpy"
+    except ImportError:
+        if shutil.which("node"):
+            engine = "node"
+    if not engine:
+        print("  dukpy/node not installed: skipped JS engine test")
+        return
+
+    cid = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    js_lld = dr["preprocessing"][0]["parameters"][0]
+    lld_in = [{"{#PCP.INST}": cid, "{#PCP.INST_ID}": 0, "{#PCP.METRIC}": "docker.name"}]
+    disc = json.loads(run_js(js_lld, json.dumps(lld_in)))
+    assert disc == [{"{#PCP.INST}": cid, "{#PCP.INST_ID}": 0, "{#PCP.METRIC}": "docker.name", "{#CONTAINER.SHORT_ID}": cid[:12]}]
+    assert json.loads(run_js(js_lld, "[]")) == []
+
+    by_key = {it["key"]: it["preprocessing"][0]["parameters"][0] for it in t["items"] if it.get("preprocessing")}
+    proto_by_key = {ip["key"]: ip["preprocessing"][0]["parameters"][0] for ip in dr["item_prototypes"] if ip.get("preprocessing")}
+
+    sample_ok = {
+        "pmcd_ok": 1,
+        "metrics": {
+            "pmcd.agent.status": {"docker": 0, "linux": 0},
+            "docker.control.timing": 1,
+            "docker.running": {cid: 1, "stopped_id": 0},
+            "docker.paused": {cid: 0, "stopped_id": 0},
+            "docker.restarting": {cid: 0, "stopped_id": 0},
+            "docker.memory_stats.usage": {cid: 512 * 1024**2},
+            "docker.memory_stats.limit": {cid: 1024**3},
+            "docker.cpu_stats.cpu_usage.total_usage": {cid: 5e8},
+            "docker.cpu_stats.system_cpu_usage": {cid: 4e9},
+        },
+    }
+    sample_absent = {"pmcd_ok": 1, "metrics": {"pmcd.agent.status": {"linux": 0}}}
+    sample_empty = {"pmcd_ok": 1, "metrics": {"pmcd.agent.status": {"docker": 0}, "docker.control.timing": 1}}
+
+    assert run_js(by_key["pcp.docker.pmda.present"], json.dumps(sample_ok)) == "1"
+    assert run_js(by_key["pcp.docker.pmda.present"], json.dumps(sample_absent)) == "0"
+    assert run_js(by_key["pcp.docker.pmda.status"], json.dumps(sample_ok)) == "0"
+    assert run_js(by_key["pcp.docker.pmda.status"], json.dumps(sample_absent)) == "255"
+    assert run_js(by_key["pcp.docker.containers.total"], json.dumps(sample_ok)) == "2"
+    assert run_js(by_key["pcp.docker.containers.running"], json.dumps(sample_ok)) == "1"
+    assert run_js(by_key["pcp.docker.containers.stopped"], json.dumps(sample_ok)) == "1"
+    assert run_js(by_key["pcp.docker.containers.total"], json.dumps(sample_empty)) == "0"
+
+    mem_js = proto_by_key["docker.memory_stats.usage.pct[{#PCP.INST}]"].replace("{#PCP.INST}", cid)
+    cpu_js = proto_by_key["docker.cpu_stats.host_pct[{#PCP.INST}]"].replace("{#PCP.INST}", cid)
+    assert run_js(mem_js, json.dumps(sample_ok)) == "50"
+    assert run_js(cpu_js, json.dumps(sample_ok)) == "12.5"
+
+    # Negative/error cases: must throw cleanly so Zabbix DISCARD_VALUE drops sample without error
+    for code, payload in [
+        (by_key["pcp.docker.pmda.present"], json.dumps({"pmcd_ok": 0, "metrics": {}})),
+        (by_key["pcp.docker.containers.total"], json.dumps(sample_absent)),
+        (mem_js, json.dumps({"pmcd_ok": 1, "metrics": {"docker.memory_stats.usage": {cid: 10}, "docker.memory_stats.limit": {cid: 0}}})),
+        (cpu_js, json.dumps({"pmcd_ok": 1, "metrics": {}})),
+    ]:
+        threw = False
+        try:
+            run_js(code, payload)
+        except Exception:
+            threw = True
+        assert threw, "expected JS preprocessing to throw on absent/invalid input"
+    print(f"  {engine} JS discovery & preprocessing tests (incl. negative cases): OK")
+
+
+def main() -> int:
+    doc = yaml.safe_load(TPL.read_text(encoding="utf-8"))
+    exp = doc["zabbix_export"]
+    assert exp["version"] == "7.0", f"unexpected version {exp['version']}"
+    t = exp["templates"][0]
+    tname = t["template"]
+    assert t.get("description"), "template missing description"
+
+    uuids: list[str] = []
+
+    def check_uuid(u: str, where: str) -> None:
+        assert UUID_RE.match(u), f"bad uuid {u} at {where}"
+        uuids.append(u)
+
+    for g in exp["template_groups"]:
+        check_uuid(g["uuid"], "group")
+    check_uuid(t["uuid"], "template")
+
+    macros = {m["macro"] for m in t["macros"]}
+    for m in t["macros"]:
+        assert m.get("description"), f"macro missing description: {m['macro']}"
+
+    fast_metrics = load_profile_metrics(ROOT / "files/docker-fast.metrics")
+    slow_metrics = load_profile_metrics(ROOT / "files/docker-slow.metrics")
+
+    keys: set[str] = set()
+    masters: set[str] = set()
+    tr_names: set[str] = set()
+
+    def check_profile_refs(pre: list[dict], master_key: str, where: str) -> None:
+        allowed = fast_metrics if "fast" in master_key else slow_metrics
+        for step in pre:
+            if step["type"] == "JSONPATH":
+                for mname in JSON_METRIC_RE.findall(step["parameters"][0]):
+                    assert mname in allowed, f"{where}: metric {mname} missing from {master_key} profile"
+            elif step["type"] == "JAVASCRIPT":
+                for mname in JS_METRIC_RE.findall(step["parameters"][0]):
+                    assert mname in allowed, f"{where}: JS metric {mname} missing from {master_key} profile"
+
+    for it in t["items"]:
+        check_uuid(it["uuid"], f"item:{it['key']}")
+        assert it["key"] not in keys, f"duplicate key {it['key']}"
+        keys.add(it["key"])
+        assert it.get("description"), f"item missing description: {it['key']}"
+        assert it["type"] in ("ZABBIX_PASSIVE", "DEPENDENT"), f"bad item type {it['type']}"
+        if it["type"] == "ZABBIX_PASSIVE":
+            masters.add(it["key"])
+        else:
+            assert it["master_item"]["key"] in masters, f"unknown master {it['master_item']}"
+            check_profile_refs(it.get("preprocessing", []), it["master_item"]["key"], it["key"])
+
+    for it in t["items"]:
+        for tr in it.get("triggers", []):
+            check_uuid(tr["uuid"], f"trigger:{tr['name']}")
+            assert tr["name"] not in tr_names, f"duplicate trigger name: {tr['name']}"
+            tr_names.add(tr["name"])
+            assert f"/{tname}/" in tr["expression"], f"trigger missing template name: {tr['expression']}"
+            for tmpl_ref, key_ref in FUNC_REF_RE.findall(tr["expression"]):
+                assert tmpl_ref == tname, f"bad template ref {tmpl_ref}"
+                assert key_ref in keys, f"unknown key in trigger: {key_ref}"
+            assert tr.get("description"), f"trigger missing description: {tr['name']}"
+            assert tr.get("opdata"), f"trigger missing opdata: {tr['name']}"
+            assert any(tg.get("tag") == "scope" for tg in tr.get("tags", [])), f"trigger missing scope tag: {tr['name']}"
+
+    produced_lld = {"{#PCP.INST}", "{#PCP.INST_ID}", "{#PCP.METRIC}", "{#CONTAINER.SHORT_ID}"}
+    for dr in t["discovery_rules"]:
+        check_uuid(dr["uuid"], f"lld:{dr['key']}")
+        assert dr["type"] == "ZABBIX_PASSIVE", f"LLD must be ZABBIX_PASSIVE: {dr['key']}"
+        assert dr.get("description"), f"LLD missing description: {dr['key']}"
+        proto_keys: set[str] = set()
+        for ip in dr["item_prototypes"]:
+            check_uuid(ip["uuid"], f"proto:{ip['key']}")
+            assert ip["key"] not in keys and ip["key"] not in proto_keys, f"duplicate proto key {ip['key']}"
+            proto_keys.add(ip["key"])
+            assert ip.get("description"), f"proto missing description: {ip['key']}"
+            assert "triggers" not in ip, f"use trigger_prototypes, not triggers on {ip['key']}"
+            assert ip["master_item"]["key"] in masters, f"unknown proto master {ip['master_item']}"
+            check_profile_refs(ip.get("preprocessing", []), ip["master_item"]["key"], ip["key"])
+            for lld_m in LLD_RE.findall(yaml.safe_dump(ip)):
+                assert lld_m in produced_lld, f"unknown LLD macro {lld_m} in {ip['key']}"
+        for ip in dr["item_prototypes"]:
+            for tp in ip.get("trigger_prototypes", []):
+                check_uuid(tp["uuid"], f"trigproto:{tp['name']}")
+                assert tp["name"] not in tr_names, f"duplicate trigger prototype name: {tp['name']}"
+                tr_names.add(tp["name"])
+                assert f"/{tname}/" in tp["expression"], f"trigproto missing template name: {tp['expression']}"
+                for tmpl_ref, key_ref in FUNC_REF_RE.findall(tp["expression"]):
+                    assert tmpl_ref == tname, f"bad template ref {tmpl_ref}"
+                    assert key_ref in keys or key_ref in proto_keys, f"unknown key in trigproto: {key_ref}"
+                assert tp.get("description"), f"trigproto missing description: {tp['name']}"
+                assert tp.get("opdata"), f"trigproto missing opdata: {tp['name']}"
+                assert any(tg.get("tag") == "scope" for tg in tp.get("tags", [])), f"trigproto missing scope tag: {tp['name']}"
+        for gp in dr.get("graph_prototypes", []):
+            check_uuid(gp["uuid"], f"graphproto:{gp['name']}")
+            for gi in gp["graph_items"]:
+                assert gi["item"]["host"] == tname
+                assert gi["item"]["key"] in proto_keys, f"unknown graph item key {gi['item']['key']}"
+
+    assert len(uuids) == len(set(uuids)), "duplicate UUIDs detected"
+
+    raw = TPL.read_text(encoding="utf-8")
+    used_macros = set(MACRO_RE.findall(raw))
+    missing = used_macros - macros
+    unused = macros - used_macros
+    assert not missing, f"undefined macros: {missing}"
+    assert not unused, f"unused macros: {unused}"
+
+    eval_js_cases(t, dr)
+
+    print(
+        f"VALID: {len(uuids)} unique UUIDs | {len(t['items'])} items | "
+        f"{len(t['discovery_rules'])} LLDs | {len(macros)} macros"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -19,6 +19,8 @@ backup=(
   'etc/zabbix/pcp-profiles/nvidiasmi-slow.metrics'
   'etc/zabbix/pcp-profiles/atop-fast.metrics'
   'etc/zabbix/pcp-profiles/atop-slow.metrics'
+  'etc/zabbix/pcp-profiles/docker-fast.metrics'
+  'etc/zabbix/pcp-profiles/docker-slow.metrics'
 )
 _repo_url="${APART_LAB_GIT_URL:-https://github.com/technomagniaque/apart-lab.git}"
 source=("apart-lab::git+${_repo_url}")
@@ -64,7 +66,8 @@ package() {
     "$root/zabbix-templates/linux-workstation-pcp/files/"*.metrics \
     "$root/zabbix-templates/linux-zfs-pcp/files/"*.metrics \
     "$root/zabbix-templates/nvidia-gpu-pcp/files/"*.metrics \
-    "$root/zabbix-templates/linux-pcp-atop/files/"*.metrics; do
+    "$root/zabbix-templates/linux-pcp-atop/files/"*.metrics \
+    "$root/zabbix-templates/docker-pcp/files/"*.metrics; do
     install -Dm644 "$profile" "$pkgdir/etc/zabbix/pcp-profiles/$(basename "$profile")"
   done
 

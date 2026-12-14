@@ -1,0 +1,1465 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 5b07ec0f758540bc9d49b4c85dad8cd9
+    name: Templates/Applications
+  templates:
+  - uuid: 860e9764224a4784959beb4381d62e2a
+    template: Docker containers by PCP docker PMDA and Zabbix agent 2
+    name: Docker containers by PCP docker PMDA and Zabbix agent 2
+    description: Monitors Docker daemon and containers via the upstream PCP docker PMDA (/usr/lib/pcp/pmdas/docker) and zabbix-agent2-plugin-pcp (0 forks/s). Zabbix Agent 2 never accesses /var/run/docker.sock directly.
+    vendor:
+      name: technomagniaque
+      version: 7.0-0
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 15357c5250d84e599f1e9c4f45131d61
+      name: 'Docker PCP (1s): Fast metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[docker-fast]
+      delay: '{$DOCKER.FAST.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling docker-fast PCP profile over local libpcp Unix socket (0 forks/s).
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: b2d1e8fbd86c476d87fb4d0cb0c38061
+      name: 'Docker PCP (30s): Slow metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[docker-slow]
+      delay: '{$DOCKER.SLOW.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling docker-slow PCP profile (Docker daemon metadata and detailed memory stats).
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: edab31ab8932493aa6b579050e6cf9c5
+      name: 'Docker PCP: pmcd connection OK'
+      type: DEPENDENT
+      key: pcp.docker.collector.pmcd.ok
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: 1 when zabbix-agent2-plugin-pcp fetches successfully from local pmcd, 0 otherwise.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 6b7f2f6cff1b4acdb08e57199de5dba5
+        expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,30s)=0
+        name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+        opdata: pmcd_ok={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: zabbix-agent2-plugin-pcp cannot reach local pmcd.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: b7be82f98ca746649741343a8fe0ae45
+        expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        name: 'Docker PCP: Collector stalled (no data from plugin)'
+        opdata: nodata({$DOCKER.NODATA.TIME})
+        priority: HIGH
+        description: Zabbix Agent 2 PCP plugin stopped delivering docker-fast samples for {$DOCKER.NODATA.TIME}.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,30s)=0
+    - uuid: afa8bd83557a4f269c6ba57410e48ea7
+      name: 'Docker PCP (1s): Fetch duration'
+      type: DEPENDENT
+      key: pcp.docker.collector.fetch_ms
+      value_type: FLOAT
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Round-trip duration of the atomic PCP fetch call in milliseconds.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.fetch_ms
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      units: ms
+    - uuid: cd24936ce188418d920cebb30d84b46b
+      name: 'Docker PCP: docker PMDA present and active'
+      type: DEPENDENT
+      key: pcp.docker.pmda.present
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: 1 when pmcd reports docker PMDA status 0 (or docker.control.timing is present), 0 when absent or failed.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nif (st && st.docker !== undefined) {\n  return Number(st.docker) === 0 ? 1 : 0;\n}\nreturn m['docker.control.timing'] !== undefined ? 1 : 0;"
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 1a25f90099564ae8b76e73f09779e524
+        expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        name: 'Docker PCP: docker PMDA absent or inactive'
+        opdata: present={ITEM.LASTVALUE2}
+        priority: HIGH
+        description: The PCP docker PMDA is not installed in pmcd or exited (pmcd.agent.status['docker'] != 0).
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+    - uuid: a21f0405a0ca4d64b0cf55b320b4494f
+      name: 'Docker PCP: docker PMDA agent status code'
+      type: DEPENDENT
+      key: pcp.docker.pmda.status
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Raw pmcd.agent.status['docker'] code (0=active, >0=PMDA error bitmask, 255=not configured in pmcd).
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar st = (d.metrics || {})['pmcd.agent.status'];\nif (!st || st.docker === undefined) {\n  return 255;\n}\nreturn Number(st.docker);"
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+    - uuid: 3fcd4d984f4b4dafaad48c29ad452d43
+      name: 'Docker daemon (30s): Version'
+      type: DEPENDENT
+      key: docker.version
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Installed Docker engine version reported by docker PMDA.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.version']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: c2d60c2da9f14091a35e22f36ada97ab
+      name: 'Docker PCP (1s): PMDA polling interval'
+      type: DEPENDENT
+      key: docker.control.timing
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Polling frequency (seconds) of the docker PMDA remote API timer.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.control.timing']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      units: s
+      triggers:
+      - uuid: d43d754b2583453381d9856c4825bb29
+        expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+        opdata: timing={ITEM.LASTVALUE3}s, version={ITEM.LASTVALUE4}
+        priority: HIGH
+        description: The docker PMDA stopped updating docker.control.timing or could not read Docker version from /var/run/docker.sock.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+    - uuid: 9e17ee5afa6e40d7bea8be10e678f7e1
+      name: 'Docker (1s): Total containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.total
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Total number of containers known to the docker PMDA.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'total';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+    - uuid: 2b554136e602447bb37ac177bae33bc7
+      name: 'Docker (1s): Running containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.running
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Number of containers currently in running state.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'running';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+    - uuid: 105f54e279984f56a3ecb5f73518d389
+      name: 'Docker (1s): Stopped containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.stopped
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Number of containers currently stopped/exited.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'stopped';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+    - uuid: 05fe7a9f9b1e4e8aac492c5186ed2ced
+      name: 'Docker (1s): Paused containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.paused
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Number of containers currently paused.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'paused';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+    - uuid: a11bb6d866a34dee95de9116b6fa8f7e
+      name: 'Docker (1s): Restarting containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.restarting
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Number of containers currently restarting.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'restarting';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+    - uuid: 03654c49747343f78ba3795554d2f3d5
+      name: 'Docker daemon (30s): API version'
+      type: DEPENDENT
+      key: docker.api_version
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Docker Remote API version.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.api_version']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: 7268827b0abb4f13834604adb8600633
+      name: 'Docker daemon (30s): Operating system'
+      type: DEPENDENT
+      key: docker.os
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Operating system reported by Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.os']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: c893371be7584a69a97c87439697a913
+      name: 'Docker daemon (30s): Kernel version'
+      type: DEPENDENT
+      key: docker.kernel
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Linux kernel version reported by Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.kernel']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: 89812bbc80a3455d9b339847b0d9250d
+      name: 'Docker daemon (30s): Go version'
+      type: DEPENDENT
+      key: docker.go
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Go runtime version used to build Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.go']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: a3c13de5905e449ba1361bef0a0d0da7
+      name: 'Docker daemon (30s): Git commit'
+      type: DEPENDENT
+      key: docker.commit
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Git commit of the running Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.commit']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: bf5ea35b6bca4a7c9a62cba4ef904e16
+      name: 'Docker daemon (30s): Architecture'
+      type: DEPENDENT
+      key: docker.arch
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Host CPU architecture reported by Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.arch']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    discovery_rules:
+    - uuid: 38df7c205508431c8b6017d1fa09a86a
+      name: Docker container discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[docker.name]
+      delay: '{$DOCKER.LLD.INTERVAL}'
+      lifetime: '{$DOCKER.LLD.LIFETIME}'
+      enabled_lifetime_type: DISABLE_NEVER
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#PCP.INST}'
+          value: '{$DOCKER.CONTAINER.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#PCP.INST}'
+          value: '{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      description: Discovers Docker containers via pcp.discovery[docker.name] and adds 12-char {#CONTAINER.SHORT_ID}.
+      item_prototypes:
+      - uuid: f37625716b3c4d35bfad5776a1feb859
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: Name'
+        type: DEPENDENT
+        key: docker.name[{#PCP.INST}]
+        value_type: CHAR
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '0'
+        description: Human-readable container name (leading slash stripped by docker PMDA).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.name']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$DOCKER.LLD.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: inventory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+      - uuid: 51eae2d89182466dbd6b5e52c0e3a494
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Initial PID'
+        type: DEPENDENT
+        key: docker.pid[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Host PID of the container's initial process (0 when stopped).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.pid']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        trigger_prototypes:
+        - uuid: 3a987842475f479eb2690b283094db5f
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.restarting[{#PCP.INST}],{$DOCKER.RESTART.WINDOW})=1 or countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.pid[{#PCP.INST}],{$DOCKER.RESTART.WINDOW},"gt",0)>1
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Container restarted or restarting'
+          opdata: restarting={ITEM.LASTVALUE1}, pid={ITEM.LASTVALUE2}
+          priority: WARNING
+          description: Container entered restarting state or changed non-zero PID within {$DOCKER.RESTART.WINDOW}.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies: &id001
+          - &id002
+            name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,30s)=0
+          - &id003
+            name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - &id004
+            name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - &id005
+            name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+      - uuid: 393307db9ef84737949168c4a7d88dd4
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Running'
+        type: DEPENDENT
+        key: docker.running[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: 1 when the container is running, 0 otherwise.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.running']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        trigger_prototypes:
+        - uuid: 3f27054448d74d79ab24b96e5a48238f
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.running[{#PCP.INST}],{$DOCKER.STOPPED.TIME})=0
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Container is stopped'
+          opdata: running={ITEM.LASTVALUE1}
+          priority: WARNING
+          description: Container stayed in non-running state for {$DOCKER.STOPPED.TIME}.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies: *id001
+        - uuid: 7118e45fb53a438f84d5e8940476d93f
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.running[{#PCP.INST}],{$DOCKER.NODATA.TIME})=1
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Container metrics disappeared'
+          opdata: nodata({$DOCKER.NODATA.TIME})
+          priority: INFO
+          description: Previously discovered container stopped reporting state while docker PMDA remained active.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies: *id001
+      - uuid: 3a62678c916245b2995772ff1e862bed
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Paused'
+        type: DEPENDENT
+        key: docker.paused[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: 1 when the container is paused, 0 otherwise.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.paused']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        trigger_prototypes:
+        - uuid: 36cf95319cb446f4a22902999a448080
+          expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.paused[{#PCP.INST}],{$DOCKER.STOPPED.TIME})=1
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Container is paused'
+          opdata: paused={ITEM.LASTVALUE1}
+          priority: INFO
+          description: Container remained paused for {$DOCKER.STOPPED.TIME}.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies: *id001
+      - uuid: 6d70cd9cfe3340cfbc99b071235d8b6b
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Restarting'
+        type: DEPENDENT
+        key: docker.restarting[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: 1 when the container is currently restarting, 0 otherwise.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.restarting']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+      - uuid: 8645a6bf4d40438c923e9114fd107b58
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): CPU utilization (100% = 1 core)'
+        type: DEPENDENT
+        key: docker.cpu_stats.cpu_usage.total_pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container CPU utilization in docker stats percentage units (100% = 1 full CPU core).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.cpu_usage.total_usage']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.0000001'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+      - uuid: 979720f8bc2747ffad0a6bd092e30b64
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Kernel CPU utilization'
+        type: DEPENDENT
+        key: docker.cpu_stats.cpu_usage.kernel_pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container kernel-mode CPU utilization (100% = 1 full CPU core).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.cpu_usage.usage_in_kernelmode']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.0000001'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+      - uuid: 2393a04b8b424b909f8ea6aad1fefd2d
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): User CPU utilization'
+        type: DEPENDENT
+        key: docker.cpu_stats.cpu_usage.user_pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container user-space CPU utilization (100% = 1 full CPU core).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.cpu_usage.usage_in_usermode']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.0000001'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+      - uuid: 643aadbe13db409fae717536cde9f4b1
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Host CPU utilization %'
+        type: DEPENDENT
+        key: docker.cpu_stats.host_pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar tot = (m['docker.cpu_stats.cpu_usage.total_usage'] || {})['{#PCP.INST}'];\nvar sys = (m['docker.cpu_stats.system_cpu_usage'] || {})['{#PCP.INST}'];\nif (tot === undefined || !sys || sys <= 0) {\n  throw 'CPU rate absent';\n}\nvar pct = (tot / sys) * 100;\nif (pct < 0) pct = 0;\nif (pct > 100) pct = 100;\nreturn Math.round(pct * 100) / 100;"
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+        trigger_prototypes:
+        - uuid: 1a0a6de980ca4a1ab7bd90abe66fc456
+          expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.cpu_stats.host_pct[{#PCP.INST}],3m)>{$DOCKER.CPU.WARN}
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Host CPU usage high (>{$DOCKER.CPU.WARN}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: WARNING
+          description: Container CPU usage exceeded {$DOCKER.CPU.WARN}% of total host CPU capacity for 3 minutes.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies: *id001
+      - uuid: 0bb53198049945c9b31d11693ee51d45
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): CFS enforcement periods/s'
+        type: DEPENDENT
+        key: docker.cpu_stats.throttling_data.periods[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: CFS CPU quota enforcement periods per second (when exposed by PMDA).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.throttling_data.periods']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: dde584b852fc43c18761c2e18c6a4221
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): CFS throttled periods/s'
+        type: DEPENDENT
+        key: docker.cpu_stats.throttling_data.throttled_periods[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Throttled CFS CPU quota periods per second (when exposed by PMDA).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.throttling_data.throttled_periods']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: de14652356ee41f4ba47b147033e73fe
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): CFS throttled time/s'
+        type: DEPENDENT
+        key: docker.cpu_stats.throttling_data.throttled_time[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container CPU throttled duration in ms/s (when exposed by PMDA).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.throttling_data.throttled_time']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.000001'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: ms/s
+      - uuid: c68492a615b7439693b6e4021a8dd4aa
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory usage'
+        type: DEPENDENT
+        key: docker.memory_stats.usage[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Current cgroup memory usage in bytes (discarded when container is stopped).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.usage']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 8dff56192af646e6be1a990a4a90f51e
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory limit'
+        type: DEPENDENT
+        key: docker.memory_stats.limit[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Configured container cgroup memory limit in bytes (host physical RAM when unlimited).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.limit']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 8d7b15126d0f4aab9616b6cf829a5f4b
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory max usage'
+        type: DEPENDENT
+        key: docker.memory_stats.max_usage[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Peak cgroup memory usage recorded by Docker in bytes (cgroup v1).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.max_usage']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 1241709990a14be2bf9fa75f0e6be51b
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory usage % of limit'
+        type: DEPENDENT
+        key: docker.memory_stats.usage.pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Percentage of container cgroup memory limit currently used.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar usage = (m['docker.memory_stats.usage'] || {})['{#PCP.INST}'];\nvar limit = (m['docker.memory_stats.limit'] || {})['{#PCP.INST}'];\nif (usage === undefined || !limit || limit <= 0) {\n  throw 'Memory metrics absent';\n}\nreturn Math.round((usage / limit) * 10000) / 100;"
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+        trigger_prototypes:
+        - uuid: bd8da4b1cad34597beca75c16e76b727
+          expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.memory_stats.usage.pct[{#PCP.INST}],1m)>{$DOCKER.MEM.CRIT}
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory usage critical (>{$DOCKER.MEM.CRIT}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: HIGH
+          description: Container memory usage stayed above {$DOCKER.MEM.CRIT}% of its cgroup memory limit for 1 minute.
+          tags:
+          - tag: scope
+            value: capacity
+          dependencies: *id001
+        - uuid: 8c0e004be65743699ffc26038a3ac43c
+          expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.memory_stats.usage.pct[{#PCP.INST}],1m)>{$DOCKER.MEM.WARN}
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory usage high (>{$DOCKER.MEM.WARN}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: WARNING
+          description: Container memory usage stayed above {$DOCKER.MEM.WARN}% of its cgroup memory limit for 1 minute.
+          tags:
+          - tag: scope
+            value: capacity
+          dependencies:
+          - name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory usage critical (>{$DOCKER.MEM.CRIT}%)'
+            expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.memory_stats.usage.pct[{#PCP.INST}],1m)>{$DOCKER.MEM.CRIT}
+          - *id002
+          - *id003
+          - *id004
+          - *id005
+      - uuid: 8e8a2598489a4c059377eebe8984587e
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory limit fail count'
+        type: DEPENDENT
+        key: docker.memory_stats.failcnt[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Cumulative count of memory allocation failures at the container limit.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.failcnt']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        trigger_prototypes:
+        - uuid: e15764bd99604e7a9534c1119a932962
+          expression: change(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.memory_stats.failcnt[{#PCP.INST}])>0
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory allocation failures near cgroup limit'
+          opdata: failcnt={ITEM.LASTVALUE1}
+          priority: HIGH
+          description: Container memory_stats.failcnt increased due to hitting its memory limit.
+          tags:
+          - tag: scope
+            value: capacity
+          dependencies: *id001
+      - uuid: 8262913a98ec43bbaa52ce627bf52170
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory RSS (cgroup v1)'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.rss[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Anonymous and swap cache RSS memory in bytes (cgroup v1; discarded cleanly on cgroup v2).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.rss']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 84ad6c112e8643e7a8b7f28315c5ae4d
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Page cache (cgroup v1)'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.cache[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Page cache bytes (cgroup v1; discarded cleanly on cgroup v2).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.cache']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 598572da2bd443378d87c17c1b6cfd94
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Swap usage'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.swap[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container swap usage in bytes when exposed.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.swap']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 1cd7aa8cf22d45b191062161fbd87127
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Page faults/s'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.pgfault[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container page faults per second.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.pgfault']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: f25c5d8ed44a4ba48c569dea5a80ecc5
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Major page faults/s'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.pgmajfault[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container major page faults per second.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.pgmajfault']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: c7b0f55ed21e40e49169f6840b8103a2
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Pages paged in/s'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.pgpgin[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Memory container page-in charging events per second.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.pgpgin']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: e74abcffaa964e1ba83d46ce1715d53d
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Pages paged out/s'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.pgpgout[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Memory container page-out uncharging events per second.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.pgpgout']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: 27699ba368004d6b9e1896c65a95d17a
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Active anonymous memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.active_anon[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Anonymous and swap cache memory on active LRU list in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.active_anon']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 8f4e5ebd94db4ccf99e7899ecf6acffa
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Inactive anonymous memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.inactive_anon[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Anonymous and swap cache memory on inactive LRU list in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.inactive_anon']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 2824aff4dbfa4c4e9d84f14ce7038ec0
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Active file-backed memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.active_file[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: File-backed memory on active LRU list in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.active_file']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 1d3ae597a0f2428386bf6efcbf5cb667
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Inactive file-backed memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.inactive_file[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: File-backed memory on inactive LRU list in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.inactive_file']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 2ea61b5741c247b5ac3f1acd033fe189
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Mapped file memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.mapped_file[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Mapped file bytes (including tmpfs/shmem).
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.mapped_file']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: b7ee9d1e787c4031bab9c0f4faaee537
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Unevictable memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.unevictable[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Memory that cannot be reclaimed (e.g. mlocked) in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.unevictable']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: e1a96e0ef7b04a7d867451e075085b76
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Dirty pages'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.dirty[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Dirty page cache converted from PMDA KiB units to bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.dirty']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 14eaf96215fe4e4a99c514763acfcdbd
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Writeback memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.writeback[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Cache bytes queued for writeback.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.writeback']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 8bfdb5ac3e64492eb7e44fc56430dc92
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Hierarchical memory limit'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.hierarchical_memory_limit[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Hierarchical cgroup memory limit in bytes (cgroup v1).
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.hierarchical_memory_limit']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      graph_prototypes:
+      - uuid: bd36980e62604e33a98a14053629ea0f
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: CPU Utilization'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2
+            key: docker.cpu_stats.cpu_usage.total_pct[{#PCP.INST}]
+        - sortorder: '1'
+          color: 2774A4
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2
+            key: docker.cpu_stats.cpu_usage.user_pct[{#PCP.INST}]
+        - sortorder: '2'
+          color: F63100
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2
+            key: docker.cpu_stats.cpu_usage.kernel_pct[{#PCP.INST}]
+      - uuid: 47d06080eb284a4e808550526fb58605
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory Usage vs Limit'
+        graph_items:
+        - color: 2774A4
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2
+            key: docker.memory_stats.usage[{#PCP.INST}]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2
+            key: docker.memory_stats.limit[{#PCP.INST}]
+        - sortorder: '2'
+          color: FFA059
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2
+            key: docker.memory_stats.max_usage[{#PCP.INST}]
+      - uuid: 6e9e1f21c2e14ca690b4b85715f0587c
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: Page Faults'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2
+            key: docker.memory_stats.stats.pgfault[{#PCP.INST}]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2
+            key: docker.memory_stats.stats.pgmajfault[{#PCP.INST}]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var rows = JSON.parse(value);\nif (!Array.isArray(rows)) {\n  throw 'Invalid pcp.discovery payload';\n}\nreturn JSON.stringify(rows.map(function (r) {\n  var inst = String(r['{#PCP.INST}'] || '');\n  return {\n    '{#PCP.INST}': inst,\n    '{#PCP.INST_ID}': r['{#PCP.INST_ID}'],\n    '{#PCP.METRIC}': r['{#PCP.METRIC}'],\n    '{#CONTAINER.SHORT_ID}': inst.slice(0, 12)\n  };\n}));"
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+    macros:
+    - macro: '{$DOCKER.FAST.INTERVAL}'
+      value: 1s
+      description: Polling interval for fast (1s) Docker metrics.
+    - macro: '{$DOCKER.SLOW.INTERVAL}'
+      value: 30s
+      description: Polling interval for slow (30s) Docker daemon metadata and memory breakdown.
+    - macro: '{$DOCKER.LLD.INTERVAL}'
+      value: 1m
+      description: Discovery interval for pcp.discovery[docker.name].
+    - macro: '{$DOCKER.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discard-unchanged heartbeat for discovery and static metadata.
+    - macro: '{$DOCKER.LLD.LIFETIME}'
+      value: 7d
+      description: Retention period for lost discovered containers.
+    - macro: '{$DOCKER.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast (1s) metrics.
+    - macro: '{$DOCKER.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow (30s) metrics.
+    - macro: '{$DOCKER.TRENDS}'
+      value: 1095d
+      description: Trends retention period (3 years).
+    - macro: '{$DOCKER.NODATA.TIME}'
+      value: 30s
+      description: Window before triggering collector stalled, PMDA absent, or container missing alerts.
+    - macro: '{$DOCKER.SLOW.NODATA.TIME}'
+      value: 90s
+      description: Window before triggering Docker daemon unreachable on slow metadata.
+    - macro: '{$DOCKER.STOPPED.TIME}'
+      value: 30s
+      description: Duration before alerting that a container is stopped or paused.
+    - macro: '{$DOCKER.RESTART.WINDOW}'
+      value: 5m
+      description: Window for detecting container restarts (PID changes or restarting state).
+    - macro: '{$DOCKER.MEM.WARN}'
+      value: '80'
+      description: Warning threshold (%) for container memory usage relative to cgroup limit.
+    - macro: '{$DOCKER.MEM.CRIT}'
+      value: '90'
+      description: High threshold (%) for container memory usage relative to cgroup limit.
+    - macro: '{$DOCKER.CPU.WARN}'
+      value: '90'
+      description: Warning threshold (%) for container share of total host CPU over 3 minutes.
+    - macro: '{$DOCKER.CONTAINER.FILTER.MATCHES}'
+      value: .*
+      description: Regex of container instance IDs to discover.
+    - macro: '{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}'
+      value: ^$
+      description: Regex of container instance IDs to exclude.
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: docker-pcp
+    - tag: collector
+      value: zabbix-agent2-plugin-pcp
