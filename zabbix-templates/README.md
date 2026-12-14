@@ -22,3 +22,4 @@ Les anciens exports serveur Zabbix 8.0 sont archivés dans `legacy/` (et leurs s
 | `ubiquiti-airmax-ac/` | `10837` (ffjd) | `Ubiquiti airMAX AC by SNMP` | SNMPv1/v2 (`UBNT-AirMAX-MIB` `.41112` + IF-MIB, `1s`/`30s` en `walk[...]`) | `airmax-maison`, `airmax-ferme` (ffjd) |
 | `cisco-sg300/` | `10841` (ffjd) | `Cisco SG300 by SNMP` | SNMPv2 (`CISCOSB` CPU/environnement/PoE + POWER-ETHERNET-MIB + IF/EtherLike + ENTITY-MIB, `1m`/`1h`) — **complément de `RMON by SNMP`** (remplace `Cisco IOS by SNMP`) | `sg300-10p` (ffjd) |
 | `xikestor-sks8300/` | `10720` (ol95) | `XikeStor SKS8300 by SNMP` | SNMPv2 (OID privés UNIPOE `.52208` CPU/mémoire/flash + IF/EtherLike + ENTITY-MIB, `1m`/`1h`) — **complément de `RMON by SNMP`** | `ONT-s508cl-8s` (ol95) |
+| `nvidia-gpu-pcp/` | `(à attribuer)` | `NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2` | Plugin Go natif Agent 2 `zabbix-agent2-plugin-pcp` + PMDA Python `nvidiasmi` (`nvidia-smi --loop-ms=1000`, 0 fork/s) | — |
