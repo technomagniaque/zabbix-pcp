@@ -2,6 +2,7 @@
 """Deterministic generator for Linux atop-style Performance by PCP and Zabbix agent 2."""
 from __future__ import annotations
 
+import argparse
 import pathlib
 import sys
 import uuid
@@ -10,8 +11,12 @@ import yaml
 NS = uuid.UUID("9c2e1f44-6b7a-48c3-9a11-5e4d3c2b1a09")
 EXPORT_VERSION = "7.0"
 TEMPLATE_NAME = "Linux atop-style Performance by PCP and Zabbix agent 2"
+TEMPLATE_HOST_ACTIVE = f"{TEMPLATE_NAME} active"
+TEMPLATE_NAME_ACTIVE = f"{TEMPLATE_NAME} (active)"
 GROUP_NAME = "Templates/Operating systems"
-OUT_PATH = pathlib.Path(__file__).resolve().parent.parent / "template_linux_pcp_atop_agent2.yaml"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT_PATH = ROOT / "template_linux_pcp_atop_agent2.yaml"
+OUT_PATH_ACTIVE = ROOT / "template_linux_pcp_atop_agent2_active.yaml"
 
 FAST_MASTER = "pcp.fetch[atop-fast]"
 SLOW_MASTER = "pcp.fetch[atop-slow]"
@@ -57,15 +62,16 @@ return rows.slice(0, 5).map(function (e, i) {
 """
 
 
-def uid(seed: str) -> str:
-    raw = bytearray(uuid.uuid5(NS, seed).bytes)
+def uid(seed: str, *, active: bool = False) -> str:
+    actual = f"active:{seed}" if active else seed
+    raw = bytearray(uuid.uuid5(NS, actual).bytes)
     raw[6] = (raw[6] & 0x0F) | 0x40
     raw[8] = (raw[8] & 0x3F) | 0x80
     return uuid.UUID(bytes=bytes(raw)).hex
 
 
-def ref(key: str) -> str:
-    return f"/{TEMPLATE_NAME}/{key}"
+def ref(key: str, template_name: str = TEMPLATE_NAME) -> str:
+    return f"/{template_name}/{key}"
 
 
 def tags(*pairs: tuple[str, str]) -> list[dict]:
@@ -111,9 +117,10 @@ def dep_item(
     trends: str = "{$ATOP.TRENDS}",
     comp: str = "system",
     triggers: list[dict] | None = None,
+    active: bool = False,
 ) -> dict:
     it: dict = {
-        "uuid": uid(f"item:{key}"),
+        "uuid": uid(f"item:{key}", active=active),
         "name": name,
         "type": "DEPENDENT",
         "key": key,
@@ -144,9 +151,10 @@ def proto(
     history: str = "{$ATOP.HISTORY.FAST}",
     comp: str = "system",
     triggers: list[dict] | None = None,
+    active: bool = False,
 ) -> dict:
     p: dict = {
-        "uuid": uid(f"proto:{key}"),
+        "uuid": uid(f"proto:{key}", active=active),
         "name": name,
         "type": "DEPENDENT",
         "key": key,
@@ -175,9 +183,10 @@ def trig(
     opdata: str = "{ITEM.LASTVALUE1}",
     scope: str = "performance",
     deps: list[dict] | None = None,
+    active: bool = False,
 ) -> dict:
     t: dict = {
-        "uuid": uid(f"trigger:{seed}"),
+        "uuid": uid(f"trigger:{seed}", active=active),
         "expression": expr,
         "name": name,
         "opdata": opdata,
@@ -190,11 +199,73 @@ def trig(
     return t
 
 
-def build() -> dict:
-    tr_pmcd = trig(
+def build(*, active: bool = False) -> dict:
+    thost = TEMPLATE_HOST_ACTIVE if active else TEMPLATE_NAME
+    tname = TEMPLATE_NAME_ACTIVE if active else TEMPLATE_NAME
+    master_type = "ZABBIX_ACTIVE" if active else "ZABBIX_PASSIVE"
+
+    def u(seed: str) -> str:
+        return uid(seed, active=active)
+
+    def r(key: str) -> str:
+        return ref(key, thost)
+
+    def mk_trig(
+        seed: str,
+        name: str,
+        expr: str,
+        prio: str,
+        desc: str,
+        *,
+        opdata: str = "{ITEM.LASTVALUE1}",
+        scope: str = "performance",
+        deps: list[dict] | None = None,
+    ) -> dict:
+        return trig(seed, name, expr, prio, desc, opdata=opdata, scope=scope, deps=deps, active=active)
+
+    def mk_dep(
+        key: str,
+        name: str,
+        master_key: str,
+        pre: list[dict],
+        description: str,
+        *,
+        units: str = "",
+        value_type: str = "FLOAT",
+        history: str = "{$ATOP.HISTORY.FAST}",
+        trends: str = "{$ATOP.TRENDS}",
+        comp: str = "system",
+        triggers: list[dict] | None = None,
+    ) -> dict:
+        return dep_item(
+            key, name, master_key, pre, description,
+            units=units, value_type=value_type, history=history, trends=trends,
+            comp=comp, triggers=triggers, active=active,
+        )
+
+    def mk_proto(
+        key: str,
+        name: str,
+        master_key: str,
+        pre: list[dict],
+        description: str,
+        *,
+        units: str = "",
+        value_type: str = "FLOAT",
+        history: str = "{$ATOP.HISTORY.FAST}",
+        comp: str = "system",
+        triggers: list[dict] | None = None,
+    ) -> dict:
+        return proto(
+            key, name, master_key, pre, description,
+            units=units, value_type=value_type, history=history,
+            comp=comp, triggers=triggers, active=active,
+        )
+
+    tr_pmcd = mk_trig(
         "pmcd_down",
         "PCP atop: pmcd unreachable by Agent 2 plugin",
-        f"max({ref('pcp.atop.collector.pmcd.ok')},30s)=0",
+        f"max({r('pcp.atop.collector.pmcd.ok')},30s)=0",
         "HIGH",
         "zabbix-agent2-plugin-pcp cannot fetch from local pmcd.",
         opdata="pmcd_ok={ITEM.LASTVALUE1}",
@@ -202,94 +273,94 @@ def build() -> dict:
     )
     deps_pmcd = [dep_ref(tr_pmcd)]
 
-    tr_cpu_high = trig(
+    tr_cpu_high = mk_trig(
         "cpu_high",
         "PCP atop: CPU utilization high (>{$ATOP.CPU.WARN}%)",
-        f"min({ref('pcp.atop.cpu.util.total')},3m)>{{$ATOP.CPU.WARN}}",
+        f"min({r('pcp.atop.cpu.util.total')},3m)>{{$ATOP.CPU.WARN}}",
         "WARNING",
         "Total CPU utilization stayed above {$ATOP.CPU.WARN}% for 3 minutes.",
         opdata="{ITEM.LASTVALUE1}%",
         deps=deps_pmcd,
     )
-    tr_iowait_high = trig(
+    tr_iowait_high = mk_trig(
         "iowait_high",
         "PCP atop: CPU I/O wait high (>{$ATOP.IOWAIT.WARN}%)",
-        f"min({ref('pcp.atop.cpu.util.wait')},3m)>{{$ATOP.IOWAIT.WARN}}",
+        f"min({r('pcp.atop.cpu.util.wait')},3m)>{{$ATOP.IOWAIT.WARN}}",
         "WARNING",
         "CPU time spent waiting on block I/O stayed above {$ATOP.IOWAIT.WARN}% for 3 minutes.",
         opdata="{ITEM.LASTVALUE1}%",
         deps=deps_pmcd,
     )
-    tr_load_high = trig(
+    tr_load_high = mk_trig(
         "load_high",
         "PCP atop: Load average high per CPU",
-        f"min({ref('pcp.atop.load.1m')},5m)>(last({ref('pcp.atop.hinv.ncpu')})*{{$ATOP.LOAD.PER_CPU.WARN}})",
+        f"min({r('pcp.atop.load.1m')},5m)>(last({r('pcp.atop.hinv.ncpu')})*{{$ATOP.LOAD.PER_CPU.WARN}})",
         "WARNING",
         "1-minute load average exceeded {$ATOP.LOAD.PER_CPU.WARN} * CPU cores for 5 minutes.",
         opdata="load={ITEM.LASTVALUE1}, ncpu={ITEM.LASTVALUE2}",
         deps=deps_pmcd,
     )
-    tr_mem_low = trig(
+    tr_mem_low = mk_trig(
         "mem_avail_low",
         "PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)",
-        f"max({ref('pcp.atop.mem.available.pct')},3m)<{{$ATOP.MEM.AVAIL.PCT.CRIT}}",
+        f"max({r('pcp.atop.mem.available.pct')},3m)<{{$ATOP.MEM.AVAIL.PCT.CRIT}}",
         "HIGH",
         "Available Linux memory stayed below {$ATOP.MEM.AVAIL.PCT.CRIT}% of physical RAM for 3 minutes.",
         opdata="{ITEM.LASTVALUE1}%",
         scope="capacity",
         deps=deps_pmcd,
     )
-    tr_swap_active = trig(
+    tr_swap_active = mk_trig(
         "swap_out_active",
         "PCP atop: Active swap page-out activity",
-        f"min({ref('pcp.atop.swap.pagesout')},3m)>{{$ATOP.SWAP.OUT.WARN}}",
+        f"min({r('pcp.atop.swap.pagesout')},3m)>{{$ATOP.SWAP.OUT.WARN}}",
         "WARNING",
         "Sustained swap page-out rate exceeded {$ATOP.SWAP.OUT.WARN}/s for 3 minutes.",
         opdata="{ITEM.LASTVALUE1} pages/s",
         scope="capacity",
         deps=deps_pmcd,
     )
-    tr_psi_cpu = trig(
+    tr_psi_cpu = mk_trig(
         "psi_cpu_high",
         "PCP atop: CPU PSI pressure elevated",
-        f"min({ref('pcp.atop.psi.cpu.some.10s')},3m)>{{$ATOP.PSI.CPU.WARN}}",
+        f"min({r('pcp.atop.psi.cpu.some.10s')},3m)>{{$ATOP.PSI.CPU.WARN}}",
         "WARNING",
         "Linux PSI cpu some avg10 exceeded {$ATOP.PSI.CPU.WARN}% for 3 minutes.",
         opdata="cpu.some.avg10={ITEM.LASTVALUE1}%",
         deps=deps_pmcd,
     )
-    tr_psi_mem = trig(
+    tr_psi_mem = mk_trig(
         "psi_mem_full",
         "PCP atop: Memory PSI full stall critical",
-        f"min({ref('pcp.atop.psi.memory.full.10s')},1m)>{{$ATOP.PSI.MEM.CRIT}}",
+        f"min({r('pcp.atop.psi.memory.full.10s')},1m)>{{$ATOP.PSI.MEM.CRIT}}",
         "HIGH",
         "Linux PSI memory full avg10 exceeded {$ATOP.PSI.MEM.CRIT}% for 1 minute (thrashing).",
         opdata="mem.full.avg10={ITEM.LASTVALUE1}%",
         scope="capacity",
         deps=deps_pmcd,
     )
-    tr_psi_io = trig(
+    tr_psi_io = mk_trig(
         "psi_io_full",
         "PCP atop: I/O PSI full stall critical",
-        f"min({ref('pcp.atop.psi.io.full.10s')},1m)>{{$ATOP.PSI.IO.CRIT}}",
+        f"min({r('pcp.atop.psi.io.full.10s')},1m)>{{$ATOP.PSI.IO.CRIT}}",
         "HIGH",
         "Linux PSI io full avg10 exceeded {$ATOP.PSI.IO.CRIT}% for 1 minute.",
         opdata="io.full.avg10={ITEM.LASTVALUE1}%",
         deps=deps_pmcd,
     )
-    tr_proc_blocked = trig(
+    tr_proc_blocked = mk_trig(
         "proc_blocked",
         "PCP atop: Uninterruptible (D-state) processes elevated",
-        f"min({ref('pcp.atop.proc.blocked')},3m)>{{$ATOP.PROC.BLOCKED.WARN}}",
+        f"min({r('pcp.atop.proc.blocked')},3m)>{{$ATOP.PROC.BLOCKED.WARN}}",
         "WARNING",
         "Number of processes blocked in uninterruptible I/O wait exceeded {$ATOP.PROC.BLOCKED.WARN} for 3 minutes.",
         opdata="blocked={ITEM.LASTVALUE1}",
         deps=deps_pmcd,
     )
-    tr_proc_defunct = trig(
+    tr_proc_defunct = mk_trig(
         "proc_defunct",
         "PCP atop: Zombie processes accumulated",
-        f"min({ref('pcp.atop.proc.defunct')},5m)>{{$ATOP.PROC.ZOMBIE.WARN}}",
+        f"min({r('pcp.atop.proc.defunct')},5m)>{{$ATOP.PROC.ZOMBIE.WARN}}",
         "INFO",
         "Number of zombie (defunct) processes exceeded {$ATOP.PROC.ZOMBIE.WARN} for 5 minutes.",
         opdata="zombies={ITEM.LASTVALUE1}",
@@ -299,9 +370,9 @@ def build() -> dict:
 
     items: list[dict] = [
         {
-            "uuid": uid(f"item:{FAST_MASTER}"),
+            "uuid": u(f"item:{FAST_MASTER}"),
             "name": "PCP atop (1s): Fast metrics JSON",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": FAST_MASTER,
             "delay": "{$ATOP.FAST.INTERVAL}",
             "value_type": "TEXT",
@@ -311,9 +382,9 @@ def build() -> dict:
             "tags": tags(("component", "raw"), ("collector", "pcp")),
         },
         {
-            "uuid": uid(f"item:{SLOW_MASTER}"),
+            "uuid": u(f"item:{SLOW_MASTER}"),
             "name": "PCP atop (30s): Slow metrics JSON",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": SLOW_MASTER,
             "delay": "{$ATOP.SLOW.INTERVAL}",
             "value_type": "TEXT",
@@ -322,7 +393,7 @@ def build() -> dict:
             "description": "Master item polling atop-slow PCP profile (hardware inventory, NIC link speed, top process hogs).",
             "tags": tags(("component", "raw"), ("collector", "pcp")),
         },
-        dep_item(
+        mk_dep(
             "pcp.atop.collector.pmcd.ok",
             "PCP atop: pmcd connection OK",
             FAST_MASTER,
@@ -332,7 +403,7 @@ def build() -> dict:
             comp="health",
             triggers=[tr_pmcd],
         ),
-        dep_item(
+        mk_dep(
             "pcp.atop.collector.fetch_ms",
             "PCP atop (1s): Fetch duration",
             FAST_MASTER,
@@ -341,7 +412,7 @@ def build() -> dict:
             units="ms",
             comp="health",
         ),
-        dep_item(
+        mk_dep(
             "pcp.atop.cpu.util.total",
             "PCP atop (1s): CPU utilization total",
             FAST_MASTER,
@@ -351,7 +422,7 @@ def build() -> dict:
             comp="cpu",
             triggers=[tr_cpu_high],
         ),
-        dep_item(
+        mk_dep(
             "pcp.atop.mem.available.pct",
             "PCP atop (1s): Memory available %",
             FAST_MASTER,
@@ -361,7 +432,7 @@ def build() -> dict:
             comp="memory",
             triggers=[tr_mem_low],
         ),
-        dep_item(
+        mk_dep(
             "pcp.atop.hinv.ncpu",
             "PCP atop (30s): Logical CPU count",
             SLOW_MASTER,
@@ -371,7 +442,7 @@ def build() -> dict:
             history="{$ATOP.HISTORY.SLOW}",
             comp="inventory",
         ),
-        dep_item(
+        mk_dep(
             "pcp.atop.hinv.ndisk",
             "PCP atop (30s): Block disk count",
             SLOW_MASTER,
@@ -381,7 +452,7 @@ def build() -> dict:
             history="{$ATOP.HISTORY.SLOW}",
             comp="inventory",
         ),
-        dep_item(
+        mk_dep(
             "pcp.atop.hinv.ninterface",
             "PCP atop (30s): Network interface count",
             SLOW_MASTER,
@@ -391,7 +462,7 @@ def build() -> dict:
             history="{$ATOP.HISTORY.SLOW}",
             comp="inventory",
         ),
-        dep_item(
+        mk_dep(
             "pcp.atop.kernel.uptime",
             "PCP atop (30s): System uptime",
             SLOW_MASTER,
@@ -402,7 +473,7 @@ def build() -> dict:
             history="{$ATOP.HISTORY.SLOW}",
             comp="system",
         ),
-        dep_item(
+        mk_dep(
             "pcp.atop.proc.top_cpu",
             "PCP atop (30s): Top 5 CPU consumers",
             SLOW_MASTER,
@@ -412,7 +483,7 @@ def build() -> dict:
             history="{$ATOP.HISTORY.SLOW}",
             comp="process",
         ),
-        dep_item(
+        mk_dep(
             "pcp.atop.proc.top_mem",
             "PCP atop (30s): Top 5 memory consumers",
             SLOW_MASTER,
@@ -471,7 +542,7 @@ def build() -> dict:
         pre = [jp(f"$.metrics['{metric}']")]
         if scale != 1:
             pre.append(mult(str(scale)))
-        items.append(dep_item(key, name, FAST_MASTER, pre, desc, units=units, value_type=vt, comp=comp, triggers=trig_map.get(key)))
+        items.append(mk_dep(key, name, FAST_MASTER, pre, desc, units=units, value_type=vt, comp=comp, triggers=trig_map.get(key)))
 
     indom_scalars = [
         ("pcp.atop.load.1m", "PCP atop (1s): Load average 1m", "kernel.all.load", "1 minute", "", "cpu", [tr_load_high], "1-minute system load average."),
@@ -485,43 +556,43 @@ def build() -> dict:
         ("pcp.atop.psi.io.full.10s", "PCP atop (1s): PSI I/O full (10s)", "kernel.all.pressure.io.full.avg", "10 second", "%", "psi", [tr_psi_io], "PSI I/O full 10s average."),
     ]
     for key, name, metric, inst, units, comp, trs, desc in indom_scalars:
-        items.append(dep_item(key, name, FAST_MASTER, [jp(f"$.metrics['{metric}']['{inst}']")], desc, units=units, comp=comp, triggers=trs))
+        items.append(mk_dep(key, name, FAST_MASTER, [jp(f"$.metrics['{metric}']['{inst}']")], desc, units=units, comp=comp, triggers=trs))
 
     inst = "{#PCP.INST}"
 
     # Trigger prototypes
-    tr_disk_util = trig(
+    tr_disk_util = mk_trig(
         "disk_util_high",
         f"PCP atop Disk [{inst}]: Utilization high (>{{$ATOP.DISK.UTIL.WARN}}%)",
-        f"min({ref(f'pcp.atop.disk.util[{inst}]')},3m)>{{$ATOP.DISK.UTIL.WARN}}",
+        f"min({r(f'pcp.atop.disk.util[{inst}]')},3m)>{{$ATOP.DISK.UTIL.WARN}}",
         "WARNING",
         "Disk busy percentage exceeded {$ATOP.DISK.UTIL.WARN}% for 3 minutes.",
         opdata="{ITEM.LASTVALUE1}%",
         deps=deps_pmcd,
     )
-    tr_disk_await = trig(
+    tr_disk_await = mk_trig(
         "disk_await_high",
         f"PCP atop Disk [{inst}]: Latency await high (>{{$ATOP.DISK.AWAIT.WARN}} ms)",
-        f"min({ref(f'pcp.atop.disk.await[{inst}]')},3m)>{{$ATOP.DISK.AWAIT.WARN}}",
+        f"min({r(f'pcp.atop.disk.await[{inst}]')},3m)>{{$ATOP.DISK.AWAIT.WARN}}",
         "WARNING",
         "Average block device I/O await latency exceeded {$ATOP.DISK.AWAIT.WARN} ms for 3 minutes.",
         opdata="{ITEM.LASTVALUE1} ms",
         deps=deps_pmcd,
     )
-    tr_net_err = trig(
+    tr_net_err = mk_trig(
         "net_errors",
         f"PCP atop NIC [{inst}]: Interface errors detected",
-        f"min({ref(f'pcp.atop.net.in.errors[{inst}]')},1m)>0 or min({ref(f'pcp.atop.net.out.errors[{inst}]')},1m)>0",
+        f"min({r(f'pcp.atop.net.in.errors[{inst}]')},1m)>0 or min({r(f'pcp.atop.net.out.errors[{inst}]')},1m)>0",
         "WARNING",
         "Network interface sustained RX or TX hardware/driver errors over 1 minute.",
         opdata="rx={ITEM.LASTVALUE1}/s tx={ITEM.LASTVALUE2}/s",
         scope="availability",
         deps=deps_pmcd,
     )
-    tr_net_drop = trig(
+    tr_net_drop = mk_trig(
         "net_drops",
         f"PCP atop NIC [{inst}]: Packet drops detected",
-        f"min({ref(f'pcp.atop.net.in.drops[{inst}]')},1m)>{{$ATOP.NET.DROPS.WARN}} or min({ref(f'pcp.atop.net.out.drops[{inst}]')},1m)>{{$ATOP.NET.DROPS.WARN}}",
+        f"min({r(f'pcp.atop.net.in.drops[{inst}]')},1m)>{{$ATOP.NET.DROPS.WARN}} or min({r(f'pcp.atop.net.out.drops[{inst}]')},1m)>{{$ATOP.NET.DROPS.WARN}}",
         "WARNING",
         "Network interface packet drops exceeded {$ATOP.NET.DROPS.WARN}/s over 1 minute.",
         opdata="rx={ITEM.LASTVALUE1}/s tx={ITEM.LASTVALUE2}/s",
@@ -530,32 +601,32 @@ def build() -> dict:
 
     discovery_rules = [
         {
-            "uuid": uid("lld:percpu"),
+            "uuid": u("lld:percpu"),
             "name": "PCP atop per-CPU core discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.discovery[kernel.percpu.cpu.user]",
             "delay": "{$ATOP.LLD.INTERVAL}",
             "lifetime": "{$ATOP.LLD.LIFETIME}",
             "description": "Discovers logical CPU cores from kernel.percpu metrics.",
             "item_prototypes": [
-                proto(f"pcp.atop.percpu.user[{inst}]", f"PCP atop CPU [{inst}] (1s): User", FAST_MASTER,
-                      [jp(f"$.metrics['kernel.percpu.cpu.user']['{inst}']"), mult("0.1")],
-                      "Per-core user CPU utilization %.", units="%", comp="cpu"),
-                proto(f"pcp.atop.percpu.sys[{inst}]", f"PCP atop CPU [{inst}] (1s): System", FAST_MASTER,
-                      [jp(f"$.metrics['kernel.percpu.cpu.sys']['{inst}']"), mult("0.1")],
-                      "Per-core kernel system CPU utilization %.", units="%", comp="cpu"),
-                proto(f"pcp.atop.percpu.wait[{inst}]", f"PCP atop CPU [{inst}] (1s): I/O wait", FAST_MASTER,
-                      [jp(f"$.metrics['kernel.percpu.cpu.wait.total']['{inst}']"), mult("0.1")],
-                      "Per-core I/O wait CPU utilization %.", units="%", comp="cpu"),
-                proto(f"pcp.atop.percpu.idle[{inst}]", f"PCP atop CPU [{inst}] (1s): Idle", FAST_MASTER,
-                      [jp(f"$.metrics['kernel.percpu.cpu.idle']['{inst}']"), mult("0.1")],
-                      "Per-core idle CPU utilization %.", units="%", comp="cpu"),
+                mk_proto(f"pcp.atop.percpu.user[{inst}]", f"PCP atop CPU [{inst}] (1s): User", FAST_MASTER,
+                         [jp(f"$.metrics['kernel.percpu.cpu.user']['{inst}']"), mult("0.1")],
+                         "Per-core user CPU utilization %.", units="%", comp="cpu"),
+                mk_proto(f"pcp.atop.percpu.sys[{inst}]", f"PCP atop CPU [{inst}] (1s): System", FAST_MASTER,
+                         [jp(f"$.metrics['kernel.percpu.cpu.sys']['{inst}']"), mult("0.1")],
+                         "Per-core kernel system CPU utilization %.", units="%", comp="cpu"),
+                mk_proto(f"pcp.atop.percpu.wait[{inst}]", f"PCP atop CPU [{inst}] (1s): I/O wait", FAST_MASTER,
+                         [jp(f"$.metrics['kernel.percpu.cpu.wait.total']['{inst}']"), mult("0.1")],
+                         "Per-core I/O wait CPU utilization %.", units="%", comp="cpu"),
+                mk_proto(f"pcp.atop.percpu.idle[{inst}]", f"PCP atop CPU [{inst}] (1s): Idle", FAST_MASTER,
+                         [jp(f"$.metrics['kernel.percpu.cpu.idle']['{inst}']"), mult("0.1")],
+                         "Per-core idle CPU utilization %.", units="%", comp="cpu"),
             ],
         },
         {
-            "uuid": uid("lld:disk_dev"),
+            "uuid": u("lld:disk_dev"),
             "name": "PCP atop physical/NVMe disk discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.discovery[disk.dev.read]",
             "delay": "{$ATOP.LLD.INTERVAL}",
             "lifetime": "{$ATOP.LLD.LIFETIME}",
@@ -568,70 +639,70 @@ def build() -> dict:
             },
             "description": "Discovers physical block / NVMe devices from disk.dev.read.",
             "item_prototypes": [
-                proto(f"pcp.atop.disk.read_iops[{inst}]", f"PCP atop Disk [{inst}] (1s): Read IOPS", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.read']['{inst}']")], "Read operations per second.", units="/s", comp="storage"),
-                proto(f"pcp.atop.disk.write_iops[{inst}]", f"PCP atop Disk [{inst}] (1s): Write IOPS", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.write']['{inst}']")], "Write operations per second.", units="/s", comp="storage"),
-                proto(f"pcp.atop.disk.read_bps[{inst}]", f"PCP atop Disk [{inst}] (1s): Read throughput", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.read_bytes']['{inst}']"), mult("1024")], "Read bytes per second.", units="B/s", comp="storage"),
-                proto(f"pcp.atop.disk.write_bps[{inst}]", f"PCP atop Disk [{inst}] (1s): Write throughput", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.write_bytes']['{inst}']"), mult("1024")], "Write bytes per second.", units="B/s", comp="storage"),
-                proto(f"pcp.atop.disk.await[{inst}]", f"PCP atop Disk [{inst}] (1s): Average await", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.await']['{inst}']")], "Average I/O wait+service time in ms.",
-                      units="ms", comp="storage", triggers=[tr_disk_await]),
-                proto(f"pcp.atop.disk.r_await[{inst}]", f"PCP atop Disk [{inst}] (1s): Read await", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.r_await']['{inst}']")], "Average read latency in ms.", units="ms", comp="storage"),
-                proto(f"pcp.atop.disk.w_await[{inst}]", f"PCP atop Disk [{inst}] (1s): Write await", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.w_await']['{inst}']")], "Average write latency in ms.", units="ms", comp="storage"),
-                proto(f"pcp.atop.disk.util[{inst}]", f"PCP atop Disk [{inst}] (1s): Busy %", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.util']['{inst}']")], "Percentage of time device was busy.",
-                      units="%", comp="storage", triggers=[tr_disk_util]),
-                proto(f"pcp.atop.disk.avg_qlen[{inst}]", f"PCP atop Disk [{inst}] (1s): Avg queue length", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.avg_qlen']['{inst}']")], "Average request queue depth.", comp="storage"),
-                proto(f"pcp.atop.disk.inflight[{inst}]", f"PCP atop Disk [{inst}] (1s): Inflight I/Os", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dev.inflight']['{inst}']")], "Currently active I/O requests.", value_type="UNSIGNED", comp="storage"),
+                mk_proto(f"pcp.atop.disk.read_iops[{inst}]", f"PCP atop Disk [{inst}] (1s): Read IOPS", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.read']['{inst}']")], "Read operations per second.", units="/s", comp="storage"),
+                mk_proto(f"pcp.atop.disk.write_iops[{inst}]", f"PCP atop Disk [{inst}] (1s): Write IOPS", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.write']['{inst}']")], "Write operations per second.", units="/s", comp="storage"),
+                mk_proto(f"pcp.atop.disk.read_bps[{inst}]", f"PCP atop Disk [{inst}] (1s): Read throughput", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.read_bytes']['{inst}']"), mult("1024")], "Read bytes per second.", units="B/s", comp="storage"),
+                mk_proto(f"pcp.atop.disk.write_bps[{inst}]", f"PCP atop Disk [{inst}] (1s): Write throughput", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.write_bytes']['{inst}']"), mult("1024")], "Write bytes per second.", units="B/s", comp="storage"),
+                mk_proto(f"pcp.atop.disk.await[{inst}]", f"PCP atop Disk [{inst}] (1s): Average await", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.await']['{inst}']")], "Average I/O wait+service time in ms.",
+                         units="ms", comp="storage", triggers=[tr_disk_await]),
+                mk_proto(f"pcp.atop.disk.r_await[{inst}]", f"PCP atop Disk [{inst}] (1s): Read await", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.r_await']['{inst}']")], "Average read latency in ms.", units="ms", comp="storage"),
+                mk_proto(f"pcp.atop.disk.w_await[{inst}]", f"PCP atop Disk [{inst}] (1s): Write await", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.w_await']['{inst}']")], "Average write latency in ms.", units="ms", comp="storage"),
+                mk_proto(f"pcp.atop.disk.util[{inst}]", f"PCP atop Disk [{inst}] (1s): Busy %", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.util']['{inst}']")], "Percentage of time device was busy.",
+                         units="%", comp="storage", triggers=[tr_disk_util]),
+                mk_proto(f"pcp.atop.disk.avg_qlen[{inst}]", f"PCP atop Disk [{inst}] (1s): Avg queue length", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.avg_qlen']['{inst}']")], "Average request queue depth.", comp="storage"),
+                mk_proto(f"pcp.atop.disk.inflight[{inst}]", f"PCP atop Disk [{inst}] (1s): Inflight I/Os", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dev.inflight']['{inst}']")], "Currently active I/O requests.", value_type="UNSIGNED", comp="storage"),
             ],
             "graph_prototypes": [
                 {
-                    "uuid": uid("graph:disk_tp"),
+                    "uuid": u("graph:disk_tp"),
                     "name": f"PCP atop Disk [{inst}]: Throughput & Utilization",
                     "graph_items": [
-                        {"color": "1A7C11", "item": {"host": TEMPLATE_NAME, "key": f"pcp.atop.disk.read_bps[{inst}]"}},
-                        {"sortorder": "1", "color": "2774A4", "item": {"host": TEMPLATE_NAME, "key": f"pcp.atop.disk.write_bps[{inst}]"}},
-                        {"sortorder": "2", "color": "F63100", "item": {"host": TEMPLATE_NAME, "key": f"pcp.atop.disk.util[{inst}]"}},
+                        {"color": "1A7C11", "item": {"host": thost, "key": f"pcp.atop.disk.read_bps[{inst}]"}},
+                        {"sortorder": "1", "color": "2774A4", "item": {"host": thost, "key": f"pcp.atop.disk.write_bps[{inst}]"}},
+                        {"sortorder": "2", "color": "F63100", "item": {"host": thost, "key": f"pcp.atop.disk.util[{inst}]"}},
                     ],
                 },
             ],
         },
         {
-            "uuid": uid("lld:disk_dm"),
+            "uuid": u("lld:disk_dm"),
             "name": "PCP atop LVM / Device Mapper discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.discovery[disk.dm.read]",
             "delay": "{$ATOP.LLD.INTERVAL}",
             "lifetime": "{$ATOP.LLD.LIFETIME}",
             "description": "Discovers device-mapper / LVM logical volumes when present (empty with 0 errors otherwise).",
             "item_prototypes": [
-                proto(f"pcp.atop.dm.read_iops[{inst}]", f"PCP atop DM [{inst}] (1s): Read IOPS", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dm.read']['{inst}']")], "DM read IOPS.", units="/s", comp="storage"),
-                proto(f"pcp.atop.dm.write_iops[{inst}]", f"PCP atop DM [{inst}] (1s): Write IOPS", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dm.write']['{inst}']")], "DM write IOPS.", units="/s", comp="storage"),
-                proto(f"pcp.atop.dm.read_bps[{inst}]", f"PCP atop DM [{inst}] (1s): Read throughput", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dm.read_bytes']['{inst}']"), mult("1024")], "DM read bytes/s.", units="B/s", comp="storage"),
-                proto(f"pcp.atop.dm.write_bps[{inst}]", f"PCP atop DM [{inst}] (1s): Write throughput", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dm.write_bytes']['{inst}']"), mult("1024")], "DM write bytes/s.", units="B/s", comp="storage"),
-                proto(f"pcp.atop.dm.await[{inst}]", f"PCP atop DM [{inst}] (1s): Average await", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dm.await']['{inst}']")], "DM average await latency in ms.", units="ms", comp="storage"),
-                proto(f"pcp.atop.dm.util[{inst}]", f"PCP atop DM [{inst}] (1s): Busy %", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dm.util']['{inst}']")], "DM busy percentage.", units="%", comp="storage"),
-                proto(f"pcp.atop.dm.avg_qlen[{inst}]", f"PCP atop DM [{inst}] (1s): Avg queue length", FAST_MASTER,
-                      [jp(f"$.metrics['disk.dm.avg_qlen']['{inst}']")], "DM average queue length.", comp="storage"),
+                mk_proto(f"pcp.atop.dm.read_iops[{inst}]", f"PCP atop DM [{inst}] (1s): Read IOPS", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dm.read']['{inst}']")], "DM read IOPS.", units="/s", comp="storage"),
+                mk_proto(f"pcp.atop.dm.write_iops[{inst}]", f"PCP atop DM [{inst}] (1s): Write IOPS", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dm.write']['{inst}']")], "DM write IOPS.", units="/s", comp="storage"),
+                mk_proto(f"pcp.atop.dm.read_bps[{inst}]", f"PCP atop DM [{inst}] (1s): Read throughput", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dm.read_bytes']['{inst}']"), mult("1024")], "DM read bytes/s.", units="B/s", comp="storage"),
+                mk_proto(f"pcp.atop.dm.write_bps[{inst}]", f"PCP atop DM [{inst}] (1s): Write throughput", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dm.write_bytes']['{inst}']"), mult("1024")], "DM write bytes/s.", units="B/s", comp="storage"),
+                mk_proto(f"pcp.atop.dm.await[{inst}]", f"PCP atop DM [{inst}] (1s): Average await", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dm.await']['{inst}']")], "DM average await latency in ms.", units="ms", comp="storage"),
+                mk_proto(f"pcp.atop.dm.util[{inst}]", f"PCP atop DM [{inst}] (1s): Busy %", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dm.util']['{inst}']")], "DM busy percentage.", units="%", comp="storage"),
+                mk_proto(f"pcp.atop.dm.avg_qlen[{inst}]", f"PCP atop DM [{inst}] (1s): Avg queue length", FAST_MASTER,
+                         [jp(f"$.metrics['disk.dm.avg_qlen']['{inst}']")], "DM average queue length.", comp="storage"),
             ],
         },
         {
-            "uuid": uid("lld:net_if"),
+            "uuid": u("lld:net_if"),
             "name": "PCP atop network interface discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.discovery[network.interface.in.bytes]",
             "delay": "{$ATOP.LLD.INTERVAL}",
             "lifetime": "{$ATOP.LLD.LIFETIME}",
@@ -644,54 +715,54 @@ def build() -> dict:
             },
             "description": "Discovers network interfaces from network.interface metrics.",
             "item_prototypes": [
-                proto(f"pcp.atop.net.in.bps[{inst}]", f"PCP atop NIC [{inst}] (1s): Bits received/s", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.in.bytes']['{inst}']"), mult("8")], "Inbound traffic rate in bps.", units="bps", comp="network"),
-                proto(f"pcp.atop.net.out.bps[{inst}]", f"PCP atop NIC [{inst}] (1s): Bits sent/s", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.out.bytes']['{inst}']"), mult("8")], "Outbound traffic rate in bps.", units="bps", comp="network"),
-                proto(f"pcp.atop.net.in.pps[{inst}]", f"PCP atop NIC [{inst}] (1s): Packets received/s", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.in.packets']['{inst}']")], "Inbound packet rate.", units="pps", comp="network"),
-                proto(f"pcp.atop.net.out.pps[{inst}]", f"PCP atop NIC [{inst}] (1s): Packets sent/s", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.out.packets']['{inst}']")], "Outbound packet rate.", units="pps", comp="network"),
-                proto(f"pcp.atop.net.in.errors[{inst}]", f"PCP atop NIC [{inst}] (1s): RX errors/s", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.in.errors']['{inst}']")], "Inbound errors/s.", units="/s", comp="network", triggers=[tr_net_err]),
-                proto(f"pcp.atop.net.out.errors[{inst}]", f"PCP atop NIC [{inst}] (1s): TX errors/s", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.out.errors']['{inst}']")], "Outbound errors/s.", units="/s", comp="network"),
-                proto(f"pcp.atop.net.in.drops[{inst}]", f"PCP atop NIC [{inst}] (1s): RX drops/s", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.in.drops']['{inst}']")], "Inbound drops/s.", units="/s", comp="network", triggers=[tr_net_drop]),
-                proto(f"pcp.atop.net.out.drops[{inst}]", f"PCP atop NIC [{inst}] (1s): TX drops/s", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.out.drops']['{inst}']")], "Outbound drops/s.", units="/s", comp="network"),
-                proto(f"pcp.atop.net.up[{inst}]", f"PCP atop NIC [{inst}] (1s): Link up (IFF_UP)", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.up']['{inst}']")], "Administrative UP flag.", value_type="UNSIGNED", comp="network"),
-                proto(f"pcp.atop.net.running[{inst}]", f"PCP atop NIC [{inst}] (1s): Carrier running", FAST_MASTER,
-                      [jp(f"$.metrics['network.interface.running']['{inst}']")], "Operational carrier running flag.", value_type="UNSIGNED", comp="network"),
-                proto(f"pcp.atop.net.speed[{inst}]", f"PCP atop NIC [{inst}] (30s): Link speed", SLOW_MASTER,
-                      [jp(f"$.metrics['network.interface.baudrate']['{inst}']"), mult("8")], "Interface link speed in bps.",
-                      units="bps", value_type="UNSIGNED", history="{$ATOP.HISTORY.SLOW}", comp="network"),
+                mk_proto(f"pcp.atop.net.in.bps[{inst}]", f"PCP atop NIC [{inst}] (1s): Bits received/s", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.in.bytes']['{inst}']"), mult("8")], "Inbound traffic rate in bps.", units="bps", comp="network"),
+                mk_proto(f"pcp.atop.net.out.bps[{inst}]", f"PCP atop NIC [{inst}] (1s): Bits sent/s", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.out.bytes']['{inst}']"), mult("8")], "Outbound traffic rate in bps.", units="bps", comp="network"),
+                mk_proto(f"pcp.atop.net.in.pps[{inst}]", f"PCP atop NIC [{inst}] (1s): Packets received/s", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.in.packets']['{inst}']")], "Inbound packet rate.", units="pps", comp="network"),
+                mk_proto(f"pcp.atop.net.out.pps[{inst}]", f"PCP atop NIC [{inst}] (1s): Packets sent/s", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.out.packets']['{inst}']")], "Outbound packet rate.", units="pps", comp="network"),
+                mk_proto(f"pcp.atop.net.in.errors[{inst}]", f"PCP atop NIC [{inst}] (1s): RX errors/s", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.in.errors']['{inst}']")], "Inbound errors/s.", units="/s", comp="network", triggers=[tr_net_err]),
+                mk_proto(f"pcp.atop.net.out.errors[{inst}]", f"PCP atop NIC [{inst}] (1s): TX errors/s", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.out.errors']['{inst}']")], "Outbound errors/s.", units="/s", comp="network"),
+                mk_proto(f"pcp.atop.net.in.drops[{inst}]", f"PCP atop NIC [{inst}] (1s): RX drops/s", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.in.drops']['{inst}']")], "Inbound drops/s.", units="/s", comp="network", triggers=[tr_net_drop]),
+                mk_proto(f"pcp.atop.net.out.drops[{inst}]", f"PCP atop NIC [{inst}] (1s): TX drops/s", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.out.drops']['{inst}']")], "Outbound drops/s.", units="/s", comp="network"),
+                mk_proto(f"pcp.atop.net.up[{inst}]", f"PCP atop NIC [{inst}] (1s): Link up (IFF_UP)", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.up']['{inst}']")], "Administrative UP flag.", value_type="UNSIGNED", comp="network"),
+                mk_proto(f"pcp.atop.net.running[{inst}]", f"PCP atop NIC [{inst}] (1s): Carrier running", FAST_MASTER,
+                         [jp(f"$.metrics['network.interface.running']['{inst}']")], "Operational carrier running flag.", value_type="UNSIGNED", comp="network"),
+                mk_proto(f"pcp.atop.net.speed[{inst}]", f"PCP atop NIC [{inst}] (30s): Link speed", SLOW_MASTER,
+                         [jp(f"$.metrics['network.interface.baudrate']['{inst}']"), mult("8")], "Interface link speed in bps.",
+                         units="bps", value_type="UNSIGNED", history="{$ATOP.HISTORY.SLOW}", comp="network"),
             ],
             "graph_prototypes": [
                 {
-                    "uuid": uid("graph:net_tp"),
+                    "uuid": u("graph:net_tp"),
                     "name": f"PCP atop NIC [{inst}]: Traffic",
                     "graph_items": [
-                        {"color": "1A7C11", "item": {"host": TEMPLATE_NAME, "key": f"pcp.atop.net.in.bps[{inst}]"}},
-                        {"sortorder": "1", "color": "2774A4", "item": {"host": TEMPLATE_NAME, "key": f"pcp.atop.net.out.bps[{inst}]"}},
+                        {"color": "1A7C11", "item": {"host": thost, "key": f"pcp.atop.net.in.bps[{inst}]"}},
+                        {"sortorder": "1", "color": "2774A4", "item": {"host": thost, "key": f"pcp.atop.net.out.bps[{inst}]"}},
                     ],
                 },
             ],
         },
         {
-            "uuid": uid("lld:nfs_mount"),
+            "uuid": u("lld:nfs_mount"),
             "name": "PCP atop NFS client mount discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.discovery[nfsclient.bytes.read.server]",
             "delay": "{$ATOP.LLD.INTERVAL}",
             "lifetime": "{$ATOP.LLD.LIFETIME}",
             "description": "Discovers active NFS client mounts when nfsclient PMDA is enabled (empty with 0 errors otherwise).",
             "item_prototypes": [
-                proto(f"pcp.atop.nfs.read_bps[{inst}]", f"PCP atop NFS [{inst}] (1s): Read throughput", FAST_MASTER,
-                      [jp(f"$.metrics['nfsclient.bytes.read.server']['{inst}']")], "NFS server read bytes/s.", units="B/s", comp="nfs"),
-                proto(f"pcp.atop.nfs.write_bps[{inst}]", f"PCP atop NFS [{inst}] (1s): Write throughput", FAST_MASTER,
-                      [jp(f"$.metrics['nfsclient.bytes.write.server']['{inst}']")], "NFS server write bytes/s.", units="B/s", comp="nfs"),
+                mk_proto(f"pcp.atop.nfs.read_bps[{inst}]", f"PCP atop NFS [{inst}] (1s): Read throughput", FAST_MASTER,
+                         [jp(f"$.metrics['nfsclient.bytes.read.server']['{inst}']")], "NFS server read bytes/s.", units="B/s", comp="nfs"),
+                mk_proto(f"pcp.atop.nfs.write_bps[{inst}]", f"PCP atop NFS [{inst}] (1s): Write throughput", FAST_MASTER,
+                         [jp(f"$.metrics['nfsclient.bytes.write.server']['{inst}']")], "NFS server write bytes/s.", units="B/s", comp="nfs"),
             ],
         },
     ]
@@ -730,9 +801,9 @@ def build() -> dict:
             "template_groups": [{"uuid": uid(f"group:{GROUP_NAME}"), "name": GROUP_NAME}],
             "templates": [
                 {
-                    "uuid": uid(f"template:{TEMPLATE_NAME}"),
-                    "template": TEMPLATE_NAME,
-                    "name": TEMPLATE_NAME,
+                    "uuid": u(f"template:{TEMPLATE_NAME}"),
+                    "template": thost,
+                    "name": tname,
                     "description": (
                         "atop-style Linux performance telemetry via zabbix-agent2-plugin-pcp (0 forks/s): "
                         "global and per-core CPU, load, memory/swap, PSI pressure, physical/NVMe and LVM/DM "
@@ -755,15 +826,30 @@ def build() -> dict:
 
 
 def main() -> int:
-    rendered = yaml.safe_dump(build(), sort_keys=False, allow_unicode=True, width=1000)
-    if "--check" in sys.argv[1:]:
-        if not OUT_PATH.is_file() or OUT_PATH.read_text(encoding="utf-8") != rendered:
-            print(f"DRIFT: {OUT_PATH}", file=sys.stderr)
-            return 1
-        print(f"OK: {OUT_PATH.name} matches generator")
-        return 0
-    OUT_PATH.write_text(rendered, encoding="utf-8")
-    print(f"Wrote {OUT_PATH} ({len(rendered)} bytes)")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--active", action="store_true", help="Generate/check the active-checks variant")
+    ap.add_argument("--all", action="store_true", help="Generate/check both passive and active variants")
+    ap.add_argument("--output", type=pathlib.Path, default=None)
+    args = ap.parse_args()
+    if args.all and (args.active or args.output is not None):
+        ap.error("--all cannot be combined with --active or --output")
+
+    targets = (
+        [(False, OUT_PATH), (True, OUT_PATH_ACTIVE)]
+        if args.all
+        else [(args.active, args.output or (OUT_PATH_ACTIVE if args.active else OUT_PATH))]
+    )
+    for is_active, out_path in targets:
+        rendered = yaml.safe_dump(build(active=is_active), sort_keys=False, allow_unicode=True, width=1000)
+        if args.check:
+            if not out_path.is_file() or out_path.read_text(encoding="utf-8") != rendered:
+                print(f"DRIFT: {out_path}", file=sys.stderr)
+                return 1
+            print(f"OK: {out_path.name} matches generator")
+        else:
+            out_path.write_text(rendered, encoding="utf-8")
+            print(f"Wrote {out_path} ({len(rendered)} bytes)")
     return 0
 
 

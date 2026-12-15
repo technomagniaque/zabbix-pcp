@@ -27,12 +27,14 @@ zabbix_agent2 -t 'linux.telemetry[fast]'
 zabbix_agent2 -t 'linux.telemetry[slow]'
 ```
 
-Importer ensuite `template_linux_kernel_hw_zabbix_agent.yaml` dans Zabbix (*Collecte de données -> Modèles -> Importer*) et l'associer aux hôtes Linux.
+Importer ensuite `template_linux_kernel_hw_zabbix_agent.yaml` (contrôles passifs) ou `template_linux_kernel_hw_zabbix_agent_active.yaml` (contrôles actifs, pour les hôtes derrière NAT/VPN où le port `10050/tcp` n'est pas joignable depuis le serveur Zabbix ; requiert `ServerActive=` et `Hostname=` dans `zabbix_agent2.conf` / `zabbix_agentd.conf`) dans Zabbix (*Collecte de données -> Modèles -> Importer*) et l'associer aux hôtes Linux.
 
 ## Validation
 
 ```bash
-python3 -B tools/generate_template.py && bash tools/run_checks.sh
+python3 -B tools/generate_template.py --all && bash tools/run_checks.sh --static-only
+# Avec php-cli installé (validation complète d'import Zabbix 7.0 / 7.4 / 8.0) :
+bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```
 
 ## Licence

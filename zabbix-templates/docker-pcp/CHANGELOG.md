@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-12-14
+
+- Added active-checks variant `template_docker_pcp_agent2_active.yaml` (visible name `Docker containers by PCP docker PMDA and Zabbix agent 2 (active)`, technical `template` `Docker containers by PCP docker PMDA and Zabbix agent 2 active`).
+- Updated `tools/generate_template.py` with `--active` and `--all` flags: switches master `pcp.fetch[docker-*]` items and `pcp.discovery[docker.name]` LLD rule to `ZABBIX_ACTIVE`, keeps dependent items/prototypes unchanged, and generates distinct deterministic UUIDv4s.
+- Updated `tools/validate_template.py` and `tools/run_checks.sh` to validate both passive and active variants.
+
 ## 1.0.1 - 2026-12-14
 
 - **JS preprocessing (no exceptions on stopped/missing/unlimited containers)**:

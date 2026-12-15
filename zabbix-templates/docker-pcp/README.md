@@ -3,7 +3,7 @@
 Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) for monitoring Docker Engine and containers through the upstream PCP `docker` PMDA (`/usr/lib/pcp/pmdas/docker`) and the native Go Zabbix Agent 2 PCP plugin (`zabbix-agent2-plugin-pcp`).
 
 - Author: technomagniaque (`MIT` license)
-- Export format: `7.0` (`template_docker_pcp_agent2.yaml`)
+- Export format: `7.0` (`template_docker_pcp_agent2.yaml` passive checks, `template_docker_pcp_agent2_active.yaml` active checks)
 - Version française : [README.fr.md](README.fr.md)
 
 ## Why PCP `docker` PMDA instead of direct Zabbix Agent 2 Docker socket access?
@@ -57,9 +57,10 @@ Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) for monitoring Docker Eng
 
 1. Install the PCP `docker` PMDA as daemon (`pipe`): `cd /var/lib/pcp/pmdas/docker && sudo ./Install </dev/null`.
 2. Copy `files/docker-fast.metrics` and `files/docker-slow.metrics` into `/etc/zabbix/pcp-profiles/`.
-3. Ensure `zabbix-agent2-plugin-pcp` is configured and import `template_docker_pcp_agent2.yaml`.
+3. Ensure `zabbix-agent2-plugin-pcp` is configured and import `template_docker_pcp_agent2.yaml` (passive checks) or `template_docker_pcp_agent2_active.yaml` (active checks, for hosts behind NAT/VPN where port `10050/tcp` is unreachable from Zabbix server; requires `ServerActive=` and `Hostname=` in `zabbix_agent2.conf`).
 
 ```bash
+python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```

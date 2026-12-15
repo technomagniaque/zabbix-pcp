@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PYTHONDONTWRITEBYTECODE=1 python3 -B "$ROOT/tools/generate_template.py" --check
-PYTHONDONTWRITEBYTECODE=1 python3 -B "$ROOT/tools/validate_template.py"
+PYTHONDONTWRITEBYTECODE=1 python3 -B "$ROOT/tools/generate_template.py" --all --check
+PYTHONDONTWRITEBYTECODE=1 python3 -B "$ROOT/tools/validate_template.py" "$ROOT/template_linux_kernel_hw_zabbix_agent.yaml"
+PYTHONDONTWRITEBYTECODE=1 python3 -B "$ROOT/tools/validate_template.py" "$ROOT/template_linux_kernel_hw_zabbix_agent_active.yaml"
 python3 -B -c '
 import ast, pathlib, sys
 for p in sys.argv[1:]:
@@ -13,7 +14,8 @@ if command -v shellcheck >/dev/null 2>&1; then
   shellcheck -S warning "$ROOT/files/linux-telemetry.sh"
 fi
 if grep -rniE --exclude-dir=__pycache__ '192\.168\.|pve1|ol95|z640|r710|apart-lab|debian13zfs1|agy-cli' \
-  "$ROOT/template_linux_kernel_hw_zabbix_agent.yaml" "$ROOT/files/" "$ROOT/README.md" "$ROOT/README.fr.md" "$ROOT/CHANGELOG.md"; then
+  "$ROOT/template_linux_kernel_hw_zabbix_agent.yaml" "$ROOT/template_linux_kernel_hw_zabbix_agent_active.yaml" \
+  "$ROOT/files/" "$ROOT/README.md" "$ROOT/README.fr.md" "$ROOT/CHANGELOG.md"; then
   echo "FAIL: lab-specific strings found" >&2
   exit 1
 fi
@@ -33,7 +35,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-TEMPLATE="$ROOT/template_linux_kernel_hw_zabbix_agent.yaml"
+TEMPLATES=(
+  "$ROOT/template_linux_kernel_hw_zabbix_agent.yaml"
+  "$ROOT/template_linux_kernel_hw_zabbix_agent_active.yaml"
+)
 
 if [ "$STATIC_ONLY" -eq 0 ]; then
   if ! command -v php >/dev/null 2>&1; then
@@ -51,10 +56,14 @@ if [ "$STATIC_ONLY" -eq 0 ]; then
     d="$CACHE/zabbix-$v"
     if [ ! -d "$d/.git" ]; then
       [ "$OFFLINE" -eq 1 ] && { echo "missing $d (offline)" >&2; exit 1; }
-      git clone -q --depth 1 --filter=blob:none --sparse -b "release/$v"         https://github.com/zabbix/zabbix.git "$d" >&2
-      git -C "$d" sparse-checkout set --no-cone '/ui/include/classes/'         '/ui/include/defines.inc.php' '/ui/include/func.inc.php' >&2
+      git clone -q --depth 1 --filter=blob:none --sparse -b "release/$v" \
+        https://github.com/zabbix/zabbix.git "$d" >&2
+      git -C "$d" sparse-checkout set --no-cone '/ui/include/classes/' \
+        '/ui/include/defines.inc.php' '/ui/include/func.inc.php' >&2
     fi
-    php "$ROOT/tools/zabbix_import_check.php" "$d/ui" "$SYMFONY" "$TEMPLATE"
+    for tpl in "${TEMPLATES[@]}"; do
+      php "$ROOT/tools/zabbix_import_check.php" "$d/ui" "$SYMFONY" "$tpl"
+    done
   done
 fi
 echo "ALL CHECKS PASSED"

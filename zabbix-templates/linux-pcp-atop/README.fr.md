@@ -14,6 +14,9 @@ Les clés Zabbix (`pcp.atop.*`) et profils (`atop-fast` / `atop-slow`) sont dist
 ## Validation
 
 ```bash
+python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```
+
+Utiliser `template_linux_pcp_atop_agent2_active.yaml` (`Linux atop-style Performance by PCP and Zabbix agent 2 (active)`) pour les hôtes derrière NAT/VPN dont le port `10050/tcp` n'est pas joignable depuis le serveur Zabbix (requiert `ServerActive=` et `Hostname=` dans `zabbix_agent2.conf`).

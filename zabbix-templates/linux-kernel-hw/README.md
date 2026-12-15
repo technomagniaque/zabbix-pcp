@@ -27,7 +27,7 @@ zabbix_agent2 -t 'linux.telemetry[fast]'
 zabbix_agent2 -t 'linux.telemetry[slow]'
 ```
 
-Then import `template_linux_kernel_hw_zabbix_agent.yaml` in Zabbix (*Data collection -> Templates -> Import*) and link it to your Linux hosts.
+Then import `template_linux_kernel_hw_zabbix_agent.yaml` (passive checks) or `template_linux_kernel_hw_zabbix_agent_active.yaml` (active checks, for hosts behind NAT/VPN where port `10050/tcp` is unreachable from Zabbix server; requires `ServerActive=` and `Hostname=` in `zabbix_agent2.conf` / `zabbix_agentd.conf`) in Zabbix (*Data collection -> Templates -> Import*) and link it to your Linux hosts.
 
 ## Key Macros
 
@@ -50,7 +50,9 @@ Then import `template_linux_kernel_hw_zabbix_agent.yaml` in Zabbix (*Data collec
 ## Validation
 
 ```bash
-python3 -B tools/generate_template.py && bash tools/run_checks.sh
+python3 -B tools/generate_template.py --all && bash tools/run_checks.sh --static-only
+# With php-cli installed (full Zabbix 7.0 / 7.4 / 8.0 import validation):
+bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```
 
 ## License

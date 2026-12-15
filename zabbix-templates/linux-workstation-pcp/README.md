@@ -25,11 +25,12 @@ Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) for monitoring Linux work
 
 1. Install `zabbix-agent2-plugin-pcp` (`/usr/local/libexec/zabbix-agent2-plugins/zabbix-agent2-plugin-pcp`, `0755`) and `pcp.conf` in `/etc/zabbix/zabbix_agent2.d/plugins.d/`.
 2. Install `files/workstation-fast.metrics` and `files/workstation-slow.metrics` into `/etc/zabbix/pcp-profiles/`.
-3. Restart `zabbix-agent2` and import `template_linux_workstation_pcp_agent2.yaml`.
+3. Restart `zabbix-agent2` and import `template_linux_workstation_pcp_agent2.yaml` (passive checks) or `template_linux_workstation_pcp_agent2_active.yaml` (active checks, for hosts behind NAT/VPN where port `10050/tcp` is unreachable from Zabbix server; requires `ServerActive=` and `Hostname=` in `zabbix_agent2.conf`).
 
 ## Validation
 
 ```bash
+python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```

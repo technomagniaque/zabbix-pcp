@@ -3,7 +3,7 @@
 Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) for monitoring any NVIDIA GPU through the persistent Python `nvidiasmi` PCP PMDA and the native Go Zabbix Agent 2 PCP plugin (`zabbix-agent2-plugin-pcp`).
 
 - Author: technomagniaque (`MIT` license)
-- Export format: `7.0` (`template_nvidia_gpu_pcp_agent2.yaml`)
+- Export format: `7.0` (`template_nvidia_gpu_pcp_agent2.yaml` passive checks, `template_nvidia_gpu_pcp_agent2_active.yaml` active checks)
 - Version française : [README.fr.md](README.fr.md)
 
 ## Why `nvidiasmi` PMDA instead of official NVML plugins?
@@ -45,9 +45,10 @@ Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) for monitoring any NVIDIA
 
 1. Install `pcp-pmdas/nvidiasmi` into `/var/lib/pcp/pmdas/nvidiasmi/` and run `./Install`.
 2. Copy `files/nvidiasmi-fast.metrics` and `files/nvidiasmi-slow.metrics` to `/etc/zabbix/pcp-profiles/`.
-3. Ensure `zabbix-agent2-plugin-pcp` is configured and import `template_nvidia_gpu_pcp_agent2.yaml`.
+3. Ensure `zabbix-agent2-plugin-pcp` is configured and import `template_nvidia_gpu_pcp_agent2.yaml` (passive checks) or `template_nvidia_gpu_pcp_agent2_active.yaml` (active checks, for hosts behind NAT/VPN where port `10050/tcp` is unreachable from Zabbix server; requires `ServerActive=` and `Hostname=` in `zabbix_agent2.conf`).
 
 ```bash
+python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```

@@ -21,9 +21,10 @@ Template Zabbix prêt pour la production (**7.0 / 7.4 / 8.0**) pour superviser l
 
 1. Installer le PMDA PCP `docker` (en mode daemon `pipe`) : `cd /var/lib/pcp/pmdas/docker && sudo ./Install </dev/null`.
 2. Copier `files/docker-fast.metrics` et `files/docker-slow.metrics` dans `/etc/zabbix/pcp-profiles/`.
-3. Vérifier `zabbix-agent2-plugin-pcp` et importer `template_docker_pcp_agent2.yaml`.
+3. Vérifier `zabbix-agent2-plugin-pcp` et importer `template_docker_pcp_agent2.yaml` (contrôles passifs) ou `template_docker_pcp_agent2_active.yaml` (contrôles actifs, pour les hôtes derrière NAT/VPN sans port `10050/tcp` joignable ; requiert `ServerActive=` et `Hostname=` dans `zabbix_agent2.conf`).
 
 ```bash
+python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```

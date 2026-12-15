@@ -2,6 +2,7 @@
 """Deterministic generator for Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2."""
 from __future__ import annotations
 
+import argparse
 import pathlib
 import sys
 import uuid
@@ -9,11 +10,16 @@ import yaml
 
 NS = uuid.UUID("c4b7f1e2-8b3d-4c19-9f2a-7e6d5c4b3a21")
 TEMPLATE_NAME = "Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2"
-OUT_PATH = pathlib.Path(__file__).resolve().parent.parent / "template_linux_workstation_pcp_agent2.yaml"
+TEMPLATE_HOST_ACTIVE = f"{TEMPLATE_NAME} active"
+TEMPLATE_NAME_ACTIVE = f"{TEMPLATE_NAME} (active)"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT_PATH = ROOT / "template_linux_workstation_pcp_agent2.yaml"
+OUT_PATH_ACTIVE = ROOT / "template_linux_workstation_pcp_agent2_active.yaml"
 
 
-def uid(seed: str) -> str:
-    raw = bytearray(uuid.uuid5(NS, seed).bytes)
+def uid(seed: str, *, active: bool = False) -> str:
+    actual = f"active:{seed}" if active else seed
+    raw = bytearray(uuid.uuid5(NS, actual).bytes)
     raw[6] = (raw[6] & 0x0F) | 0x40
     raw[8] = (raw[8] & 0x3F) | 0x80
     return uuid.UUID(bytes=bytes(raw)).hex
@@ -43,9 +49,10 @@ def dep_item(
     trends: str = "{$PCPWS.TRENDS}",
     tags: list[tuple[str, str]] | None = None,
     triggers: list[dict] | None = None,
+    active: bool = False,
 ) -> dict:
     it: dict = {
-        "uuid": uid(f"item:{key}"),
+        "uuid": uid(f"item:{key}", active=active),
         "name": name,
         "type": "DEPENDENT",
         "key": key,
@@ -75,9 +82,10 @@ def trig(
     opdata: str = "{ITEM.LASTVALUE1}",
     scope: str = "availability",
     manual_close: bool = False,
+    active: bool = False,
 ) -> dict:
     t: dict = {
-        "uuid": uid(f"trigger:{seed}"),
+        "uuid": uid(f"trigger:{seed}", active=active),
         "expression": expr,
         "name": name,
         "opdata": opdata,
@@ -90,15 +98,22 @@ def trig(
     return t
 
 
-def build() -> dict:
+def build(*, active: bool = False) -> dict:
+    thost = TEMPLATE_HOST_ACTIVE if active else TEMPLATE_NAME
+    tname = TEMPLATE_NAME_ACTIVE if active else TEMPLATE_NAME
+    master_type = "ZABBIX_ACTIVE" if active else "ZABBIX_PASSIVE"
+
+    def u(seed: str) -> str:
+        return uid(seed, active=active)
+
     fast_key = "pcp.fetch[workstation-fast]"
     slow_key = "pcp.fetch[workstation-slow]"
 
     items: list[dict] = [
         {
-            "uuid": uid(f"item:{fast_key}"),
+            "uuid": u(f"item:{fast_key}"),
             "name": "PCP Workstation (1s): Fast metrics JSON",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": fast_key,
             "delay": "{$PCPWS.FAST.INTERVAL}",
             "value_type": "TEXT",
@@ -108,9 +123,9 @@ def build() -> dict:
             "tags": [{"tag": "component", "value": "raw"}, {"tag": "collector", "value": "pcp"}],
         },
         {
-            "uuid": uid(f"item:{slow_key}"),
+            "uuid": u(f"item:{slow_key}"),
             "name": "PCP Workstation (30s): Slow metrics JSON",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": slow_key,
             "delay": "{$PCPWS.SLOW.INTERVAL}",
             "value_type": "TEXT",
@@ -130,12 +145,14 @@ def build() -> dict:
             triggers=[trig(
                 "pmcd_down",
                 "PCP Workstation: pmcd unreachable by Agent 2 plugin",
-                f"max(/{TEMPLATE_NAME}/pcp.ws.collector.pmcd.ok,30s)=0",
+                f"max(/{thost}/pcp.ws.collector.pmcd.ok,30s)=0",
                 "HIGH",
                 "The zabbix-agent2-plugin-pcp plugin cannot fetch from local pmcd.",
                 opdata="pmcd_ok={ITEM.LASTVALUE1}",
                 scope="availability",
+                active=active,
             )],
+            active=active,
         ),
         dep_item(
             "pcp.ws.collector.fetch_ms",
@@ -145,6 +162,7 @@ def build() -> dict:
             "Round-trip duration of the pmFetchHighRes call in milliseconds.",
             units="ms",
             tags=[("component", "health"), ("collector", "pcp")],
+            active=active,
         ),
     ]
 
@@ -165,7 +183,7 @@ def build() -> dict:
         pre = [jp(f"$.metrics['{metric}']")]
         if m != 1:
             pre.append(mult(str(m)))
-        items.append(dep_item(key, name, fast_key, pre, desc, units=units, tags=[("component", comp), ("collector", "pcp")]))
+        items.append(dep_item(key, name, fast_key, pre, desc, units=units, tags=[("component", comp), ("collector", "pcp")], active=active))
 
     slow_specs = [
         ("pcp.ws.mem.slab_bytes", "PCP (30s): Kernel slab", "mem.util.slab", "B", "memory", 1024, "PCP metric mem.util.slab converted to bytes."),
@@ -194,25 +212,27 @@ def build() -> dict:
             triggers = [trig(
                 "hw_corrupt",
                 "PCP Workstation: ECC uncorrectable RAM error",
-                f"last(/{TEMPLATE_NAME}/{key})>0",
+                f"last(/{thost}/{key})>0",
                 "DISASTER",
                 "HardwareCorrupted > 0 indicates uncorrectable memory pages reported by Linux.",
                 opdata="corrupt={ITEM.LASTVALUE1}",
                 scope="availability",
                 manual_close=True,
+                active=active,
             )]
         elif key == "pcp.ws.oom_kill_total":
             triggers = [trig(
                 "oom_kill",
                 "PCP Workstation: OOM killer triggered",
-                f"change(/{TEMPLATE_NAME}/{key})>0",
+                f"change(/{thost}/{key})>0",
                 "HIGH",
                 "Linux OOM killer terminated a process due to memory exhaustion.",
                 opdata="oom_total={ITEM.LASTVALUE1}",
                 scope="capacity",
                 manual_close=True,
+                active=active,
             )]
-        items.append(dep_item(key, name, slow_key, pre, desc, units=units, history="{$PCPWS.HISTORY.SLOW}", tags=[("component", comp), ("collector", "pcp")], triggers=triggers))
+        items.append(dep_item(key, name, slow_key, pre, desc, units=units, history="{$PCPWS.HISTORY.SLOW}", tags=[("component", comp), ("collector", "pcp")], triggers=triggers, active=active))
 
     def proto(
         key: str,
@@ -227,7 +247,7 @@ def build() -> dict:
         comp: str = "pcp",
     ) -> dict:
         p: dict = {
-            "uuid": uid(f"proto:{key}"),
+            "uuid": u(f"proto:{key}"),
             "name": name,
             "type": "DEPENDENT",
             "key": key,
@@ -245,9 +265,9 @@ def build() -> dict:
 
     discovery_rules = [
         {
-            "uuid": uid("lld:numa"),
+            "uuid": u("lld:numa"),
             "name": "PCP NUMA node discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.discovery[kernel.pernode.cpu.user]",
             "delay": "{$PCPWS.LLD.INTERVAL}",
             "lifetime": "{$PCPWS.LLD.LIFETIME}",
@@ -258,9 +278,9 @@ def build() -> dict:
             ],
         },
         {
-            "uuid": uid("lld:nfsclient"),
+            "uuid": u("lld:nfsclient"),
             "name": "PCP NFS client on-demand mount discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.discovery[nfsclient.ops.read.ops]",
             "delay": "{$PCPWS.LLD.INTERVAL}",
             "lifetime": "{$PCPWS.LLD.LIFETIME}",
@@ -279,9 +299,9 @@ def build() -> dict:
             ],
         },
         {
-            "uuid": uid("lld:smart"),
+            "uuid": u("lld:smart"),
             "name": "PCP SMART disk discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.discovery[smart.attributes.temperature_celsius.raw]",
             "delay": "{$PCPWS.LLD.INTERVAL}",
             "lifetime": "{$PCPWS.LLD.LIFETIME}",
@@ -293,9 +313,9 @@ def build() -> dict:
             ],
         },
         {
-            "uuid": uid("lld:pmda"),
+            "uuid": u("lld:pmda"),
             "name": "PCP active PMDA discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.pmda.list",
             "delay": "{$PCPWS.LLD.INTERVAL}",
             "lifetime": "{$PCPWS.LLD.LIFETIME}",
@@ -322,9 +342,9 @@ def build() -> dict:
             "template_groups": [{"uuid": uid("group:Templates/Operating systems"), "name": "Templates/Operating systems"}],
             "templates": [
                 {
-                    "uuid": uid(f"template:{TEMPLATE_NAME}"),
-                    "template": TEMPLATE_NAME,
-                    "name": TEMPLATE_NAME,
+                    "uuid": u(f"template:{TEMPLATE_NAME}"),
+                    "template": thost,
+                    "name": tname,
                     "description": (
                         "Linux workstation PCP telemetry via zabbix-agent2-plugin-pcp, including on-demand "
                         "NFSv4/RDMA client mount LLD, NUMA, SMART, Zswap, and PMDA health."
@@ -346,15 +366,30 @@ def build() -> dict:
 
 
 def main() -> int:
-    rendered = yaml.safe_dump(build(), sort_keys=False, allow_unicode=True, width=1000)
-    if "--check" in sys.argv[1:]:
-        if not OUT_PATH.is_file() or OUT_PATH.read_text(encoding="utf-8") != rendered:
-            print(f"DRIFT: {OUT_PATH}", file=sys.stderr)
-            return 1
-        print(f"OK: {OUT_PATH.name} matches generator")
-        return 0
-    OUT_PATH.write_text(rendered, encoding="utf-8")
-    print(f"Wrote {OUT_PATH} ({len(rendered)} bytes)")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--active", action="store_true", help="Generate/check the active-checks variant")
+    ap.add_argument("--all", action="store_true", help="Generate/check both passive and active variants")
+    ap.add_argument("--output", type=pathlib.Path, default=None)
+    args = ap.parse_args()
+    if args.all and (args.active or args.output is not None):
+        ap.error("--all cannot be combined with --active or --output")
+
+    targets = (
+        [(False, OUT_PATH), (True, OUT_PATH_ACTIVE)]
+        if args.all
+        else [(args.active, args.output or (OUT_PATH_ACTIVE if args.active else OUT_PATH))]
+    )
+    for is_active, out_path in targets:
+        rendered = yaml.safe_dump(build(active=is_active), sort_keys=False, allow_unicode=True, width=1000)
+        if args.check:
+            if not out_path.is_file() or out_path.read_text(encoding="utf-8") != rendered:
+                print(f"DRIFT: {out_path}", file=sys.stderr)
+                return 1
+            print(f"OK: {out_path.name} matches generator")
+        else:
+            out_path.write_text(rendered, encoding="utf-8")
+            print(f"Wrote {out_path} ({len(rendered)} bytes)")
     return 0
 
 

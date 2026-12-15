@@ -2,6 +2,8 @@
 """Deterministic generator for Docker containers by PCP docker PMDA and Zabbix agent 2."""
 from __future__ import annotations
 
+import argparse
+import functools
 import pathlib
 import sys
 import uuid
@@ -10,8 +12,12 @@ import yaml
 NS = uuid.UUID("a4f8c210-7b3d-4c9a-8e12-6d5f4b3a9c01")
 EXPORT_VERSION = "7.0"
 TEMPLATE_NAME = "Docker containers by PCP docker PMDA and Zabbix agent 2"
+TEMPLATE_HOST_ACTIVE = f"{TEMPLATE_NAME} active"
+TEMPLATE_NAME_ACTIVE = f"{TEMPLATE_NAME} (active)"
 GROUP_NAME = "Templates/Applications"
-OUT_PATH = pathlib.Path(__file__).resolve().parent.parent / "template_docker_pcp_agent2.yaml"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT_PATH = ROOT / "template_docker_pcp_agent2.yaml"
+OUT_PATH_ACTIVE = ROOT / "template_docker_pcp_agent2_active.yaml"
 
 FAST_MASTER = "pcp.fetch[docker-fast]"
 SLOW_MASTER = "pcp.fetch[docker-slow]"
@@ -138,15 +144,16 @@ return Math.round(pct * 100) / 100;
 """
 
 
-def uid(seed: str) -> str:
-    raw = bytearray(uuid.uuid5(NS, seed).bytes)
+def uid(seed: str, *, active: bool = False) -> str:
+    actual = f"active:{seed}" if active else seed
+    raw = bytearray(uuid.uuid5(NS, actual).bytes)
     raw[6] = (raw[6] & 0x0F) | 0x40
     raw[8] = (raw[8] & 0x3F) | 0x80
     return uuid.UUID(bytes=bytes(raw)).hex
 
 
-def ref(key: str) -> str:
-    return f"/{TEMPLATE_NAME}/{key}"
+def _ref_fn(key: str, template_name: str = TEMPLATE_NAME) -> str:
+    return f"/{template_name}/{key}"
 
 
 def tags(*pairs: tuple[str, str]) -> list[dict]:
@@ -183,7 +190,7 @@ def dep_ref(tr: dict) -> dict:
     return {"name": tr["name"], "expression": tr["expression"]}
 
 
-def dep_item(
+def _dep_item_fn(
     key: str,
     name: str,
     master_key: str,
@@ -196,9 +203,10 @@ def dep_item(
     trends: str = "{$DOCKER.TRENDS}",
     comp: str = "docker",
     triggers: list[dict] | None = None,
+    active: bool = False,
 ) -> dict:
     it: dict = {
-        "uuid": uid(f"item:{key}"),
+        "uuid": uid(f"item:{key}", active=active),
         "name": name,
         "type": "DEPENDENT",
         "key": key,
@@ -217,7 +225,7 @@ def dep_item(
     return it
 
 
-def proto(
+def _proto_fn(
     key: str,
     name: str,
     master_key: str,
@@ -229,9 +237,10 @@ def proto(
     history: str = "{$DOCKER.HISTORY.FAST}",
     comp: str = "container",
     triggers: list[dict] | None = None,
+    active: bool = False,
 ) -> dict:
     p: dict = {
-        "uuid": uid(f"proto:{key}"),
+        "uuid": uid(f"proto:{key}", active=active),
         "name": name,
         "type": "DEPENDENT",
         "key": key,
@@ -250,7 +259,7 @@ def proto(
     return p
 
 
-def trig(
+def _trig_fn(
     seed: str,
     name: str,
     expr: str,
@@ -261,9 +270,10 @@ def trig(
     scope: str = "availability",
     deps: list[dict] | None = None,
     manual_close: bool = False,
+    active: bool = False,
 ) -> dict:
     t: dict = {
-        "uuid": uid(f"trigger:{seed}"),
+        "uuid": uid(f"trigger:{seed}", active=active),
         "expression": expr,
         "name": name,
         "opdata": opdata,
@@ -278,7 +288,16 @@ def trig(
     return t
 
 
-def build() -> dict:
+def build(*, active: bool = False) -> dict:
+    thost = TEMPLATE_HOST_ACTIVE if active else TEMPLATE_NAME
+    tname = TEMPLATE_NAME_ACTIVE if active else TEMPLATE_NAME
+    master_type = "ZABBIX_ACTIVE" if active else "ZABBIX_PASSIVE"
+    _uid = functools.partial(uid, active=active)
+    ref = functools.partial(_ref_fn, template_name=thost)
+    dep_item = functools.partial(_dep_item_fn, active=active)
+    proto = functools.partial(_proto_fn, active=active)
+    trig = functools.partial(_trig_fn, active=active)
+
     tr_pmcd = trig(
         "pmcd_down",
         "Docker PCP: pmcd unreachable by Agent 2 plugin",
@@ -321,9 +340,9 @@ def build() -> dict:
 
     items: list[dict] = [
         {
-            "uuid": uid(f"item:{FAST_MASTER}"),
+            "uuid": _uid(f"item:{FAST_MASTER}"),
             "name": "Docker PCP (1s): Fast metrics JSON",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": FAST_MASTER,
             "delay": "{$DOCKER.FAST.INTERVAL}",
             "value_type": "TEXT",
@@ -333,9 +352,9 @@ def build() -> dict:
             "tags": tags(("component", "raw"), ("collector", "pcp")),
         },
         {
-            "uuid": uid(f"item:{SLOW_MASTER}"),
+            "uuid": _uid(f"item:{SLOW_MASTER}"),
             "name": "Docker PCP (30s): Slow metrics JSON",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": SLOW_MASTER,
             "delay": "{$DOCKER.SLOW.INTERVAL}",
             "value_type": "TEXT",
@@ -929,38 +948,38 @@ def build() -> dict:
 
     graph_protos = [
         {
-            "uuid": uid("graph:cpu"),
+            "uuid": _uid("graph:cpu"),
             "name": f"{c_label}: CPU Utilization",
             "graph_items": [
-                {"color": "1A7C11", "item": {"host": TEMPLATE_NAME, "key": f"docker.cpu_stats.cpu_usage.total_pct[{inst}]"}},
-                {"sortorder": "1", "color": "2774A4", "item": {"host": TEMPLATE_NAME, "key": f"docker.cpu_stats.cpu_usage.user_pct[{inst}]"}},
-                {"sortorder": "2", "color": "F63100", "item": {"host": TEMPLATE_NAME, "key": f"docker.cpu_stats.cpu_usage.kernel_pct[{inst}]"}},
+                {"color": "1A7C11", "item": {"host": thost, "key": f"docker.cpu_stats.cpu_usage.total_pct[{inst}]"}},
+                {"sortorder": "1", "color": "2774A4", "item": {"host": thost, "key": f"docker.cpu_stats.cpu_usage.user_pct[{inst}]"}},
+                {"sortorder": "2", "color": "F63100", "item": {"host": thost, "key": f"docker.cpu_stats.cpu_usage.kernel_pct[{inst}]"}},
             ],
         },
         {
-            "uuid": uid("graph:memory"),
+            "uuid": _uid("graph:memory"),
             "name": f"{c_label}: Memory Usage vs Limit",
             "graph_items": [
-                {"color": "2774A4", "item": {"host": TEMPLATE_NAME, "key": f"docker.memory_stats.usage[{inst}]"}},
-                {"sortorder": "1", "color": "F63100", "item": {"host": TEMPLATE_NAME, "key": f"docker.memory_stats.limit[{inst}]"}},
-                {"sortorder": "2", "color": "FFA059", "item": {"host": TEMPLATE_NAME, "key": f"docker.memory_stats.max_usage[{inst}]"}},
+                {"color": "2774A4", "item": {"host": thost, "key": f"docker.memory_stats.usage[{inst}]"}},
+                {"sortorder": "1", "color": "F63100", "item": {"host": thost, "key": f"docker.memory_stats.limit[{inst}]"}},
+                {"sortorder": "2", "color": "FFA059", "item": {"host": thost, "key": f"docker.memory_stats.max_usage[{inst}]"}},
             ],
         },
         {
-            "uuid": uid("graph:pgfaults"),
+            "uuid": _uid("graph:pgfaults"),
             "name": f"{c_label}: Page Faults",
             "graph_items": [
-                {"color": "1A7C11", "item": {"host": TEMPLATE_NAME, "key": f"docker.memory_stats.stats.pgfault[{inst}]"}},
-                {"sortorder": "1", "color": "F63100", "item": {"host": TEMPLATE_NAME, "key": f"docker.memory_stats.stats.pgmajfault[{inst}]"}},
+                {"color": "1A7C11", "item": {"host": thost, "key": f"docker.memory_stats.stats.pgfault[{inst}]"}},
+                {"sortorder": "1", "color": "F63100", "item": {"host": thost, "key": f"docker.memory_stats.stats.pgmajfault[{inst}]"}},
             ],
         },
     ]
 
     discovery_rules = [
         {
-            "uuid": uid("lld:docker_containers"),
+            "uuid": _uid("lld:docker_containers"),
             "name": "Docker container discovery",
-            "type": "ZABBIX_PASSIVE",
+            "type": master_type,
             "key": "pcp.discovery[docker.name]",
             "delay": "{$DOCKER.LLD.INTERVAL}",
             "lifetime": "{$DOCKER.LLD.LIFETIME}",
@@ -1005,9 +1024,9 @@ def build() -> dict:
             "template_groups": [{"uuid": uid(f"group:{GROUP_NAME}"), "name": GROUP_NAME}],
             "templates": [
                 {
-                    "uuid": uid(f"template:{TEMPLATE_NAME}"),
-                    "template": TEMPLATE_NAME,
-                    "name": TEMPLATE_NAME,
+                    "uuid": _uid(f"template:{TEMPLATE_NAME}"),
+                    "template": thost,
+                    "name": tname,
                     "description": (
                         "Monitors Docker daemon and containers via the upstream PCP docker PMDA "
                         "(/usr/lib/pcp/pmdas/docker) and zabbix-agent2-plugin-pcp (0 forks/s). "
@@ -1030,15 +1049,30 @@ def build() -> dict:
 
 
 def main() -> int:
-    rendered = yaml.safe_dump(build(), sort_keys=False, allow_unicode=True, width=1000)
-    if "--check" in sys.argv[1:]:
-        if not OUT_PATH.is_file() or OUT_PATH.read_text(encoding="utf-8") != rendered:
-            print(f"DRIFT: {OUT_PATH}", file=sys.stderr)
-            return 1
-        print(f"OK: {OUT_PATH.name} matches generator")
-        return 0
-    OUT_PATH.write_text(rendered, encoding="utf-8")
-    print(f"Wrote {OUT_PATH} ({len(rendered)} bytes)")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--active", action="store_true", help="Generate/check the active-checks variant")
+    ap.add_argument("--all", action="store_true", help="Generate/check both passive and active variants")
+    ap.add_argument("--output", type=pathlib.Path, default=None)
+    args = ap.parse_args()
+    if args.all and (args.active or args.output is not None):
+        ap.error("--all cannot be combined with --active or --output")
+
+    targets = (
+        [(False, OUT_PATH), (True, OUT_PATH_ACTIVE)]
+        if args.all
+        else [(args.active, args.output or (OUT_PATH_ACTIVE if args.active else OUT_PATH))]
+    )
+    for is_active, out_path in targets:
+        rendered = yaml.safe_dump(build(active=is_active), sort_keys=False, allow_unicode=True, width=1000)
+        if args.check:
+            if not out_path.is_file() or out_path.read_text(encoding="utf-8") != rendered:
+                print(f"DRIFT: {out_path}", file=sys.stderr)
+                return 1
+            print(f"OK: {out_path.name} matches generator")
+        else:
+            out_path.write_text(rendered, encoding="utf-8")
+            print(f"Wrote {out_path} ({len(rendered)} bytes)")
     return 0
 
 

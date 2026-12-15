@@ -3,7 +3,7 @@
 Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) providing `pcp-atop`-equivalent Linux telemetry over the persistent Go Zabbix Agent 2 plugin (`zabbix-agent2-plugin-pcp`, `0` forks/s).
 
 - Author: technomagniaque (`MIT` license)
-- Export format: `7.0` (`template_linux_pcp_atop_agent2.yaml`)
+- Export format: `7.0` (`template_linux_pcp_atop_agent2.yaml` passive checks, `template_linux_pcp_atop_agent2_active.yaml` active checks)
 - Version française : [README.fr.md](README.fr.md)
 
 ## Coverage
@@ -24,6 +24,9 @@ This template uses distinct Zabbix item keys (`pcp.atop.*`) and separate PCP pro
 ## Validation
 
 ```bash
+python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```
+
+Use `template_linux_pcp_atop_agent2_active.yaml` (`Linux atop-style Performance by PCP and Zabbix agent 2 (active)`) for hosts behind NAT/VPN where port `10050/tcp` is unreachable from Zabbix server (requires `ServerActive=` and `Hostname=` in `zabbix_agent2.conf`).

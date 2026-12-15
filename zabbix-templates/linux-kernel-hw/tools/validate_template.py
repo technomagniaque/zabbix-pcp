@@ -124,8 +124,11 @@ def check_structure(data: dict) -> dict:
     if zx.get("version") != gen.EXPORT_VERSION:
         err(f"version {zx.get('version')!r}")
     tpl = zx["templates"][0]
-    if not tpl["name"].endswith("by Zabbix agent"):
-        err("template name must end with 'by Zabbix agent'")
+    is_active = tpl["name"].endswith(" (active)")
+    expected_host = gen.T_ACTIVE_HOST if is_active else gen.T
+    expected_name = gen.T_ACTIVE_NAME if is_active else gen.T
+    if tpl["template"] != expected_host or tpl["name"] != expected_name:
+        err(f"unexpected template/name {(tpl['template'], tpl['name'])!r}, expected {(expected_host, expected_name)!r}")
 
     seen: dict[str, str] = {}
     for path, node in walk(zx):
@@ -141,6 +144,20 @@ def check_structure(data: dict) -> dict:
     items = {i["key"]: i for i in tpl.get("items", [])}
     all_keys = set(items)
     graph_names = {g["name"] for g in zx.get("graphs", [])}
+
+    for k in (gen.MASTER_FAST, gen.MASTER_SLOW):
+        it_type = items[k].get("type", "ZABBIX_PASSIVE")
+        expected_type = "ZABBIX_ACTIVE" if is_active else "ZABBIX_PASSIVE"
+        if it_type != expected_type:
+            err(f"master item {k}: expected type {expected_type}, got {it_type}")
+    for dr in tpl.get("discovery_rules", []):
+        dr_type = dr.get("type", "ZABBIX_PASSIVE")
+        expected_type = "ZABBIX_ACTIVE" if is_active else "ZABBIX_PASSIVE"
+        if dr_type != expected_type:
+            err(f"discovery rule {dr['key']}: expected type {expected_type}, got {dr_type}")
+    for it in items.values():
+        if it["key"] not in (gen.MASTER_FAST, gen.MASTER_SLOW) and it.get("type") != "DEPENDENT":
+            err(f"item {it['key']}: expected DEPENDENT, got {it.get('type')}")
 
     for path, node in walk(zx):
         mi = node.get("master_item")
@@ -352,12 +369,20 @@ def main() -> int:
     tpl = check_structure(data)
     if tpl:
         check_end_to_end(tpl)
-    if args.template.resolve() == gen.OUTPUT.resolve():
-        r = subprocess.run(
-            [sys.executable, "-B", str(HERE / "generate_template.py"), "--check"],
-            capture_output=True,
-            text=True,
-        )
+    resolved = args.template.resolve()
+    if resolved == gen.OUTPUT.resolve() or resolved == gen.OUTPUT_ACTIVE.resolve():
+        cmd = [sys.executable, "-B", str(HERE / "generate_template.py"), "--check"]
+        if resolved == gen.OUTPUT_ACTIVE.resolve():
+            cmd.append("--active")
+            if gen.OUTPUT.is_file():
+                p_data = yaml.safe_load(gen.OUTPUT.read_text(encoding="utf-8"))["zabbix_export"]
+                a_data = data["zabbix_export"]
+                p_uuids = {n["uuid"] for _, n in walk({"templates": p_data["templates"], "graphs": p_data.get("graphs", [])}) if "uuid" in n}
+                a_uuids = {n["uuid"] for _, n in walk({"templates": a_data["templates"], "graphs": a_data.get("graphs", [])}) if "uuid" in n}
+                overlap = p_uuids & a_uuids
+                if overlap:
+                    err(f"active variant shares {len(overlap)} UUID(s) with passive variant: {sorted(overlap)[:3]}")
+        r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             err(r.stderr.strip())
         else:

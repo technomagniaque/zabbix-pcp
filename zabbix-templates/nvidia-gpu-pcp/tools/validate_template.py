@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Static validator for template_nvidia_gpu_pcp_agent2.yaml."""
+"""Static validator for template_nvidia_gpu_pcp_agent2*.yaml."""
 from __future__ import annotations
 
+import argparse
 import json
 import pathlib
 import re
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TPL = ROOT / "template_nvidia_gpu_pcp_agent2.yaml"
+TPL_PASSIVE = ROOT / "template_nvidia_gpu_pcp_agent2.yaml"
+TPL_ACTIVE = ROOT / "template_nvidia_gpu_pcp_agent2_active.yaml"
 UUID_RE = re.compile(r"^[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}$")
 MACRO_RE = re.compile(r"\{\$[A-Z0-9_.]+\}")
 LLD_RE = re.compile(r"\{#[A-Z0-9_.]+\}")
@@ -29,12 +31,33 @@ def load_profile_metrics(path: pathlib.Path) -> set[str]:
     return out
 
 
-def main() -> int:
-    doc = yaml.safe_load(TPL.read_text(encoding="utf-8"))
+def collect_template_uuids(node: object) -> set[str]:
+    out: set[str] = set()
+    if isinstance(node, dict):
+        if "uuid" in node:
+            out.add(str(node["uuid"]))
+        for v in node.values():
+            out |= collect_template_uuids(v)
+    elif isinstance(node, list):
+        for v in node:
+            out |= collect_template_uuids(v)
+    return out
+
+
+def validate_file(tpl_path: pathlib.Path) -> set[str]:
+    raw = tpl_path.read_text(encoding="utf-8")
+    doc = yaml.safe_load(raw)
     exp = doc["zabbix_export"]
     assert exp["version"] == "7.0", f"unexpected version {exp['version']}"
     t = exp["templates"][0]
     tname = t["template"]
+    vname = t["name"]
+    is_active = vname.endswith(" (active)")
+    if tpl_path.name.endswith("_active.yaml"):
+        assert is_active, f"active visible name must end with ' (active)': {vname}"
+        assert tname.endswith(" active"), f"active technical template must end with ' active': {tname}"
+    assert re.match(r"^[0-9a-zA-Z_. \-]+$", tname), f"invalid Zabbix template host chars in {tname!r}"
+    expected_master_type = "ZABBIX_ACTIVE" if is_active else "ZABBIX_PASSIVE"
     assert t.get("description"), "template missing description"
 
     uuids: list[str] = []
@@ -72,8 +95,8 @@ def main() -> int:
         keys.add(it["key"])
         all_keys.add(it["key"])
         assert it.get("description"), f"item missing description: {it['key']}"
-        assert it["type"] in ("ZABBIX_PASSIVE", "DEPENDENT"), f"bad item type {it['type']}"
-        if it["type"] == "ZABBIX_PASSIVE":
+        assert it["type"] in (expected_master_type, "DEPENDENT"), f"bad item type {it['type']}"
+        if it["type"] == expected_master_type:
             masters.add(it["key"])
         else:
             assert it["master_item"]["key"] in masters, f"unknown master {it['master_item']}"
@@ -92,7 +115,7 @@ def main() -> int:
     produced_lld = {"{#GPU.INST}", "{#GPU.NAME}", "{#GPU.UUID}", "{#GPU.INDEX}"}
     for dr in t["discovery_rules"]:
         check_uuid(dr["uuid"], f"lld:{dr['key']}")
-        assert dr["type"] in ("ZABBIX_PASSIVE", "DEPENDENT"), f"bad LLD type: {dr['type']}"
+        assert dr["type"] in (expected_master_type, "DEPENDENT"), f"bad LLD type: {dr['type']}"
         if dr["type"] == "DEPENDENT":
             assert dr["master_item"]["key"] in masters, f"unknown LLD master {dr['master_item']}"
         assert dr.get("description"), f"LLD missing description: {dr['key']}"
@@ -121,7 +144,6 @@ def main() -> int:
 
     assert len(uuids) == len(set(uuids)), "duplicate UUIDs detected"
 
-    raw = TPL.read_text(encoding="utf-8")
     used_macros = set(MACRO_RE.findall(raw))
     missing = used_macros - macros
     unused = macros - used_macros
@@ -149,9 +171,23 @@ def main() -> int:
         print("  dukpy not installed: skipped JS engine test")
 
     print(
-        f"VALID: {len(uuids)} unique UUIDs | {len(t['items'])} items | "
+        f"VALID ({tpl_path.name}): {len(uuids)} unique UUIDs | {len(t['items'])} items | "
         f"{len(t['discovery_rules'])} LLDs | {len(macros)} macros"
     )
+    return collect_template_uuids(t)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("template", nargs="?", type=pathlib.Path, default=None)
+    args = ap.parse_args()
+    if args.template is not None:
+        validate_file(args.template)
+        return 0
+    passive_uuids = validate_file(TPL_PASSIVE)
+    active_uuids = validate_file(TPL_ACTIVE)
+    overlap = passive_uuids & active_uuids
+    assert not overlap, f"passive and active templates share UUIDs: {sorted(overlap)[:3]}"
     return 0
 
 

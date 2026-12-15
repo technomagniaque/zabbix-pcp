@@ -1,0 +1,1606 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 5fac3e35bc03406195e62e9036969aea
+    name: Templates/Operating systems
+  templates:
+  - uuid: 23ed9581f9c84f84803797d4afab00c6
+    template: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+    name: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 (active)
+    description: Monitors any NVIDIA GPU via the persistent Python nvidiasmi PCP PMDA and zabbix-agent2-plugin-pcp (0 forks/s), including dynamic driver compatibility, thermals, clocks, power, PCIe link, throttling reasons, ECC, and compute process counts.
+    vendor:
+      name: technomagniaque
+      version: 7.0-0
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: 2359fe3653044b49aef88c55dff2f667
+      name: 'NVIDIA GPU (1s): Fast metrics JSON'
+      type: ZABBIX_ACTIVE
+      key: pcp.fetch[nvidiasmi-fast]
+      delay: '{$NVGPU.FAST.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling nvidiasmi-fast PCP profile via zabbix-agent2-plugin-pcp.
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 860c059566474e4f922cffc658f12746
+      name: 'NVIDIA GPU (30s): Slow metrics JSON'
+      type: ZABBIX_ACTIVE
+      key: pcp.fetch[nvidiasmi-slow]
+      delay: '{$NVGPU.SLOW.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling nvidiasmi-slow PCP profile (inventory, power limits, ECC, compute apps).
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 1096602d2bba417982cfebce642093e2
+      name: 'NVIDIA GPU: pmcd connection OK'
+      type: DEPENDENT
+      key: nvidiasmi.collector.pmcd.ok
+      value_type: UNSIGNED
+      history: '{$NVGPU.HISTORY.FAST}'
+      trends: '{$NVGPU.TRENDS}'
+      description: 1 when zabbix-agent2-plugin-pcp fetches successfully from pmcd, 0 otherwise.
+      master_item:
+        key: pcp.fetch[nvidiasmi-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 3daf099323c047a3a2bbb62380a6e4d1
+        expression: max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.pmcd.ok,30s)=0
+        name: 'NVIDIA GPU: pmcd unreachable by Agent 2 plugin'
+        opdata: pmcd_ok={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: zabbix-agent2-plugin-pcp cannot reach local pmcd.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 6a4e6af01e6b4330be7c570a3b1e382e
+      name: 'NVIDIA GPU: nvidiasmi collector active'
+      type: DEPENDENT
+      key: nvidiasmi.collector.up
+      value_type: UNSIGNED
+      history: '{$NVGPU.HISTORY.FAST}'
+      trends: '{$NVGPU.TRENDS}'
+      description: 1 when persistent nvidia-smi process is alive and producing fresh samples.
+      master_item:
+        key: pcp.fetch[nvidiasmi-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nvidiasmi.collector.up']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: d1d431eb3c7c4f6fab4c95089c8e1c87
+        expression: last(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.pmcd.ok)=1 and max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.up,{$NVGPU.NODATA.TIME})=0
+        name: 'NVIDIA GPU: nvidiasmi PMDA collector down or no GPU present'
+        opdata: collector_up={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: The persistent nvidia-smi process inside the nvidiasmi PMDA is stopped, stale, or reports no GPU.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'NVIDIA GPU: pmcd unreachable by Agent 2 plugin'
+          expression: max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.pmcd.ok,30s)=0
+    - uuid: 9d14190ee227409f9a36413a611bcaaf
+      name: 'NVIDIA GPU: GPU hardware present'
+      type: DEPENDENT
+      key: nvidiasmi.collector.gpu_present
+      value_type: UNSIGNED
+      history: '{$NVGPU.HISTORY.FAST}'
+      trends: '{$NVGPU.TRENDS}'
+      description: 1 when at least one NVIDIA GPU is visible to nvidia-smi, 0 otherwise.
+      master_item:
+        key: pcp.fetch[nvidiasmi-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nvidiasmi.collector.gpu_present']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+    - uuid: e955d816e3d84ddeb96dd4ca5d25b6dd
+      name: 'NVIDIA GPU: Collector sample age'
+      type: DEPENDENT
+      key: nvidiasmi.collector.age
+      value_type: FLOAT
+      history: '{$NVGPU.HISTORY.FAST}'
+      trends: '{$NVGPU.TRENDS}'
+      description: Elapsed seconds since the last nvidia-smi sample arrived.
+      master_item:
+        key: pcp.fetch[nvidiasmi-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nvidiasmi.collector.age']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      units: s
+      triggers:
+      - uuid: c468d270b4394445b5a5c1b2825fc6cb
+        expression: last(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.pmcd.ok)=1 and min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.age,{$NVGPU.NODATA.TIME})>{$NVGPU.COLLECTOR.MAX_AGE}
+        name: 'NVIDIA GPU: nvidiasmi PMDA sample data stale'
+        opdata: age={ITEM.LASTVALUE1}s
+        priority: HIGH
+        description: Last nvidia-smi sample age exceeded {$NVGPU.COLLECTOR.MAX_AGE} seconds (collector stalled).
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'NVIDIA GPU: pmcd unreachable by Agent 2 plugin'
+          expression: max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.pmcd.ok,30s)=0
+        - name: 'NVIDIA GPU: nvidiasmi PMDA collector down or no GPU present'
+          expression: last(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.pmcd.ok)=1 and max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.up,{$NVGPU.NODATA.TIME})=0
+    - uuid: 798eb62480bf4739b7a588a75a4cfc34
+      name: 'NVIDIA GPU: Detected GPU count'
+      type: DEPENDENT
+      key: nvidiasmi.numcards
+      value_type: UNSIGNED
+      history: '{$NVGPU.HISTORY.FAST}'
+      trends: '{$NVGPU.TRENDS}'
+      description: Number of NVIDIA GPUs currently reported by nvidiasmi PMDA.
+      master_item:
+        key: pcp.fetch[nvidiasmi-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nvidiasmi.numcards']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: inventory
+      - tag: collector
+        value: pcp
+    - uuid: 2c72744588cf4bf1b4491d375304fb0a
+      name: 'NVIDIA GPU: Driver version'
+      type: DEPENDENT
+      key: nvidiasmi.driver_version
+      value_type: CHAR
+      history: '{$NVGPU.HISTORY.SLOW}'
+      trends: '0'
+      description: Installed NVIDIA kernel/display driver version.
+      master_item:
+        key: pcp.fetch[nvidiasmi-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nvidiasmi.driver_version']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: inventory
+      - tag: collector
+        value: pcp
+    - uuid: 455db74ba3bc4295954f2263ea77935a
+      name: 'NVIDIA GPU: Collector subprocess restarts'
+      type: DEPENDENT
+      key: nvidiasmi.collector.restarts
+      value_type: UNSIGNED
+      history: '{$NVGPU.HISTORY.SLOW}'
+      trends: '{$NVGPU.TRENDS}'
+      description: Cumulative restarts of the persistent nvidia-smi subprocess.
+      master_item:
+        key: pcp.fetch[nvidiasmi-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nvidiasmi.collector.restarts']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: d9909c872e924962aaed38bbcc997bd8
+        expression: change(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.restarts)>0
+        name: 'NVIDIA GPU: persistent nvidia-smi process restarted'
+        opdata: restarts={ITEM.LASTVALUE1}
+        priority: INFO
+        description: The persistent nvidia-smi subprocess exited and was restarted by the nvidiasmi PMDA.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'NVIDIA GPU: pmcd unreachable by Agent 2 plugin'
+          expression: max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.pmcd.ok,30s)=0
+    - uuid: a9a7c33edca74feb83e7e312fa8f5569
+      name: 'NVIDIA GPU: Collector sample batches'
+      type: DEPENDENT
+      key: nvidiasmi.collector.samples
+      value_type: UNSIGNED
+      history: '{$NVGPU.HISTORY.SLOW}'
+      trends: '{$NVGPU.TRENDS}'
+      description: Total sample batches processed by the nvidiasmi PMDA.
+      master_item:
+        key: pcp.fetch[nvidiasmi-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nvidiasmi.collector.samples']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+    - uuid: f8c523bbc2fb486b8cc4aa1ee18d15ce
+      name: 'NVIDIA GPU: Collector last error'
+      type: DEPENDENT
+      key: nvidiasmi.collector.last_error
+      value_type: TEXT
+      history: '{$NVGPU.HISTORY.SLOW}'
+      trends: '0'
+      description: Latest collector error string (empty when healthy).
+      master_item:
+        key: pcp.fetch[nvidiasmi-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nvidiasmi.collector.last_error']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+    discovery_rules:
+    - uuid: 2e2147fe14a347fd83447bb4df931146
+      name: NVIDIA GPU discovery
+      type: DEPENDENT
+      key: nvidiasmi.gpu.discovery
+      delay: '0'
+      lifetime: '{$NVGPU.LLD.LIFETIME}'
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers NVIDIA GPUs from the nvidiasmi PMDA snapshot with index, UUID, and model name.
+      item_prototypes:
+      - uuid: 2d83a37a491a4e56b0d226a848f0f219
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Index'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.index[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Zero-based NVIDIA GPU index.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.index']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: inventory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        trigger_prototypes:
+        - uuid: 496158b920684d81a94ef0ec4acbbf27
+          expression: nodata(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.index[{#GPU.INST}],{$NVGPU.NODATA.TIME})=1
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): GPU disappeared from nvidia-smi'
+          opdata: nodata
+          priority: HIGH
+          description: This previously discovered NVIDIA GPU stopped reporting samples while the collector remained active.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies: &id001
+          - &id002
+            name: 'NVIDIA GPU: pmcd unreachable by Agent 2 plugin'
+            expression: max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.pmcd.ok,30s)=0
+          - &id003
+            name: 'NVIDIA GPU: nvidiasmi PMDA collector down or no GPU present'
+            expression: last(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.pmcd.ok)=1 and max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.collector.up,{$NVGPU.NODATA.TIME})=0
+      - uuid: 20db9498b4bd42e98d393409e7555aa3
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): UUID'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.uuid[{#GPU.INST}]
+        value_type: CHAR
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '0'
+        description: Immutable NVIDIA GPU UUID.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.uuid']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$NVGPU.LLD.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: inventory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 20d35f13d1d54698ba82da44c78d8bc9
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Model name'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.name[{#GPU.INST}]
+        value_type: CHAR
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '0'
+        description: Official NVIDIA GPU product name.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.name']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$NVGPU.LLD.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: inventory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 04c4702d1c2e4933b13aac23630defbd
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): GPU utilization'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.utilization.gpu[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: GPU compute engine utilization percentage.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.utilization.gpu']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: gpu
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: '%'
+      - uuid: 6abec3864c8f400fae87cc50c153354b
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Memory utilization'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.utilization.memory[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: GPU memory controller bandwidth utilization percentage.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.utilization.memory']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: gpu
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: '%'
+      - uuid: 4753754b064a4cadb4c4354cb9fff5c5
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Encoder utilization'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.utilization.encoder[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: NVENC hardware video encoder utilization percentage.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.utilization.encoder']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: gpu
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: '%'
+      - uuid: 4200199a909840ce89f4312a6dabdb06
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Decoder utilization'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.utilization.decoder[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: NVDEC hardware video decoder utilization percentage.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.utilization.decoder']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: gpu
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: '%'
+      - uuid: 736ea887fed34679ab811fb18988ae8c
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): VRAM total'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.memory.total[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Total GPU framebuffer memory in bytes.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.memory.total']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$NVGPU.LLD.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: B
+      - uuid: 8694ef8536304e16b396bebbb8000e9f
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): VRAM used'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.memory.used[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Allocated GPU framebuffer memory in bytes.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.memory.used']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: B
+      - uuid: ac60f1a0b9054e949e1c19bb933c3ad5
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): VRAM free'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.memory.free[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Free GPU framebuffer memory in bytes.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.memory.free']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: B
+      - uuid: 2ade299decd6488c98f96ef21d304861
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): VRAM used %'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.memory.used.pct[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Percentage of total GPU framebuffer memory currently allocated.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar used = (m['nvidiasmi.gpu.memory.used'] || {})['{#GPU.INST}'];\nvar total = (m['nvidiasmi.gpu.memory.total'] || {})['{#GPU.INST}'];\nif (used === undefined || !total || total <= 0) {\n  throw 'VRAM metrics absent';\n}\nreturn Math.round((used / total) * 10000) / 100;"
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: '%'
+        trigger_prototypes:
+        - uuid: 6cd8323597e845daad421d90bc0811c8
+          expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.memory.used.pct[{#GPU.INST}],1m)>{$NVGPU.VRAM.CRIT}
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): VRAM usage critical (>{$NVGPU.VRAM.CRIT}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: HIGH
+          description: GPU framebuffer memory usage exceeded {$NVGPU.VRAM.CRIT}% for 1 minute.
+          tags:
+          - tag: scope
+            value: capacity
+          dependencies: *id001
+        - uuid: e13d6b91635546c1a4d0af53ff3fb95f
+          expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.memory.used.pct[{#GPU.INST}],1m)>{$NVGPU.VRAM.WARN}
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): VRAM usage high (>{$NVGPU.VRAM.WARN}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: WARNING
+          description: GPU framebuffer memory usage exceeded {$NVGPU.VRAM.WARN}% for 1 minute.
+          tags:
+          - tag: scope
+            value: capacity
+          dependencies:
+          - name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): VRAM usage critical (>{$NVGPU.VRAM.CRIT}%)'
+            expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.memory.used.pct[{#GPU.INST}],1m)>{$NVGPU.VRAM.CRIT}
+          - *id002
+          - *id003
+      - uuid: 2f601b16a3b547d7994ddd2b37d129ef
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Core temperature'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.temperature.gpu[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: GPU core temperature in degrees Celsius.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.temperature.gpu']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: temperature
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: °C
+        trigger_prototypes:
+        - uuid: bb9e2b3ee59048449bd148678ee060da
+          expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.temperature.gpu[{#GPU.INST}],1m)>{$NVGPU.TEMP.CRIT}
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Core temperature critical (>{$NVGPU.TEMP.CRIT} °C)'
+          opdata: '{ITEM.LASTVALUE1} °C'
+          priority: HIGH
+          description: GPU core temperature exceeded {$NVGPU.TEMP.CRIT} °C for 1 minute.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies: *id001
+        - uuid: 2fbf4c99b755445a97f36f818d61c6df
+          expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.temperature.gpu[{#GPU.INST}],1m)>{$NVGPU.TEMP.WARN}
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Core temperature elevated (>{$NVGPU.TEMP.WARN} °C)'
+          opdata: '{ITEM.LASTVALUE1} °C'
+          priority: WARNING
+          description: GPU core temperature exceeded {$NVGPU.TEMP.WARN} °C for 1 minute.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Core temperature critical (>{$NVGPU.TEMP.CRIT} °C)'
+            expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.temperature.gpu[{#GPU.INST}],1m)>{$NVGPU.TEMP.CRIT}
+          - *id002
+          - *id003
+      - uuid: d6c7a55cc72f4a988562689a37e5fd06
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Memory temperature'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.temperature.memory[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: GPU memory temperature in degrees Celsius (discarded when not supported).
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.temperature.memory']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: temperature
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: °C
+        trigger_prototypes:
+        - uuid: 635e5f4fb3ef4b708d6544fc4574555d
+          expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.temperature.memory[{#GPU.INST}],1m)>{$NVGPU.MEM_TEMP.CRIT}
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Memory temperature critical (>{$NVGPU.MEM_TEMP.CRIT} °C)'
+          opdata: '{ITEM.LASTVALUE1} °C'
+          priority: HIGH
+          description: GPU memory temperature exceeded {$NVGPU.MEM_TEMP.CRIT} °C for 1 minute.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies: *id001
+        - uuid: a4b368ca2f3446178cd687fe6169419a
+          expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.temperature.memory[{#GPU.INST}],1m)>{$NVGPU.MEM_TEMP.WARN}
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Memory temperature elevated (>{$NVGPU.MEM_TEMP.WARN} °C)'
+          opdata: '{ITEM.LASTVALUE1} °C'
+          priority: WARNING
+          description: GPU memory temperature exceeded {$NVGPU.MEM_TEMP.WARN} °C for 1 minute.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Memory temperature critical (>{$NVGPU.MEM_TEMP.CRIT} °C)'
+            expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.temperature.memory[{#GPU.INST}],1m)>{$NVGPU.MEM_TEMP.CRIT}
+          - *id002
+          - *id003
+      - uuid: 3b07e377fe9743328e6e3a1d1f3e6f4b
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Thermal margin (tlimit)'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.temperature.tlimit[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Headroom to thermal slowdown limit in degrees Celsius when supported.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.temperature.tlimit']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: temperature
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: °C
+      - uuid: d479ddfc1a42450183e49f6abd809181
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Fan speed'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.fan_speed[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: GPU fan speed percentage (omitted on laptop/fanless GPUs reporting [N/A]).
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.fan_speed']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cooling
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: '%'
+      - uuid: 6cb142de89dc48f59f0aad0f105d5ab7
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Power draw'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.power.draw[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Instantaneous GPU power draw in watts.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.power.draw']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: W
+      - uuid: 5c84fe68149749a5b015b11a05ea5019
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Graphics clock'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.clocks.graphics[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Current graphics clock frequency in MHz.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.clocks.graphics']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: clocks
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: MHz
+      - uuid: 0bd7ce59e1e34e58a83254ea9560c8ea
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): SM clock'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.clocks.sm[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Current streaming multiprocessor clock frequency in MHz.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.clocks.sm']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: clocks
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: MHz
+      - uuid: d4c86170d4804d798412f7a353c143d7
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Memory clock'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.clocks.memory[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Current GPU memory clock frequency in MHz.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.clocks.memory']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: clocks
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: MHz
+      - uuid: c45b0299be5048dabfbe0f382283bb9b
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Video clock'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.clocks.video[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Current NVENC/NVDEC video clock frequency in MHz.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.clocks.video']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: clocks
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: MHz
+      - uuid: 67f7c8885aeb43e293c6cfeb2d6b4691
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Performance state (P-state)'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.pstate[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Numeric NVIDIA performance state (0=P0 max perf .. 15=idle).
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.pstate']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 87c2b7d9172248a79f3bc05486558cc3
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): PCIe link gen'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.pcie.gen_current[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Current negotiated PCIe link generation.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.pcie.gen_current']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pcie
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 221a36af1d444daf8d035c403211ed5a
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): PCIe link width'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.pcie.width_current[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Current negotiated PCIe lane count.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.pcie.width_current']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pcie
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 1b3244603ba44abab33790c86c158242
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Throttle active mask'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.throttle.active_mask[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Raw bitmask of active NVIDIA clock event/throttle reasons.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.throttle.active_mask']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: throttle
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 070b6369a6084045aa6a02279c1047fc
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Throttle SW power cap'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.throttle.sw_power_cap[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: 1 when software power cap throttling is active.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.throttle.sw_power_cap']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: throttle
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        trigger_prototypes:
+        - uuid: 33d2c70de228404ab5c4e9940ea26f58
+          expression: min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.throttle.sw_power_cap[{#GPU.INST}],5m)=1
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Sustained software power-cap throttling'
+          opdata: sw_power_cap={ITEM.LASTVALUE1}
+          priority: INFO
+          description: GPU stayed continuously at its software power limit for 5 minutes.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies: *id001
+      - uuid: e237caf3ecf44cbb8c677f064f9568a5
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Throttle HW slowdown'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.throttle.hw_slowdown[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: 1 when hardware slowdown is active.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.throttle.hw_slowdown']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: throttle
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: d5115fd69e8b4ea592d040ffecc66331
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Throttle HW thermal'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.throttle.hw_thermal_slowdown[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: 1 when hardware thermal slowdown is active.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.throttle.hw_thermal_slowdown']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: throttle
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        trigger_prototypes:
+        - uuid: 7f576e548db246e492410a62450450f0
+          expression: max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.throttle.hw_thermal_slowdown[{#GPU.INST}],15s)=1 or max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.throttle.sw_thermal_slowdown[{#GPU.INST}],15s)=1
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Thermal throttling active'
+          opdata: hw={ITEM.LASTVALUE1} sw={ITEM.LASTVALUE2}
+          priority: HIGH
+          description: GPU clocks were reduced due to hardware or software thermal slowdown.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies: *id001
+      - uuid: 78653710e90549fd8401fc6e277b38b7
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Throttle SW thermal'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.throttle.sw_thermal_slowdown[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: 1 when software thermal slowdown is active.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.throttle.sw_thermal_slowdown']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: throttle
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 1ba73bba40354f4ba4028a386975127a
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Throttle HW power brake'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.throttle.hw_power_brake_slowdown[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: 1 when hardware power brake slowdown is active.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.throttle.hw_power_brake_slowdown']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: throttle
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        trigger_prototypes:
+        - uuid: f70f856cf80b407d88c9e31f19233d0e
+          expression: max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.throttle.hw_power_brake_slowdown[{#GPU.INST}],15s)=1 or max(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.throttle.hw_slowdown[{#GPU.INST}],15s)=1
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Hardware power brake / slowdown active'
+          opdata: brake={ITEM.LASTVALUE1} hw={ITEM.LASTVALUE2}
+          priority: HIGH
+          description: GPU reported hardware slowdown or external power brake assertion.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies: *id001
+      - uuid: 21c1c970dd814b509b1875ff89dab0bf
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Throttle board limit'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.throttle.board_limit[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: 1 when board power/voltage limit throttling is active.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.throttle.board_limit']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: throttle
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: a2a39b448ddb47e19d410cf7ff2654f1
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Throttle voltage reliability'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.throttle.reliability[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: 1 when reliability voltage limit throttling is active.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.throttle.reliability']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: throttle
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 6a5af5b5dd4147899ae0c6a92dde36d0
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (1s): Display active'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.display_active[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.FAST}'
+        trends: '{$NVGPU.TRENDS}'
+        description: 1 when a display is initialized on this GPU.
+        master_item:
+          key: pcp.fetch[nvidiasmi-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.display_active']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: inventory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: bed3d5f77461481cb297be783a31a5a5
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): PCI bus ID'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.pci_bus_id[{#GPU.INST}]
+        value_type: CHAR
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '0'
+        description: PCI bus ID in domain:bus:device.function hex format.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.pci_bus_id']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$NVGPU.LLD.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: inventory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 413d1d3e4fe24f92a75c8f587b6aabef
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): VBIOS version'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.vbios_version[{#GPU.INST}]
+        value_type: CHAR
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '0'
+        description: Video BIOS version string.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.vbios_version']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$NVGPU.LLD.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: inventory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 61d28707847a48838c577fdfe3771d79
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): VRAM reserved'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.memory.reserved[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Driver/firmware reserved GPU memory in bytes.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.memory.reserved']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: B
+      - uuid: 6f9e8740beac440899b69c7e9c27a488
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): Effective power limit'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.power.effective_limit[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Effective GPU power limit in watts (power.limit or enforced.power.limit).
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.power.effective_limit']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: W
+      - uuid: b3340cca52874be89d61e7248e01246f
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): Max power limit'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.power.max_limit[{#GPU.INST}]
+        value_type: FLOAT
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Maximum configurable GPU power limit in watts.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.power.max_limit']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: W
+      - uuid: d2dde506eb224cb98f6f63c1a0d7c45f
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): Max graphics clock'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.clocks.max_graphics[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Maximum boost graphics clock frequency in MHz.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.clocks.max_graphics']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: clocks
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: MHz
+      - uuid: f655abc8c5ad4bef8f173afbb97ab625
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): Max memory clock'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.clocks.max_memory[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Maximum memory clock frequency in MHz.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.clocks.max_memory']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: clocks
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        units: MHz
+      - uuid: bbf2b2710c344f779ed2909d0754d5bb
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): PCIe max gen'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.pcie.gen_max[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Maximum PCIe link generation supported.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.pcie.gen_max']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pcie
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: de3840a5479040d7bb17df8ddac02b75
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): PCIe max width'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.pcie.width_max[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Maximum PCIe link width supported.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.pcie.width_max']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pcie
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 85179a1f04df45d5a644e3a92bff002f
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): ECC mode'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.ecc.mode[{#GPU.INST}]
+        value_type: CHAR
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '0'
+        description: Current ECC memory mode (Enabled/Disabled) when supported.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.ecc.mode']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 66deb0faf798483b8f20857d54f7bd12
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): ECC corrected (volatile)'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.ecc.corrected_volatile[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Single-bit corrected volatile ECC errors since boot.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.ecc.corrected_volatile']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        trigger_prototypes:
+        - uuid: 268b08a356f84143be5b864d49f00a1d
+          expression: change(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.ecc.corrected_volatile[{#GPU.INST}])>{$NVGPU.ECC.CORR.WARN}
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Corrected ECC errors increasing'
+          opdata: corrected={ITEM.LASTVALUE1}
+          priority: WARNING
+          description: Single-bit corrected ECC error count jumped by more than {$NVGPU.ECC.CORR.WARN} in a single interval.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies: *id001
+      - uuid: 919457ec86e7467bb50eb7a512923afa
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): ECC uncorrected (volatile)'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.ecc.uncorrected_volatile[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Double-bit uncorrected volatile ECC errors since boot.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.ecc.uncorrected_volatile']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+        trigger_prototypes:
+        - uuid: 2360eca6b38e4a7e86bbc0692220081b
+          expression: last(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active/nvidiasmi.gpu.ecc.uncorrected_volatile[{#GPU.INST}])>0
+          name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Uncorrectable ECC memory errors detected'
+          opdata: uncorrected={ITEM.LASTVALUE1}
+          priority: DISASTER
+          description: Uncorrectable double-bit volatile ECC errors occurred on GPU memory.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies: *id001
+          manual_close: 'YES'
+      - uuid: 7a8dd9a40f094d00ba6c932c4c70630e
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): Persistence mode'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.persistence_mode[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: 1 when nvidia-smi persistence mode is Enabled.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.persistence_mode']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: inventory
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      - uuid: 1bbb5eaea1c8454a85fbe10454b457bb
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): Compute processes'
+        type: DEPENDENT
+        key: nvidiasmi.gpu.compute_processes[{#GPU.INST}]
+        value_type: UNSIGNED
+        history: '{$NVGPU.HISTORY.SLOW}'
+        trends: '{$NVGPU.TRENDS}'
+        description: Active compute process PIDs on this GPU.
+        master_item:
+          key: pcp.fetch[nvidiasmi-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nvidiasmi.gpu.compute_processes']['{#GPU.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: gpu
+        - tag: collector
+          value: pcp
+        - tag: gpu
+          value: '{#GPU.INST}'
+      graph_prototypes:
+      - uuid: 2f4872e04bc1419ea6617b4efce8ed8d
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Utilization & Power'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.utilization.gpu[{#GPU.INST}]
+        - sortorder: '1'
+          color: 2774A4
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.utilization.memory[{#GPU.INST}]
+        - sortorder: '2'
+          color: F63100
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.power.draw[{#GPU.INST}]
+      - uuid: 45a44b3681334004879a73176a335a2e
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Temperatures'
+        graph_items:
+        - color: F63100
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.temperature.gpu[{#GPU.INST}]
+        - sortorder: '1'
+          color: FFA059
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.temperature.memory[{#GPU.INST}]
+      - uuid: d2824d018491445a911195a616880cac
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): Clocks'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.clocks.graphics[{#GPU.INST}]
+        - sortorder: '1'
+          color: 2774A4
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.clocks.memory[{#GPU.INST}]
+        - sortorder: '2'
+          color: A54F10
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.clocks.video[{#GPU.INST}]
+      - uuid: 705d50392a6249d681da34dead5f9e18
+        name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}): VRAM Usage'
+        graph_items:
+        - color: 2774A4
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.memory.used[{#GPU.INST}]
+        - sortorder: '1'
+          color: 1A7C11
+          item:
+            host: NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 active
+            key: nvidiasmi.gpu.memory.total[{#GPU.INST}]
+      master_item:
+        key: pcp.fetch[nvidiasmi-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar names = m['nvidiasmi.gpu.name'] || {};\nvar uuids = m['nvidiasmi.gpu.uuid'] || {};\nvar idxs = m['nvidiasmi.gpu.index'] || {};\nvar seen = {};\nObject.keys(names).forEach(function (k) { seen[k] = 1; });\nObject.keys(uuids).forEach(function (k) { seen[k] = 1; });\nObject.keys(idxs).forEach(function (k) { seen[k] = 1; });\nreturn JSON.stringify(Object.keys(seen).sort().map(function (inst) {\n  return {\n    '{#GPU.INST}': inst,\n    '{#GPU.NAME}': String(names[inst] || inst),\n    '{#GPU.UUID}': String(uuids[inst] || inst),\n    '{#GPU.INDEX}': idxs[inst] !== undefined ? String(idxs[inst]) : inst\n  };\n}));"
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NVGPU.LLD.HEARTBEAT}'
+    macros:
+    - macro: '{$NVGPU.FAST.INTERVAL}'
+      value: 1s
+      description: Polling interval for fast (1s) GPU metrics.
+    - macro: '{$NVGPU.SLOW.INTERVAL}'
+      value: 30s
+      description: Polling interval for slow (30s) GPU metrics.
+    - macro: '{$NVGPU.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discard-unchanged heartbeat for GPU discovery and static metadata.
+    - macro: '{$NVGPU.LLD.LIFETIME}'
+      value: 7d
+      description: Retention period for lost discovered GPUs.
+    - macro: '{$NVGPU.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast (1s) metrics.
+    - macro: '{$NVGPU.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow (30s) metrics.
+    - macro: '{$NVGPU.TRENDS}'
+      value: 1095d
+      description: Trends retention period (3 years).
+    - macro: '{$NVGPU.NODATA.TIME}'
+      value: 30s
+      description: Window before triggering collector down or GPU missing alerts.
+    - macro: '{$NVGPU.COLLECTOR.MAX_AGE}'
+      value: '15'
+      description: Maximum allowed age (seconds) of the last nvidia-smi sample.
+    - macro: '{$NVGPU.TEMP.WARN}'
+      value: '80'
+      description: Warning threshold (°C) for GPU core temperature.
+    - macro: '{$NVGPU.TEMP.CRIT}'
+      value: '90'
+      description: High threshold (°C) for GPU core temperature.
+    - macro: '{$NVGPU.MEM_TEMP.WARN}'
+      value: '90'
+      description: Warning threshold (°C) for GPU memory temperature.
+    - macro: '{$NVGPU.MEM_TEMP.CRIT}'
+      value: '100'
+      description: High threshold (°C) for GPU memory temperature.
+    - macro: '{$NVGPU.VRAM.WARN}'
+      value: '90'
+      description: Warning threshold (%) for GPU VRAM utilization.
+    - macro: '{$NVGPU.VRAM.CRIT}'
+      value: '98'
+      description: High threshold (%) for GPU VRAM utilization.
+    - macro: '{$NVGPU.ECC.CORR.WARN}'
+      value: '5'
+      description: Delta threshold per slow interval for corrected volatile ECC errors.
+    tags:
+    - tag: class
+      value: hardware
+    - tag: target
+      value: nvidia-gpu-pcp
+    - tag: collector
+      value: zabbix-agent2-plugin-pcp

@@ -24,6 +24,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUTPUT = ROOT / "template_linux_kernel_hw_zabbix_agent.yaml"
+OUTPUT_ACTIVE = ROOT / "template_linux_kernel_hw_zabbix_agent_active.yaml"
 
 NS = uuid.UUID("3a8d4e1f-9b2c-4f6a-8e15-c7a2b9d04f31")
 EXPORT_VERSION = "7.0"
@@ -31,21 +32,24 @@ TEMPLATE_VERSION = "7.0-1"
 AUTHOR = "technomagniaque"
 REPO_URL = "https://github.com/technomagniaque/zabbix-template-linux-kernel-hw"
 T = "Linux Kernel and Hardware Telemetry by Zabbix agent"
+T_ACTIVE_HOST = f"{T} active"
+T_ACTIVE_NAME = f"{T} (active)"
 GROUP = "Templates/Operating systems"
 GROUP_UUID = "846977d1dfed4968bc5f8bdb363285bc"
 MASTER_FAST = "linux.telemetry[fast]"
 MASTER_SLOW = "linux.telemetry[slow]"
 
 
-def uid(seed: str) -> str:
-    b = bytearray(uuid.uuid5(NS, seed).bytes)
+def uid(seed: str, *, active: bool = False) -> str:
+    actual_seed = f"active/{seed}" if active else seed
+    b = bytearray(uuid.uuid5(NS, actual_seed).bytes)
     b[6] = (b[6] & 0x0F) | 0x40
     b[8] = (b[8] & 0x3F) | 0x80
     return uuid.UUID(bytes=bytes(b)).hex
 
 
-def ref(key: str) -> str:
-    return f"/{T}/{key}"
+def ref(key: str, template_name: str = T) -> str:
+    return f"/{template_name}/{key}"
 
 
 def tags(*pairs: tuple[str, str]) -> list[dict]:
@@ -104,10 +108,19 @@ MACROS = [
 ]
 
 
-def build_template() -> dict:
+def build_template(*, active: bool = False) -> dict:
+    tpl_host = T_ACTIVE_HOST if active else T
+    tpl_name = T_ACTIVE_NAME if active else T
+
+    def u(seed: str) -> str:
+        return uid(seed, active=active)
+
+    def r(key: str) -> str:
+        return ref(key, tpl_host)
+
     tr_nodata_fast = {
-        "uuid": uid("trigger/nodata_fast"),
-        "expression": f"nodata({ref(MASTER_FAST)},{{$LKH.NODATA.FAST}})=1",
+        "uuid": u("trigger/nodata_fast"),
+        "expression": f"nodata({r(MASTER_FAST)},{{$LKH.NODATA.FAST}})=1",
         "name": "Linux kernel telemetry: No fast telemetry data",
         "priority": "HIGH",
         "description": (
@@ -117,8 +130,8 @@ def build_template() -> dict:
         "tags": tags(("scope", "availability")),
     }
     tr_nodata_slow = {
-        "uuid": uid("trigger/nodata_slow"),
-        "expression": f"nodata({ref(MASTER_SLOW)},{{$LKH.NODATA.SLOW}})=1",
+        "uuid": u("trigger/nodata_slow"),
+        "expression": f"nodata({r(MASTER_SLOW)},{{$LKH.NODATA.SLOW}})=1",
         "name": "Linux kernel telemetry: No slow telemetry data",
         "priority": "WARNING",
         "description": (
@@ -129,36 +142,51 @@ def build_template() -> dict:
         "tags": tags(("scope", "availability")),
     }
 
-    i_master_fast = {
-        "uuid": uid("item/master_fast"),
-        "name": "Linux kernel telemetry: Get fast JSON",
-        "key": MASTER_FAST,
-        "delay": "{$LKH.INTERVAL.FAST}",
-        "history": "0",
-        "trends": "0",
-        "value_type": "TEXT",
-        "description": (
+    def master_item(
+        seed: str,
+        name: str,
+        key: str,
+        delay: str,
+        desc: str,
+        triggers: list[dict],
+    ) -> dict:
+        it: dict = {"uuid": u(seed), "name": name}
+        if active:
+            it["type"] = "ZABBIX_ACTIVE"
+        it.update({
+            "key": key,
+            "delay": delay,
+            "history": "0",
+            "trends": "0",
+            "value_type": "TEXT",
+            "description": desc,
+            "triggers": triggers,
+            "tags": tags(("component", "raw")),
+        })
+        return it
+
+    i_master_fast = master_item(
+        "item/master_fast",
+        "Linux kernel telemetry: Get fast JSON",
+        MASTER_FAST,
+        "{$LKH.INTERVAL.FAST}",
+        (
             "Collects fast Linux kernel telemetry as JSON via UserParameter linux.telemetry[fast] "
             "(/proc/vmstat, /proc/net/snmp, /proc/net/softnet_stat, entropy, file-nr, cpufreq)."
         ),
-        "triggers": [tr_nodata_fast],
-        "tags": tags(("component", "raw")),
-    }
-    i_master_slow = {
-        "uuid": uid("item/master_slow"),
-        "name": "Linux kernel telemetry: Get slow JSON",
-        "key": MASTER_SLOW,
-        "delay": "{$LKH.INTERVAL.SLOW}",
-        "history": "0",
-        "trends": "0",
-        "value_type": "TEXT",
-        "description": (
+        [tr_nodata_fast],
+    )
+    i_master_slow = master_item(
+        "item/master_slow",
+        "Linux kernel telemetry: Get slow JSON",
+        MASTER_SLOW,
+        "{$LKH.INTERVAL.SLOW}",
+        (
             "Collects slow Linux telemetry as JSON via UserParameter linux.telemetry[slow] "
             "(systemd active/failed unit counts and CPU/NVMe hwmon max temperatures)."
         ),
-        "triggers": [tr_nodata_slow],
-        "tags": tags(("component", "raw")),
-    }
+        [tr_nodata_slow],
+    )
 
     def dep_item(
         seed: str,
@@ -173,7 +201,7 @@ def build_template() -> dict:
         triggers: list[dict] | None = None,
     ) -> dict:
         it: dict = {
-            "uuid": uid("item/" + seed),
+            "uuid": u("item/" + seed),
             "name": name,
             "type": "DEPENDENT",
             "key": key,
@@ -195,8 +223,8 @@ def build_template() -> dict:
 
     # Dependent triggers
     tr_softnet_drops = {
-        "uuid": uid("trigger/softnet_dropped"),
-        "expression": f"max({ref('linux.softnet.dropped.rate')},1m)>{{$LKH.SOFTNET.DROPS.MAX.WARN}}",
+        "uuid": u("trigger/softnet_dropped"),
+        "expression": f"max({r('linux.softnet.dropped.rate')},1m)>{{$LKH.SOFTNET.DROPS.MAX.WARN}}",
         "name": "Softnet: Packet drops detected (>{$LKH.SOFTNET.DROPS.MAX.WARN} pkt/s)",
         "opdata": "Drops: {ITEM.LASTVALUE1}",
         "priority": "WARNING",
@@ -208,8 +236,8 @@ def build_template() -> dict:
         "tags": tags(("scope", "performance")),
     }
     tr_systemd_failed = {
-        "uuid": uid("trigger/systemd_failed"),
-        "expression": f"last({ref('linux.systemd.failed_units')})>0",
+        "uuid": u("trigger/systemd_failed"),
+        "expression": f"last({r('linux.systemd.failed_units')})>0",
         "name": "Systemd: Failed units detected",
         "opdata": "Failed units: {ITEM.LASTVALUE1}",
         "priority": "AVERAGE",
@@ -218,8 +246,8 @@ def build_template() -> dict:
         "tags": tags(("scope", "availability")),
     }
     tr_cpu_temp_crit = {
-        "uuid": uid("trigger/cpu_temp_crit"),
-        "expression": f"min({ref('linux.hwmon.cpu_max_c')},3m)>{{$LKH.CPU.TEMP.MAX.CRIT}}",
+        "uuid": u("trigger/cpu_temp_crit"),
+        "expression": f"min({r('linux.hwmon.cpu_max_c')},3m)>{{$LKH.CPU.TEMP.MAX.CRIT}}",
         "name": "CPU: Hwmon temperature is critical (>{$LKH.CPU.TEMP.MAX.CRIT}°C for 3m)",
         "opdata": "Temp: {ITEM.LASTVALUE1}",
         "priority": "HIGH",
@@ -231,8 +259,8 @@ def build_template() -> dict:
         "tags": tags(("scope", "performance")),
     }
     tr_cpu_temp_warn = {
-        "uuid": uid("trigger/cpu_temp_warn"),
-        "expression": f"min({ref('linux.hwmon.cpu_max_c')},3m)>{{$LKH.CPU.TEMP.MAX.WARN}}",
+        "uuid": u("trigger/cpu_temp_warn"),
+        "expression": f"min({r('linux.hwmon.cpu_max_c')},3m)>{{$LKH.CPU.TEMP.MAX.WARN}}",
         "name": "CPU: Hwmon temperature is high (>{$LKH.CPU.TEMP.MAX.WARN}°C for 3m)",
         "opdata": "Temp: {ITEM.LASTVALUE1}",
         "priority": "WARNING",
@@ -241,8 +269,8 @@ def build_template() -> dict:
         "tags": tags(("scope", "performance")),
     }
     tr_nvme_temp_crit = {
-        "uuid": uid("trigger/nvme_temp_crit"),
-        "expression": f"min({ref('linux.hwmon.nvme_max_c')},3m)>{{$LKH.NVME.TEMP.MAX.CRIT}}",
+        "uuid": u("trigger/nvme_temp_crit"),
+        "expression": f"min({r('linux.hwmon.nvme_max_c')},3m)>{{$LKH.NVME.TEMP.MAX.CRIT}}",
         "name": "NVMe: Hwmon temperature is critical (>{$LKH.NVME.TEMP.MAX.CRIT}°C for 3m)",
         "opdata": "Temp: {ITEM.LASTVALUE1}",
         "priority": "HIGH",
@@ -254,8 +282,8 @@ def build_template() -> dict:
         "tags": tags(("scope", "performance")),
     }
     tr_nvme_temp_warn = {
-        "uuid": uid("trigger/nvme_temp_warn"),
-        "expression": f"min({ref('linux.hwmon.nvme_max_c')},3m)>{{$LKH.NVME.TEMP.MAX.WARN}}",
+        "uuid": u("trigger/nvme_temp_warn"),
+        "expression": f"min({r('linux.hwmon.nvme_max_c')},3m)>{{$LKH.NVME.TEMP.MAX.WARN}}",
         "name": "NVMe: Hwmon temperature is high (>{$LKH.NVME.TEMP.MAX.WARN}°C for 3m)",
         "opdata": "Temp: {ITEM.LASTVALUE1}",
         "priority": "WARNING",
@@ -496,35 +524,35 @@ def build_template() -> dict:
     # Template graphs (3)
     graphs = [
         {
-            "uuid": uid("graph/tcp_segments"),
+            "uuid": u("graph/tcp_segments"),
             "name": "Linux kernel: TCP segments/s",
             "graph_items": [
-                {"color": "1A7C11", "item": {"host": T, "key": i_tcp_in["key"]}},
-                {"sortorder": "1", "color": "2774A4", "item": {"host": T, "key": i_tcp_out["key"]}},
-                {"sortorder": "2", "color": "F63100", "item": {"host": T, "key": i_tcp_retrans["key"]}},
+                {"color": "1A7C11", "item": {"host": tpl_host, "key": i_tcp_in["key"]}},
+                {"sortorder": "1", "color": "2774A4", "item": {"host": tpl_host, "key": i_tcp_out["key"]}},
+                {"sortorder": "2", "color": "F63100", "item": {"host": tpl_host, "key": i_tcp_retrans["key"]}},
             ],
         },
         {
-            "uuid": uid("graph/vm_paging"),
+            "uuid": u("graph/vm_paging"),
             "name": "Linux kernel: VM major page faults and swap/s",
             "graph_items": [
-                {"color": "A54F10", "item": {"host": T, "key": i_vm_pgmajfault["key"]}},
-                {"sortorder": "1", "color": "2774A4", "item": {"host": T, "key": i_vm_pswpin["key"]}},
-                {"sortorder": "2", "color": "F63100", "item": {"host": T, "key": i_vm_pswpout["key"]}},
+                {"color": "A54F10", "item": {"host": tpl_host, "key": i_vm_pgmajfault["key"]}},
+                {"sortorder": "1", "color": "2774A4", "item": {"host": tpl_host, "key": i_vm_pswpin["key"]}},
+                {"sortorder": "2", "color": "F63100", "item": {"host": tpl_host, "key": i_vm_pswpout["key"]}},
             ],
         },
         {
-            "uuid": uid("graph/hwmon_temps"),
+            "uuid": u("graph/hwmon_temps"),
             "name": "Linux hardware: CPU and NVMe max temperatures",
             "graph_items": [
-                {"color": "F63100", "item": {"host": T, "key": i_hwmon_cpu["key"]}},
-                {"sortorder": "1", "color": "6C59DC", "item": {"host": T, "key": i_hwmon_nvme["key"]}},
+                {"color": "F63100", "item": {"host": tpl_host, "key": i_hwmon_cpu["key"]}},
+                {"sortorder": "1", "color": "6C59DC", "item": {"host": tpl_host, "key": i_hwmon_nvme["key"]}},
             ],
         },
     ]
 
     dashboard = {
-        "uuid": uid("dashboard/overview"),
+        "uuid": u("dashboard/overview"),
         "name": "Linux kernel and hardware telemetry overview",
         "pages": [{
             "name": "Overview",
@@ -532,21 +560,21 @@ def build_template() -> dict:
                 {
                     "type": "graph", "width": "36", "height": "5",
                     "fields": [
-                        {"type": "GRAPH", "name": "graphid", "value": {"host": T, "name": graphs[0]["name"]}},
+                        {"type": "GRAPH", "name": "graphid", "value": {"host": tpl_host, "name": graphs[0]["name"]}},
                         {"type": "STRING", "name": "reference", "value": "LKHAA"},
                     ],
                 },
                 {
                     "type": "graph", "x": "36", "width": "36", "height": "5",
                     "fields": [
-                        {"type": "GRAPH", "name": "graphid", "value": {"host": T, "name": graphs[1]["name"]}},
+                        {"type": "GRAPH", "name": "graphid", "value": {"host": tpl_host, "name": graphs[1]["name"]}},
                         {"type": "STRING", "name": "reference", "value": "LKHAB"},
                     ],
                 },
                 {
                     "type": "graph", "y": "5", "width": "72", "height": "5",
                     "fields": [
-                        {"type": "GRAPH", "name": "graphid", "value": {"host": T, "name": graphs[2]["name"]}},
+                        {"type": "GRAPH", "name": "graphid", "value": {"host": tpl_host, "name": graphs[2]["name"]}},
                         {"type": "STRING", "name": "reference", "value": "LKHAC"},
                     ],
                 },
@@ -575,16 +603,20 @@ Source: {REPO_URL}
 License: MIT
 Template version: {TEMPLATE_VERSION}"""
 
-    lld_temps = {
-        "uuid": uid("lld/temps"),
+    lld_temps: dict = {
+        "uuid": u("lld/temps"),
         "name": "Temperature sensors discovery",
+    }
+    if active:
+        lld_temps["type"] = "ZABBIX_ACTIVE"
+    lld_temps.update({
         "key": "linux.telemetry[temp.discovery]",
         "delay": "1h",
         "lifetime": "7d",
         "description": "Discovers all hardware temperature sensors exposed under /sys/class/hwmon/hwmon*/temp*_input.",
         "item_prototypes": [
             {
-                "uuid": uid("proto/hwmon_temp"),
+                "uuid": u("proto/hwmon_temp"),
                 "name": "Temperature: {#TEMP.CHIP} {#TEMP.LABEL}",
                 "type": "DEPENDENT",
                 "key": "linux.hwmon.temp[{#TEMP.ID}]",
@@ -602,12 +634,12 @@ Template version: {TEMPLATE_VERSION}"""
                 "tags": tags(("component", "temperature")),
             }
         ],
-    }
+    })
 
     tpl = {
-        "uuid": uid("template"),
-        "template": T,
-        "name": T,
+        "uuid": u("template"),
+        "template": tpl_host,
+        "name": tpl_name,
         "description": description,
         "vendor": {"name": AUTHOR, "version": TEMPLATE_VERSION},
         "groups": [{"name": GROUP}],
@@ -641,9 +673,9 @@ def _str(dumper: yaml.SafeDumper, data: str):
 _Dumper.add_representer(str, _str)
 
 
-def render() -> str:
+def render(*, active: bool = False) -> str:
     return yaml.dump(
-        build_template(),
+        build_template(active=active),
         Dumper=_Dumper,
         sort_keys=False,
         allow_unicode=True,
@@ -655,18 +687,29 @@ def render() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--output", type=Path, default=OUTPUT)
+    ap.add_argument("--active", action="store_true", help="Generate/check the active-checks variant")
+    ap.add_argument("--all", action="store_true", help="Generate/check both passive and active variants")
+    ap.add_argument("--output", type=Path, default=None)
     args = ap.parse_args()
-    text = render()
-    if args.check:
-        cur = args.output.read_text(encoding="utf-8") if args.output.exists() else ""
-        if cur != text:
-            print(f"{args.output} is stale: run tools/generate_template.py", file=sys.stderr)
-            return 1
-        print(f"{args.output} is up to date")
-        return 0
-    args.output.write_text(text, encoding="utf-8")
-    print(f"written {args.output}")
+    if args.all and (args.active or args.output is not None):
+        ap.error("--all cannot be combined with --active or --output")
+
+    targets = (
+        [(False, OUTPUT), (True, OUTPUT_ACTIVE)]
+        if args.all
+        else [(args.active, args.output or (OUTPUT_ACTIVE if args.active else OUTPUT))]
+    )
+    for is_active, out_path in targets:
+        text = render(active=is_active)
+        if args.check:
+            cur = out_path.read_text(encoding="utf-8") if out_path.exists() else ""
+            if cur != text:
+                print(f"{out_path} is stale: run tools/generate_template.py --all", file=sys.stderr)
+                return 1
+            print(f"{out_path} is up to date")
+        else:
+            out_path.write_text(text, encoding="utf-8")
+            print(f"written {out_path}")
     return 0
 
 
