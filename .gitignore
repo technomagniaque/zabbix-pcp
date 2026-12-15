@@ -1,0 +1,29 @@
+# Caches et artefacts locaux
+.cache/
+dist/
+bin/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Éditeurs / OS
+*~
+*.swp
+.DS_Store
+
+# Secrets (ne jamais committer)
+*.env
+.env*
+!.env.example
+!*.env.example
+*.key
+*.pem
+*.pass
+*credentials*
+*secret*
+id_*
+authorized_keys
+known_hosts
