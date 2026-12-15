@@ -1,0 +1,8 @@
+#!/bin/sh
+# php-cli dans un conteneur (Podman ou Docker), pour les contrôles d'import réels des templates
+# (tools/run_checks.sh appelle « php ») sur une machine sans php-cli (CT 100, Tuxedo…).
+# Usage (depuis la racine du dépôt) : PATH="$(pwd)/zabbix-templates/bin-php:$PATH" bash zabbix-templates/<template>/tools/run_checks.sh
+# Dépôt entier monté en lecture seule ; image officielle php:8.3-cli ; --network=host (LXC sans /dev/net/tun).
+RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
+MOTEUR="$(command -v podman || command -v docker)"
+exec "$MOTEUR" run --rm --network=host -v "$RACINE:$RACINE:ro" -w "$PWD" docker.io/library/php:8.3-cli php "$@"
