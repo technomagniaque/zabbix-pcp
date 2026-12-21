@@ -13,6 +13,9 @@ zabbix_export:
       Unix socket (0 forks/s, no Python pcp2zabbix, no Trapper).
 
       Supports any present and future PCP PMDA via profiles or PMNS prefixes.'
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
     groups:
     - name: Templates/Operating systems
     items:
