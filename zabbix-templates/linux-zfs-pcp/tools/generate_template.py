@@ -730,6 +730,7 @@ def build_template() -> dict:
                         "persistently to pmcd over libpcp Unix socket (0 forks/s, no Python pcp2zabbix, no Trapper).\n"
                         "Supports any present and future PCP PMDA via profiles or PMNS prefixes."
                     ),
+                    "vendor": {"name": "technomagniaque", "version": "7.0-1"},
                     "groups": [{"name": GROUP_NAME}],
                     "items": items,
                     "discovery_rules": [lld_numa, lld_pools, lld_smart, lld_pmdas],
