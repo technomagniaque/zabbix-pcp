@@ -1298,7 +1298,7 @@ TRIGGER_DESCRIPTIONS: dict[str, str] = {
     'SFP [{#SFP.NAME}]: TX Fault':
         'Fires when the SFP module reports a transmitter fault. Reseat or replace the module and check that it is supported by the router.',
     'SFP [{#SFP.NAME}]: Low RX optical power (<{$MIKROTIK.SFP.RX.LOW} dBm)':
-        'Fires when even the highest RX optical power over 5 minutes is below {$MIKROTIK.SFP.RX.LOW} dBm. Check for a dirty or bent fiber, a weak transmitter or a link that is too long.',
+        'Fires when the lowest RX optical power over 5 minutes is below {$MIKROTIK.SFP.RX.LOW} dBm. Check for a dirty or bent fiber, a weak transmitter or a link that is too long.',
     'SFP [{#SFP.NAME}]: High temperature (>{$MIKROTIK.SFP.TEMP.WARN}°C)':
         'Fires when even the lowest SFP module temperature over 5 minutes is above {$MIKROTIK.SFP.TEMP.WARN}°C. Check airflow around the module and the room temperature.',
     'IP pool [{#POOL.NAME}]: High utilization (>{$MIKROTIK.IPPOOL.UTIL.WARN}%)':

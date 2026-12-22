@@ -1550,8 +1550,8 @@ zabbix_export:
           name: 'SFP [{#SFP.NAME}]: Low RX optical power (<{$MIKROTIK.SFP.RX.LOW} dBm)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
-          description: Fires when even the highest RX optical power over 5 minutes is below {$MIKROTIK.SFP.RX.LOW} dBm. Check
-            for a dirty or bent fiber, a weak transmitter or a link that is too long.
+          description: Fires when the lowest RX optical power over 5 minutes is below {$MIKROTIK.SFP.RX.LOW} dBm. Check for
+            a dirty or bent fiber, a weak transmitter or a link that is too long.
       - uuid: c15c575da2854560a4896960c177d31d
         name: 'SFP [{#SFP.NAME}]: TX Power'
         type: DEPENDENT
