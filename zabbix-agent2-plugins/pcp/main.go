@@ -18,6 +18,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.zabbix.com/sdk/conf"
 	"golang.zabbix.com/sdk/errs"
@@ -41,9 +42,10 @@ type pluginOptions struct {
 
 type pcpPlugin struct {
 	plugin.Base
-	mu      sync.Mutex // protects options and client (Configure vs concurrent Export)
+	mu      sync.Mutex // protects the fields below (Configure vs concurrent Export)
 	options pluginOptions
 	client  *pcpClient
+	calls   *caller
 }
 
 var impl pcpPlugin
@@ -60,14 +62,14 @@ func (p *pcpPlugin) Configure(global *plugin.GlobalOptions, private interface{})
 	if p.options.ProfilesDir == "" {
 		p.options.ProfilesDir = defaultProfilesDir
 	}
-	// The Timeout option bounds every connection/request to pmcd (it was
-	// declared but never applied: a hung pmcd blocked the plugin forever).
 	applyRequestTimeout(p.options.Timeout)
-	// Release the previous pmcd context before replacing the client (config reload).
+	// Release the previous pmcd context (config reload), in the background: a
+	// call stuck on a frozen pmcd must not block the reload.
 	if p.client != nil {
-		p.client.Close()
+		go p.client.Close()
 	}
 	p.client = newPCPClient(p.options.Host, p.options.DerivedPath, p.options.ProfilesDir)
+	p.calls = newCaller()
 }
 
 func (p *pcpPlugin) Validate(private interface{}) error {
@@ -75,7 +77,7 @@ func (p *pcpPlugin) Validate(private interface{}) error {
 	return conf.Unmarshal(private, &opts)
 }
 
-func (p *pcpPlugin) ensureClient() *pcpClient {
+func (p *pcpPlugin) ensureClient() (*pcpClient, *caller, time.Duration) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.client == nil {
@@ -84,12 +86,14 @@ func (p *pcpPlugin) ensureClient() *pcpClient {
 		}
 		applyRequestTimeout(p.options.Timeout)
 		p.client = newPCPClient(p.options.Host, p.options.DerivedPath, p.options.ProfilesDir)
+		p.calls = newCaller()
 	}
-	return p.client
+	return p.client, p.calls, callLimit(p.options.Timeout)
 }
 
 func (p *pcpPlugin) Export(key string, params []string, _ plugin.ContextProvider) (interface{}, error) {
-	cli := p.ensureClient()
+	// The Timeout option bounds every answer, even when pmcd is frozen.
+	cli, calls, limit := p.ensureClient()
 
 	switch key {
 	case "pcp.fetch":
@@ -98,36 +102,50 @@ func (p *pcpPlugin) Export(key string, params []string, _ plugin.ContextProvider
 		if err != nil {
 			return nil, err
 		}
-		return cli.Fetch(spec), nil
+		out, err := calls.call(limit, func() (string, error) { return cli.Fetch(spec), nil })
+		if err != nil {
+			return fetchError(err), nil
+		}
+		return out, nil
 
 	case "pcp.get":
 		metric, inst, mode, err := parseGetParams(params)
 		if err != nil {
 			return nil, err
 		}
-		return cli.Get(metric, inst, mode)
+		return bounded(calls, limit, func() (string, error) { return cli.Get(metric, inst, mode) })
 
 	case "pcp.discovery":
 		if len(params) != 1 || strings.TrimSpace(params[0]) == "" {
 			return nil, errors.New("expected 1 parameter: metric name or PMNS prefix ending with '.'")
 		}
-		return cli.Discovery(params[0])
+		return bounded(calls, limit, func() (string, error) { return cli.Discovery(params[0]) })
 
 	case "pcp.pmda.list":
 		if len(params) > 0 && strings.TrimSpace(params[0]) != "" {
 			return nil, errors.New("pcp.pmda.list takes no parameters")
 		}
-		return cli.ListPMDAs()
+		return bounded(calls, limit, cli.ListPMDAs)
 
 	default:
 		return nil, fmt.Errorf("unsupported item key: %s", key)
 	}
 }
 
+// bounded adapts caller.call to Export: no value next to an error.
+func bounded(calls *caller, limit time.Duration, fn func() (string, error)) (interface{}, error) {
+	out, err := calls.call(limit, fn)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func runCLITest(cmd, host, derived, profiles string) int {
 	applyRequestTimeout(defaultTimeoutSec)
 	cli := newPCPClient(host, derived, profiles)
-	defer cli.Close()
+	calls, limit := newCaller(), callLimit(0)
+	// no Close(): the process ends here, and a frozen pmcd would block it
 	kind, arg, hasArg := splitTestCmd(cmd)
 	switch kind {
 	case "fetch":
@@ -135,7 +153,12 @@ func runCLITest(cmd, host, derived, profiles string) int {
 			fmt.Fprintln(os.Stderr, "usage: --test=fetch:<profile_or_metrics>")
 			return 2
 		}
-		fmt.Println(cli.Fetch(arg))
+		res, err := calls.call(limit, func() (string, error) { return cli.Fetch(arg), nil })
+		if err != nil {
+			fmt.Println(fetchError(err))
+			return 1
+		}
+		fmt.Println(res)
 		return 0
 	case "get":
 		parts := strings.Split(arg, ",")
@@ -147,7 +170,7 @@ func runCLITest(cmd, host, derived, profiles string) int {
 		if len(parts) >= 3 {
 			mode = parts[2]
 		}
-		out, err := cli.Get(metric, inst, mode)
+		out, err := calls.call(limit, func() (string, error) { return cli.Get(metric, inst, mode) })
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			return 1
@@ -155,7 +178,7 @@ func runCLITest(cmd, host, derived, profiles string) int {
 		fmt.Println(out)
 		return 0
 	case "discovery":
-		out, err := cli.Discovery(arg)
+		out, err := calls.call(limit, func() (string, error) { return cli.Discovery(arg) })
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			return 1
@@ -163,7 +186,7 @@ func runCLITest(cmd, host, derived, profiles string) int {
 		fmt.Println(out)
 		return 0
 	case "pmdas":
-		out, err := cli.ListPMDAs()
+		out, err := calls.call(limit, cli.ListPMDAs)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			return 1

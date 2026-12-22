@@ -11,7 +11,7 @@ Relecture complète de `main.go`, `pcp_cgo.go`, `build.sh`, `pcp.conf`, du READM
 
 | # | Gravité | Fichier:ligne (avant) | Problème | Correction |
 |---|---|---|---|---|
-| 1 | haute | `main.go:38` (option `Timeout`) | L'option `Timeout` était déclarée mais jamais utilisée : un pmcd bloqué gelait le plugin (mutex tenu) | `applyRequestTimeout` pose `PMCD_CONNECT_TIMEOUT` et `PMCD_REQUEST_TIMEOUT` avant la première connexion (Configure, `ensureClient`, `--test`) |
+| 1 | haute | `main.go:38` (option `Timeout`) | L'option `Timeout` était déclarée mais jamais utilisée : un pmcd figé gelait le plugin | **Refait par le coordinateur le 2026-12-22** : les variables `PMCD_*_TIMEOUT` ne suffisent pas (libpcp 6.3.8 attend 10 s par essai, mesuré). `deadline.go` borne chaque réponse à `Timeout` secondes, une seule requête à la fois |
 | 2 | haute | `pcp_cgo.go:473-484` | Si `pmLookupDescs` échouait de façon non fatale, les `pmDesc` non remplis (zéros = type 32 bits, pmid 0) étaient pris pour de vraies métriques : valeurs inventées | Repli métrique par métrique (`pmLookupDesc`) ; on ne garde que les descripteurs obtenus |
 | 3 | haute | `pcp_cgo.go:449` | `pmids` non initialisés : sur erreur non fatale de `pmLookupName`, un PMID 0 était pris pour valide | Préremplissage à `PM_ID_NULL` |
 | 4 | haute | `pcp_cgo.go:384-388` | Si pmcd était mort pendant l'expansion d'un préfixe (`xxx.`), l'erreur était avalée : réponse `pmcd_ok=1` avec métriques vides, sans reconnexion | Erreur typée `pmError` ; une erreur fatale remonte, déconnecte et relance (Fetch) |
@@ -65,3 +65,11 @@ Attentes arithmétiques vérifiées à la main (0,1+0,2 → 0,3 ; débit 250 ; �
 - Comportement réel au redémarrage de pmcd (test d'intégration à faire : `systemctl restart pmcd` pendant `--test fetch:...`).
 - `pcp.conf` et `arch/` (PKGBUILD) non relus en profondeur ; non modifiés.
 - Dossier `linux-telemetry/` hors périmètre.
+
+
+## Compléments du coordinateur (2026-12-22)
+
+- Compilé dans Podman (`golang:1.25-trixie`, `libpcp3-dev` 6.3.8) : `go vet`, `gofmt`, `go test -race` OK.
+- Essai contre un vrai `pmcd` 6.3.8 en conteneur, ancienne version puis nouvelle : en marche, valeurs et découverte identiques ; **figé (SIGSTOP) : plus de 25 s avant, 5,0 s et `pmcd_ok=0` maintenant** ; reparti et arrêté : OK.
+- Régression corrigée : les métriques en simple précision sortaient en `4.86000013351` au lieu de `4.86`.
+- Reste à faire : essai comme plugin chargé par un vrai `zabbix_agent2`, avec redémarrage de `pmcd` en cours de route.

@@ -159,9 +159,8 @@ type pcpClient struct {
 	warmed map[string]bool
 }
 
-// applyRequestTimeout bounds every pmcd connection/request (libpcp reads these
-// variables lazily, so this must run before the first context is created).
-// Go's os.Setenv also updates the C environment when CGo is linked.
+// applyRequestTimeout passes the timeout to libpcp for ordinary requests. It is
+// not enough when pmcd is frozen (see deadline.go, which bounds every answer).
 func applyRequestTimeout(sec int) {
 	for k, v := range requestTimeoutEnv(sec) {
 		_ = os.Setenv(k, v)

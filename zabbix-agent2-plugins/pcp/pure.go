@@ -205,7 +205,12 @@ func cleanFloat(v float64) float64 {
 	if v == 0 || math.IsNaN(v) || math.IsInf(v, 0) {
 		return v
 	}
-	r, err := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 12, 64), 64)
+	digits, bits := 12, 64
+	if v != math.Trunc(v) && float64(float32(v)) == v {
+		// PM_TYPE_FLOAT widened to double: 4.86, not 4.86000013351
+		digits, bits = -1, 32
+	}
+	r, err := strconv.ParseFloat(strconv.FormatFloat(v, 'g', digits, bits), 64)
 	if err != nil {
 		return v
 	}
