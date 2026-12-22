@@ -69,13 +69,26 @@ class Conformity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(len(cc.check_files(Path(d))), 4)
 
-    def test_real_repo_runs(self):
+    def test_context_macro_declared(self):
+        text = GOOD.replace("- macro: '{$X.INTERVAL}'", "- macro: '{$X.INTERVAL:\"a\"}'")
+        self.assertEqual(self.check(text), [])
+
+    def test_missing_root_gives_exit_code_2(self):
+        self.assertEqual(cc.main(["check_conformity.py", "/nonexistent-dir-xyz"]), 2)
+
+    def test_generator_out_of_date_is_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "t"
+            (folder / "tools").mkdir(parents=True)
+            (folder / "tools" / "generate_template.py").write_text(
+                "import sys\nsys.exit(1)\n", encoding="utf-8")
+            errs = cc.check_generator(folder)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("--check échoue", errs[0])
+
+    def test_real_repo_has_no_gap(self):
         errs = cc.run(ROOT / "zabbix-templates")
-        self.assertIsInstance(errs, list)
-        # Rapport des écarts réels (informatif : n'échoue pas, voir le rapport d'amélioration).
-        import sys
-        for e in errs:
-            print("ECART", e, file=sys.stderr)
+        self.assertEqual(errs, [], "\n".join(errs))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Docs: every trigger and trigger prototype now has a description (what it signals, the real condition, what to check); no UUID, key, name or expression changed. Descriptions live in `tools/generate_template.py`.
+
 ## 7.0-2 (2026-12-06)
 - Fix: `qnap.volume.status` read `volumeSSDCache` (0/1), not a status: the `Volume ...: Faulty state` DISASTER
   trigger fired when SSD cache was enabled and never on a real fault. The item is renamed

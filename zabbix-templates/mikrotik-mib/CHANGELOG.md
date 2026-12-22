@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Docs: every trigger and trigger prototype now has a description (what it signals, the real condition, what to check); no UUID, key, name or expression changed. Descriptions live in `tools/generate_template.py`.
+
 ## 7.0-2 (2026-12-06)
 - Fix: `mtxrLTEModemTable` OIDs were shifted by one column (the table has no name column):
   RSRP read `mtxrLTEModemCellId`, RSRQ read RSRP. RSRQ/RSRP now read `.3`/`.4`, a RSSI item (`.2`) is added,

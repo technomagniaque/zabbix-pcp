@@ -14,14 +14,18 @@ dans ``zabbix/community-templates`` (modèle : ``rmon/``) :
 * aucune donnée propre au homelab ni secret apparent (adresses privées,
   courriels, jetons).
 
+* pour les templates qui ont un ``tools/generate_template.py`` : le YAML est
+  identique à la sortie du générateur (``generate_template.py --check``) ;
+  un correctif fait seulement dans le YAML serait écrasé à la régénération.
+
 Usage : ``python3 check_conformity.py [RACINE]`` ; code de sortie 1 si une
-erreur est trouvée. Dépendance : PyYAML (paquet ``python3-yaml``).
+erreur est trouvée, 2 si RACINE n'est pas un dossier. Dépendance : PyYAML (paquet ``python3-yaml``).
 SPDX-License-Identifier: MIT
 """
 from __future__ import annotations
 
-import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -29,6 +33,7 @@ import yaml
 
 IGNORED_DIRS = {"legacy", "bin-php", "upstream-patches", "tools", ".cache"}
 UUID_RE = re.compile(r"^[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}$")
+MACRO_NAME_RE = re.compile(r"^\{\$([A-Z0-9_.]+)")
 MACRO_USE_RE = re.compile(r"\{\$([A-Z0-9_.]+)(?::[^}]*)?\}")
 # Le préfixe/suffixe négatif évite de prendre un fragment d'OID (1.3.6.1.4.1.x.10.1.1.1) pour une IP.
 PRIVATE_IP_RE = re.compile(
@@ -36,7 +41,8 @@ PRIVATE_IP_RE = re.compile(
     r"|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![\d]|\.\d)")
 # Types d'objets dont l'UUID peut légitimement être partagé entre templates.
 SHARED_UUID_PATHS = ("/template_groups", "/value_maps", "/groups")
-# Exclut les noms d'unités systemd (pcp2zabbix@fast.service) et de fichiers (x@y.yaml).
+# Exclut seulement les noms d'unités systemd (pcp2zabbix@fast.service, .socket, .timer, .target) ;
+# un nom de fichier comme x@y.yaml serait signalé.
 EMAIL_RE = re.compile(
     r"\b[\w.+-]+@[\w-]+\.(?!service\b|socket\b|timer\b|target\b)[\w.-]+\b")
 SECRET_RE = re.compile(
@@ -104,6 +110,9 @@ def check_template_file(path: Path, seen_uuids: dict) -> list[str]:
             if not tpl.get(field):
                 errors.append(f"{label}: template «{name}» sans {field}")
         declared = {m.get("macro"): m for m in tpl.get("macros") or []}
+        # Une macro déclarée avec contexte ({$X:"a"}) déclare aussi le nom de base X.
+        declared_names = {m.group(1) for k in declared
+                          if (m := MACRO_NAME_RE.match(str(k)))}
         for macro, m in declared.items():
             if not m.get("description"):
                 errors.append(f"{label}: macro {macro} sans description")
@@ -111,7 +120,7 @@ def check_template_file(path: Path, seen_uuids: dict) -> list[str]:
         for used in sorted(set(MACRO_USE_RE.findall(body))):
             if used.startswith("#"):
                 continue
-            if "{$" + used + "}" not in declared and not _is_builtin(used):
+            if used not in declared_names and not _is_builtin(used):
                 errors.append(f"{label}: macro {{${used}}} utilisée mais non déclarée")
         for p, node in _walk(tpl):
             # Les entrées de « dependencies » ont aussi name+expression : on les exclut.
@@ -131,16 +140,35 @@ def check_template_file(path: Path, seen_uuids: dict) -> list[str]:
 
 def _is_builtin(name: str) -> bool:
     """Macros fournies par Zabbix (non déclarées dans le template)."""
-    return name in {"MACRO"} or name.startswith(("HOST.", "ITEM.", "TRIGGER.", "EVENT."))
+    return name.startswith(("HOST.", "ITEM.", "TRIGGER.", "EVENT."))
 
 
-def run(root: Path) -> list[str]:
+def check_generator(folder: Path) -> list[str]:
+    """Le YAML versionné doit être celui que produit generate_template.py."""
+    gen = folder / "tools" / "generate_template.py"
+    if not gen.is_file():
+        return []
+    try:
+        res = subprocess.run([sys.executable, "-B", str(gen), "--check"],
+                             capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [f"{folder.name}: generate_template.py --check inexécutable ({exc})"]
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout).strip().splitlines()
+        return [f"{folder.name}: generate_template.py --check échoue"
+                + (f" ({detail[-1]})" if detail else "")]
+    return []
+
+
+def run(root: Path, generators: bool = True) -> list[str]:
     errors: list[str] = []
     seen: dict = {}
     for folder in sorted(p for p in root.iterdir() if p.is_dir()):
         if folder.name in IGNORED_DIRS or folder.name.startswith("."):
             continue
         errors += check_files(folder)
+        if generators:
+            errors += check_generator(folder)
         for tpl in sorted(folder.glob("template_*.yaml")):
             errors += check_template_file(tpl, seen)
     return errors
@@ -148,6 +176,9 @@ def run(root: Path) -> list[str]:
 
 def main(argv: list[str]) -> int:
     root = Path(argv[1]) if len(argv) > 1 else Path(__file__).resolve().parent.parent
+    if not root.is_dir():
+        print(f"ERREUR dossier introuvable : {root}", file=sys.stderr)
+        return 2
     errors = run(root)
     for e in errors:
         print("ERREUR", e)
