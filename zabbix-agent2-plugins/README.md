@@ -33,7 +33,7 @@ Persistent native Go external plugins for **Zabbix Agent 2** (`8.0+`, plugin pro
 | `Host` | `local:` | PCP host specification passed to `pmNewContext` (`local:` = Unix socket) |
 | `DerivedPath` | *(empty)* | Extra derived-metrics file; `/etc/pcp/derived` is loaded by libpcp itself |
 | `ProfilesDir` | `/etc/zabbix/pcp-profiles` | Directory of `<name>.metrics` profiles (re-read when mtime or size changes, no restart) |
-| `Timeout` | `5` (1-30 s) | Connect and per-request timeout towards `pmcd` (sets `PMCD_CONNECT_TIMEOUT` / `PMCD_REQUEST_TIMEOUT`) |
+| `Timeout` | `5` (1-30 s) | Longest wait for one answer. When `pmcd` is frozen, `pcp.fetch` returns `pmcd_ok=0` and the other keys return an error after this delay. Restart the agent after changing it |
 
 - **Profiles**: one metric per line, `#` starts a comment, optional `:raw` / `:rate` suffix, a trailing `.` expands a whole PMNS subtree. A profile name is limited to `[A-Za-z0-9_-]`.
 - **Reconnection**: one persistent `pmcd` context. If `pmcd` is restarted or the socket breaks, the plugin reconnects and retries once within the same call; instance caches and rate baselines are reset. While `pmcd` is unreachable, `pcp.fetch` returns `{"pmcd_ok":0,"pmcd_error":"..."}` (valid JSON, no metrics) and `pcp.get` / `pcp.discovery` return an error.

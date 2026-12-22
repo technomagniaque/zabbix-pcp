@@ -73,3 +73,4 @@ Attentes arithmétiques vérifiées à la main (0,1+0,2 → 0,3 ; débit 250 ; �
 - Essai contre un vrai `pmcd` 6.3.8 en conteneur, ancienne version puis nouvelle : en marche, valeurs et découverte identiques ; **figé (SIGSTOP) : plus de 25 s avant, 5,0 s et `pmcd_ok=0` maintenant** ; reparti et arrêté : OK.
 - Régression corrigée : les métriques en simple précision sortaient en `4.86000013351` au lieu de `4.86`.
 - Reste à faire : essai comme plugin chargé par un vrai `zabbix_agent2`, avec redémarrage de `pmcd` en cours de route.
+- D1 et D2 du verdict corrigés : une erreur de `pmGetInDom` pendant une découverte donne une erreur, jamais une liste vide (Zabbix aurait retiré les éléments découverts) ; pendant un redémarrage de `pmcd`, une instance sans nom n'est plus envoyée sous son numéro. D3 (README) et D4 (test) aussi. Le cas « pmcd meurt au milieu d'une découverte » n'est pas reproduit en essai réel.

@@ -351,10 +351,12 @@ func (c *pcpClient) expandRequestsLocked(spec string) ([]metricReq, error) {
 	return expanded, nil
 }
 
-func (c *pcpClient) lookupInDomLocked(indom C.pmInDom, forceRefresh bool) map[int]string {
+// lookupInDomLocked returns the instance names of a domain. An error is never
+// reported as "no instance": Zabbix would drop the discovered items.
+func (c *pcpClient) lookupInDomLocked(indom C.pmInDom, forceRefresh bool) (map[int]string, error) {
 	if !forceRefresh {
 		if ent, ok := c.indomCache[indom]; ok && time.Since(ent.fetchedAt) < 15*time.Second {
-			return ent.names
+			return ent.names, nil
 		}
 	}
 
@@ -376,10 +378,10 @@ func (c *pcpClient) lookupInDomLocked(indom C.pmInDom, forceRefresh bool) map[in
 		}
 	} else if n < 0 {
 		// Error (e.g. pmcd restarting): do NOT cache the empty answer for 15 s.
-		return res
+		return res, newPMError("pmGetInDom", n)
 	}
 	c.indomCache[indom] = indomCacheEntry{names: res, fetchedAt: time.Now()}
-	return res
+	return res, nil
 }
 
 func (c *pcpClient) resolveMetricsLocked(reqs []metricReq) ([]resolvedMetric, error) {
@@ -503,7 +505,7 @@ func (c *pcpClient) fetchOnceLocked(resolved []resolvedMetric) (float64, map[str
 
 		var instMap map[int]string
 		if isIndom {
-			instMap = c.lookupInDomLocked(rm.Desc.indom, false)
+			instMap, _ = c.lookupInDomLocked(rm.Desc.indom, false) // an error is handled below, per instance
 		}
 
 		var obj map[string]interface{}
@@ -528,7 +530,15 @@ func (c *pcpClient) fetchOnceLocked(resolved []resolvedMetric) (float64, map[str
 				instName, ok = instMap[instID]
 				if !ok {
 					// Instance might be newly added (hot-plugged disk, new pool, etc.): refresh InDom once
-					instMap = c.lookupInDomLocked(rm.Desc.indom, true)
+					var ierr error
+					instMap, ierr = c.lookupInDomLocked(rm.Desc.indom, true)
+					if ierr != nil {
+						// Name unknown (pmcd restarting): no value rather than "3" instead of "sda".
+						if isStr != 0 && cstr != nil {
+							C.free(unsafe.Pointer(cstr))
+						}
+						continue
+					}
 					instName, ok = instMap[instID]
 					if !ok {
 						instName = fmt.Sprintf("%d", instID)
@@ -775,7 +785,12 @@ func (c *pcpClient) Discovery(target string) (string, error) {
 
 		if strings.HasSuffix(target, ".") {
 			names, err := c.traversePrefixLocked(target)
-			if err != nil {
+			if isFatalErr(err) {
+				lastErr = err
+				c.disconnectLocked()
+				continue
+			}
+			if err != nil { // prefix unknown to pmcd (PMDA not installed)
 				return "[]", nil
 			}
 			reqs := make([]metricReq, len(names))
@@ -815,7 +830,12 @@ func (c *pcpClient) Discovery(target string) (string, error) {
 		}
 
 		// Force refresh InDom to discover newly added disks/pools/PMDAs immediately
-		instMap := c.lookupInDomLocked(resolved[0].Desc.indom, true)
+		instMap, err := c.lookupInDomLocked(resolved[0].Desc.indom, true)
+		if err != nil {
+			lastErr = err
+			c.disconnectLocked()
+			continue
+		}
 		out := make([]DiscoveryInst, 0, len(instMap))
 		for id, nm := range instMap {
 			out = append(out, DiscoveryInst{

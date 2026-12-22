@@ -123,7 +123,7 @@ func TestParseFetchParams(t *testing.T) {
 }
 
 func TestCleanFloat(t *testing.T) {
-	if got := cleanFloat(0.1 + 0.2); got != 0.3 {
+	if got := cleanFloat(sumFloat(0.1, 0.2)); got != 0.3 {
 		t.Errorf("0.1+0.2 -> %v", got)
 	}
 	if got := cleanFloat(1.5e-9); got != 1.5e-9 {
@@ -279,3 +279,6 @@ func TestSplitTestCmd(t *testing.T) {
 		t.Errorf("got %q %q %v", k, a, has)
 	}
 }
+
+// sumFloat forces a run-time addition (0.1 + 0.2 alone is an exact constant).
+func sumFloat(a, b float64) float64 { return a + b }
