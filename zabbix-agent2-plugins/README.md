@@ -26,13 +26,31 @@ Persistent native Go external plugins for **Zabbix Agent 2** (`8.0+`, plugin pro
   - `pcp.pmda.list` — Zabbix LLD returning all active PMDAs `[{#PMDA.NAME}, {#PMDA.STATUS}]`.
 - **Compatible templates**: `Linux ZFS and Storage PCP Telemetry by Zabbix agent 2`, `Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2`.
 
+### PCP plugin: behaviour and configuration
+
+| Option (`Plugins.PCP.*`) | Default | Meaning |
+|---|---|---|
+| `Host` | `local:` | PCP host specification passed to `pmNewContext` (`local:` = Unix socket) |
+| `DerivedPath` | *(empty)* | Extra derived-metrics file; `/etc/pcp/derived` is loaded by libpcp itself |
+| `ProfilesDir` | `/etc/zabbix/pcp-profiles` | Directory of `<name>.metrics` profiles (re-read when mtime or size changes, no restart) |
+| `Timeout` | `5` (1-30 s) | Connect and per-request timeout towards `pmcd` (sets `PMCD_CONNECT_TIMEOUT` / `PMCD_REQUEST_TIMEOUT`) |
+
+- **Profiles**: one metric per line, `#` starts a comment, optional `:raw` / `:rate` suffix, a trailing `.` expands a whole PMNS subtree. A profile name is limited to `[A-Za-z0-9_-]`.
+- **Reconnection**: one persistent `pmcd` context. If `pmcd` is restarted or the socket breaks, the plugin reconnects and retries once within the same call; instance caches and rate baselines are reset. While `pmcd` is unreachable, `pcp.fetch` returns `{"pmcd_ok":0,"pmcd_error":"..."}` (valid JSON, no metrics) and `pcp.get` / `pcp.discovery` return an error.
+- **Missing values**: a metric or instance that `pmcd` does not report is simply absent from the JSON, never replaced by a made-up value. Counter rates are `0` only for a first sample without baseline, a zero time step, or a counter reset.
+- **Concurrency**: all calls are serialised on a single libpcp context, which is pinned to one OS thread.
+- **CLI self-test** (no Zabbix needed): `zabbix-agent2-plugin-pcp --test fetch:kernel.all.load`, `--test get:kernel.all.load,1 minute`, `--test discovery:disk.dev.read`, `--test pmdas`.
+
 ## Build and Test
 
-Requirements on the build workstation: Go `>= 1.22`, `libpcp3-dev` (for `pcp/`).
+Build only in a build container (Debian 13 image with Go `>= 1.22` and `libpcp3-dev`), never on a production host.
 
 ```bash
 go -C linux-telemetry test -v ./...
-./build.sh
+go -C pcp vet ./... && go -C pcp test -race ./...   # needs libpcp3-dev (CGo)
+RUN_TESTS=1 ./build.sh                               # vet + tests + build
 ```
+
+`pcp/pure.go` holds everything that does not need libpcp (profile parsing, parameter checks, rates, JSON); it is covered by `pcp/pure_test.go`.
 
 Compiled binaries are placed in `bin/` (git-ignored). Deploy only the binaries and `.conf` files to `/usr/local/libexec/zabbix-agent2-plugins/` and `/etc/zabbix/zabbix_agent2.d/plugins.d/`.

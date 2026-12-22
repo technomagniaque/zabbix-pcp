@@ -9,12 +9,15 @@ package main
 #cgo LDFLAGS: -lpcp
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #include <pcp/pmapi.h>
 
-// Helper to avoid Go slice/pointer arithmetic across C arrays.
-static pmID pmid_at(pmID *arr, int i) { return arr[i]; }
-static void pmid_set(pmID *arr, int i, pmID v) { arr[i] = v; }
-static pmDesc desc_at(pmDesc *arr, int i) { return arr[i]; }
+// libpcp returns -errno for some broken-socket failures (pmcd restarted or gone).
+static int apl_is_conn_errno(int sts) {
+    return sts == -EPIPE || sts == -ECONNRESET || sts == -ECONNABORTED ||
+           sts == -ECONNREFUSED || sts == -ETIMEDOUT || sts == -EHOSTDOWN ||
+           sts == -ENOTCONN;
+}
 // PCP 6 (Debian 13) : résultat à la nanoseconde = pmHighResResult / pmFetchHighRes.
 // PCP 7 (PMAPI_VERSION_4, Arch/CachyOS) : pmResult porte lui-même un struct timespec ; les *HighRes* ont disparu.
 #ifdef PMAPI_VERSION_4
@@ -88,7 +91,6 @@ static int pcp_extract_atom(int valfmt, const pmValue *val, int mtype,
 import "C"
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -103,30 +105,11 @@ import (
 	"unsafe"
 )
 
-type metricMode int
-
-const (
-	modeAuto metricMode = iota
-	modeRaw
-	modeRate
-)
-
-type metricReq struct {
+type resolvedMetric struct {
 	Name string
 	Mode metricMode
-}
-
-type resolvedMetric struct {
-	Name   string
-	Mode   metricMode
-	PMID   C.pmID
-	Desc   C.pmDesc
-	HasVal bool
-}
-
-type samplePoint struct {
-	ts  float64
-	val float64
+	PMID C.pmID
+	Desc C.pmDesc
 }
 
 type indomCacheEntry struct {
@@ -134,39 +117,26 @@ type indomCacheEntry struct {
 	fetchedAt time.Time
 }
 
+// profileCacheEntry is reloaded when the mtime OR the size of the file changes.
 type profileCacheEntry struct {
 	path  string
 	mtime time.Time
+	size  int64
 	reqs  []metricReq
 }
 
-// FetchResponse is the JSON payload returned by pcp.fetch[...].
-type FetchResponse struct {
-	PMCDok    int                    `json:"pmcd_ok"`
-	PMCDError string                 `json:"pmcd_error"`
-	FetchMs   float64                `json:"fetch_ms"`
-	Timestamp float64                `json:"timestamp"`
-	Metrics   map[string]interface{} `json:"metrics"`
+// pmError carries the libpcp status code so callers can tell a broken pmcd
+// connection (reconnect) from a semantic error (unknown metric...).
+type pmError struct {
+	Code C.int
+	Msg  string
 }
 
-// DiscoveryInst is an LLD item for pcp.discovery[<metric>].
-type DiscoveryInst struct {
-	Inst   string `json:"{#PCP.INST}"`
-	InstID int    `json:"{#PCP.INST_ID}"`
-	Metric string `json:"{#PCP.METRIC}"`
-}
+func (e *pmError) Error() string { return e.Msg }
 
-// DiscoveryMetric is an LLD item for pcp.discovery[<prefix>.].
-type DiscoveryMetric struct {
-	Metric string `json:"{#PCP.METRIC}"`
-	InDom  string `json:"{#PCP.INDOM}"`
-	Sem    string `json:"{#PCP.SEM}"`
-}
-
-// DiscoveryPMDA is an LLD item for pcp.pmda.list.
-type DiscoveryPMDA struct {
-	Name   string `json:"{#PMDA.NAME}"`
-	Status int    `json:"{#PMDA.STATUS}"`
+func isFatalErr(err error) bool {
+	var pe *pmError
+	return errors.As(err, &pe) && isFatalPMCDError(pe.Code)
 }
 
 type pcpClient struct {
@@ -189,9 +159,25 @@ type pcpClient struct {
 	warmed map[string]bool
 }
 
+// applyRequestTimeout bounds every pmcd connection/request (libpcp reads these
+// variables lazily, so this must run before the first context is created).
+// Go's os.Setenv also updates the C environment when CGo is linked.
+func applyRequestTimeout(sec int) {
+	for k, v := range requestTimeoutEnv(sec) {
+		_ = os.Setenv(k, v)
+	}
+}
+
+// Close destroys the pmcd context (called when the configuration is reloaded).
+func (c *pcpClient) Close() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.disconnectLocked()
+}
+
 func newPCPClient(hostspec, derivedPath, profilesDir string) *pcpClient {
 	if hostspec == "" {
-		hostspec = "local:"
+		hostspec = defaultHost
 	}
 	// libpcp already loads /etc/pcp/derived automatically at context init;
 	// only call pmLoadDerivedConfig when a custom extra path is provided.
@@ -199,7 +185,7 @@ func newPCPClient(hostspec, derivedPath, profilesDir string) *pcpClient {
 		derivedPath = ""
 	}
 	if profilesDir == "" {
-		profilesDir = "/etc/zabbix/pcp-profiles"
+		profilesDir = defaultProfilesDir
 	}
 	return &pcpClient{
 		hostspec:     hostspec,
@@ -265,43 +251,23 @@ func isFatalPMCDError(sts C.int) bool {
 		C.PM_ERR_EOF:
 		return true
 	default:
-		return false
+		return C.apl_is_conn_errno(sts) != 0
 	}
 }
 
-func parseMetricToken(tok string) metricReq {
-	tok = strings.TrimSpace(tok)
-	mode := modeAuto
-	if strings.HasSuffix(tok, ":raw") {
-		mode = modeRaw
-		tok = strings.TrimSuffix(tok, ":raw")
-	} else if strings.HasSuffix(tok, ":rate") {
-		mode = modeRate
-		tok = strings.TrimSuffix(tok, ":rate")
-	}
-	return metricReq{Name: strings.TrimSpace(tok), Mode: mode}
+func newPMError(op string, sts C.int) *pmError {
+	return &pmError{Code: sts, Msg: fmt.Sprintf("%s: %s", op, pmErrStr(sts))}
 }
 
-func isSafeProfileName(spec string) bool {
-	if spec == "" || strings.ContainsAny(spec, ",./:\\ \t") {
-		return false
-	}
-	for _, r := range spec {
-		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') ||
-			(r >= '0' && r <= '9') || r == '-' || r == '_') {
-			return false
-		}
-	}
-	return true
-}
-
+// loadProfileLocked reads <ProfilesDir>/<name>.metrics, reloading it whenever
+// its mtime or size changed (no agent restart needed).
 func (c *pcpClient) loadProfileLocked(name string) ([]metricReq, error) {
 	path := filepath.Join(c.profilesDir, name+".metrics")
 	st, err := os.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("profile %q not found (%s): %w", name, path, err)
 	}
-	if ent, ok := c.profileCache[name]; ok && ent.mtime.Equal(st.ModTime()) {
+	if ent, ok := c.profileCache[name]; ok && ent.mtime.Equal(st.ModTime()) && ent.size == st.Size() {
 		return ent.reqs, nil
 	}
 
@@ -311,25 +277,11 @@ func (c *pcpClient) loadProfileLocked(name string) ([]metricReq, error) {
 	}
 	defer f.Close()
 
-	var reqs []metricReq
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if idx := strings.IndexByte(line, '#'); idx >= 0 {
-			line = strings.TrimSpace(line[:idx])
-		}
-		if line == "" {
-			continue
-		}
-		reqs = append(reqs, parseMetricToken(line))
+	reqs, err := parseProfile(f)
+	if err != nil {
+		return nil, fmt.Errorf("profile %q (%s): %w", name, path, err)
 	}
-	if err := sc.Err(); err != nil {
-		return nil, err
-	}
-	c.profileCache[name] = profileCacheEntry{path: path, mtime: st.ModTime(), reqs: reqs}
+	c.profileCache[name] = profileCacheEntry{path: path, mtime: st.ModTime(), size: st.Size(), reqs: reqs}
 	// Reset warmup when a profile changes on disk
 	delete(c.warmed, "profile:"+name)
 	return reqs, nil
@@ -344,7 +296,7 @@ func (c *pcpClient) traversePrefixLocked(prefix string) ([]string, error) {
 	sts := C.pcp_traverse(cPref, &list)
 	defer C.str_list_free(&list)
 	if sts < 0 {
-		return nil, fmt.Errorf("pmTraversePMNS(%s): %s", trimmed, pmErrStr(sts))
+		return nil, newPMError("pmTraversePMNS("+trimmed+")", sts)
 	}
 	out := make([]string, 0, int(list.count))
 	for i := 0; i < int(list.count); i++ {
@@ -368,13 +320,7 @@ func (c *pcpClient) expandRequestsLocked(spec string) ([]metricReq, error) {
 			return nil, err
 		}
 	} else {
-		for _, part := range strings.Split(spec, ",") {
-			part = strings.TrimSpace(part)
-			if part == "" {
-				continue
-			}
-			rawReqs = append(rawReqs, parseMetricToken(part))
-		}
+		rawReqs = parseSpecList(spec)
 	}
 
 	seen := make(map[string]bool, len(rawReqs))
@@ -383,7 +329,11 @@ func (c *pcpClient) expandRequestsLocked(spec string) ([]metricReq, error) {
 		if strings.HasSuffix(r.Name, ".") {
 			names, err := c.traversePrefixLocked(r.Name)
 			if err != nil {
-				// Prefix might belong to an optional PMDA not installed on this host
+				// A broken pmcd connection must not look like "no metrics".
+				if isFatalErr(err) {
+					return nil, err
+				}
+				// Otherwise the prefix belongs to an optional PMDA not installed here.
 				continue
 			}
 			for _, nm := range names {
@@ -425,6 +375,9 @@ func (c *pcpClient) lookupInDomLocked(indom C.pmInDom, forceRefresh bool) map[in
 		if names != nil {
 			C.free(unsafe.Pointer(names))
 		}
+	} else if n < 0 {
+		// Error (e.g. pmcd restarting): do NOT cache the empty answer for 15 s.
+		return res
 	}
 	c.indomCache[indom] = indomCacheEntry{names: res, fetchedAt: time.Now()}
 	return res
@@ -445,10 +398,15 @@ func (c *pcpClient) resolveMetricsLocked(reqs []metricReq) ([]resolvedMetric, er
 		}
 	}()
 
+	// Pre-fill with PM_ID_NULL: on a non-fatal error libpcp may leave entries
+	// untouched, and a zero PMID must never be mistaken for a real metric.
 	pmids := make([]C.pmID, n)
+	for i := range pmids {
+		pmids[i] = C.PM_ID_NULL
+	}
 	sts := C.pmLookupName(C.int(n), &cNames[0], &pmids[0])
 	if sts < 0 && isFatalPMCDError(sts) {
-		return nil, fmt.Errorf("pmLookupName: %s", pmErrStr(sts))
+		return nil, newPMError("pmLookupName", sts)
 	}
 
 	// Keep only metrics that exist in PMNS on this host (PM_ID_NULL skipped cleanly)
@@ -470,13 +428,34 @@ func (c *pcpClient) resolveMetricsLocked(reqs []metricReq) ([]resolvedMetric, er
 	}
 
 	descs := make([]C.pmDesc, len(valid))
+	okDesc := make([]bool, len(valid))
 	sts = C.pmLookupDescs(C.int(len(valid)), &validPMIDs[0], &descs[0])
-	if sts < 0 && isFatalPMCDError(sts) {
-		return nil, fmt.Errorf("pmLookupDescs: %s", pmErrStr(sts))
+	if sts < 0 {
+		if isFatalPMCDError(sts) {
+			return nil, newPMError("pmLookupDescs", sts)
+		}
+		// Bulk lookup failed for at least one PMID: the other descriptors may be
+		// uninitialised, so ask one by one and keep only those that succeeded.
+		for i := range valid {
+			var d C.pmDesc
+			dsts := C.pmLookupDesc(validPMIDs[i], &d)
+			if dsts < 0 {
+				if isFatalPMCDError(dsts) {
+					return nil, newPMError("pmLookupDesc", dsts)
+				}
+				continue
+			}
+			descs[i] = d
+			okDesc[i] = true
+		}
+	} else {
+		for i := range okDesc {
+			okDesc[i] = true
+		}
 	}
 	var out []resolvedMetric
 	for i := range valid {
-		if descs[i].pmid == C.PM_ID_NULL || descs[i]._type == C.PM_TYPE_NOSUPPORT {
+		if !okDesc[i] || descs[i].pmid == C.PM_ID_NULL || descs[i]._type == C.PM_TYPE_NOSUPPORT {
 			continue
 		}
 		valid[i].Desc = descs[i]
@@ -502,7 +481,7 @@ func (c *pcpClient) fetchOnceLocked(resolved []resolvedMetric) (float64, map[str
 	var res *C.apl_result_t
 	sts := C.apl_fetch(C.int(n), &pmids[0], &res)
 	if sts < 0 {
-		return 0, nil, sts, fmt.Errorf("pmFetch: %s", pmErrStr(sts))
+		return 0, nil, sts, newPMError("pmFetch", sts)
 	}
 	defer C.apl_free(res)
 	if sts > 0 && (sts&(C.PMCD_ADD_AGENT|C.PMCD_DROP_AGENT|C.PMCD_NAMES_CHANGE)) != 0 {
@@ -575,27 +554,11 @@ func (c *pcpClient) fetchOnceLocked(resolved []resolvedMetric) (float64, map[str
 					key := rm.Name + "\x00" + instName
 					prev, hasPrev := c.prevSamples[key]
 					c.prevSamples[key] = samplePoint{ts: ts, val: fval}
-					if !hasPrev {
-						val = 0.0
-					} else {
-						dt := ts - prev.ts
-						if dt <= 0 {
-							val = 0.0
-						} else if fval < prev.val {
-							// Counter wrap or PMDA restart
-							val = 0.0
-						} else {
-							rate := (fval - prev.val) / dt
-							val = math.Round(rate*1e6) / 1e6
-						}
-					}
+					// Counter reset / PMDA restart / no baseline yet: rateValue gives 0.
+					val = rateValue(prev, hasPrev, ts, fval)
 				} else {
-					// Preserve clean integers when value is exact integer within safe range
-					if fval == math.Trunc(fval) && math.Abs(fval) < 9e15 {
-						val = int64(fval)
-					} else {
-						val = math.Round(fval*1e6) / 1e6
-					}
+					// Exact integers stay integers; floats lose only binary noise.
+					val = numericValue(fval)
 				}
 			}
 
@@ -611,6 +574,10 @@ func (c *pcpClient) fetchOnceLocked(resolved []resolvedMetric) (float64, map[str
 		}
 	}
 
+	// Forget baselines of instances that vanished (bounded memory).
+	if len(c.prevSamples) > 256 {
+		pruneSamples(c.prevSamples, ts, 900)
+	}
 	return ts, metrics, 0, nil
 }
 
@@ -638,6 +605,10 @@ func (c *pcpClient) Fetch(spec string) string {
 		reqs, err := c.expandRequestsLocked(spec)
 		if err != nil {
 			lastErr = err
+			if isFatalErr(err) {
+				c.disconnectLocked()
+				continue
+			}
 			break
 		}
 		resolved, err := c.resolveMetricsLocked(reqs)
@@ -680,18 +651,16 @@ func (c *pcpClient) Fetch(spec string) string {
 		resp.PMCDok = 1
 		resp.Timestamp = math.Round(ts*1e3) / 1e3
 		resp.Metrics = metrics
-		resp.FetchMs = math.Round(float64(time.Since(start).Microseconds())/10.0) / 100.0
-		b, _ := json.Marshal(resp)
-		return string(b)
+		resp.FetchMs = elapsedMs(time.Since(start))
+		return marshalFetchResponse(resp)
 	}
 
 	resp.PMCDok = 0
 	if lastErr != nil {
 		resp.PMCDError = lastErr.Error()
 	}
-	resp.FetchMs = math.Round(float64(time.Since(start).Microseconds())/10.0) / 100.0
-	b, _ := json.Marshal(resp)
-	return string(b)
+	resp.FetchMs = elapsedMs(time.Since(start))
+	return marshalFetchResponse(resp)
 }
 
 // Get reads a single metric (optionally a specific instance and mode: auto|raw|rate).
@@ -701,16 +670,9 @@ func (c *pcpClient) Get(metric, instance, modeStr string) (string, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	mode := modeAuto
-	switch strings.ToLower(strings.TrimSpace(modeStr)) {
-	case "raw":
-		mode = modeRaw
-	case "rate":
-		mode = modeRate
-	case "", "auto":
-		mode = modeAuto
-	default:
-		return "", fmt.Errorf("invalid mode %q (expected auto|raw|rate)", modeStr)
+	mode, merr := parseModeString(modeStr)
+	if merr != nil {
+		return "", merr
 	}
 
 	var lastErr error
@@ -729,6 +691,23 @@ func (c *pcpClient) Get(metric, instance, modeStr string) (string, error) {
 		}
 		if len(resolved) == 0 {
 			return "", fmt.Errorf("metric %q not found in PMNS", metric)
+		}
+
+		// Rate/counter metrics need a baseline: take one silent sample first so
+		// the first answer is a real rate over ~50 ms instead of a made-up 0.
+		warmKey := "get:" + metric
+		if !c.warmed[warmKey] && (mode == modeRate || (mode == modeAuto && resolved[0].Desc.sem == C.PM_SEM_COUNTER)) {
+			_, _, wsts, werr := c.fetchOnceLocked(resolved)
+			if werr != nil {
+				lastErr = werr
+				if isFatalPMCDError(wsts) {
+					c.disconnectLocked()
+					continue
+				}
+				return "", werr
+			}
+			c.warmed[warmKey] = true
+			time.Sleep(50 * time.Millisecond)
 		}
 
 		_, metrics, sts, err := c.fetchOnceLocked(resolved)
@@ -758,20 +737,6 @@ func (c *pcpClient) Get(metric, instance, modeStr string) (string, error) {
 		return formatScalar(val), nil
 	}
 	return "", lastErr
-}
-
-func formatScalar(v interface{}) string {
-	switch x := v.(type) {
-	case string:
-		return x
-	case int64:
-		return fmt.Sprintf("%d", x)
-	case float64:
-		return fmt.Sprintf("%g", x)
-	default:
-		b, _ := json.Marshal(x)
-		return string(b)
-	}
 }
 
 func semToString(sem C.int) string {

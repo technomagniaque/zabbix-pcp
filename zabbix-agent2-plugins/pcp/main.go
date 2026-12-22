@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 
 	"golang.zabbix.com/sdk/conf"
 	"golang.zabbix.com/sdk/errs"
@@ -40,6 +41,7 @@ type pluginOptions struct {
 
 type pcpPlugin struct {
 	plugin.Base
+	mu      sync.Mutex // protects options and client (Configure vs concurrent Export)
 	options pluginOptions
 	client  *pcpClient
 }
@@ -47,14 +49,23 @@ type pcpPlugin struct {
 var impl pcpPlugin
 
 func (p *pcpPlugin) Configure(global *plugin.GlobalOptions, private interface{}) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if err := conf.Unmarshal(private, &p.options); err != nil {
 		p.Errf("cannot unmarshal configuration options: %s", err.Error())
 	}
 	if p.options.Host == "" {
-		p.options.Host = "local:"
+		p.options.Host = defaultHost
 	}
 	if p.options.ProfilesDir == "" {
-		p.options.ProfilesDir = "/etc/zabbix/pcp-profiles"
+		p.options.ProfilesDir = defaultProfilesDir
+	}
+	// The Timeout option bounds every connection/request to pmcd (it was
+	// declared but never applied: a hung pmcd blocked the plugin forever).
+	applyRequestTimeout(p.options.Timeout)
+	// Release the previous pmcd context before replacing the client (config reload).
+	if p.client != nil {
+		p.client.Close()
 	}
 	p.client = newPCPClient(p.options.Host, p.options.DerivedPath, p.options.ProfilesDir)
 }
@@ -65,7 +76,13 @@ func (p *pcpPlugin) Validate(private interface{}) error {
 }
 
 func (p *pcpPlugin) ensureClient() *pcpClient {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if p.client == nil {
+		if p.options.Host == "" {
+			p.options.Host = defaultHost
+		}
+		applyRequestTimeout(p.options.Timeout)
 		p.client = newPCPClient(p.options.Host, p.options.DerivedPath, p.options.ProfilesDir)
 	}
 	return p.client
@@ -76,28 +93,17 @@ func (p *pcpPlugin) Export(key string, params []string, _ plugin.ContextProvider
 
 	switch key {
 	case "pcp.fetch":
-		if len(params) < 1 || strings.TrimSpace(params[0]) == "" {
-			return nil, errors.New("missing parameter: expected profile name or comma-separated metric list")
-		}
 		// Allow passing multiple Zabbix params (e.g. pcp.fetch[m1,m2,m3]) or single profile name
-		spec := strings.Join(params, ",")
+		spec, err := parseFetchParams(params)
+		if err != nil {
+			return nil, err
+		}
 		return cli.Fetch(spec), nil
 
 	case "pcp.get":
-		if len(params) < 1 || strings.TrimSpace(params[0]) == "" {
-			return nil, errors.New("missing metric name parameter")
-		}
-		if len(params) > 3 {
-			return nil, errors.New("too many parameters (expected metric[,instance[,mode]])")
-		}
-		metric := strings.TrimSpace(params[0])
-		inst := ""
-		mode := "auto"
-		if len(params) >= 2 {
-			inst = strings.TrimSpace(params[1])
-		}
-		if len(params) >= 3 && strings.TrimSpace(params[2]) != "" {
-			mode = strings.TrimSpace(params[2])
+		metric, inst, mode, err := parseGetParams(params)
+		if err != nil {
+			return nil, err
 		}
 		return cli.Get(metric, inst, mode)
 
@@ -119,8 +125,10 @@ func (p *pcpPlugin) Export(key string, params []string, _ plugin.ContextProvider
 }
 
 func runCLITest(cmd, host, derived, profiles string) int {
+	applyRequestTimeout(defaultTimeoutSec)
 	cli := newPCPClient(host, derived, profiles)
-	kind, arg, hasArg := strings.Cut(cmd, ":")
+	defer cli.Close()
+	kind, arg, hasArg := splitTestCmd(cmd)
 	switch kind {
 	case "fetch":
 		if !hasArg || arg == "" {
