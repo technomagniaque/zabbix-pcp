@@ -958,6 +958,82 @@ def build_dashboards() -> list[dict]:
     ]
 
 
+
+TRIGGER_DESCRIPTIONS: dict[str, str] = {
+    'Unavailable by ICMP ping':
+        'Fires when the last 3 ICMP echo checks all failed (icmpping = 0). Check network reachability, the NAS power and link state, and any firewall blocking ICMP.',
+    'High ICMP ping loss':
+        'Fires when the minimum ICMP packet loss over 5 minutes is above {$QNAP.ICMP.LOSS.WARN}% but below 100%. Check the network path and link quality; total loss is reported by the unavailability trigger.',
+    'High ICMP ping response time':
+        'Fires when the average ICMP response time over 5 minutes is above {$QNAP.ICMP.RESP.WARN} s. Check network congestion and the load of the NAS.',
+    'No SNMP data collection':
+        'Fires when Zabbix has had no successful SNMP data collection from the host during {$QNAP.SNMP.TIMEOUT}. Check the SNMP service and community or credentials on the NAS, the allowed addresses and the network path.',
+    '{HOST.NAME} has been restarted (uptime < 10m)':
+        'Fires when the system uptime is below 10 minutes, meaning the NAS rebooted recently. Check whether the restart was planned and why it happened; it can be closed manually.',
+    'High CPU utilization (>={$QNAP.CPU.UTIL.WARN}% for 15m)':
+        'Fires when even the lowest CPU utilization over 15 minutes is at or above {$QNAP.CPU.UTIL.WARN}%. Check running services, backups, indexing or scans on the NAS.',
+    'High memory utilization (>={$QNAP.MEM.UTIL.WARN}% for 15m)':
+        'Fires when even the lowest memory utilization over 15 minutes is at or above {$QNAP.MEM.UTIL.WARN}%. Check which applications and services use memory; the critical trigger fires at {$QNAP.MEM.UTIL.CRIT}%.',
+    'Critical memory utilization (>={$QNAP.MEM.UTIL.CRIT}% for 15m)':
+        'Fires when even the lowest memory utilization over 15 minutes is at or above {$QNAP.MEM.UTIL.CRIT}%. Check which applications and services use memory and stop or restart the faulty one before the NAS starts failing.',
+    'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): High temperature (>={$QNAP.ENC.TEMP.WARN}°C)':
+        'Fires when the enclosure temperature stays at or above {$QNAP.ENC.TEMP.WARN}°C for 10 minutes. Check fans, airflow and the room temperature.',
+    'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Critical temperature (>={$QNAP.ENC.TEMP.CRIT}°C)':
+        'Fires when the enclosure temperature stays at or above {$QNAP.ENC.TEMP.CRIT}°C for 5 minutes. Check fans, airflow and the room temperature immediately.',
+    'FAN #{#FAN.IDX}: Alarm state':
+        'Fires when the fan status reported by the NAS is anything other than normal (status <> 0). Check that the fan turns freely and is connected, and replace it if the alarm stays.',
+    'PSU #{#PSU.IDX}: Faulty power supply':
+        'Fires when the power supply status reported by the NAS is anything other than normal (status <> 0). Check the power cable, the outlet or UPS and the PSU itself, and replace it if needed.',
+    'Disk #{#DISK.ID} ({#DISK.MODEL}): Faulty SMART state':
+        'Fires when the S.M.A.R.T. state reported for the disk is anything other than normal (state <> 0). Check the SMART details of the disk and the RAID state, and plan a replacement.',
+    'Disk #{#DISK.ID} ({#DISK.MODEL}): High temperature (>={$QNAP.HDD.TEMP.WARN}°C)':
+        'Fires when the disk temperature stays at or above {$QNAP.HDD.TEMP.WARN}°C for 10 minutes. Check fans, airflow and the room temperature.',
+    'Disk #{#DISK.ID} ({#DISK.MODEL}): Critical temperature (>={$QNAP.HDD.TEMP.CRIT}°C)':
+        'Fires when the disk temperature stays at or above {$QNAP.HDD.TEMP.CRIT}°C for 5 minutes. Check fans and cooling immediately.',
+    'SMART [{#SMART.DISK}] {#SMART.NAME}: Abnormal status ({ITEM.LASTVALUE1})':
+        'Fires when the status of this detailed S.M.A.R.T. attribute is anything other than "Good". Check the attribute value and the other SMART attributes of the same disk, and plan a replacement if it keeps degrading.',
+    'RAID #{#RAID.ID} ({#RAID.DEV}): Degraded or faulty state ({ITEM.LASTVALUE1})':
+        'Fires when the RAID group status does not start with Ready or Synchronizing, for example degraded or failed. Check the failed disk, start a rebuild or replace the disk, and verify the backups; it can be closed manually.',
+    'Pool #{#POOL.ID}: Low free space (<{$QNAP.POOL.FREE.WARN}%)':
+        'Fires when the free space of the storage pool is below {$QNAP.POOL.FREE.WARN}%. Delete or move data, or extend the pool; the critical trigger fires below {$QNAP.POOL.FREE.CRIT}%.',
+    'Pool #{#POOL.ID}: Critical free space (<{$QNAP.POOL.FREE.CRIT}%)':
+        'Fires when the free space of the storage pool is below {$QNAP.POOL.FREE.CRIT}%. Free space or extend the pool right away to avoid write failures.',
+    'Pool #{#POOL.ID}: Faulty state':
+        'Fires when the storage pool status is negative (warning, not ready, error, detaching, removing or locked, see the value map). Check the pool, its disks and the QTS storage manager.',
+    'Volume {#VOL.NAME}: Low free space (<{$QNAP.VOLUME.FREE.WARN}%)':
+        'Fires when the free space of the volume is below {$QNAP.VOLUME.FREE.WARN}%. Delete or move data, or extend the volume; the critical trigger fires below {$QNAP.VOLUME.FREE.CRIT}%.',
+    'Volume {#VOL.NAME}: Critical free space (<{$QNAP.VOLUME.FREE.CRIT}%)':
+        'Fires when the free space of the volume is below {$QNAP.VOLUME.FREE.CRIT}%. Free space or extend the volume right away to avoid write failures.',
+    'LUN #{#LUN.IDX}: Offline':
+        'Fires when the iSCSI LUN status is negative, meaning the LUN is offline. Check the LUN and its iSCSI target in QTS, and the pool or volume that holds it.',
+    'Interface {#IFNAME}: Link down':
+        'Fires when the interface operational status becomes down (2) after a state change, only if {$QNAP.IFCONTROL} is 1 for this interface. Check the cable, the switch port and the peer; set {$QNAP.IFCONTROL:"<interface>"} to 0 to ignore a port that is normally unused.',
+}
+
+
+def apply_trigger_descriptions(export: dict) -> dict:
+    """Add the description of every trigger and trigger prototype (matched by name)."""
+    used: set[str] = set()
+
+    def visit(obj: dict) -> None:
+        for key in ("triggers", "trigger_prototypes"):
+            for trg in obj.get(key, []):
+                text = TRIGGER_DESCRIPTIONS.get(trg["name"])
+                if text is not None:
+                    trg["description"] = text
+                    used.add(trg["name"])
+        for sub in ("items", "item_prototypes", "discovery_rules"):
+            for child in obj.get(sub, []):
+                visit(child)
+
+    for tpl in export["zabbix_export"]["templates"]:
+        visit(tpl)
+    unused = set(TRIGGER_DESCRIPTIONS) - used
+    if unused:
+        raise SystemExit(f"Unused trigger descriptions: {sorted(unused)}")
+    return export
+
+
 def build_export() -> dict:
     _seen_uuid_names.clear()
     return {
@@ -991,7 +1067,7 @@ def build_export() -> dict:
 
 
 def render_yaml() -> str:
-    return yaml.safe_dump(build_export(), sort_keys=False, allow_unicode=True, width=120)
+    return yaml.safe_dump(apply_trigger_descriptions(build_export()), sort_keys=False, allow_unicode=True, width=120)
 
 
 def main() -> int:

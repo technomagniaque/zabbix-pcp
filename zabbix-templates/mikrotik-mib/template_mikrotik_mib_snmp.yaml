@@ -117,6 +117,8 @@ zabbix_export:
         dependencies:
         - name: Unavailable by ICMP ping
           expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmpping,#3)=0
+        description: Fires when the minimum ICMP packet loss over 5 minutes is above {$MIKROTIK.ICMP.LOSS.WARN}% but below
+          100%. Check the network path and link quality; total loss is reported by the unavailability trigger.
     - uuid: c0cf787eb6d7433b901f7b92725b26fa
       name: ICMP response time
       type: SIMPLE
@@ -142,6 +144,8 @@ zabbix_export:
             RouterOS MIKROTIK-MIB by SNMP/icmppingloss,5m)<100
         - name: Unavailable by ICMP ping
           expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmpping,#3)=0
+        description: Fires when the average ICMP response time over 5 minutes is above {$MIKROTIK.ICMP.RESP.WARN} s. Check
+          network congestion and the load of the router.
     - uuid: afd12085bad7442498f3a1f95bfd655e
       name: SNMP agent availability
       type: INTERNAL
@@ -162,6 +166,8 @@ zabbix_export:
         dependencies:
         - name: Unavailable by ICMP ping
           expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/icmpping,#3)=0
+        description: Fires when Zabbix has had no successful SNMP data collection from the host during {$MIKROTIK.SNMP.TIMEOUT}.
+          Check the SNMP service, community and allowed addresses on the router, and the network path.
     - uuid: 07d3c2f85bfb4badbc3f1ec4aa1ab7d0
       name: System uptime
       type: DEPENDENT
@@ -193,6 +199,8 @@ zabbix_export:
         dependencies:
         - name: No SNMP data collection
           expression: max(/MikroTik RouterOS MIKROTIK-MIB by SNMP/zabbix[host,snmp,available],{$MIKROTIK.SNMP.TIMEOUT})=0
+        description: Fires when the system uptime is below 10 minutes, meaning the router rebooted recently. Check whether
+          the restart was planned and why it happened; it can be closed manually.
     - uuid: a008c5d7a92e4b25a8e448b8148c9bbb
       name: System name
       type: DEPENDENT
@@ -534,6 +542,8 @@ zabbix_export:
         name: High connection tracking table entries (>{$MIKROTIK.CT.WARN})
         opdata: 'Current: {ITEM.LASTVALUE1}'
         priority: WARNING
+        description: Fires when even the lowest number of connection tracking entries over 5 minutes is above {$MIKROTIK.CT.WARN}.
+          Check for scans, floods or a misbehaving client, and the connection tracking limits of the router.
     - uuid: 8989415a33d843ef859e22f09a719401
       name: 'Connection tracking: IPv4 entries'
       type: DEPENDENT
@@ -737,6 +747,8 @@ zabbix_export:
           expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.cpu.util[{#SNMPINDEX}],5m)>{$MIKROTIK.CPU.UTIL.WARN}
           name: 'CPU core #{#SNMPINDEX}: High utilization (>{$MIKROTIK.CPU.UTIL.WARN}% for 5m)'
           priority: WARNING
+          description: Fires when even the lowest utilization of this CPU core over 5 minutes is above {$MIKROTIK.CPU.UTIL.WARN}%.
+            Check the traffic load, firewall or queue rules and running services.
     - uuid: d759a362871d4115b50a48d2fadedfcd
       name: Memory and storage discovery
       type: DEPENDENT
@@ -830,11 +842,15 @@ zabbix_export:
           name: '{#STORAGE.DESCR}: High utilization (>{$MIKROTIK.STORAGE.UTIL.WARN}%)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
+          description: Fires when even the lowest utilization of this memory or storage area over 5 minutes is above {$MIKROTIK.STORAGE.UTIL.WARN}%.
+            Check files, logs and packages, or the services using memory; the critical trigger fires above {$MIKROTIK.STORAGE.UTIL.CRIT}%.
         - uuid: 67a7f07d13084cef83b4f45ff697aaaf
           expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.storage.util[{#SNMPINDEX}],5m)>{$MIKROTIK.STORAGE.UTIL.CRIT}
           name: '{#STORAGE.DESCR}: Critical utilization (>{$MIKROTIK.STORAGE.UTIL.CRIT}%)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: HIGH
+          description: Fires when even the lowest utilization of this memory or storage area over 5 minutes is above {$MIKROTIK.STORAGE.UTIL.CRIT}%.
+            Free space or memory right away to avoid failures.
       filter:
         evaltype: AND
         conditions:
@@ -1104,6 +1120,9 @@ zabbix_export:
           name: 'Interface {#IFNAME}: Link down'
           priority: AVERAGE
           manual_close: 'YES'
+          description: Fires when the interface operational status becomes down (2) after a state change, only if {$MIKROTIK.IFCONTROL}
+            is 1 for this interface. Check the cable, the peer device and the port; set {$MIKROTIK.IFCONTROL:"<interface>"}
+            to 0 to ignore a port that is normally unused.
       - uuid: ded07867a75a46a4b63c82fafcc196c5
         name: 'Interface {#IFNAME}: Speed'
         type: DEPENDENT
@@ -1277,11 +1296,15 @@ zabbix_export:
           name: '{#GAUGE.NAME}: High temperature (>{$MIKROTIK.TEMP.WARN}°C)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
+          description: Fires when even the lowest reading of this temperature sensor over 5 minutes is above {$MIKROTIK.TEMP.WARN}°C.
+            Check airflow, fans and the room temperature.
         - uuid: 002a352d55764d6e8ebabe11a55c89bd
           expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.health.temp[{#SNMPINDEX}],5m)>{$MIKROTIK.TEMP.CRIT}
           name: '{#GAUGE.NAME}: Critical temperature (>{$MIKROTIK.TEMP.CRIT}°C)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: HIGH
+          description: Fires when even the lowest reading of this temperature sensor over 5 minutes is above {$MIKROTIK.TEMP.CRIT}°C.
+            Check cooling immediately to avoid damage or an automatic shutdown.
       filter:
         evaltype: AND
         conditions:
@@ -1335,6 +1358,8 @@ zabbix_export:
           name: 'PoE [{#POE.NAME}]: Overload or short circuit'
           opdata: 'State: {ITEM.LASTVALUE1}'
           priority: HIGH
+          description: Fires when the PoE-Out port status is overload (4) or shortCircuit (5). Check the connected device
+            and its cable, and the total PoE budget of the router.
       - uuid: 8ffc72713e154d9db01d952b320cecaf
         name: 'PoE [{#POE.NAME}]: Voltage'
         type: DEPENDENT
@@ -1463,6 +1488,8 @@ zabbix_export:
           expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.sfp.rxloss[{#SNMPINDEX}])=1
           name: 'SFP [{#SFP.NAME}]: RX Loss of Signal (LOS)'
           priority: HIGH
+          description: Fires when the SFP module reports loss of received signal. Check the fiber or DAC cable, its connectors
+            and the transmitter at the other end.
       - uuid: af7eec16effa42aa8253eaa5bf227aca
         name: 'SFP [{#SFP.NAME}]: TX Fault'
         type: DEPENDENT
@@ -1490,6 +1517,8 @@ zabbix_export:
           expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.sfp.txfault[{#SNMPINDEX}])=1
           name: 'SFP [{#SFP.NAME}]: TX Fault'
           priority: HIGH
+          description: Fires when the SFP module reports a transmitter fault. Reseat or replace the module and check that
+            it is supported by the router.
       - uuid: 39f23c8a015f409f9d976e745b401a8b
         name: 'SFP [{#SFP.NAME}]: RX Power'
         type: DEPENDENT
@@ -1521,6 +1550,8 @@ zabbix_export:
           name: 'SFP [{#SFP.NAME}]: Low RX optical power (<{$MIKROTIK.SFP.RX.LOW} dBm)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
+          description: Fires when even the highest RX optical power over 5 minutes is below {$MIKROTIK.SFP.RX.LOW} dBm. Check
+            for a dirty or bent fiber, a weak transmitter or a link that is too long.
       - uuid: c15c575da2854560a4896960c177d31d
         name: 'SFP [{#SFP.NAME}]: TX Power'
         type: DEPENDENT
@@ -1575,6 +1606,8 @@ zabbix_export:
           expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.sfp.temp[{#SNMPINDEX}],5m)>{$MIKROTIK.SFP.TEMP.WARN}
           name: 'SFP [{#SFP.NAME}]: High temperature (>{$MIKROTIK.SFP.TEMP.WARN}°C)'
           priority: WARNING
+          description: Fires when even the lowest SFP module temperature over 5 minutes is above {$MIKROTIK.SFP.TEMP.WARN}°C.
+            Check airflow around the module and the room temperature.
       - uuid: 595b09aa5d0e414083f9e3836b09c308
         name: 'SFP [{#SFP.NAME}]: Supply voltage'
         type: DEPENDENT
@@ -1884,6 +1917,8 @@ zabbix_export:
           name: 'IP pool [{#POOL.NAME}]: High utilization (>{$MIKROTIK.IPPOOL.UTIL.WARN}%)'
           opdata: 'Used: {ITEM.LASTVALUE1}'
           priority: WARNING
+          description: Fires when the utilization of this IP pool is above {$MIKROTIK.IPPOOL.UTIL.WARN}%. Check the leases
+            in use, clean up old ones or enlarge the pool.
     - uuid: d700fc242cef4a0eaf6faed2a5989936
       name: Flash partitions discovery (mtxrPartitionTable)
       type: DEPENDENT
@@ -2015,11 +2050,15 @@ zabbix_export:
           expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.vrrp.state[{#SNMPINDEX}])=3
           name: 'VRRP [{#VRRP.NAME}]: Failed state'
           priority: HIGH
+          description: Fires when the VRRP instance state is fail (3). Check the underlying interface and the VRRP configuration
+            of the router.
         - uuid: ec668b4e290c45a4a22e9e6aabd9c648
           expression: change(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.vrrp.state[{#SNMPINDEX}])<>0
           name: 'VRRP [{#VRRP.NAME}]: State changed ({ITEM.LASTVALUE1})'
           priority: WARNING
           manual_close: 'YES'
+          description: Fires when the VRRP instance state changes, for example master to backup. Check whether a failover
+            happened and why; it can be closed manually.
       - uuid: 009c1c9469d447e88b07827954ed3d03
         name: 'VRRP [{#VRRP.NAME}]: Priority'
         type: DEPENDENT
@@ -2087,6 +2126,8 @@ zabbix_export:
           expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.netwatch.status[{#SNMPINDEX}])=1
           name: 'Netwatch [{#NW.NAME} / {#NW.HOST}]: Probe DOWN'
           priority: AVERAGE
+          description: Fires when the Netwatch probe status is down (1). Check the probed host or service and the network
+            path from the router.
       - uuid: 5ef4f47a682e438b8358d568bb853f56
         name: 'Netwatch [{#NW.NAME} / {#NW.HOST}]: RTT avg'
         type: DEPENDENT

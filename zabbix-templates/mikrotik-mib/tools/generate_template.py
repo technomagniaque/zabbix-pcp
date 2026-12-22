@@ -1267,6 +1267,74 @@ def build_dashboards() -> list[dict]:
     ]
 
 
+
+TRIGGER_DESCRIPTIONS: dict[str, str] = {
+    'High ICMP ping loss':
+        'Fires when the minimum ICMP packet loss over 5 minutes is above {$MIKROTIK.ICMP.LOSS.WARN}% but below 100%. Check the network path and link quality; total loss is reported by the unavailability trigger.',
+    'High ICMP ping response time':
+        'Fires when the average ICMP response time over 5 minutes is above {$MIKROTIK.ICMP.RESP.WARN} s. Check network congestion and the load of the router.',
+    'No SNMP data collection':
+        'Fires when Zabbix has had no successful SNMP data collection from the host during {$MIKROTIK.SNMP.TIMEOUT}. Check the SNMP service, community and allowed addresses on the router, and the network path.',
+    '{HOST.NAME} has been restarted (uptime < 10m)':
+        'Fires when the system uptime is below 10 minutes, meaning the router rebooted recently. Check whether the restart was planned and why it happened; it can be closed manually.',
+    'High connection tracking table entries (>{$MIKROTIK.CT.WARN})':
+        'Fires when even the lowest number of connection tracking entries over 5 minutes is above {$MIKROTIK.CT.WARN}. Check for scans, floods or a misbehaving client, and the connection tracking limits of the router.',
+    'CPU core #{#SNMPINDEX}: High utilization (>{$MIKROTIK.CPU.UTIL.WARN}% for 5m)':
+        'Fires when even the lowest utilization of this CPU core over 5 minutes is above {$MIKROTIK.CPU.UTIL.WARN}%. Check the traffic load, firewall or queue rules and running services.',
+    '{#STORAGE.DESCR}: High utilization (>{$MIKROTIK.STORAGE.UTIL.WARN}%)':
+        'Fires when even the lowest utilization of this memory or storage area over 5 minutes is above {$MIKROTIK.STORAGE.UTIL.WARN}%. Check files, logs and packages, or the services using memory; the critical trigger fires above {$MIKROTIK.STORAGE.UTIL.CRIT}%.',
+    '{#STORAGE.DESCR}: Critical utilization (>{$MIKROTIK.STORAGE.UTIL.CRIT}%)':
+        'Fires when even the lowest utilization of this memory or storage area over 5 minutes is above {$MIKROTIK.STORAGE.UTIL.CRIT}%. Free space or memory right away to avoid failures.',
+    'Interface {#IFNAME}: Link down':
+        'Fires when the interface operational status becomes down (2) after a state change, only if {$MIKROTIK.IFCONTROL} is 1 for this interface. Check the cable, the peer device and the port; set {$MIKROTIK.IFCONTROL:"<interface>"} to 0 to ignore a port that is normally unused.',
+    '{#GAUGE.NAME}: High temperature (>{$MIKROTIK.TEMP.WARN}°C)':
+        'Fires when even the lowest reading of this temperature sensor over 5 minutes is above {$MIKROTIK.TEMP.WARN}°C. Check airflow, fans and the room temperature.',
+    '{#GAUGE.NAME}: Critical temperature (>{$MIKROTIK.TEMP.CRIT}°C)':
+        'Fires when even the lowest reading of this temperature sensor over 5 minutes is above {$MIKROTIK.TEMP.CRIT}°C. Check cooling immediately to avoid damage or an automatic shutdown.',
+    'PoE [{#POE.NAME}]: Overload or short circuit':
+        'Fires when the PoE-Out port status is overload (4) or shortCircuit (5). Check the connected device and its cable, and the total PoE budget of the router.',
+    'SFP [{#SFP.NAME}]: RX Loss of Signal (LOS)':
+        'Fires when the SFP module reports loss of received signal. Check the fiber or DAC cable, its connectors and the transmitter at the other end.',
+    'SFP [{#SFP.NAME}]: TX Fault':
+        'Fires when the SFP module reports a transmitter fault. Reseat or replace the module and check that it is supported by the router.',
+    'SFP [{#SFP.NAME}]: Low RX optical power (<{$MIKROTIK.SFP.RX.LOW} dBm)':
+        'Fires when even the highest RX optical power over 5 minutes is below {$MIKROTIK.SFP.RX.LOW} dBm. Check for a dirty or bent fiber, a weak transmitter or a link that is too long.',
+    'SFP [{#SFP.NAME}]: High temperature (>{$MIKROTIK.SFP.TEMP.WARN}°C)':
+        'Fires when even the lowest SFP module temperature over 5 minutes is above {$MIKROTIK.SFP.TEMP.WARN}°C. Check airflow around the module and the room temperature.',
+    'IP pool [{#POOL.NAME}]: High utilization (>{$MIKROTIK.IPPOOL.UTIL.WARN}%)':
+        'Fires when the utilization of this IP pool is above {$MIKROTIK.IPPOOL.UTIL.WARN}%. Check the leases in use, clean up old ones or enlarge the pool.',
+    'VRRP [{#VRRP.NAME}]: Failed state':
+        'Fires when the VRRP instance state is fail (3). Check the underlying interface and the VRRP configuration of the router.',
+    'VRRP [{#VRRP.NAME}]: State changed ({ITEM.LASTVALUE1})':
+        'Fires when the VRRP instance state changes, for example master to backup. Check whether a failover happened and why; it can be closed manually.',
+    'Netwatch [{#NW.NAME} / {#NW.HOST}]: Probe DOWN':
+        'Fires when the Netwatch probe status is down (1). Check the probed host or service and the network path from the router.',
+}
+
+
+def apply_trigger_descriptions(export: dict) -> dict:
+    """Add the description of every trigger and trigger prototype (matched by name)."""
+    used: set[str] = set()
+
+    def visit(obj: dict) -> None:
+        for key in ("triggers", "trigger_prototypes"):
+            for trg in obj.get(key, []):
+                text = TRIGGER_DESCRIPTIONS.get(trg["name"])
+                if text is not None:
+                    trg["description"] = text
+                    used.add(trg["name"])
+        for sub in ("items", "item_prototypes", "discovery_rules"):
+            for child in obj.get(sub, []):
+                visit(child)
+
+    for tpl in export["zabbix_export"]["templates"]:
+        visit(tpl)
+    unused = set(TRIGGER_DESCRIPTIONS) - used
+    if unused:
+        raise SystemExit(f"Unused trigger descriptions: {sorted(unused)}")
+    return export
+
+
 def build_export() -> dict:
     _seen_uuid_names.clear()
     return {
@@ -1301,7 +1369,7 @@ def build_export() -> dict:
 
 
 def render_yaml() -> str:
-    return yaml.safe_dump(build_export(), sort_keys=False, allow_unicode=True, width=120)
+    return yaml.safe_dump(apply_trigger_descriptions(build_export()), sort_keys=False, allow_unicode=True, width=120)
 
 
 def main() -> int:

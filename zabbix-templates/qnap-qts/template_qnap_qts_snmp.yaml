@@ -75,6 +75,8 @@ zabbix_export:
         expression: max(/QNAP QTS-MIB by SNMP/icmpping,#3)=0
         name: Unavailable by ICMP ping
         priority: HIGH
+        description: Fires when the last 3 ICMP echo checks all failed (icmpping = 0). Check network reachability, the NAS
+          power and link state, and any firewall blocking ICMP.
     - uuid: 9af2534eb3094161b4591f3a8e9db854
       name: ICMP loss
       type: SIMPLE
@@ -97,6 +99,8 @@ zabbix_export:
         dependencies:
         - name: Unavailable by ICMP ping
           expression: max(/QNAP QTS-MIB by SNMP/icmpping,#3)=0
+        description: Fires when the minimum ICMP packet loss over 5 minutes is above {$QNAP.ICMP.LOSS.WARN}% but below 100%.
+          Check the network path and link quality; total loss is reported by the unavailability trigger.
     - uuid: dcb1528eb8c7471cab4bb791280b19ec
       name: ICMP response time
       type: SIMPLE
@@ -119,6 +123,8 @@ zabbix_export:
         dependencies:
         - name: Unavailable by ICMP ping
           expression: max(/QNAP QTS-MIB by SNMP/icmpping,#3)=0
+        description: Fires when the average ICMP response time over 5 minutes is above {$QNAP.ICMP.RESP.WARN} s. Check network
+          congestion and the load of the NAS.
     - uuid: f7f08bd509204b88a85e919881bff6e9
       name: SNMP agent availability
       type: INTERNAL
@@ -139,6 +145,8 @@ zabbix_export:
         dependencies:
         - name: Unavailable by ICMP ping
           expression: max(/QNAP QTS-MIB by SNMP/icmpping,#3)=0
+        description: Fires when Zabbix has had no successful SNMP data collection from the host during {$QNAP.SNMP.TIMEOUT}.
+          Check the SNMP service and community or credentials on the NAS, the allowed addresses and the network path.
     - uuid: 1db7c987f1a94efa80844e25277c8cd2
       name: System uptime
       type: DEPENDENT
@@ -170,6 +178,8 @@ zabbix_export:
         dependencies:
         - name: No SNMP data collection
           expression: max(/QNAP QTS-MIB by SNMP/zabbix[host,snmp,available],{$QNAP.SNMP.TIMEOUT})=0
+        description: Fires when the system uptime is below 10 minutes, meaning the NAS rebooted recently. Check whether the
+          restart was planned and why it happened; it can be closed manually.
     - uuid: 87b2aef2e03d4b0cad05c8b9ab051df1
       name: System name
       type: DEPENDENT
@@ -246,6 +256,8 @@ zabbix_export:
         name: High CPU utilization (>={$QNAP.CPU.UTIL.WARN}% for 15m)
         opdata: 'Current: {ITEM.LASTVALUE1}'
         priority: WARNING
+        description: Fires when even the lowest CPU utilization over 15 minutes is at or above {$QNAP.CPU.UTIL.WARN}%. Check
+          running services, backups, indexing or scans on the NAS.
     - uuid: 6b910b8622db41419d9c9921d7e4180d
       name: 'Memory: Total'
       type: DEPENDENT
@@ -312,11 +324,15 @@ zabbix_export:
         name: High memory utilization (>={$QNAP.MEM.UTIL.WARN}% for 15m)
         opdata: 'Used: {ITEM.LASTVALUE1}'
         priority: WARNING
+        description: Fires when even the lowest memory utilization over 15 minutes is at or above {$QNAP.MEM.UTIL.WARN}%.
+          Check which applications and services use memory; the critical trigger fires at {$QNAP.MEM.UTIL.CRIT}%.
       - uuid: 62dc0b74385e4f22822ab44f9ebf80c3
         expression: min(/QNAP QTS-MIB by SNMP/qnap.memory.util,15m)>={$QNAP.MEM.UTIL.CRIT}
         name: Critical memory utilization (>={$QNAP.MEM.UTIL.CRIT}% for 15m)
         opdata: 'Used: {ITEM.LASTVALUE1}'
         priority: HIGH
+        description: Fires when even the lowest memory utilization over 15 minutes is at or above {$QNAP.MEM.UTIL.CRIT}%.
+          Check which applications and services use memory and stop or restart the faulty one before the NAS starts failing.
     discovery_rules:
     - uuid: 0595788b70114a9194a9abe462516e50
       name: Enclosures discovery (QTS-MIB)
@@ -408,11 +424,15 @@ zabbix_export:
           name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): High temperature (>={$QNAP.ENC.TEMP.WARN}°C)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
+          description: Fires when the enclosure temperature stays at or above {$QNAP.ENC.TEMP.WARN}°C for 10 minutes. Check
+            fans, airflow and the room temperature.
         - uuid: 240860d9713c402692ca1d09bcae1691
           expression: min(/QNAP QTS-MIB by SNMP/qnap.enc.temp[{#SNMPINDEX}],5m)>={$QNAP.ENC.TEMP.CRIT}
           name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Critical temperature (>={$QNAP.ENC.TEMP.CRIT}°C)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: HIGH
+          description: Fires when the enclosure temperature stays at or above {$QNAP.ENC.TEMP.CRIT}°C for 5 minutes. Check
+            fans, airflow and the room temperature immediately.
       filter:
         evaltype: AND
         conditions:
@@ -542,6 +562,8 @@ zabbix_export:
           expression: last(/QNAP QTS-MIB by SNMP/qnap.fan.status[{#SNMPINDEX}])<>0
           name: 'FAN #{#FAN.IDX}: Alarm state'
           priority: HIGH
+          description: Fires when the fan status reported by the NAS is anything other than normal (status <> 0). Check that
+            the fan turns freely and is connected, and replace it if the alarm stays.
     - uuid: 5171c3521c8446f3b3dd7ff7399a9e9a
       name: Power supplies discovery
       type: DEPENDENT
@@ -598,6 +620,8 @@ zabbix_export:
           expression: last(/QNAP QTS-MIB by SNMP/qnap.psu.status[{#SNMPINDEX}])<>0
           name: 'PSU #{#PSU.IDX}: Faulty power supply'
           priority: HIGH
+          description: Fires when the power supply status reported by the NAS is anything other than normal (status <> 0).
+            Check the power cable, the outlet or UPS and the PSU itself, and replace it if needed.
       - uuid: e7aea8272a0a4238a105ade8dbcf1a96
         name: 'PSU #{#PSU.IDX}: Fan speed'
         type: DEPENDENT
@@ -844,6 +868,8 @@ zabbix_export:
           name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Faulty SMART state'
           opdata: 'State: {ITEM.LASTVALUE1}'
           priority: HIGH
+          description: Fires when the S.M.A.R.T. state reported for the disk is anything other than normal (state <> 0). Check
+            the SMART details of the disk and the RAID state, and plan a replacement.
       - uuid: 19aa64aacc9a4737964638d20376da80
         name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Temperature'
         type: DEPENDENT
@@ -871,11 +897,15 @@ zabbix_export:
           name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): High temperature (>={$QNAP.HDD.TEMP.WARN}°C)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
+          description: Fires when the disk temperature stays at or above {$QNAP.HDD.TEMP.WARN}°C for 10 minutes. Check fans,
+            airflow and the room temperature.
         - uuid: 20d03d5c01f148fea04d4e8b4aa20095
           expression: min(/QNAP QTS-MIB by SNMP/qnap.disk.temp[{#SNMPINDEX}],5m)>={$QNAP.HDD.TEMP.CRIT}
           name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Critical temperature (>={$QNAP.HDD.TEMP.CRIT}°C)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: HIGH
+          description: Fires when the disk temperature stays at or above {$QNAP.HDD.TEMP.CRIT}°C for 5 minutes. Check fans
+            and cooling immediately.
     - uuid: fbc52d04e29d45ddab8e26210841695d
       name: Disk performance discovery
       type: DEPENDENT
@@ -1024,6 +1054,8 @@ zabbix_export:
           expression: last(/QNAP QTS-MIB by SNMP/qnap.smart.status[{#SNMPINDEX}])<>"Good"
           name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Abnormal status ({ITEM.LASTVALUE1})'
           priority: HIGH
+          description: Fires when the status of this detailed S.M.A.R.T. attribute is anything other than "Good". Check the
+            attribute value and the other SMART attributes of the same disk, and plan a replacement if it keeps degrading.
     - uuid: 43345a60e0f049f5bce2ecc556d0c7ac
       name: RAID groups discovery (QTS-MIB)
       type: DEPENDENT
@@ -1114,6 +1146,8 @@ zabbix_export:
           name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Degraded or faulty state ({ITEM.LASTVALUE1})'
           priority: HIGH
           manual_close: 'YES'
+          description: Fires when the RAID group status does not start with Ready or Synchronizing, for example degraded or
+            failed. Check the failed disk, start a rebuild or replace the disk, and verify the backups; it can be closed manually.
     - uuid: a148639ef22744c4b69b8af7be45f899
       name: Storage pools discovery (QTS-MIB)
       type: DEPENDENT
@@ -1189,11 +1223,15 @@ zabbix_export:
           name: 'Pool #{#POOL.ID}: Low free space (<{$QNAP.POOL.FREE.WARN}%)'
           opdata: 'Free: {ITEM.LASTVALUE1}'
           priority: WARNING
+          description: Fires when the free space of the storage pool is below {$QNAP.POOL.FREE.WARN}%. Delete or move data,
+            or extend the pool; the critical trigger fires below {$QNAP.POOL.FREE.CRIT}%.
         - uuid: dcddf2855cb94acba096c7fd83d81233
           expression: last(/QNAP QTS-MIB by SNMP/qnap.pool.freepct[{#SNMPINDEX}])<{$QNAP.POOL.FREE.CRIT}
           name: 'Pool #{#POOL.ID}: Critical free space (<{$QNAP.POOL.FREE.CRIT}%)'
           opdata: 'Free: {ITEM.LASTVALUE1}'
           priority: HIGH
+          description: Fires when the free space of the storage pool is below {$QNAP.POOL.FREE.CRIT}%. Free space or extend
+            the pool right away to avoid write failures.
       - uuid: 6672704a01ed4693b796f2280568f1ce
         name: 'Pool #{#POOL.ID}: Status'
         type: DEPENDENT
@@ -1221,6 +1259,8 @@ zabbix_export:
           opdata: 'State: {ITEM.LASTVALUE1}'
           name: 'Pool #{#POOL.ID}: Faulty state'
           priority: HIGH
+          description: Fires when the storage pool status is negative (warning, not ready, error, detaching, removing or locked,
+            see the value map). Check the pool, its disks and the QTS storage manager.
     - uuid: 8f662e864fe74b8a8062b409e122f0be
       name: Volumes discovery (QTS-MIB)
       type: DEPENDENT
@@ -1305,11 +1345,15 @@ zabbix_export:
           name: 'Volume {#VOL.NAME}: Low free space (<{$QNAP.VOLUME.FREE.WARN}%)'
           opdata: 'Free: {ITEM.LASTVALUE1}'
           priority: WARNING
+          description: Fires when the free space of the volume is below {$QNAP.VOLUME.FREE.WARN}%. Delete or move data, or
+            extend the volume; the critical trigger fires below {$QNAP.VOLUME.FREE.CRIT}%.
         - uuid: 90f3b72504de472e83cda07bf455dc15
           expression: last(/QNAP QTS-MIB by SNMP/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.CRIT}
           name: 'Volume {#VOL.NAME}: Critical free space (<{$QNAP.VOLUME.FREE.CRIT}%)'
           opdata: 'Free: {ITEM.LASTVALUE1}'
           priority: HIGH
+          description: Fires when the free space of the volume is below {$QNAP.VOLUME.FREE.CRIT}%. Free space or extend the
+            volume right away to avoid write failures.
       - uuid: 83e479b9ed604c7d8d195f4222ccf609
         name: 'Volume {#VOL.NAME} (#{#VOL.ID}): State'
         type: DEPENDENT
@@ -1419,6 +1463,8 @@ zabbix_export:
           expression: last(/QNAP QTS-MIB by SNMP/qnap.lun.status[{#SNMPINDEX}])<0
           name: 'LUN #{#LUN.IDX}: Offline'
           priority: WARNING
+          description: Fires when the iSCSI LUN status is negative, meaning the LUN is offline. Check the LUN and its iSCSI
+            target in QTS, and the pool or volume that holds it.
     - uuid: e67630fe9bcd4147918183f8df6febcd
       name: Installed QPKG applications discovery (QTS-MIB)
       type: DEPENDENT
@@ -1649,6 +1695,9 @@ zabbix_export:
           name: 'Interface {#IFNAME}: Link down'
           priority: AVERAGE
           manual_close: 'YES'
+          description: Fires when the interface operational status becomes down (2) after a state change, only if {$QNAP.IFCONTROL}
+            is 1 for this interface. Check the cable, the switch port and the peer; set {$QNAP.IFCONTROL:"<interface>"} to
+            0 to ignore a port that is normally unused.
       - uuid: 71ce2311b4c549d3890d022002ec123d
         name: 'Interface {#IFNAME}: Speed'
         type: DEPENDENT
