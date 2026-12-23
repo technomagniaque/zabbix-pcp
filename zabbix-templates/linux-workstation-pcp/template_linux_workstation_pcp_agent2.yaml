@@ -503,6 +503,9 @@ zabbix_export:
         - tag: scope
           value: availability
         manual_close: 'YES'
+        dependencies:
+        - name: 'PCP Workstation: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2/pcp.ws.collector.pmcd.ok,30s)=0
     - uuid: 98d45aee26954c8c87b426f69ddbf983
       name: 'PCP (30s): Kernel OOM kills (total)'
       type: DEPENDENT
@@ -534,6 +537,9 @@ zabbix_export:
         - tag: scope
           value: capacity
         manual_close: 'YES'
+        dependencies:
+        - name: 'PCP Workstation: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2/pcp.ws.collector.pmcd.ok,30s)=0
     - uuid: 24df26051dd14d7285284d945dd80bfa
       name: 'PCP (30s): Direct alloc stalls/s'
       type: DEPENDENT

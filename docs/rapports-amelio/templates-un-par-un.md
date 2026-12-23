@@ -155,3 +155,35 @@ Recommandation : B si le calcul fin (lacunes, incertitude, étalonnage) a de la 
 - **Corrigé** : `icmpping` trends via la macro (fichier commun `tools/switch_common.py`, voir plus haut).
 - **Proposé** : le déclencheur CPU utilise la macro `{$SKS8300.CPU.UTIL.CRIT}` mais est de gravité WARNING (même chose dans cisco-sg300) : nom trompeur, à renommer seulement avec une période de transition (macros publiées) ; le déclencheur CPU n'a pas d'hystérésis alors que celui du SG300 en a ; `README.md` cite `{$RMON.INTERVAL.FAST}` (macro d'un autre template, voulu).
 - **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 : voir sortie plus haut.
+
+## zabbix-server-pg-web, linux-kernel-hw, linux-hw-gpu, linux-zfs-nas
+
+- Générateur = YAML : oui (les quatre). Lecture : vue condensée de tous les déclencheurs et des items (clés, intervalles, tendances, unités) ; variantes actives de linux-kernel-hw : seul écart, `type: ZABBIX_ACTIVE` (le passif omet `type`, c'est le défaut).
+- **Corrigé** : rien. Hystérésis et dépendances en cascade (communication → fichier de l'exporteur → collecteur) présentes ; l'exporteur est livré dans `files/` pour zabbix-server-pg-web.
+- **Proposé** : pas d'hystérésis sur température et hits ARC ; dans linux-zfs-nas, « No slow data » (`nas.telemetry[slow]`) n'a pas de dépendance sur « No fast data », contrairement à linux-kernel-hw ; `zbxpg.pg.deadlocks.rate` sans unité.
+
+## linux-pcp et linux-workstation-pcp (passif et actif)
+
+- Générateur = YAML : oui. Lecture : tous les déclencheurs (8 + 5 prototypes ; 3).
+- **Corrigé** (`tools/generate_template.py` des deux dossiers, fonction `add_collector_dependencies`) : mêmes défauts que `linux-zfs-pcp` : les déclencheurs métier (mémoire corrompue, OOM, pertes softnet, NVMe…) ne dépendaient pas du déclencheur « pmcd en panne » ; ils en dépendent maintenant. Pour linux-workstation-pcp, les deux variantes (passif, actif) régénérées.
+- **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 OK pour les 3 YAML modifiés ; `check_conformity.py` : 0 erreur.
+- Point à valider : « corruption matérielle de mémoire » (DISASTER) dépend maintenant du déclencheur pmcd comme les autres ; un problème déjà ouvert reste ouvert, seul un nouveau problème pendant une panne pmcd est retenu. Si Étienne veut l'exclure, c'est une ligne dans la liste des exceptions.
+
+## Tableau récapitulatif de lecture (passe 2)
+
+| Dossier | Générateur = YAML | Lu en entier |
+| --- | --- | --- |
+| mikrotik-mib, qnap-qts, cisco-sg300, ubiquiti-airmax-ac, tplink-eap225-outdoor, xikestor-sks8300 | oui | **non** : vue condensée complète des items et déclencheurs, items texte survolés ; générateur lu seulement aux endroits corrigés |
+| nut | oui | **non** : déclencheurs et découvertes complets, items comptés |
+| linux-pcp-atop, docker-pcp, nvidia-gpu-pcp (+ actifs) | oui | **non** : déclencheurs et découvertes complets, items par familles ; variantes actives comparées au passif |
+| linux-zfs-pcp, linux-pcp, linux-workstation-pcp, linux-kernel-hw, linux-hw-gpu, linux-zfs-nas, zabbix-server-pg-web | oui | **non** : déclencheurs complets, items par familles |
+| `README`, `README.fr`, `CHANGELOG` de ces dossiers | n/a | **non** (seulement macros, rétention, intervalles, sections de conformité) |
+
+Aucun fichier n'a été lu en entier ligne à ligne (générateur compris) : la lecture porte sur la vue condensée du YAML, qui contient tous les items et déclencheurs mais pas leurs descriptions ni leurs scripts JavaScript complets.
+
+## Ce qui reste à examiner (non vérifié)
+
+- Descriptions d'items/déclencheurs, scripts JavaScript de prétraitement, tags, dashboards (widgets), valuemaps.
+- Intervalles de chaque template comparés un à un à la règle 1 s / 30 s : qnap-qts utilise 10 s pour le CPU, rmon 5 s, SG300/SKS8300 30 s (documenté) ; les autres suivent 1 s / 30 s.
+- Résolution des dépendances de prototypes de déclencheurs sur un vrai serveur Zabbix (l'import PHP contrôle la structure, pas la résolution).
+- Octets d'interface en 32 bits (airmax, eap225) : dépend des OID exposés par l'équipement.

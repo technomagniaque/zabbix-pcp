@@ -365,6 +365,25 @@ def build(*, active: bool = False) -> dict:
     }
 
 
+def add_collector_dependencies(doc: dict, root_keys: tuple, root_names: tuple) -> None:
+    """Make every trigger outside the collector-health ones depend on the
+    collector-down triggers, so a pmcd or exporter outage raises one problem
+    instead of leaving stale problems open next to it."""
+    tpl = doc["zabbix_export"]["templates"][0]
+    roots = [t for i in tpl["items"] if i["key"] in root_keys for t in i.get("triggers", [])
+             if t["name"] in root_names]
+    names = {t["name"] for t in roots}
+    deps = [{"name": t["name"], "expression": t["expression"]} for t in roots]
+    nodes = list(tpl["items"])
+    for rule in tpl.get("discovery_rules", []):
+        nodes += rule.get("item_prototypes", [])
+    for item in nodes:
+        for key in ("triggers", "trigger_prototypes"):
+            for t in item.get(key, []):
+                if t["name"] not in names and not t.get("dependencies"):
+                    t["dependencies"] = [dict(d) for d in deps]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true")
@@ -381,7 +400,9 @@ def main() -> int:
         else [(args.active, args.output or (OUT_PATH_ACTIVE if args.active else OUT_PATH))]
     )
     for is_active, out_path in targets:
-        rendered = yaml.safe_dump(build(active=is_active), sort_keys=False, allow_unicode=True, width=1000)
+        doc = build(active=is_active)
+        add_collector_dependencies(doc, ("pcp.ws.collector.pmcd.ok",), ("PCP Workstation: pmcd unreachable by Agent 2 plugin",))
+        rendered = yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=1000)
         if args.check:
             if not out_path.is_file() or out_path.read_text(encoding="utf-8") != rendered:
                 print(f"DRIFT: {out_path}", file=sys.stderr)

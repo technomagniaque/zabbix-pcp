@@ -454,8 +454,29 @@ def _str(dumper: yaml.SafeDumper, data: str):
 _Dumper.add_representer(str, _str)
 
 
+def add_collector_dependencies(doc: dict, root_keys: tuple, root_names: tuple) -> None:
+    """Make every trigger outside the collector-health ones depend on the
+    collector-down triggers, so a pmcd or exporter outage raises one problem
+    instead of leaving stale problems open next to it."""
+    tpl = doc["zabbix_export"]["templates"][0]
+    roots = [t for i in tpl["items"] if i["key"] in root_keys for t in i.get("triggers", [])
+             if t["name"] in root_names]
+    names = {t["name"] for t in roots}
+    deps = [{"name": t["name"], "expression": t["expression"]} for t in roots]
+    nodes = list(tpl["items"])
+    for rule in tpl.get("discovery_rules", []):
+        nodes += rule.get("item_prototypes", [])
+    for item in nodes:
+        for key in ("triggers", "trigger_prototypes"):
+            for t in item.get(key, []):
+                if t["name"] not in names and not t.get("dependencies"):
+                    t["dependencies"] = [dict(d) for d in deps]
+
+
 def render() -> str:
-    return yaml.dump(build_template(), Dumper=_Dumper, sort_keys=False, allow_unicode=True,
+    doc = build_template()
+    add_collector_dependencies(doc, ("pcp.exporter.pmcd.active",), ("PCP pmcd service is down or publisher silent",))
+    return yaml.dump(doc, Dumper=_Dumper, sort_keys=False, allow_unicode=True,
                      width=4096, default_flow_style=False)
 
 
