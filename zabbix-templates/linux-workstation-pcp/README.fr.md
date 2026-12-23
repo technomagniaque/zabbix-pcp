@@ -21,3 +21,18 @@ python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```
+
+## Macros
+
+Liste complète des macros du template (valeur par défaut, description en anglais telle que dans l'export). Toutes sont surchargeables par hôte ou par modèle.
+
+| Macro | Défaut | Description |
+| --- | --- | --- |
+| `{$PCPWS.FAST.INTERVAL}` | `1s` | Polling interval for fast PCP workstation metrics. |
+| `{$PCPWS.HISTORY.FAST}` | `60d` | History retention for fast (1s) metrics. |
+| `{$PCPWS.HISTORY.SLOW}` | `60d` | History retention for slow (30s) metrics. |
+| `{$PCPWS.LLD.INTERVAL}` | `1m` | Low-level discovery interval for NUMA, NFS mounts, SMART disks, and PMDAs. |
+| `{$PCPWS.LLD.LIFETIME}` | `7d` | Retention period for lost discovered resources. |
+| `{$PCPWS.SLOW.INTERVAL}` | `30s` | Polling interval for slow PCP workstation metrics. |
+| `{$PCPWS.TRENDS}` | `1095d` | Trends retention period (3 years). |
+
