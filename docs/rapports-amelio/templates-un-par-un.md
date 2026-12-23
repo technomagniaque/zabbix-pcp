@@ -94,3 +94,11 @@ Méthode : `generate_template.py --check` (YAML versionné = sortie du générat
 - **Rectificatif à ma première passe** : j'avais signalé `sg300.poe.pse.power` (budget PoE) et `sg300.poe.pse.threshold` comme « sans tendances » ; ce sont des valeurs de configuration quasi fixes, `0` est le bon choix. Idem pour `*.if.speed`.
 - **Proposé** : `{$SG300.HISTORY}` = 7 j (écart documenté dans le README, ligne 228) au lieu de 60 j ; pas de dépendance entre « duplex à moitié » et l'état du lien (inutile).
 - **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 OK pour cisco-sg300. xikestor-sks8300 régénéré avec la même modification (même fichier), import réel à faire avec sa relecture.
+
+## ubiquiti-airmax-ac
+
+- Générateur = YAML : oui. Lecture : vue condensée du YAML (71 items, 15 déclencheurs ; items texte survolés).
+- **Corrigé** (`tools/generate_template.py:337`) : `icmpping` avait `trends: 0` (alors que perte et temps de réponse utilisent `{$AIRMAX.TRENDS}`) ; passe à la macro.
+- **Vu et correct** : seuil de signal et nombre de stations avec dépendance sur « No SNMP data collection » ; déclencheur d'état d'interface avec rétablissement et opt-in (`{$AIRMAX.IFCONTROL}`) ; tendances à `0` sur les valeurs quasi fixes (mode radio, fréquence, largeur de canal, vitesse nominale, MTU).
+- **Proposé** : les compteurs d'interface utilisent `ifInOctets`/`ifOutOctets` 32 bits (`1.3.6.1.2.1.2.2.1.10/16`), non les compteurs 64 bits `ifHC*` : sûr tant que `{$AIRMAX.INTERVAL.FAST}` reste de l'ordre de la seconde, à documenter ou à passer en 64 bits si l'équipement les expose (non vérifié, pas d'accès à un équipement). Pas d'hystérésis sur CPU, mémoire, signal, erreurs.
+- **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 OK.

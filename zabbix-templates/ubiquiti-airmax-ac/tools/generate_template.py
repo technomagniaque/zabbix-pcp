@@ -334,7 +334,7 @@ def build_template() -> dict:
             "key": "icmpping",
             "delay": "{$AIRMAX.INTERVAL.SLOW}",
             "history": "{$AIRMAX.HISTORY.SLOW}",
-            "trends": "0",
+            "trends": "{$AIRMAX.TRENDS}",
             "description": "ICMP reachability probe to the airMAX management IP.",
             "valuemap": {"name": "Service state"},
             "tags": [{"tag": "component", "value": "health"}],
