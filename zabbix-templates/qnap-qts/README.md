@@ -44,3 +44,36 @@ python3 tools/generate_template.py --check
 python3 tools/validate_template.py
 QNAP_MIB=/path/to/NAS.mib python3 -m unittest tools/test_template.py
 ```
+
+## Additional macros
+
+Template macros not listed in the table above:
+
+| Macro | Default | Description |
+| --- | --- | --- |
+| `{$QNAP.APP.NAME.MATCHES}` | `^.*$` | Regex of QPKG applications to discover (set to '^$' to disable QPKG discovery). |
+| `{$QNAP.CPU.UTIL.WARN}` | `90` | CPU utilization warning threshold (%). |
+| `{$QNAP.ENC.TEMP.CRIT}` | `70` | Enclosure temperature critical threshold (°C). |
+| `{$QNAP.ENC.TEMP.WARN}` | `60` | Enclosure temperature warning threshold (°C). |
+| `{$QNAP.HDD.TEMP.CRIT}` | `55` | Disk temperature critical threshold (°C). |
+| `{$QNAP.HDD.TEMP.WARN}` | `48` | Disk temperature warning threshold (°C). |
+| `{$QNAP.HISTORY.FAST}` | `60d` | History retention for fast metrics. |
+| `{$QNAP.HISTORY.SLOW}` | `60d` | History retention for slow metrics. |
+| `{$QNAP.ICMP.LOSS.WARN}` | `20` | ICMP packet loss warning threshold (%). |
+| `{$QNAP.ICMP.RESP.WARN}` | `0.15` | ICMP response time warning threshold (s). |
+| `{$QNAP.IF.NAME.MATCHES}` | `^.*$` | Regex of network interfaces to discover. |
+| `{$QNAP.IF.NAME.NOT_MATCHES}` | `^(lo\|dummy[0-9]*\|docker[0-9]*\|lxc.*\|veth.*)$` | Regex of network interfaces to exclude. |
+| `{$QNAP.IFCONTROL}` | `1` | Set to 0 (with interface context) to suppress link-down alerts on unused ports. |
+| `{$QNAP.INTERVAL.ICMP}` | `30s` | ICMP ping / loss / response time interval. |
+| `{$QNAP.INTERVAL.SLOW}` | `30s` | Slow SNMP bulk walk interval (enclosures, fans, PSUs, disks, RAID, pools, volumes, LUNs). |
+| `{$QNAP.INTERVAL.SMART}` | `5m` | SNMP bulk walk interval for detailed QTS-MIB SMART attribute table and QPKG applications. |
+| `{$QNAP.LLD.HEARTBEAT}` | `1h` | Heartbeat for LLD unchanged-data discarding. |
+| `{$QNAP.MEM.UTIL.CRIT}` | `95` | Memory utilization critical threshold (%). |
+| `{$QNAP.MEM.UTIL.WARN}` | `85` | Memory utilization warning threshold (%). |
+| `{$QNAP.POOL.FREE.CRIT}` | `5` | Storage pool critical free space threshold (%). |
+| `{$QNAP.POOL.FREE.WARN}` | `15` | Storage pool low free space warning threshold (%). |
+| `{$QNAP.SNMP.TIMEOUT}` | `5m` | SNMP unavailability trigger window. |
+| `{$QNAP.TRENDS}` | `1095d` | Trends retention period. |
+| `{$QNAP.VOLUME.FREE.CRIT}` | `5` | Volume critical free space threshold (%). |
+| `{$QNAP.VOLUME.FREE.WARN}` | `15` | Volume low free space warning threshold (%). |
+
