@@ -64,3 +64,12 @@ python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```
+
+## Additional macros
+
+Template macros not listed in the table above:
+
+| Macro | Default | Description |
+| --- | --- | --- |
+| `{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}` | `^$` | Regex of container instance IDs to exclude. |
+

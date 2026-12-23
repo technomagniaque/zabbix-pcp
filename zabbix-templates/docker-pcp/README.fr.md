@@ -28,3 +28,28 @@ python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```
+
+## Macros
+
+Liste complète des macros du template (valeur par défaut, description en anglais telle que dans l'export). Toutes sont surchargeables par hôte ou par modèle.
+
+| Macro | Défaut | Description |
+| --- | --- | --- |
+| `{$DOCKER.CONTAINER.FILTER.MATCHES}` | `.*` | Regex of container instance IDs to discover. |
+| `{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}` | `^$` | Regex of container instance IDs to exclude. |
+| `{$DOCKER.CPU.WARN}` | `90` | Warning threshold (%) for container share of total host CPU over 3 minutes. |
+| `{$DOCKER.FAST.INTERVAL}` | `1s` | Polling interval for fast (1s) Docker metrics. |
+| `{$DOCKER.HISTORY.FAST}` | `60d` | History retention for fast (1s) metrics. |
+| `{$DOCKER.HISTORY.SLOW}` | `60d` | History retention for slow (30s) metrics. |
+| `{$DOCKER.LLD.HEARTBEAT}` | `1h` | Discard-unchanged heartbeat for discovery and static metadata. |
+| `{$DOCKER.LLD.INTERVAL}` | `1m` | Discovery interval for pcp.discovery[docker.name]. |
+| `{$DOCKER.LLD.LIFETIME}` | `7d` | Retention period for lost discovered containers. |
+| `{$DOCKER.MEM.CRIT}` | `90` | High threshold (%) for container memory usage relative to cgroup limit. |
+| `{$DOCKER.MEM.WARN}` | `80` | Warning threshold (%) for container memory usage relative to cgroup limit. |
+| `{$DOCKER.NODATA.TIME}` | `30s` | Window before triggering collector stalled, PMDA absent, or container missing alerts. |
+| `{$DOCKER.RESTART.WINDOW}` | `5m` | Window for detecting container restarts (PID changes or restarting state). |
+| `{$DOCKER.SLOW.INTERVAL}` | `30s` | Polling interval for slow (30s) Docker daemon metadata and memory breakdown. |
+| `{$DOCKER.SLOW.NODATA.TIME}` | `90s` | Window before triggering Docker daemon unreachable on slow metadata. |
+| `{$DOCKER.STOPPED.TIME}` | `30s` | Duration before alerting that a container is stopped or paused. |
+| `{$DOCKER.TRENDS}` | `1095d` | Trends retention period (3 years). |
+
