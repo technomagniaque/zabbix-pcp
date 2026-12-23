@@ -214,3 +214,30 @@ et IF-MIB, exécute les scripts JavaScript dans Duktape (le moteur intégré à 
 le template dans le **vrai code d'import de Zabbix 7.0, 7.4 et 8.0** (validateur de schéma,
 convertisseurs de version, analyseur d'expressions). Le YAML est généré par
 `tools/generate_template.py` (UUID déterministes) : modifier le générateur, pas le YAML.
+
+## Macros supplémentaires
+
+Macros du template absentes du tableau ci-dessus (descriptions en anglais, telles que dans l'export) :
+
+| Macro | Défaut | Description |
+| --- | --- | --- |
+| `{$RMON.ANOMALY.BCAST.MIN}` | `50` | Broadcast anomalies are ignored below this hourly average (pps). |
+| `{$RMON.ANOMALY.BITS.MIN}` | `10000000` | Traffic anomalies are ignored below this hourly average (bits per second). |
+| `{$RMON.ANOMALY.ERRORS.MIN}` | `0.01` | Error anomalies are ignored below this hourly average (errors/s). |
+| `{$RMON.ANOMALY.MCAST.MIN}` | `100` | Multicast anomalies are ignored below this hourly average (pps). |
+| `{$RMON.ANOMALY.PKTS.MIN}` | `1000` | Packet-rate anomalies are ignored below this hourly average (pps). |
+| `{$RMON.BCAST.PCT.HIGH}` | `50` | Broadcast share of all packets (%) for a HIGH storm. |
+| `{$RMON.BCAST.PCT.WARN}` | `20` | Broadcast share of all packets (%) for a WARNING storm. |
+| `{$RMON.BCAST.PPS.HIGH}` | `5000` | Broadcast packets per second for a HIGH storm. |
+| `{$RMON.COLLISIONS.WARN}` | `0.1` | Collisions per second for a WARNING (duplex mismatch on full duplex links). |
+| `{$RMON.CRC.HIGH}` | `1` | CRC/alignment errors per second (window average) for a HIGH. |
+| `{$RMON.CRC.WARN}` | `0.01` | CRC/alignment errors per second (window average) for a WARNING. |
+| `{$RMON.DROPS.WARN}` | `0.1` | Probe drop events per second (RMON agent out of resources) for a WARNING. |
+| `{$RMON.FRAGMENTS.WARN}` | `0.01` | Fragments per second for a WARNING. |
+| `{$RMON.JABBERS.WARN}` | `0.01` | Jabbers per second for a WARNING. |
+| `{$RMON.MCAST.PCT.HIGH}` | `80` | Multicast share of all packets (%) for a HIGH storm. |
+| `{$RMON.MCAST.PPS.HIGH}` | `20000` | Multicast packets per second for a HIGH storm. |
+| `{$RMON.MCAST.PPS.WARN}` | `5000` | Multicast packets per second for a WARNING storm. |
+| `{$RMON.STORM.SHARE.CRIT}` | `50` | DISASTER storm: broadcast + multicast share of all packets (%) ... |
+| `{$RMON.UNDERSIZE.WARN}` | `0.01` | Undersize (runt) frames per second for a WARNING. |
+
