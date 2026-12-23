@@ -190,8 +190,8 @@ templates communautaires.
 | Description sur chaque item, déclencheur, règle LLD et macro | OK |
 | Tag `component` de la liste officielle sur chaque item (`raw` pour les maîtres, `network` sinon) | OK ; tags en plus `interface` et `rmon` |
 | Items maîtres/dépendants ; *Discard unchanged with heartbeat* sur les champs qui changent peu | OK ; l'item d'entrées garde un heartbeat d'1 min pour que `nodata()` fonctionne |
-| Historique/tendances par défaut | **Écart** : `{$RMON.HISTORY}` = 7 j au lieu de 31 j, car 1 s stocke ~20 valeurs/s par port ; tendances 365 j ; les deux en macros |
-| Intervalles avec suffixes | OK ; 1 s est un choix voulu (détection des tempêtes, règle d'intervalle d'Étienne), documenté |
+| Historique/tendances par défaut | **Écart** : `{$RMON.HISTORY}` = 7 j au lieu de 31 j, car l'intervalle par défaut de 5 s stocke ~4 valeurs/s par port (~20 à 1 s) ; tendances 365 j ; les deux en macros |
+| Intervalles avec suffixes | OK ; 5 s par défaut, 1 s possible sur un équipement rapide (détection des tempêtes), documenté |
 | LLD : nom en « discovery », clé `.discovery`, filtres par macros utilisateur, durée de vie 7 j, heartbeat 1 h après nettoyage JavaScript | OK |
 | Intervalle LLD 1 h | **Écart** : règle dépendante dont le maître alimente aussi l'état des entrées (30 s) ; le heartbeat d'1 h rend le traitement LLD aussi rare qu'une règle à 1 h |
 | Déclencheurs : noms courts préfixés, détails dans le nom d'événement, pas de `{ITEM.LASTVALUE}` dans le nom, `opdata` | OK (sauf *No statistics data*, sans valeur à montrer) |

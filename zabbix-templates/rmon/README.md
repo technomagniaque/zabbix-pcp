@@ -235,7 +235,7 @@ community-template requirements (<https://www.zabbix.com/documentation/guideline
 | A description on every item, trigger, discovery rule and macro | OK |
 | `component` tag from the official list on every item (`raw` for masters, `network` otherwise) | OK; extra tags `interface` and `rmon` (metric family) |
 | Master/dependent items to reduce load; *Discard unchanged with heartbeat* on rarely changing fields | OK (status, counter width, LLD) ; the entries item keeps a 1 min heartbeat so that `nodata()` works |
-| History/trends: keep defaults | **Deviation**: `{$RMON.HISTORY}` = 7d instead of 31d, because the default 1 s interval stores ~20 values/s per port; trends keep 365d. Both are macros. Masters have history 0 |
+| History/trends: keep defaults | **Deviation**: `{$RMON.HISTORY}` = 7d instead of 31d, because the rate items store ~4 values/s per port at the default 5 s interval (~20 values/s at 1 s); trends keep 365d. Both are macros. Masters have history 0 |
 | Update intervals with suffixes | OK; `{$RMON.INTERVAL.FAST}` = 5s (1s possible on fast devices), documented in *Load warning* |
 | LLD: name ends with "discovery", key `.discovery`, filters with user macros, lifetime 7d, heartbeat 1h after JavaScript strips volatile fields | OK |
 | LLD update interval 1h | **Deviation**: the rule is dependent; its master also feeds the entry-status items, so it runs every `{$RMON.INTERVAL.SLOW}` (30s); *Discard unchanged with heartbeat* `{$RMON.LLD.HEARTBEAT}` (1h) keeps LLD processing as rare as a 1h rule |
