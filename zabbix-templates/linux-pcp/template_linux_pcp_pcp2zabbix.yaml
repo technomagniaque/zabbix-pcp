@@ -212,9 +212,6 @@ zabbix_export:
         tags:
         - tag: scope
           value: availability
-        dependencies:
-        - name: PCP pmcd service is down or publisher silent
-          expression: last(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
     - uuid: d8899ab82d3145288f0a4e066dff551e
       name: 'PCP (1s): Dirty memory pages'
       type: TRAP
@@ -350,9 +347,6 @@ zabbix_export:
         tags:
         - tag: scope
           value: availability
-        dependencies:
-        - name: PCP pmcd service is down or publisher silent
-          expression: last(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
     - uuid: 216600ea8b694ffcac08f624e5f9a5d4
       name: 'PCP (30s): Direct alloc stalls/s'
       type: TRAP
@@ -419,9 +413,6 @@ zabbix_export:
         tags:
         - tag: scope
           value: performance
-        dependencies:
-        - name: PCP pmcd service is down or publisher silent
-          expression: last(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
     - uuid: f563c1c99e344f2fa68f107fe0af3758
       name: 'PCP (1s): Softnet time_squeeze/s'
       type: TRAP
@@ -460,9 +451,6 @@ zabbix_export:
         tags:
         - tag: scope
           value: performance
-        dependencies:
-        - name: PCP pmcd service is down or publisher silent
-          expression: last(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
     - uuid: 42ce37270022432bab72123c99b845f2
       name: 'PCP (1s): TCP listen overflows/s'
       type: TRAP
@@ -695,9 +683,6 @@ zabbix_export:
           tags:
           - tag: scope
             value: capacity
-          dependencies:
-          - name: PCP pmcd service is down or publisher silent
-            expression: last(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
       - uuid: 5a479429267d4343ba40d41999280166
         name: 'PCP SMART (30s): NVMe composite temperature ({#PCP.NVME})'
         type: TRAP
@@ -724,9 +709,6 @@ zabbix_export:
           tags:
           - tag: scope
             value: performance
-          dependencies:
-          - name: PCP pmcd service is down or publisher silent
-            expression: last(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
       - uuid: 82227f11f07048a0bc33de42df57817f
         name: 'PCP SMART (30s): NVMe critical warning ({#PCP.NVME})'
         type: TRAP
@@ -760,9 +742,6 @@ zabbix_export:
           tags:
           - tag: scope
             value: availability
-          dependencies:
-          - name: PCP pmcd service is down or publisher silent
-            expression: last(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
       - uuid: 4bc305faa329441e90940a5992893459
         name: 'PCP SMART (30s): NVMe media integrity errors ({#PCP.NVME})'
         type: TRAP
@@ -788,9 +767,6 @@ zabbix_export:
           tags:
           - tag: scope
             value: availability
-          dependencies:
-          - name: PCP pmcd service is down or publisher silent
-            expression: last(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
       - uuid: 86159884e4c046c49c343146a3a6fca7
         name: 'PCP SMART (30s): NVMe percentage used ({#PCP.NVME})'
         type: TRAP
@@ -817,9 +793,6 @@ zabbix_export:
           tags:
           - tag: scope
             value: capacity
-          dependencies:
-          - name: PCP pmcd service is down or publisher silent
-            expression: last(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
       - uuid: b24ec0c6bbfe4636b05969ee51c9886b
         name: 'PCP SMART (30s): NVMe power-on hours ({#PCP.NVME})'
         type: TRAP
