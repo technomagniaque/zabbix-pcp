@@ -303,6 +303,11 @@ zabbix_export:
         priority: WARNING
         description: TCP listen queue drops sustained for 30s.
         opdata: 'Drops/s: {ITEM.LASTVALUE1}'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
     - uuid: 68b87d44666d492fbd40795dd49b34ed
       name: 'PCP (1s): TCP established connections'
       type: DEPENDENT
@@ -475,6 +480,11 @@ zabbix_export:
         priority: WARNING
         description: ZFS ARC memory allocator is throttling allocations due to memory pressure.
         opdata: 'Throttle/s: {ITEM.LASTVALUE1}'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
     - uuid: 3a6dd1b87d5449da8b029f3787793668
       name: 'PCP ZFS (1s): ARC deleted/s'
       type: DEPENDENT
@@ -629,6 +639,11 @@ zabbix_export:
         priority: WARNING
         description: All nfsd server threads were saturated for 30s; increase nfsd thread count.
         opdata: 'Full events/s: {ITEM.LASTVALUE1}'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
     - uuid: 767ab5f48d064c319cf830419267dead
       name: 'PCP NFS (1s): Stale file handles/s'
       type: DEPENDENT
@@ -1015,6 +1030,11 @@ zabbix_export:
         description: Kernel reported hardware-corrupted RAM pages (HardwareCorrupted > 0).
         opdata: 'Corrupted: {ITEM.LASTVALUE1}'
         manual_close: 'YES'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
     - uuid: 89d177f9b944470e84c3845c1726db3e
       name: 'PCP (30s): Kernel OOM kills (total)'
       type: DEPENDENT
@@ -1043,6 +1063,11 @@ zabbix_export:
         description: The Linux OOM killer terminated one or more processes.
         opdata: 'Total OOM kills: {ITEM.LASTVALUE1}'
         manual_close: 'YES'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
     - uuid: 1f028b541ed944beb1db9d5841906aaa
       name: 'PCP (30s): Direct alloc stalls/s'
       type: DEPENDENT
@@ -1736,6 +1761,11 @@ zabbix_export:
           priority: HIGH
           description: ZFS pool {#PCP.INST} state differs from expected ONLINE code ({$PCPZFS.ZFS.POOL.STATE.OK}).
           opdata: 'State: {ITEM.LASTVALUE1}'
+          dependencies:
+          - name: PCP collector cannot reach pmcd
+            expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          - name: 'PCP fast collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
     - uuid: d5eed1bbc6434c45833ec136645f898b
       name: PCP SATA/SAS SMART disks discovery
       type: ZABBIX_PASSIVE
@@ -1772,6 +1802,11 @@ zabbix_export:
           priority: WARNING
           description: SMART disk {#PCP.INST} temperature exceeded {$PCPZFS.SMART.TEMP.MAX.WARN} C for 5 minutes.
           opdata: 'Temp: {ITEM.LASTVALUE1}'
+          dependencies:
+          - name: PCP collector cannot reach pmcd
+            expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          - name: 'PCP fast collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
       - uuid: 7c2f942c3c3d468aaf49b417e0ba93be
         name: 'PCP SMART (30s): Reallocated sectors ({#PCP.INST})'
         type: DEPENDENT
@@ -1799,6 +1834,11 @@ zabbix_export:
           priority: HIGH
           description: SMART disk {#PCP.INST} reports reallocated sectors.
           opdata: 'Sectors: {ITEM.LASTVALUE1}'
+          dependencies:
+          - name: PCP collector cannot reach pmcd
+            expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          - name: 'PCP fast collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
       - uuid: fba41a715a7847b694e6ecf937540d72
         name: 'PCP SMART (30s): Current pending sectors ({#PCP.INST})'
         type: DEPENDENT
@@ -1826,6 +1866,11 @@ zabbix_export:
           priority: HIGH
           description: SMART disk {#PCP.INST} reports unstable pending sectors.
           opdata: 'Pending: {ITEM.LASTVALUE1}'
+          dependencies:
+          - name: PCP collector cannot reach pmcd
+            expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          - name: 'PCP fast collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
       - uuid: c13abfad483742ad975747cb65c4190b
         name: 'PCP SMART (30s): Offline uncorrectable ({#PCP.INST})'
         type: DEPENDENT
@@ -1853,6 +1898,11 @@ zabbix_export:
           priority: DISASTER
           description: SMART disk {#PCP.INST} reports offline uncorrectable sectors.
           opdata: 'Uncorrectable: {ITEM.LASTVALUE1}'
+          dependencies:
+          - name: PCP collector cannot reach pmcd
+            expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          - name: 'PCP fast collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
       - uuid: a1bd898206a64bd1a320148f7aeb3669
         name: 'PCP SMART (30s): UDMA CRC errors ({#PCP.INST})'
         type: DEPENDENT
@@ -1881,6 +1931,11 @@ zabbix_export:
           description: SMART UDMA CRC error count increased on {#PCP.INST} (check SATA/SAS cable or backplane).
           opdata: 'CRC errors: {ITEM.LASTVALUE1}'
           manual_close: 'YES'
+          dependencies:
+          - name: PCP collector cannot reach pmcd
+            expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          - name: 'PCP fast collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
       - uuid: 4502e36b15894b5eaa04d767dfe0ce6e
         name: 'PCP SMART (30s): Power-on hours ({#PCP.INST})'
         type: DEPENDENT
@@ -1957,6 +2012,11 @@ zabbix_export:
           priority: WARNING
           description: PCP PMDA {#PMDA.NAME} reported non-zero pmcd.agent.status.
           opdata: 'Status: {ITEM.LASTVALUE1}'
+          dependencies:
+          - name: PCP collector cannot reach pmcd
+            expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          - name: 'PCP fast collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
     macros:
     - macro: '{$PCPZFS.INTERVAL.FAST}'
       value: 1s

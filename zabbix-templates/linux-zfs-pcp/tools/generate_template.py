@@ -747,7 +747,27 @@ def build_template() -> dict:
     return doc
 
 
+def add_collector_dependencies(doc: dict) -> None:
+    """Every trigger except the two collector-health ones depends on them, so a
+    pmcd or plugin outage raises one problem instead of leaving stale
+    last()-based problems open next to it."""
+    tpl = doc["zabbix_export"]["templates"][0]
+    master = next(i for i in tpl["items"] if i["key"] == "pcp.collector.pmcd.ok")
+    roots = master["triggers"]
+    root_names = {t["name"] for t in roots}
+    deps = [{"name": t["name"], "expression": t["expression"]} for t in roots]
+    nodes = list(tpl["items"])
+    for rule in tpl.get("discovery_rules", []):
+        nodes += rule.get("item_prototypes", [])
+    for item in nodes:
+        for key in ("triggers", "trigger_prototypes"):
+            for t in item.get(key, []):
+                if t["name"] not in root_names and not t.get("dependencies"):
+                    t["dependencies"] = [dict(d) for d in deps]
+
+
 def render_yaml(doc: dict) -> str:
+    add_collector_dependencies(doc)
     return yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=120)
 
 

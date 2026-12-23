@@ -122,3 +122,16 @@ Le template lit `/run/nut-ipmi-web/energie.json`, produit par `energie.py` (doss
 | D. 100 % Zabbix, sans producteur | Éléments calculés/agrégés Zabbix sur `ups.realpower` (`avg()`, `trendsum`) pour kWh, macros de tarif pour le coût | élevé : 2 jours ou plus ; le coût par tranches horaires est difficile à exprimer | Aucun script à installer, mais moins précis (lacunes, dérive) et logique tarifaire limitée |
 
 Recommandation : B si le calcul fin (lacunes, incertitude, étalonnage) a de la valeur pour d'autres ; D si l'objectif est un template simple sans fichier privé. Décision à Étienne.
+
+## linux-pcp-atop (passif et actif)
+
+- Générateur = YAML : oui (les deux variantes). Lecture : vue condensée du YAML passif (90 items, 15 déclencheurs, 4 découvertes). Variante active : après normalisation (UUID, noms, `ZABBIX_PASSIVE`/`ZABBIX_ACTIVE`), **aucune différence de structure** ; les écarts restants sont des artefacts d'expression qui citent le nom de la variante.
+- **Corrigé** : rien. Tous les déclencheurs dépendent de « pmcd unreachable » ; fenêtres `min()` de 1 à 5 min ; macros partout.
+- **Proposé** : pas d'hystérésis (`recovery_expression`) ; `net.in.errors`/`net.out.errors` sont comparés à `0` en dur (`min(...,1m)>0`), à remplacer par une macro `{$ATOP.NET.ERRORS.WARN}` si on veut un seuil réglable.
+
+## linux-zfs-pcp
+
+- Générateur = YAML : oui. Lecture : vue condensée du YAML (86 items, 14 déclencheurs, 4 découvertes ; seuls les items ZFS/ARC/pool/SMART regardés de près).
+- **Corrigé** (`tools/generate_template.py`, nouvelle fonction `add_collector_dependencies`, appelée par `render_yaml`) : aucun des 12 déclencheurs métier n'avait de dépendance sur la santé du collecteur, contrairement à `linux-pcp-atop`. Quand `pmcd` ou le plugin tombe, les problèmes à `last()` (état du pool, SMART, OOM…) restaient ouverts à côté des deux alertes du collecteur. Ils dépendent maintenant de « PCP collector cannot reach pmcd » et « PCP fast collector: no data received ». Clés, UUID, noms inchangés.
+- **Proposé** : pas d'hystérésis (température SMART, ARC) ; `pcp.rpc.server.th_fullcnt` comparé à `0` en dur.
+- **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 OK ; le test de résolution des dépendances dans un vrai serveur n'a pas été fait.
