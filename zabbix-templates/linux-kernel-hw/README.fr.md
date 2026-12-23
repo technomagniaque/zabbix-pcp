@@ -37,6 +37,26 @@ python3 -B tools/generate_template.py --all && bash tools/run_checks.sh --static
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```
 
+## Macros
+
+Liste complète des macros du template (valeur par défaut, description en anglais telle que dans l'export). Toutes sont surchargeables par hôte ou par modèle.
+
+| Macro | Défaut | Description |
+| --- | --- | --- |
+| `{$LKH.CPU.TEMP.MAX.CRIT}` | `92` | High threshold (°C) for maximum CPU hwmon temperature sustained for 3m. |
+| `{$LKH.CPU.TEMP.MAX.WARN}` | `80` | Warning threshold (°C) for maximum CPU hwmon temperature sustained for 3m. |
+| `{$LKH.HEARTBEAT}` | `1m` | Discard-unchanged heartbeat period for slow dependent items. |
+| `{$LKH.HISTORY.FAST}` | `60d` | History retention period for fast (1s) dependent items. |
+| `{$LKH.HISTORY.SLOW}` | `60d` | History retention period for slow (30s) dependent items. |
+| `{$LKH.INTERVAL.FAST}` | `1s` | Polling interval for fast Linux kernel telemetry (linux.telemetry[fast]). |
+| `{$LKH.INTERVAL.SLOW}` | `30s` | Polling interval for slow systemd and hwmon telemetry (linux.telemetry[slow]). |
+| `{$LKH.NODATA.FAST}` | `30s` | Window without data from linux.telemetry[fast] before raising a HIGH availability trigger. |
+| `{$LKH.NODATA.SLOW}` | `3m` | Window without data from linux.telemetry[slow] before raising a WARNING availability trigger. |
+| `{$LKH.NVME.TEMP.MAX.CRIT}` | `75` | High threshold (°C) for maximum NVMe hwmon temperature sustained for 3m. |
+| `{$LKH.NVME.TEMP.MAX.WARN}` | `65` | Warning threshold (°C) for maximum NVMe hwmon temperature sustained for 3m. |
+| `{$LKH.SOFTNET.DROPS.MAX.WARN}` | `0` | Warning threshold (pkt/s) for kernel softnet packet drops over 1m. |
+| `{$LKH.TRENDS}` | `1095d` | Trends retention period (default 3 years). |
+
 ## Licence
 
 MIT — voir [`LICENSE`](LICENSE).
