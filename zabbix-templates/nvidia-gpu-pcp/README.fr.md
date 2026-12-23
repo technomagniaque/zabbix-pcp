@@ -22,3 +22,27 @@ python3 -B tools/generate_template.py --all --check
 bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 ```
+
+## Macros
+
+Liste complète des macros du template (valeur par défaut, description en anglais telle que dans l'export). Toutes sont surchargeables par hôte ou par modèle.
+
+| Macro | Défaut | Description |
+| --- | --- | --- |
+| `{$NVGPU.COLLECTOR.MAX_AGE}` | `15` | Maximum allowed age (seconds) of the last nvidia-smi sample. |
+| `{$NVGPU.ECC.CORR.WARN}` | `5` | Delta threshold per slow interval for corrected volatile ECC errors. |
+| `{$NVGPU.FAST.INTERVAL}` | `1s` | Polling interval for fast (1s) GPU metrics. |
+| `{$NVGPU.HISTORY.FAST}` | `60d` | History retention for fast (1s) metrics. |
+| `{$NVGPU.HISTORY.SLOW}` | `60d` | History retention for slow (30s) metrics. |
+| `{$NVGPU.LLD.HEARTBEAT}` | `1h` | Discard-unchanged heartbeat for GPU discovery and static metadata. |
+| `{$NVGPU.LLD.LIFETIME}` | `7d` | Retention period for lost discovered GPUs. |
+| `{$NVGPU.MEM_TEMP.CRIT}` | `100` | High threshold (°C) for GPU memory temperature. |
+| `{$NVGPU.MEM_TEMP.WARN}` | `90` | Warning threshold (°C) for GPU memory temperature. |
+| `{$NVGPU.NODATA.TIME}` | `30s` | Window before triggering collector down or GPU missing alerts. |
+| `{$NVGPU.SLOW.INTERVAL}` | `30s` | Polling interval for slow (30s) GPU metrics. |
+| `{$NVGPU.TEMP.CRIT}` | `90` | High threshold (°C) for GPU core temperature. |
+| `{$NVGPU.TEMP.WARN}` | `80` | Warning threshold (°C) for GPU core temperature. |
+| `{$NVGPU.TRENDS}` | `1095d` | Trends retention period (3 years). |
+| `{$NVGPU.VRAM.CRIT}` | `98` | High threshold (%) for GPU VRAM utilization. |
+| `{$NVGPU.VRAM.WARN}` | `90` | Warning threshold (%) for GPU VRAM utilization. |
+
