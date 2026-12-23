@@ -11,3 +11,18 @@ Template Zabbix (format d'export `7.0`, compatible `7.0 / 7.4 / 8.0`, licence MI
 python3 tools/generate_template.py
 python3 tools/validate_template.py
 ```
+
+## Macros
+
+Liste complète des macros du template (valeur par défaut, description en anglais telle que dans l'export). Toutes sont surchargeables par hôte ou par modèle.
+
+| Macro | Défaut | Description |
+| --- | --- | --- |
+| `{$NUT.ENERGY.CURRENCY}` | `$` | Currency unit displayed for cost metrics (default '$'). |
+| `{$NUT.ENERGY.FILE}` | `/run/nut-ipmi-web/energie.json` | Path of the JSON energy and cost contract file read by the Zabbix agent. |
+| `{$NUT.ENERGY.HEARTBEAT}` | `1m` | Discard unchanged with heartbeat period for fast-changing power/energy/cost items. |
+| `{$NUT.ENERGY.INTERVAL.FAST}` | `1s` | Polling interval of the JSON contract file (tmpfs read via vfs.file.contents, no process spawned). |
+| `{$NUT.ENERGY.INTERVAL.SLOW}` | `30s` | Polling interval of vfs.file.time to monitor freshness of the JSON contract file. |
+| `{$NUT.ENERGY.NODATA.TIME}` | `1m` | Raise 'No data' when the JSON contract file has not been read for this period. |
+| `{$NUT.ENERGY.STALE.MAX}` | `30` | Maximum age in seconds of the JSON contract file before raising a stale-data alert. |
+
