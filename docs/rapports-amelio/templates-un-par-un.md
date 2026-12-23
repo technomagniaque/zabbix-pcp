@@ -102,3 +102,23 @@ Méthode : `generate_template.py --check` (YAML versionné = sortie du générat
 - **Vu et correct** : seuil de signal et nombre de stations avec dépendance sur « No SNMP data collection » ; déclencheur d'état d'interface avec rétablissement et opt-in (`{$AIRMAX.IFCONTROL}`) ; tendances à `0` sur les valeurs quasi fixes (mode radio, fréquence, largeur de canal, vitesse nominale, MTU).
 - **Proposé** : les compteurs d'interface utilisent `ifInOctets`/`ifOutOctets` 32 bits (`1.3.6.1.2.1.2.2.1.10/16`), non les compteurs 64 bits `ifHC*` : sûr tant que `{$AIRMAX.INTERVAL.FAST}` reste de l'ordre de la seconde, à documenter ou à passer en 64 bits si l'équipement les expose (non vérifié, pas d'accès à un équipement). Pas d'hystérésis sur CPU, mémoire, signal, erreurs.
 - **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 OK.
+
+## nut
+
+- Générateur = YAML : oui. Lecture : tous les déclencheurs et prototypes (55) et les 5 découvertes, en vue condensée ; les items (89) seulement comptés et leurs intervalles/tendances.
+- **Corrigé** : rien. Le template est le mieux construit des relus : hystérésis (`recovery_expression` avec macros `*.HYSTERESIS`) sur températures, charge, batterie, humidité ; dépendances en cascade (communication → exporteur → fichier) sur presque tous les déclencheurs ; état `OB` avec temps de rétablissement ; contrôle des valeurs nulles (`>0 and …`) pour éviter les fausses alertes de tension/fréquence quand l'onduleur ne répond pas ; l'exporteur est livré dans `files/` (installation + service), donc le template est publiable en l'état.
+- **Proposé** : (1) `{$NUT.USERNAME}` et `{$NUT.PASSWORD}` ont une valeur vide : à vérifier qu'elles sont bien de type « secret » ou documentées « laisser vide » (non contrôlable dans l'export YAML) ; (2) le dernier déclencheur de limites BMC `Real power exceeds BMC warning` n'a pas de dépendance directe vers `Real power exceeds BMC failure` dans le YAML (la dépendance existe seulement vers `Device is overloaded`) : alerte en double possible ; non corrigé car le prototype dépend de valeurs lues dynamiquement (`last(...)`), à valider avec Étienne.
+- **Essais** : générateur à jour ; aucune modification, donc pas de nouvel import.
+
+## nut-energy : ce qu'il faudrait pour le publier (sans rien refaire)
+
+Le template lit `/run/nut-ipmi-web/energie.json`, produit par `energie.py` (dossier `vms/106-nut/` du dépôt apart-lab) : clés JSON en français, calcul d'énergie et de coût à deux tranches propre au contrat d'électricité d'Étienne, serveur « de référence » et « autres appareils » (notion du homelab). Sans le producteur, le template est inutilisable ; avec, il impose un format privé. Options :
+
+| Option | Contenu | Effort estimé | Risque / limite |
+| --- | --- | --- | --- |
+| A. Ne pas le publier | Le garder dans le dépôt privé, hors `zabbix-templates` publiés | nul | Perte d'un template utile ; règle « tous les templates seront publiés » à lever pour celui-ci |
+| B. Publier template + producteur | Livrer un `energie.py` générique dans `files/` (comme `nut`), clés JSON en anglais, tranches/tarifs et appareil de référence en paramètres, service systemd, documentation | moyen : ~1 jour (réécriture du producteur, test, README, contrat v2) | Un second exporteur à maintenir à côté de `zabbix-nut-exporter` |
+| C. Intégrer dans l'exporteur NUT existant | Ajouter l'intégration kWh et le coût au `zabbix-nut-exporter` du template `nut`, supprimer le fichier séparé | moyen à élevé : ~1 à 2 jours | Un seul collecteur, mais le template `nut` grossit |
+| D. 100 % Zabbix, sans producteur | Éléments calculés/agrégés Zabbix sur `ups.realpower` (`avg()`, `trendsum`) pour kWh, macros de tarif pour le coût | élevé : 2 jours ou plus ; le coût par tranches horaires est difficile à exprimer | Aucun script à installer, mais moins précis (lacunes, dérive) et logique tarifaire limitée |
+
+Recommandation : B si le calcul fin (lacunes, incertitude, étalonnage) a de la valeur pour d'autres ; D si l'objectif est un template simple sans fichier privé. Décision à Étienne.
