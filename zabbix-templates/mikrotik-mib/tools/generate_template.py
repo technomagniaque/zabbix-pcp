@@ -722,6 +722,10 @@ def build_discovery_rules() -> list[dict]:
                         "name": "{#STORAGE.DESCR}: High utilization (>{$MIKROTIK.STORAGE.UTIL.WARN}%)",
                         "opdata": "Current: {ITEM.LASTVALUE1}",
                         "priority": "WARNING",
+                        "dependencies": [{
+                            "name": "{#STORAGE.DESCR}: Critical utilization (>{$MIKROTIK.STORAGE.UTIL.CRIT}%)",
+                            "expression": f"min(/{T}/mikrotik.storage.util[{{#SNMPINDEX}}],5m)>{{$MIKROTIK.STORAGE.UTIL.CRIT}}",
+                        }],
                     },
                     {
                         "uuid": uid("tp:storage.crit"),
@@ -879,6 +883,10 @@ def build_discovery_rules() -> list[dict]:
                         "name": "{#GAUGE.NAME}: High temperature (>{$MIKROTIK.TEMP.WARN}°C)",
                         "opdata": "Current: {ITEM.LASTVALUE1}",
                         "priority": "WARNING",
+                        "dependencies": [{
+                            "name": "{#GAUGE.NAME}: Critical temperature (>{$MIKROTIK.TEMP.CRIT}°C)",
+                            "expression": f"min(/{T}/mikrotik.health.temp[{{#SNMPINDEX}}],5m)>{{$MIKROTIK.TEMP.CRIT}}",
+                        }],
                     },
                     {
                         "uuid": uid("tp:temp.crit"),

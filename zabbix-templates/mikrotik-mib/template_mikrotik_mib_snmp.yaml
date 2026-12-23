@@ -842,6 +842,9 @@ zabbix_export:
           name: '{#STORAGE.DESCR}: High utilization (>{$MIKROTIK.STORAGE.UTIL.WARN}%)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
+          dependencies:
+          - name: '{#STORAGE.DESCR}: Critical utilization (>{$MIKROTIK.STORAGE.UTIL.CRIT}%)'
+            expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.storage.util[{#SNMPINDEX}],5m)>{$MIKROTIK.STORAGE.UTIL.CRIT}
           description: Fires when even the lowest utilization of this memory or storage area over 5 minutes is above {$MIKROTIK.STORAGE.UTIL.WARN}%.
             Check files, logs and packages, or the services using memory; the critical trigger fires above {$MIKROTIK.STORAGE.UTIL.CRIT}%.
         - uuid: 67a7f07d13084cef83b4f45ff697aaaf
@@ -1296,6 +1299,9 @@ zabbix_export:
           name: '{#GAUGE.NAME}: High temperature (>{$MIKROTIK.TEMP.WARN}°C)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
+          dependencies:
+          - name: '{#GAUGE.NAME}: Critical temperature (>{$MIKROTIK.TEMP.CRIT}°C)'
+            expression: min(/MikroTik RouterOS MIKROTIK-MIB by SNMP/mikrotik.health.temp[{#SNMPINDEX}],5m)>{$MIKROTIK.TEMP.CRIT}
           description: Fires when even the lowest reading of this temperature sensor over 5 minutes is above {$MIKROTIK.TEMP.WARN}°C.
             Check airflow, fans and the room temperature.
         - uuid: 002a352d55764d6e8ebabe11a55c89bd

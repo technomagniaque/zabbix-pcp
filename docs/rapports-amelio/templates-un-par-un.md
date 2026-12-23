@@ -59,3 +59,18 @@ Remarque d'environnement : `run_checks.sh` complet ne peut pas tourner dans l'im
 | nut-energy/CONTRAT.md | non (début) |
 | README (EN/FR) des 18 dossiers listés ci-dessus | non (seule la section macros a été comparée au YAML puis complétée) |
 | **Tous les autres dossiers** (cisco-sg300, docker-pcp, linux-hw-gpu, linux-kernel-hw, linux-pcp, linux-pcp-atop, linux-workstation-pcp, linux-zfs-nas, linux-zfs-pcp, mikrotik-mib, nut, nvidia-gpu-pcp, qnap-qts, tplink-eap225-outdoor, ubiquiti-airmax-ac, xikestor-sks8300, zabbix-server-pg-web) | **non** : seulement le contrôle automatique transversal ci-dessus (graphiques, comptage des `trends: 0`) |
+
+# Passe 2 (consigne du coordinateur : générateur identique au YAML, lecture condensée du YAML)
+
+Méthode : `generate_template.py --check` (YAML versionné = sortie du générateur) puis lecture d'une vue condensée complète du YAML (tous les items, prétraitements, déclencheurs, dépendances, filtres de découverte, graphiques). Le générateur lui-même est lu seulement aux endroits utiles (je ne l'ai pas relu en entier).
+
+## mikrotik-mib
+
+- Générateur = YAML : oui. Lecture : vue condensée complète du YAML (88 items, 21 déclencheurs).
+- **Corrigé** (`tools/generate_template.py` ~l.721 et ~l.878) : les paires de déclencheurs « WARNING / HIGH » du stockage (`{#STORAGE.DESCR}: High utilization` / `Critical utilization`) et de la température (`{#GAUGE.NAME}: High temperature` / `Critical temperature`) n'avaient aucune dépendance : au-delà du seuil critique, deux problèmes s'ouvraient à la fois (alerte en double). Dépendance « avertissement → critique » ajoutée (UUID, clés et noms inchangés).
+- **Proposé** :
+  - `mikrotik.vrrp.state` : « state=3 » (HIGH) et `change()<>0` (WARNING) se déclenchent ensemble lors du passage à l'état 3 ; dépendance du second sur le premier à valider (valeurs d'état VRRP à vérifier dans la MIB).
+  - Aucun déclencheur à seuil n'a d'expression de rétablissement (hystérésis) ; seul `min(…,5m)` amortit. Proposition : `recovery_expression` avec seuil − marge (macro).
+  - Tendances : `mikrotik.net.if.speed`, `mikrotik.license.level`, `mikrotik.partition.running` (valeurs quasi fixes) pourraient passer à `0` ; gardées car le gain est faible.
+  - Intervalle : compteurs d'interface à `{$MIKROTIK.INTERVAL.FAST}` = 1 s, le reste 30 s : conforme à la règle ; `IFSTATS` 30 s (documenté).
+- **Essais** : `run_checks.sh --static-only` OK ; import réel PHP 7.0 / 7.4 / 8.0 OK (22 expressions, 15 prototypes de déclencheurs). L'import ne contrôle pas que les dépendances de prototypes se résolvent à l'import réel dans un serveur Zabbix (non testé sur un serveur).
