@@ -162,7 +162,7 @@ zabbix_export:
       key: dell.server.net.uptime[snmpEngineTime]
       delay: '{$IDRAC6.INTERVAL.SLOW}'
       history: '{$IDRAC6.HISTORY.SLOW}'
-      trends: '0'
+      trends: '{$IDRAC6.TRENDS}'
       units: uptime
       description: 'MIB: SNMP-FRAMEWORK-MIB::snmpEngineTime. Time since the SNMP engine started.'
       tags:
@@ -175,7 +175,7 @@ zabbix_export:
       key: dell.server.hw.uptime[sysUpTime]
       delay: '{$IDRAC6.INTERVAL.SLOW}'
       history: '{$IDRAC6.HISTORY.SLOW}'
-      trends: '0'
+      trends: '{$IDRAC6.TRENDS}'
       units: uptime
       description: 'MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds).'
       preprocessing:
@@ -266,7 +266,7 @@ zabbix_export:
       key: dell.server.status[globalSystemStatus]
       delay: '{$IDRAC6.INTERVAL.SLOW}'
       history: '{$IDRAC6.HISTORY.SLOW}'
-      trends: '0'
+      trends: '{$IDRAC6.TRENDS}'
       description: 'MIB: Dell-RAC-MIB::drsGlobalSystemStatus (iDRAC6 rollup health status: 3=ok, 4=nonCritical, 5=critical,
         6=nonRecoverable).'
       valuemap:
@@ -329,7 +329,7 @@ zabbix_export:
       key: zabbix[host,snmp,available]
       delay: '{$IDRAC6.INTERVAL.SLOW}'
       history: '{$IDRAC6.HISTORY.SLOW}'
-      trends: '0'
+      trends: '{$IDRAC6.TRENDS}'
       description: Availability of the SNMP interface on the iDRAC6 host (0=not available, 1=available, 2=unknown).
       valuemap:
         name: zabbix.host.available
