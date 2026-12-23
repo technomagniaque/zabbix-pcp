@@ -85,3 +85,12 @@ Méthode : `generate_template.py --check` (YAML versionné = sortie du générat
   - Éléments calculés (`qnap.memory.util`, `*.freepct`) : divisent par la capacité ; capacité 0 → item « non pris en charge » (comportement standard Zabbix, pas de garde).
   - Tendances : `qnap.net.if.speed`, `qnap.disk.capacity`, `qnap.raid.capacity` (quasi fixes) pourraient passer à `0`.
 - **Essais** : statique OK, conformité 0 erreur, import réel PHP 7.0 / 7.4 / 8.0 OK (24 expressions, 16 prototypes de déclencheurs).
+
+## cisco-sg300 (et correction commune à xikestor-sks8300)
+
+- Générateur = YAML : oui. Lecture : vue condensée du YAML (43 items, 19 déclencheurs, 8 découvertes), partie CPU/PoE/ventilateurs/alimentations/interfaces complète ; les items texte d'inventaire seulement survolés.
+- **Corrigé** (`tools/switch_common.py:122`, fichier commun identique dans cisco-sg300 et xikestor-sks8300) : l'item `icmpping` (0/1) avait `trends: 0` alors que `icmppingloss` et `icmppingsec` utilisent `{$…TRENDS}` : plus de statistique de disponibilité à long terme. Il utilise maintenant la macro de tendances du template.
+- **Vu et correct** : déclencheur CPU avec hystérésis (`recovery_expression` sur `max(...)<=seuil`) ; PoE avec hystérésis ; états ventilateur/alimentation mutuellement exclusifs (pas de doublon) ; filtres de découverte avec macros, durée de conservation 7 j.
+- **Rectificatif à ma première passe** : j'avais signalé `sg300.poe.pse.power` (budget PoE) et `sg300.poe.pse.threshold` comme « sans tendances » ; ce sont des valeurs de configuration quasi fixes, `0` est le bon choix. Idem pour `*.if.speed`.
+- **Proposé** : `{$SG300.HISTORY}` = 7 j (écart documenté dans le README, ligne 228) au lieu de 60 j ; pas de dépendance entre « duplex à moitié » et l'état du lien (inutile).
+- **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 OK pour cisco-sg300. xikestor-sks8300 régénéré avec la même modification (même fichier), import réel à faire avec sa relecture.

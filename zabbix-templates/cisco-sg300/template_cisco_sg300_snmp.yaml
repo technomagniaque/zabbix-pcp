@@ -28,7 +28,7 @@ zabbix_export:
       key: icmpping
       delay: '{$SG300.INTERVAL.SLOW}'
       history: '{$SG300.HISTORY}'
-      trends: '0'
+      trends: '{$SG300.TRENDS}'
       description: ICMP reachability of the switch management address.
       valuemap:
         name: Service state

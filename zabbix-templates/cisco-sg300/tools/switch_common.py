@@ -119,7 +119,7 @@ def availability_items(c: Ctx) -> list[dict]:
     return [
         {
             "uuid": c.u4("item:icmpping"), "name": "ICMP ping", "type": "SIMPLE", "key": "icmpping",
-            "delay": c.m("INTERVAL.SLOW"), "history": c.m("HISTORY"), "trends": "0",
+            "delay": c.m("INTERVAL.SLOW"), "history": c.m("HISTORY"), "trends": c.m("TRENDS"),
             "description": "ICMP reachability of the switch management address.",
             "valuemap": {"name": "Service state"}, "tags": tags("health"),
             "triggers": [{
