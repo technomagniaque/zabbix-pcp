@@ -48,6 +48,17 @@ EMAIL_RE = re.compile(
 SECRET_RE = re.compile(
     r"(?i)(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*['\"]?[A-Za-z0-9+/=_-]{12,}")
 MIN_VERSION = (7, 0)
+PRIORITIES = ["NOT_CLASSIFIED", "INFO", "WARNING", "AVERAGE", "HIGH", "DISASTER"]
+# Dépendances inter-sources admises (dossier -> raison). Règle : un déclencheur de gravité
+# AVERAGE ou plus ne dépend d'un autre déclencheur que si les deux lisent la même source
+# (même item racine en remontant les master_item). Sinon une panne de l'autre collecteur
+# réduirait au silence une alerte dont les données arrivent encore.
+DEPENDENCY_SOURCE_EXCEPTIONS = {
+    "ubiquiti-airmax-ac": "toute la collecte passe par SNMP : « No SNMP data collection » couvre tout",
+    "linux-hw-gpu": "un seul fichier lu par vfs.file.contents et daté par vfs.file.time",
+    "zabbix-server-pg-web": "un seul fichier lu par vfs.file.contents et daté par vfs.file.time",
+    "nut": "un seul fichier d'exporteur ; nut.exporter.config signale son état",
+}
 
 
 def _walk(node, path=""):
@@ -78,6 +89,54 @@ def check_files(folder: Path) -> list[str]:
     return errors
 
 
+# Dépendances inter-sources admises déclencheur par déclencheur : (dossier, nom du déclencheur) -> raison.
+DEPENDENCY_SOURCE_TRIGGER_EXCEPTIONS = {
+    ("linux-pcp", "PCP pcp2zabbix@fast service is down"):
+        "état d'un service : inutile d'alerter deux fois quand pmcd est arrêté",
+    ("linux-pcp", "PCP fast telemetry (1s) stopped arriving"):
+        "état de la télémétrie rapide : dépend de l'arrêt de pmcd, sa cause",
+}
+
+
+def check_dependency_sources(label: str, folder: str, export: dict) -> list[str]:
+    """Signale les dépendances (gravité AVERAGE+) entre déclencheurs de sources différentes."""
+    if folder in DEPENDENCY_SOURCE_EXCEPTIONS:
+        return []
+    errors: list[str] = []
+    for tpl in export.get("templates") or []:
+        nodes = list(tpl.get("items") or [])
+        for rule in tpl.get("discovery_rules") or []:
+            nodes += rule.get("item_prototypes") or []
+        master = {i["key"]: (i.get("master_item") or {}).get("key") for i in nodes if "key" in i}
+
+        def root(key):
+            seen = set()
+            while master.get(key) and key not in seen:
+                seen.add(key)
+                key = master[key]
+            return key
+
+        def sources(expr):
+            return {root(k) for k in master if re.search(r"/" + re.escape(k) + r"[,)]", expr)}
+
+        trigs = []
+        for i in nodes:
+            trigs += (i.get("triggers") or []) + (i.get("trigger_prototypes") or [])
+        for rule in tpl.get("discovery_rules") or []:
+            trigs += rule.get("trigger_prototypes") or []
+        for t in trigs:
+            if PRIORITIES.index(t.get("priority", "NOT_CLASSIFIED")) < 3:
+                continue
+            if (folder, t["name"]) in DEPENDENCY_SOURCE_TRIGGER_EXCEPTIONS:
+                continue
+            mine = sources(t["expression"])
+            for dep in t.get("dependencies") or []:
+                if mine and not (mine & sources(dep["expression"])):
+                    errors.append(f"{label}: «{t['name']}» ({t.get('priority')}) dépend de «{dep['name']}» "
+                                  "qui lit une autre source de données")
+    return errors
+
+
 def check_template_file(path: Path, seen_uuids: dict) -> list[str]:
     errors: list[str] = []
     label = f"{path.parent.name}/{path.name}"
@@ -103,6 +162,8 @@ def check_template_file(path: Path, seen_uuids: dict) -> list[str]:
                 errors.append(f"{label}: UUID {u} déjà utilisé par {seen_uuids[u][0]}")
             else:
                 seen_uuids[u] = (label, p)
+
+    errors += check_dependency_sources(label, path.parent.name, export)
 
     for tpl in export.get("templates") or []:
         name = tpl.get("template", "?")

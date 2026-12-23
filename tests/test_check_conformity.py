@@ -86,6 +86,42 @@ class Conformity(unittest.TestCase):
         self.assertEqual(len(errs), 1)
         self.assertIn("--check échoue", errs[0])
 
+    # --- dépendances entre déclencheurs : même source de données exigée ---
+    @staticmethod
+    def _export(dep_expr):
+        def item(key, master=None, **kw):
+            d = {"key": key, **kw}
+            if master:
+                d["master_item"] = {"key": master}
+            return d
+        data = {"name": "donnée", "priority": "HIGH", "expression": "last(/T/ecc)>0",
+                "dependencies": [{"name": "dep", "expression": dep_expr}]}
+        return {"templates": [{"items": [
+            item("fast", triggers=[{"name": "dep", "priority": "HIGH", "expression": "nodata(/T/fast,60s)=1"}]),
+            item("slow"),
+            item("ecc", master="slow", triggers=[data]),
+            item("cpu", master="fast"),
+        ]}]}
+
+    def test_dependency_on_other_source_is_reported(self):
+        errs = cc.check_dependency_sources("t/x.yaml", "t", self._export("nodata(/T/fast,60s)=1"))
+        self.assertEqual(len(errs), 1)
+        self.assertIn("autre source", errs[0])
+
+    def test_dependency_on_same_source_is_accepted(self):
+        self.assertEqual(
+            cc.check_dependency_sources("t/x.yaml", "t", self._export("nodata(/T/slow,60s)=1")), [])
+
+    def test_dependency_exception_folder_is_honored(self):
+        folder = next(iter(cc.DEPENDENCY_SOURCE_EXCEPTIONS))
+        self.assertEqual(
+            cc.check_dependency_sources("t/x.yaml", folder, self._export("nodata(/T/fast,60s)=1")), [])
+
+    def test_low_severity_is_not_checked(self):
+        ex = self._export("nodata(/T/fast,60s)=1")
+        ex["templates"][0]["items"][2]["triggers"][0]["priority"] = "WARNING"
+        self.assertEqual(cc.check_dependency_sources("t/x.yaml", "t", ex), [])
+
     def test_real_repo_has_no_gap(self):
         errs = cc.run(ROOT / "zabbix-templates")
         self.assertEqual(errs, [], "\n".join(errs))
