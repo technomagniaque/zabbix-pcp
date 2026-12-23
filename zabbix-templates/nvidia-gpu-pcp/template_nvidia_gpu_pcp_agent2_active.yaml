@@ -1434,7 +1434,6 @@ zabbix_export:
           tags:
           - tag: scope
             value: availability
-          dependencies: *id001
           manual_close: 'YES'
       - uuid: 7a8dd9a40f094d00ba6c932c4c70630e
         name: 'NVIDIA GPU {#GPU.INDEX} ({#GPU.NAME}) (30s): Persistence mode'

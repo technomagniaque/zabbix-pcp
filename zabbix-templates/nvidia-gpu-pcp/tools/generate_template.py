@@ -520,7 +520,9 @@ def build(*, active: bool = False) -> dict:
         "Uncorrectable double-bit volatile ECC errors occurred on GPU memory.",
         opdata="uncorrected={ITEM.LASTVALUE1}",
         scope="availability",
-        deps=base_deps,
+        # No collector dependency: this item comes from the slow fetch, so a stopped
+        # fast collector must not mute a hardware memory-error alert.
+        deps=[],
         manual_close=True,
     )
     tr_ecc_corr = mk_trig(
