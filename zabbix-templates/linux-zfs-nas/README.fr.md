@@ -27,3 +27,22 @@ Importer ensuite `template_linux_zfs_nas_zabbix_agent.yaml` dans Zabbix (*Collec
 ```bash
 bash tools/run_checks.sh
 ```
+
+## Macros
+
+Liste complète des macros du template (valeur par défaut, description en anglais telle que dans l'export). Toutes sont surchargeables par hôte ou par modèle.
+
+| Macro | Défaut | Description |
+| --- | --- | --- |
+| `{$LZFS.ARC.HIT.MIN.WARN}` | `80` | Warning threshold (%) for ZFS ARC hit ratio over 15 minutes. |
+| `{$LZFS.HEARTBEAT}` | `1m` | Discard-unchanged heartbeat period for slow (30s) items. |
+| `{$LZFS.HISTORY.FAST}` | `60d` | History retention period for fast (1s) items. |
+| `{$LZFS.HISTORY.SLOW}` | `60d` | History retention period for slow (30s) items. |
+| `{$LZFS.INTERVAL.FAST}` | `1s` | Polling interval for fast ZFS ARC, pool I/O and active connection counters. |
+| `{$LZFS.INTERVAL.SLOW}` | `30s` | Polling interval for slow ZFS pool capacity/health, RDMA link and service states. |
+| `{$LZFS.NODATA.FAST}` | `30s` | Period without fast telemetry before raising a nodata trigger. |
+| `{$LZFS.NODATA.SLOW}` | `3m` | Period without slow telemetry before raising a nodata trigger. |
+| `{$LZFS.POOL.CAP.CRIT}` | `90` | High threshold (%) for ZFS pool capacity used. |
+| `{$LZFS.POOL.CAP.WARN}` | `80` | Warning threshold (%) for ZFS pool capacity used. |
+| `{$LZFS.TRENDS}` | `1095d` | Trends retention period (default 3 years). |
+
