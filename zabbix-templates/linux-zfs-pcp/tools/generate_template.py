@@ -11,6 +11,7 @@ Zero Trapper, zero Python pcp2zabbix, zero custom /etc/pcp/derived files.
 from __future__ import annotations
 
 import argparse
+import re
 import pathlib
 import sys
 import uuid
@@ -748,22 +749,37 @@ def build_template() -> dict:
 
 
 def add_collector_dependencies(doc: dict) -> None:
-    """Every trigger except the two collector-health ones depends on them, so a
-    pmcd or plugin outage raises one problem instead of leaving stale
-    last()-based problems open next to it."""
+    """Every trigger that reads the same source as the collector-health triggers
+    (same root item through master_item) depends on them, so a pmcd or plugin
+    outage raises one problem instead of leaving stale problems open next to
+    it. Triggers fed by another collector (e.g. the slow fetch) are NOT made
+    dependent: their data still arrives when only the fast collector stops."""
     tpl = doc["zabbix_export"]["templates"][0]
-    master = next(i for i in tpl["items"] if i["key"] == "pcp.collector.pmcd.ok")
-    roots = master["triggers"]
-    root_names = {t["name"] for t in roots}
-    deps = [{"name": t["name"], "expression": t["expression"]} for t in roots]
     nodes = list(tpl["items"])
     for rule in tpl.get("discovery_rules", []):
         nodes += rule.get("item_prototypes", [])
+    master = {i["key"]: (i.get("master_item") or {}).get("key") for i in nodes}
+
+    def root(key):
+        while master.get(key):
+            key = master[key]
+        return key
+
+    def sources(expr):
+        return {root(k) for k in master if re.search(r"/" + re.escape(k) + r"[,)]", expr)}
+
+    roots = next(i for i in tpl["items"] if i["key"] == "pcp.collector.pmcd.ok")["triggers"]
+    root_names = {t["name"] for t in roots}
     for item in nodes:
         for key in ("triggers", "trigger_prototypes"):
             for t in item.get(key, []):
-                if t["name"] not in root_names and not t.get("dependencies"):
-                    t["dependencies"] = [dict(d) for d in deps]
+                if t["name"] in root_names or t.get("dependencies"):
+                    continue
+                mine = sources(t["expression"])
+                deps = [{"name": r["name"], "expression": r["expression"]}
+                        for r in roots if mine & sources(r["expression"])]
+                if deps:
+                    t["dependencies"] = deps
 
 
 def render_yaml(doc: dict) -> str:
