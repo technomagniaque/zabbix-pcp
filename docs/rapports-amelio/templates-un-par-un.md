@@ -187,3 +187,23 @@ Aucun fichier n'a été lu en entier ligne à ligne (générateur compris) : la 
 - Intervalles de chaque template comparés un à un à la règle 1 s / 30 s : qnap-qts utilise 10 s pour le CPU, rmon 5 s, SG300/SKS8300 30 s (documenté) ; les autres suivent 1 s / 30 s.
 - Résolution des dépendances de prototypes de déclencheurs sur un vrai serveur Zabbix (l'import PHP contrôle la structure, pas la résolution).
 - Octets d'interface en 32 bits (airmax, eap225) : dépend des OID exposés par l'équipement.
+
+
+## Passe 3 — correction de la régression « dépendances sur le collecteur » (2026-12-23)
+
+**Règle retenue** : un déclencheur de données (gravité AVERAGE ou plus) ne dépend d'un déclencheur du collecteur que si les deux ont la **même source** (même élément racine en suivant `master_item`). Sinon une alerte matérielle serait réduite au silence alors que sa donnée arrive encore (collecteur lent vs rapide).
+
+| Template | Correction | Commit |
+|---|---|---|
+| linux-zfs-pcp | Dépendance gardée pour les 3 alertes de source rapide (pertes d'écoute TCP, limitation ARC, threads/rpc NFS) ; retirée pour ECC, OOM, pool non ONLINE, SMART, PMDA (source `pcp.fetch[zfs-slow]`) | `bacc0bc` |
+| linux-workstation-pcp (passif + actif) | Retour à l'état d'avant `a25ffef` : aucune dépendance (ECC et OOM viennent de `workstation-slow`) ; inclus dans `bacc0bc` | `bacc0bc` |
+| linux-pcp | Dépendance seulement pour l'arrêt de la télémétrie rapide ; états de service `fast`/`slow` inchangés ; retirée des alertes de données (SMART, mémoire corrompue, OOM, TCP) | `0b34fba` |
+| nvidia-gpu-pcp (2 variantes) | ECC non corrigible : dépendance retirée (défaut ancien, source `nvidiasmi-slow`) | `442763c` |
+
+**Contrôle permanent** : `check_conformity.py` (`check_dependency_sources`) vérifie la règle pour AVERAGE et plus. Exceptions écrites avec leur raison dans le script : `ubiquiti-airmax-ac` (toute la collecte passe par SNMP), `linux-hw-gpu` et `zabbix-server-pg-web` (un seul fichier lu par `vfs.file.contents`, daté par `vfs.file.time`), `nut` (un seul fichier d'exporteur ; `nut.exporter.config` signale son état), et deux déclencheurs de service de `linux-pcp`. Sur `a25ffef` il signale 28 erreurs (ECC/OOM/pool/SMART de zfs-pcp, ECC/OOM des deux variantes de workstation, alertes de données de linux-pcp, ECC des deux variantes nvidia) ; sur la branche : 0 erreur. Tests : 4 cas ajoutés dans `tests/test_check_conformity.py` (autre source signalée, même source acceptée, exception honorée, gravité faible ignorée) ; 14 tests OK (`commit be537f1`).
+
+**Essais** : `run_checks.sh --static-only` OK ; import PHP 7.0/7.4/8.0 OK pour les 4 templates régénérés ; **import réel dans un serveur Zabbix 8.0** (pod Podman `--network=none` : PostgreSQL 17 + `zabbix-server-pgsql` 8.0 + `zabbix-web-nginx-pgsql` 8.0, `configuration.import` par l'API) : **25 fichiers sur 25 importés sans erreur**, y compris la résolution des dépendances de prototypes. Pod supprimé ensuite (seulement mes propres conteneurs de test).
+
+**Non vérifié** : rendu des widgets/tableaux de bord ; comportement des déclencheurs sur des données réelles (le serveur de test n'a aucun hôte) ; la description de `Real power exceeds BMC warning` (nut-energy) reste à trancher.
+
+**Lecture** : les fichiers n'ont **pas été lus en entier ligne à ligne** : lecture d'une vue condensée (clés, intervalles, prétraitements, expressions, dépendances, filtres de découverte, graphiques) et des générateurs aux endroits utiles.
