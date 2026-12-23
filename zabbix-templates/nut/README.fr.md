@@ -46,7 +46,7 @@ Tableau complet point par point dans [README.md](README.md#compliance-with-the-z
 
 ## Macros supplémentaires
 
-Macros du template absentes du tableau ci-dessus (descriptions en anglais, telles que dans l'export) :
+Macros du template non documentées ailleurs dans ce fichier (descriptions en anglais, telles que dans l'export) :
 
 | Macro | Défaut | Description |
 | --- | --- | --- |

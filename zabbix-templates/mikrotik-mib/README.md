@@ -45,7 +45,7 @@ MIKROTIK_MIB=/path/to/MIKROTIK-MIB.mib python3 -m unittest tools/test_mib_oids.p
 
 ## Additional macros
 
-Template macros not listed in the table above:
+Template macros not documented elsewhere in this file:
 
 | Macro | Default | Description |
 | --- | --- | --- |

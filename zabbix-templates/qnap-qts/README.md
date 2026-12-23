@@ -47,7 +47,7 @@ QNAP_MIB=/path/to/NAS.mib python3 -m unittest tools/test_template.py
 
 ## Additional macros
 
-Template macros not listed in the table above:
+Template macros not documented elsewhere in this file:
 
 | Macro | Default | Description |
 | --- | --- | --- |

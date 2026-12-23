@@ -67,7 +67,7 @@ bash tools/run_checks.sh --versions "7.0 7.4 8.0"
 
 ## Additional macros
 
-Template macros not listed in the table above:
+Template macros not documented elsewhere in this file:
 
 | Macro | Default | Description |
 | --- | --- | --- |

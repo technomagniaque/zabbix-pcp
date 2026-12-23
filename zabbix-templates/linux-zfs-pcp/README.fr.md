@@ -20,7 +20,7 @@ Template Zabbix (**7.0 / 7.4 / 8.0**) pour superviser un serveur de stockage Lin
 
 ## Macros supplémentaires
 
-Macros du template absentes du tableau ci-dessus (descriptions en anglais, telles que dans l'export) :
+Macros du template non documentées ailleurs dans ce fichier (descriptions en anglais, telles que dans l'export) :
 
 | Macro | Défaut | Description |
 | --- | --- | --- |

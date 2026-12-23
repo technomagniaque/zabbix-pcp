@@ -41,7 +41,7 @@ bash tools/run_checks.sh
 
 ## Additional macros
 
-Template macros not listed in the table above:
+Template macros not documented elsewhere in this file:
 
 | Macro | Default | Description |
 | --- | --- | --- |

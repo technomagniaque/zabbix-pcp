@@ -217,7 +217,7 @@ convertisseurs de version, analyseur d'expressions). Le YAML est généré par
 
 ## Macros supplémentaires
 
-Macros du template absentes du tableau ci-dessus (descriptions en anglais, telles que dans l'export) :
+Macros du template non documentées ailleurs dans ce fichier (descriptions en anglais, telles que dans l'export) :
 
 | Macro | Défaut | Description |
 | --- | --- | --- |
