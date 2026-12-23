@@ -10,6 +10,7 @@ Rapport **en cours** : mis à jour à chaque template. Correction faite dans le 
 | dell-idrac6 | moyenne | `tools/generate_template.py:178,191,247,305` | La macro `{$IDRAC6.TRENDS}` (1095d) était déclarée et documentée (README) mais utilisée par aucun item ; quatre items numériques (2 uptimes, état global, disponibilité SNMP) avaient `trends: '0'` : aucune tendance sur 3 ans malgré la règle de rétention | `trends: '{$IDRAC6.TRENDS}'` sur ces 4 items ; l'item de pièges (LOG) garde `0` (un item LOG n'a pas de tendances) |
 | rmon | basse | `README.md:238`, `README.fr.md:193-194` | La doc disait que l'intervalle par défaut est 1 s (~20 valeurs/s par port) alors que `{$RMON.INTERVAL.FAST}` vaut 5 s depuis 7.0-2 ; la version française citait « la règle d'intervalle d'Étienne » (mention personnelle dans un document public) | Texte aligné sur 5 s (~4 valeurs/s, ~20 à 1 s) ; mention retirée |
 | nut-energy | moyenne | `README.md` (tableau des macros) | Le tableau annonçait 5 macros fausses : `STALE.MAX`=120 (réel 30), `NODATA`=5m (réel `NODATA.TIME`=1m), `HISTORY`=30d et `TRENDS`=365d (n'existent pas), et omettait `INTERVAL.FAST/SLOW`, `HEARTBEAT`, `CURRENCY` | Tableau réécrit d'après le générateur (7 macros) + phrase précisant que l'historique/tendances sont ceux par défaut du serveur |
+| 18 dossiers (dell-idrac6 FR, docker-pcp, linux-hw-gpu, linux-kernel-hw FR, linux-pcp, linux-pcp-atop, linux-workstation-pcp FR, linux-zfs-nas FR, linux-zfs-pcp, mikrotik-mib, nut FR, nut-energy FR, nvidia-gpu-pcp FR, qnap-qts, rmon FR, tplink-eap225-outdoor FR, ubiquiti-airmax-ac FR, zabbix-server-pg-web) | **haute** (règle de publication « macros documentées ») | `README.md` / `README.fr.md` de chaque dossier (section « Macros » ou « Additional macros / Macros supplémentaires » ajoutée avant la licence) | Comparaison automatique macros du YAML / macros citées dans les README : de 1 à 41 macros du template absentes du README (ex. mikrotik : 28 sur 29 ; linux-pcp-atop : 25 sur 25 ; nut FR : 41). Le README mikrotik annonçait « 29 documented macros » sans en lister aucune | Section générée d'après le YAML (macro, valeur par défaut, description anglaise de l'export) ; 25 fichiers modifiés, YAML inchangés. Les descriptions restent en anglais dans les README français |
 
 ## Proposé à Étienne
 
@@ -26,6 +27,7 @@ Rapport **en cours** : mis à jour à chaque template. Correction faite dans le 
 | Template | Contrôleur (`generate_template.py --check` + `validate_template.py`) | Import réel PHP 7.0 / 7.4 / 8.0 |
 | --- | --- | --- |
 | dell-idrac6 | OK (27 UUIDv4, 15 items, 7 macros) — hôte, `--static-only` | OK ×3 (Podman `php:8.3-cli`, `--network=none`, cache copié dans `/tmp`) |
+| 18 dossiers ci-dessus | `check_conformity.py zabbix-templates` : 0 erreur ; `run_checks.sh --static-only` de chaque dossier modifié : ALL CHECKS PASSED ; nouvelle comparaison README/macros : plus aucune macro manquante (restent des faux positifs d'échappement `\|` du Markdown, et `{$SNMP_COMMUNITY}`, macro intégrée) | YAML inchangés sauf dell-idrac6 (déjà importé ×3) |
 | rmon | statique OK (`--static-only`) ; doc seulement, YAML inchangé | non relancé (YAML identique) |
 | nut-energy | générateur à jour + `run_checks.sh --static-only` OK ; doc seulement, YAML inchangé | non relancé (YAML identique) |
 
@@ -35,7 +37,11 @@ Remarque d'environnement : `run_checks.sh` complet ne peut pas tourner dans l'im
 
 ## Non vérifié
 
-(voir tableau des fichiers)
+- **Seuls 3 templates sur 22 ont été relus en profondeur** (dell-idrac6, rmon, nut-energy). Les 19 autres n'ont eu que les contrôles automatiques transversaux (graphiques, macros/README, comptage des `trends: 0`, drapeaux sur les seuils). **Arrêt volontaire** : la relecture des ~35 000 lignes de YAML restantes dépasse ce que le quota permet ; la reprise est à planifier.
+- Pas relu : intervalles 1 s / 30 s des autres templates (les intervalles sont tous des macros ; valeurs non comparées une à une), hystérésis et dépendances des déclencheurs, divisions par zéro, découvertes (filtres, durée de conservation).
+- Les widgets de tableau de bord ne sont pas vérifiés.
+- Les READMEs ajoutés contiennent des descriptions de macros en anglais même dans les fichiers français.
+- Essai réel d'import 7.0/7.4/8.0 : seulement pour dell-idrac6 (seul YAML modifié).
 
 ## Fichiers
 
@@ -51,4 +57,5 @@ Remarque d'environnement : `run_checks.sh` complet ne peut pas tourner dans l'im
 | nut-energy/README.md | oui |
 | nut-energy/README.fr.md | non (début seulement) |
 | nut-energy/CONTRAT.md | non (début) |
+| README (EN/FR) des 18 dossiers listés ci-dessus | non (seule la section macros a été comparée au YAML puis complétée) |
 | **Tous les autres dossiers** (cisco-sg300, docker-pcp, linux-hw-gpu, linux-kernel-hw, linux-pcp, linux-pcp-atop, linux-workstation-pcp, linux-zfs-nas, linux-zfs-pcp, mikrotik-mib, nut, nvidia-gpu-pcp, qnap-qts, tplink-eap225-outdoor, ubiquiti-airmax-ac, xikestor-sks8300, zabbix-server-pg-web) | **non** : seulement le contrôle automatique transversal ci-dessus (graphiques, comptage des `trends: 0`) |
