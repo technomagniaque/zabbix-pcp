@@ -135,3 +135,23 @@ Recommandation : B si le calcul fin (lacunes, incertitude, étalonnage) a de la 
 - **Corrigé** (`tools/generate_template.py`, nouvelle fonction `add_collector_dependencies`, appelée par `render_yaml`) : aucun des 12 déclencheurs métier n'avait de dépendance sur la santé du collecteur, contrairement à `linux-pcp-atop`. Quand `pmcd` ou le plugin tombe, les problèmes à `last()` (état du pool, SMART, OOM…) restaient ouverts à côté des deux alertes du collecteur. Ils dépendent maintenant de « PCP collector cannot reach pmcd » et « PCP fast collector: no data received ». Clés, UUID, noms inchangés.
 - **Proposé** : pas d'hystérésis (température SMART, ARC) ; `pcp.rpc.server.th_fullcnt` comparé à `0` en dur.
 - **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 OK ; le test de résolution des dépendances dans un vrai serveur n'a pas été fait.
+
+## docker-pcp (passif et actif) et nvidia-gpu-pcp (passif et actif)
+
+- Générateur = YAML : oui. Lecture : vue condensée de tous les déclencheurs et découvertes ; items vus par familles (intervalles, tendances, unités). Variantes actives : mêmes écarts normalisés que `linux-pcp-atop` (aucune différence de structure).
+- **Corrigé** : rien. Structure exemplaire : les déclencheurs « PMDA/collecteur » dépendent en cascade de « pmcd unreachable », les paires avertissement/critique (mémoire, température GPU, VRAM, température mémoire) se suivent par dépendance, `nodata` et état de service gardés par `last(pmcd.ok)=1`.
+- **Proposé** : pas d'hystérésis ; `change(docker.memory_stats.failcnt)>0` et `change(...ecc.corrected_volatile)>{$NVGPU.ECC.CORR.WARN}` : un redémarrage du compteur ne déclenche rien (correct) ; rien à changer.
+
+## tplink-eap225-outdoor
+
+- Générateur = YAML : oui. Lecture : vue condensée (44 items, 11 déclencheurs) ; items texte survolés.
+- **Corrigé** (`tools/generate_template.py`) : `icmpping` avait `trends: 0` ; passe à `{$EAP225.TRENDS}` (comme perte et temps de réponse).
+- **Proposé** : compteurs d'interface en 32 bits (`ifInOctets`), voir `ubiquiti-airmax-ac` ; README (`README.md:35`) parle de « operator policy » (formulation à neutraliser avant publication, non critique).
+- **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 OK.
+
+## xikestor-sks8300
+
+- Générateur = YAML : oui. Lecture : tous les déclencheurs et découvertes (11 déclencheurs) ; items vus par famille.
+- **Corrigé** : `icmpping` trends via la macro (fichier commun `tools/switch_common.py`, voir plus haut).
+- **Proposé** : le déclencheur CPU utilise la macro `{$SKS8300.CPU.UTIL.CRIT}` mais est de gravité WARNING (même chose dans cisco-sg300) : nom trompeur, à renommer seulement avec une période de transition (macros publiées) ; le déclencheur CPU n'a pas d'hystérésis alors que celui du SG300 en a ; `README.md` cite `{$RMON.INTERVAL.FAST}` (macro d'un autre template, voulu).
+- **Essais** : statique OK ; import réel 7.0 / 7.4 / 8.0 : voir sortie plus haut.

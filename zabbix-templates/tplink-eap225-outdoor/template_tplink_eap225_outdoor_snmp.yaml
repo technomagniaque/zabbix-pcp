@@ -208,7 +208,7 @@ zabbix_export:
       key: icmpping
       delay: '{$EAP225.INTERVAL.SLOW}'
       history: '{$EAP225.HISTORY.SLOW}'
-      trends: '0'
+      trends: '{$EAP225.TRENDS}'
       description: ICMP reachability probe to the access point management IP.
       valuemap:
         name: Service state
