@@ -1066,8 +1066,48 @@ def build_export() -> dict:
     }
 
 
+_PRIO = ["NOT_CLASSIFIED", "INFO", "WARNING", "AVERAGE", "HIGH", "DISASTER"]
+
+
+def add_severity_dependencies(tpl: dict) -> None:
+    """Make a lower-severity threshold trigger depend on the next higher one
+    on the same item, so that crossing the critical threshold does not also
+    leave the warning problem open (duplicate alerts)."""
+    import re as _re
+
+    def _items(node: dict) -> list[dict]:
+        out = list(node.get("items", []))
+        for rule in node.get("discovery_rules", []):
+            out += rule.get("item_prototypes", [])
+        return out
+
+    for item in _items(tpl):
+        for key in ("triggers", "trigger_prototypes"):
+            trigs = item.get(key, [])
+            groups: dict[str, list[dict]] = {}
+            for t in trigs:
+                e = t["expression"]
+                keys = set(_re.findall(r"\((?:/[^/]+/)([^,()]+(?:\[[^\]]*\])?)", e))
+                if len(keys) != 1 or not _re.match(r"^(min|max|avg|last)\(", e) or "{$" not in e:
+                    continue
+                if "recovery_expression" in t and not t.get("recovery_expression"):
+                    continue
+                groups.setdefault(next(iter(keys)), []).append(t)
+            for grp in groups.values():
+                grp.sort(key=lambda t: _PRIO.index(t["priority"]))
+                for low, high in zip(grp, grp[1:]):
+                    if _PRIO.index(low["priority"]) == _PRIO.index(high["priority"]) or low.get("dependencies"):
+                        continue
+                    d = {"name": high["name"], "expression": high["expression"]}
+                    if "recovery_expression" in high:
+                        d["recovery_expression"] = high["recovery_expression"]
+                    low["dependencies"] = [d]
+
+
 def render_yaml() -> str:
-    return yaml.safe_dump(apply_trigger_descriptions(build_export()), sort_keys=False, allow_unicode=True, width=120)
+    exp = build_export()
+    add_severity_dependencies(exp["zabbix_export"]["templates"][0])
+    return yaml.safe_dump(apply_trigger_descriptions(exp), sort_keys=False, allow_unicode=True, width=120)
 
 
 def main() -> int:

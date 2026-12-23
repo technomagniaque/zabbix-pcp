@@ -324,6 +324,9 @@ zabbix_export:
         name: High memory utilization (>={$QNAP.MEM.UTIL.WARN}% for 15m)
         opdata: 'Used: {ITEM.LASTVALUE1}'
         priority: WARNING
+        dependencies:
+        - name: Critical memory utilization (>={$QNAP.MEM.UTIL.CRIT}% for 15m)
+          expression: min(/QNAP QTS-MIB by SNMP/qnap.memory.util,15m)>={$QNAP.MEM.UTIL.CRIT}
         description: Fires when even the lowest memory utilization over 15 minutes is at or above {$QNAP.MEM.UTIL.WARN}%.
           Check which applications and services use memory; the critical trigger fires at {$QNAP.MEM.UTIL.CRIT}%.
       - uuid: 62dc0b74385e4f22822ab44f9ebf80c3
@@ -424,6 +427,9 @@ zabbix_export:
           name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): High temperature (>={$QNAP.ENC.TEMP.WARN}°C)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
+          dependencies:
+          - name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Critical temperature (>={$QNAP.ENC.TEMP.CRIT}°C)'
+            expression: min(/QNAP QTS-MIB by SNMP/qnap.enc.temp[{#SNMPINDEX}],5m)>={$QNAP.ENC.TEMP.CRIT}
           description: Fires when the enclosure temperature stays at or above {$QNAP.ENC.TEMP.WARN}°C for 10 minutes. Check
             fans, airflow and the room temperature.
         - uuid: 240860d9713c402692ca1d09bcae1691
@@ -897,6 +903,9 @@ zabbix_export:
           name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): High temperature (>={$QNAP.HDD.TEMP.WARN}°C)'
           opdata: 'Current: {ITEM.LASTVALUE1}'
           priority: WARNING
+          dependencies:
+          - name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Critical temperature (>={$QNAP.HDD.TEMP.CRIT}°C)'
+            expression: min(/QNAP QTS-MIB by SNMP/qnap.disk.temp[{#SNMPINDEX}],5m)>={$QNAP.HDD.TEMP.CRIT}
           description: Fires when the disk temperature stays at or above {$QNAP.HDD.TEMP.WARN}°C for 10 minutes. Check fans,
             airflow and the room temperature.
         - uuid: 20d03d5c01f148fea04d4e8b4aa20095
@@ -1223,6 +1232,9 @@ zabbix_export:
           name: 'Pool #{#POOL.ID}: Low free space (<{$QNAP.POOL.FREE.WARN}%)'
           opdata: 'Free: {ITEM.LASTVALUE1}'
           priority: WARNING
+          dependencies:
+          - name: 'Pool #{#POOL.ID}: Critical free space (<{$QNAP.POOL.FREE.CRIT}%)'
+            expression: last(/QNAP QTS-MIB by SNMP/qnap.pool.freepct[{#SNMPINDEX}])<{$QNAP.POOL.FREE.CRIT}
           description: Fires when the free space of the storage pool is below {$QNAP.POOL.FREE.WARN}%. Delete or move data,
             or extend the pool; the critical trigger fires below {$QNAP.POOL.FREE.CRIT}%.
         - uuid: dcddf2855cb94acba096c7fd83d81233
@@ -1345,6 +1357,9 @@ zabbix_export:
           name: 'Volume {#VOL.NAME}: Low free space (<{$QNAP.VOLUME.FREE.WARN}%)'
           opdata: 'Free: {ITEM.LASTVALUE1}'
           priority: WARNING
+          dependencies:
+          - name: 'Volume {#VOL.NAME}: Critical free space (<{$QNAP.VOLUME.FREE.CRIT}%)'
+            expression: last(/QNAP QTS-MIB by SNMP/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.CRIT}
           description: Fires when the free space of the volume is below {$QNAP.VOLUME.FREE.WARN}%. Delete or move data, or
             extend the volume; the critical trigger fires below {$QNAP.VOLUME.FREE.CRIT}%.
         - uuid: 90f3b72504de472e83cda07bf455dc15

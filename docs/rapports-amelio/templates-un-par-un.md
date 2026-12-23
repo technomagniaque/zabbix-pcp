@@ -74,3 +74,14 @@ Méthode : `generate_template.py --check` (YAML versionné = sortie du générat
   - Tendances : `mikrotik.net.if.speed`, `mikrotik.license.level`, `mikrotik.partition.running` (valeurs quasi fixes) pourraient passer à `0` ; gardées car le gain est faible.
   - Intervalle : compteurs d'interface à `{$MIKROTIK.INTERVAL.FAST}` = 1 s, le reste 30 s : conforme à la règle ; `IFSTATS` 30 s (documenté).
 - **Essais** : `run_checks.sh --static-only` OK ; import réel PHP 7.0 / 7.4 / 8.0 OK (22 expressions, 15 prototypes de déclencheurs). L'import ne contrôle pas que les dépendances de prototypes se résolvent à l'import réel dans un serveur Zabbix (non testé sur un serveur).
+
+## qnap-qts
+
+- Générateur = YAML : oui. Lecture : vue condensée complète du YAML (60 items, 24 déclencheurs).
+- **Corrigé** (`tools/generate_template.py`, nouvelle fonction `add_severity_dependencies`, appelée dans `render_yaml`) : 6 paires avertissement/critique sans dépendance (utilisation mémoire, température des baies, température des disques, espace libre des pools, espace libre des volumes — 5 prototypes ou items + mémoire) : l'avertissement dépend maintenant du critique, donc plus d'alerte en double. Aucun UUID, clé ni nom modifié.
+- **Proposé** :
+  - `qnap.cpu.util` et la mémoire sont interrogés à `{$QNAP.INTERVAL.FAST}` = 10 s ; la règle d'intervalle demande 1 s pour le CPU et le réseau. Écart non modifié (charge SNMP du NAS à mesurer d'abord) ; la macro permet de le changer.
+  - Aucune hystérésis (`recovery_expression`) sur les seuils.
+  - Éléments calculés (`qnap.memory.util`, `*.freepct`) : divisent par la capacité ; capacité 0 → item « non pris en charge » (comportement standard Zabbix, pas de garde).
+  - Tendances : `qnap.net.if.speed`, `qnap.disk.capacity`, `qnap.raid.capacity` (quasi fixes) pourraient passer à `0`.
+- **Essais** : statique OK, conformité 0 erreur, import réel PHP 7.0 / 7.4 / 8.0 OK (24 expressions, 16 prototypes de déclencheurs).
