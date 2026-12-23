@@ -39,6 +39,19 @@ Then import `template_zabbix_server_pg_web_zabbix_agent.yaml` in Zabbix (*Data c
 bash tools/run_checks.sh
 ```
 
+## Additional macros
+
+Template macros not listed in the table above:
+
+| Macro | Default | Description |
+| --- | --- | --- |
+| `{$ZBXPG.HEARTBEAT}` | `1m` | Discard-unchanged heartbeat for slow or low-churn items. |
+| `{$ZBXPG.LLD.HEARTBEAT}` | `1h` | Discard-unchanged heartbeat for discovery rules. |
+| `{$ZBXPG.SVC.FILTER.MATCHES}` | `.*` | Regex of systemd service names to include in discovery. |
+| `{$ZBXPG.SVC.FILTER.NOT_MATCHES}` | `CHANGE_IF_NEEDED` | Regex of systemd service names to exclude from discovery. |
+| `{$ZBXPG.TCP.FILTER.MATCHES}` | `.*` | Regex of TCP port group labels to include in discovery. |
+| `{$ZBXPG.TCP.FILTER.NOT_MATCHES}` | `CHANGE_IF_NEEDED` | Regex of TCP port group labels to exclude from discovery. |
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
