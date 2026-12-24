@@ -1,0 +1,38 @@
+# Fast PCP metrics profile (1s) for zabbix-agent2-plugin-pcp
+# Deploy to: /etc/zabbix/pcp-profiles/zfs-fast.metrics
+# Any additional metric or PMNS prefix (ending with '.') from any PMDA can be appended here.
+kernel.all.runnable
+kernel.all.blocked
+kernel.all.pswitch
+kernel.all.sysfork
+kernel.pernode.cpu.user
+kernel.pernode.cpu.sys
+mem.util.dirty
+mem.util.writeback
+network.tcp.listenoverflows
+network.tcp.listendrops
+network.tcpconn.established
+network.tcpconn.time_wait
+network.tcpconn.close_wait
+zfs.pool.rcnt
+zfs.pool.wcnt
+zfs.pool.rtime
+zfs.pool.wtime
+zfs.pool.nread
+zfs.pool.nwritten
+zfs.zil.commit.count
+zfs.zil.itx.copied_bytes
+zfs.zfetch.hits
+zfs.zfetch.misses
+zfs.arc.memory.throttle_count
+zfs.arc.deleted
+nfs4.server.calls
+nfs4.server.reqs
+rpc.server.rpccnt
+rpc.server.rpcerr
+rpc.server.io_read
+rpc.server.io_write
+rpc.server.th_fullcnt
+rpc.server.fh_stale
+rpc.server.rchits
+rpc.server.rcmisses

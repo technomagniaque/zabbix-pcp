@@ -1,0 +1,25 @@
+# Reasons for every difference with ../../zabbix-templates/linux-zfs-pcp/ (read by ../tools/compare_versions.py).
+added:
+  'item:pcp.fetch[zfs-extra]': the added alerts read a profile of their own, so that the two profiles of the standard version stay identical
+  'item:pcp.collector.slow.ok': the standard version cannot tell that the slow collector stopped
+  'item:pcp.collector.extra.ok': tells that the extra profile is not installed
+  'item:pcp.collector.fast.metrics': a module that gives nothing any more removes its metrics without any error
+  'item:pcp.collector.slow.metrics': same, for the slow profile
+  'item:pcp.pmcd.pid': the only way to see a restart of pmcd
+  'item:pcp.pmcd.seqnum': the state of the modules is read every 30s and misses a module that restarts at once
+  'item:pcp.mem.available_pct': the standard version has no value for the memory that is left
+  'item:pcp.zfs.arc.demand_hit_pct': the standard version only has the hit ratio of the prefetch
+  'item:pcp.network.tcp.retrans_pct': no standard value about lost packets
+  'prototype:pcp.smart.health[{#PCP.INST}]': verdict of the disk on itself
+  'discovery:pcp.discovery[disk.dev.total]': the standard version has no value for each disk, and its pool latency stays at 0 (see README.md)
+  'prototype:pcp.disk.await_ms[{#PCP.INST}]': latency of each disk
+  'prototype:pcp.disk.await_ratio[{#PCP.INST}]': finds one slow disk among similar ones, whatever the load
+  'discovery:pcp.discovery[network.interface.in.bytes]': the standard version does not watch the network interfaces
+  'prototype:pcp.net.if.errors[{#PCP.INST}]': damaged frames
+  'prototype:pcp.net.if.drops[{#PCP.INST}]': dropped packets
+  'prototype:pcp.net.if.util[{#PCP.INST}]': saturated link
+changed:
+  'discovery:pcp.pmda.list': an override gives the severity High to the failure of an essential module
+  'discovery:pcp.discovery[smart.attributes.temperature_celsius.raw]': a lost disk keeps its items for 7 days, otherwise the loss would switch off its own alert
+  'trigger:PCP SMART: High disk temperature on {#PCP.INST}': silent when the temperature is dangerous
+removed: {}

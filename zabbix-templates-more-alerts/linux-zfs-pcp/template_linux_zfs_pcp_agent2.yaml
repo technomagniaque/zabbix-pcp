@@ -1,0 +1,3065 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: dc579cd7a1a34222933f24f52a68bcd8
+    name: Templates/Operating systems
+  templates:
+  - uuid: 7c5323c6a3af44a38c5be4c58f43f3ce
+    template: Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts
+    name: Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts
+    description: |-
+      Native Zabbix Agent 2 PCP telemetry template for Linux ZFS storage servers.
+      Uses the generic Go Zabbix Agent 2 PCP plugin (zabbix-agent2-plugin-pcp) connected persistently to pmcd over libpcp Unix socket (0 forks/s, no Python pcp2zabbix, no Trapper).
+      Supports any present and future PCP PMDA via profiles or PMNS prefixes.
+      Extended alerts version: link it instead of the standard template, never with it. It needs the profile zfs-extra.metrics.
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: e31d4aabc6d840429181011483efc8ed
+      name: 'PCP: Get fast metrics snapshot'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[zfs-fast]
+      delay: '{$PCPZFS.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master item polling zabbix-agent2-plugin-pcp (profile zfs-fast) in a single atomic pmFetchHighRes call.
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 0bc13a58e699462dbcb5d0d385cb037c
+      name: 'PCP: Get slow metrics snapshot'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[zfs-slow]
+      delay: '{$PCPZFS.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master item polling zabbix-agent2-plugin-pcp (profile zfs-slow) for ZFS ARC/dbuf, slab, zswap, SMART, and PMDA status.
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: b4649421e8494c3f9a200baa745634e7
+      name: 'PCP: pmcd connection status'
+      type: DEPENDENT
+      key: pcp.collector.pmcd.ok
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: UNSIGNED
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      description: 1 when zabbix-agent2-plugin-pcp successfully fetched metrics from pmcd, 0 otherwise.
+      tags:
+      - tag: component
+        value: collector
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: bbc66014a0454560a0daf7c09f2cc09e
+        expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        name: PCP collector cannot reach pmcd
+        priority: HIGH
+        description: The native Zabbix Agent 2 PCP plugin failed to fetch metrics from pmcd.
+        opdata: 'Status: {ITEM.LASTVALUE1}'
+      - uuid: 9039644e2bf0417b824df5e1336e8276
+        expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+        name: 'PCP fast collector: no data received'
+        priority: HIGH
+        description: No PCP telemetry received from zabbix-agent2-plugin-pcp within {$PCPZFS.NODATA.FAST}.
+      - uuid: 9c1c8f77e5c342399f4dee0740670345
+        expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,5m)*{$PCPZFS.INTERVAL.FAST}/300*100<{$PCPZFS.FAST.VALUES.MIN} and count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,5m)*{$PCPZFS.INTERVAL.FAST}/300*100>0 and count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,5m:now-5m)*{$PCPZFS.INTERVAL.FAST}/300*100<{$PCPZFS.FAST.VALUES.MIN} and count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,5m:now-5m)*{$PCPZFS.INTERVAL.FAST}/300*100>0 and count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,5m:now-10m)*{$PCPZFS.INTERVAL.FAST}/300*100<{$PCPZFS.FAST.VALUES.MIN} and count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,5m:now-10m)*{$PCPZFS.INTERVAL.FAST}/300*100>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,10m)*{$PCPZFS.INTERVAL.FAST}/600*100>=97
+        name: 'PCP: Fast data has holes (<{$PCPZFS.FAST.VALUES.MIN}% of the values for 15m)'
+        opdata: 'Last status: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Values are lost again and again although the collector answers, so no other alert sees it. pmcd serves one request at a time: while it waits for a slow module, for up to 5s, everybody waits, and Zabbix gives up after 3s. Losses at the same second of each minute point to pmlogger, which reads more modules than Zabbix (network.persocket every 60s by default). Find the module with the most CPU time (ps -eo time,args | grep pmda), restart pmcd to recover, then remove that module or its lines from the pmlogger configuration.'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: f3ed9f8aae3640ad882bc7ad9d1b8216
+      name: 'PCP: pmcd last error message'
+      type: DEPENDENT
+      key: pcp.collector.pmcd.error
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '0'
+      value_type: CHAR
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_error
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      description: Last libpcp error reported by zabbix-agent2-plugin-pcp (empty when healthy).
+      tags:
+      - tag: component
+        value: collector
+      - tag: collector
+        value: pcp
+    - uuid: 9c5c33ee1ea14395a1617085d4242065
+      name: 'PCP: Fast pmFetch duration'
+      type: DEPENDENT
+      key: pcp.collector.fetch_ms
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.fetch_ms
+      units: ms
+      description: End-to-end duration of a single atomic pmFetchHighRes call.
+      tags:
+      - tag: component
+        value: collector
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: b389085da64e4d4c9538af9f21da53e7
+        expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.fetch_ms,10m,"ge","{$PCPZFS.FETCH.SLOW.MS}")>={$PCPZFS.FETCH.SLOW.COUNT}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.fetch_ms,10m,"ge","{$PCPZFS.FETCH.SLOW.MS}")=0
+        name: 'PCP: pmcd is blocked again and again (>={$PCPZFS.FETCH.SLOW.COUNT} readings over {$PCPZFS.FETCH.SLOW.MS}ms in 10m)'
+        opdata: 'Last reading: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'One module of pmcd answers more and more slowly. Nothing is lost yet: values disappear once it takes more than the 3s timeout of Zabbix. Look for the module with the most CPU time (ps -eo time,args | grep pmda), and restart pmcd before that.'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 28cc505aa06b4f93a9e6a5a3c44cca3c
+      name: 'PCP (1s): Kernel runnable tasks'
+      type: DEPENDENT
+      key: pcp.kernel.all.runnable
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.runnable']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: 58de8c0eac504da79f240885119a1624
+      name: 'PCP (1s): Kernel blocked tasks'
+      type: DEPENDENT
+      key: pcp.kernel.all.blocked
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.blocked']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 49c3b2b9cf924bb587b8997b5bd31964
+        expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.kernel.all.blocked,15m)>{$PCPZFS.BLOCKED.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.kernel.all.blocked,5m)<{$PCPZFS.BLOCKED.MAX}/2
+        name: 'PCP: Many tasks are stuck waiting for storage (>{$PCPZFS.BLOCKED.MAX} for 15m)'
+        opdata: 'Blocked: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: These tasks cannot even be killed. A dying disk, a suspended pool or a lost network share is the usual cause. List them with ps -eo state,pid,wchan,args | grep ^D, then read dmesg and zpool status.
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: a110285729794a37801b857566524244
+      name: 'PCP (1s): Context switches/s'
+      type: DEPENDENT
+      key: pcp.kernel.all.pswitch
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pswitch']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 3300ed28ff984c15932e26109c0e4d1b
+        expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.kernel.all.pswitch,5m)=0
+        name: 'PCP: Kernel counters are frozen'
+        opdata: 'Context switches: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'A running system always switches between tasks. pmcd answers, but the values of its linux module no longer move: every graph and alert of this template reads old data. Restart pmcd and look at /var/log/pcp/pmcd/linux.log.'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 773dc0582b5240309a403cabe07981b2
+      name: 'PCP (1s): Process forks/s'
+      type: DEPENDENT
+      key: pcp.kernel.all.sysfork
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.sysfork']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: 0aa5ff7b4d2c4906b6905d591d1f4e3a
+      name: 'PCP (1s): Dirty memory pages'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.dirty_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.dirty']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 798f12a1c9f341fd9bcdc6994d016c57
+      name: 'PCP (1s): Writeback memory pages'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.writeback_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.writeback']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: abd0c7a72a30491ba83ef0493ae71069
+        expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.linux.pcp.mem.writeback_bytes,10m)>{$PCPZFS.WRITEBACK.MAX}
+        name: 'PCP: Writes do not reach the disk (>{$PCPZFS.WRITEBACK.MAX} waiting for 10m)'
+        opdata: 'Waiting: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Data of the system disk or of a network share stays in memory and would be lost by a power cut. Look at the latency of the disks and at dmesg. ZFS writes are not counted here.
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: da534dc12dad42d3b92b14624fe7da45
+      name: 'PCP (1s): TCP listen overflows/s'
+      type: DEPENDENT
+      key: pcp.network.tcp.listenoverflows
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcp.listenoverflows']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 8c792b962a5b4aae910fa2c4531549d3
+      name: 'PCP (1s): TCP listen drops/s'
+      type: DEPENDENT
+      key: pcp.network.tcp.listendrops
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcp.listendrops']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 0678354016ed441b9ea72ce72160b406
+        expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.network.tcp.listendrops,30s)>{$PCPZFS.TCP.LISTENDROPS.MAX.WARN}
+        name: 'PCP: TCP listen drops detected'
+        priority: WARNING
+        description: TCP listen queue drops sustained for 30s.
+        opdata: 'Drops/s: {ITEM.LASTVALUE1}'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+    - uuid: ea7d203ca183494d9feefdf549b814d8
+      name: 'PCP (1s): TCP established connections'
+      type: DEPENDENT
+      key: pcp.network.tcpconn.established
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcpconn.established']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 1f48239354cb4a1693ff644b928b92c0
+      name: 'PCP (1s): TCP TIME_WAIT connections'
+      type: DEPENDENT
+      key: pcp.network.tcpconn.time_wait
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcpconn.time_wait']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: b1e65b10316045128b94b9eccd289030
+      name: 'PCP (1s): TCP CLOSE_WAIT connections'
+      type: DEPENDENT
+      key: pcp.network.tcpconn.close_wait
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcpconn.close_wait']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: c878dc8ede0546d9b7dc50c99f4b7913
+      name: 'PCP ZFS (1s): ZIL commits/s'
+      type: DEPENDENT
+      key: pcp.zfs.zil.commit.count
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.zil.commit.count']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 41f65da0c6f64da49e4b24bca8e17fa4
+      name: 'PCP ZFS (1s): ZIL itx copied bytes'
+      type: DEPENDENT
+      key: pcp.zfs.zil.itx.copied_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.zil.itx.copied_bytes']
+        error_handler: DISCARD_VALUE
+      units: B
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 9acca29c2b084ba19de9a43b27460180
+      name: 'PCP ZFS (1s): zfetch hits/s'
+      type: DEPENDENT
+      key: pcp.zfs.zfetch.hits
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.zfetch.hits']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: a75a9759208043829e59b4f7be4881e7
+      name: 'PCP ZFS (1s): zfetch misses/s'
+      type: DEPENDENT
+      key: pcp.zfs.zfetch.misses
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.zfetch.misses']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 5db8e540f60247229b9e2a5f53bb0ca2
+      name: 'PCP ZFS (1s): ARC memory throttle/s'
+      type: DEPENDENT
+      key: pcp.zfs.arc.memory.throttle_count
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.arc.memory.throttle_count']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: f5b162ea7fbc42ed9194c04236115469
+        expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.zfs.arc.memory.throttle_count,30s)>{$PCPZFS.ZFS.THROTTLE.MAX.WARN}
+        name: 'PCP ZFS: ARC memory throttling active'
+        priority: WARNING
+        description: ZFS ARC memory allocator is throttling allocations due to memory pressure.
+        opdata: 'Throttle/s: {ITEM.LASTVALUE1}'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+    - uuid: 5c121032e94141e7820b2f0efc2aefba
+      name: 'PCP ZFS (1s): ARC deleted/s'
+      type: DEPENDENT
+      key: pcp.zfs.arc.deleted
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.arc.deleted']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: aec3f85e4fe542fc848986aa314a478e
+      name: 'PCP NFS (1s): NFSv4 server calls/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.calls
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.calls']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: db04924fee824978910f430194803789
+      name: 'PCP RPC (1s): Server RPC calls/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rpccnt
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpccnt']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 3cc22338b8e74825bdfe74c497c16b31
+      name: 'PCP RPC (1s): Server RPC errors/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rpcerr
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpcerr']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 5aa37dba1895450480c5be58afed3cd7
+        expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.rpc.server.rpcerr,5m)>{$PCPZFS.RPC.ERRORS.MAX}
+        name: 'PCP NFS: Requests are refused (>{$PCPZFS.RPC.ERRORS.MAX}/s for 5m)'
+        opdata: 'Refused: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'A client sends requests that this server rejects: address missing from /etc/exports, wrong authentication, or a scan of the network. The bad client, bad auth and bad format items tell which one.'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c5e60d2ee2264b13b134e5268599d398
+      name: 'PCP NFS (1s): Server read throughput'
+      type: DEPENDENT
+      key: pcp.rpc.server.io_read
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.io_read']
+        error_handler: DISCARD_VALUE
+      units: B/s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 2987685e84654c04bb11a57289d0708f
+      name: 'PCP NFS (1s): Server write throughput'
+      type: DEPENDENT
+      key: pcp.rpc.server.io_write
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.io_write']
+        error_handler: DISCARD_VALUE
+      units: B/s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 0cf6c3bb59724ae8924d79bb8c492d6c
+      name: 'PCP NFS (1s): Server threads all busy/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.th_fullcnt
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.th_fullcnt']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 2e60f17cab8146789cd3bcff896d50e7
+        expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.rpc.server.th_fullcnt,30s)>0
+        name: 'PCP NFS: All NFS server threads busy'
+        priority: WARNING
+        description: All nfsd server threads were saturated for 30s; increase nfsd thread count.
+        opdata: 'Full events/s: {ITEM.LASTVALUE1}'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+    - uuid: 976b7dfa09f64565b2c47243e13fd5f4
+      name: 'PCP NFS (1s): Stale file handles/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.fh_stale
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.fh_stale']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 38201040cac64207b23fc7c9bb97c7de
+        expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.rpc.server.fh_stale,10m)>{$PCPZFS.NFS.STALE.MAX}
+        name: 'PCP NFS: Clients use files that no longer exist (>{$PCPZFS.NFS.STALE.MAX}/s for 10m)'
+        opdata: 'Now: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Stale file handles: a shared dataset was unmounted, replaced or rolled back while clients used it. Their programs get errors until the share is mounted again on each client.'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ae6d241bd6264421bf7e47b02fc6dc4a
+      name: 'PCP RPC (1s): Reply cache hits/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rchits
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rchits']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 3a8d20e1e85f406eb54e190d5f6e666e
+      name: 'PCP RPC (1s): Reply cache misses/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rcmisses
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rcmisses']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: c9ebd0c9eaf1419c9f5dfa46d3a7cd00
+      name: 'PCP NFS (1s): NFSv4 READ ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.read
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['read']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 62f10bd0f7094068873bca7ef99a90e6
+      name: 'PCP NFS (1s): NFSv4 WRITE ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.write
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['write']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 76fbf7b29f9b4530817527120c31c3f1
+      name: 'PCP NFS (1s): NFSv4 COMMIT ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.commit
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['commit']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 69743006916b4df9a26f69e072e94b87
+      name: 'PCP NFS (1s): NFSv4 GETATTR ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.getattr
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['getattr']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 56c1eb87b9544583a7aec45083d488b0
+      name: 'PCP NFS (1s): NFSv4 LOOKUP ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.lookup
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['lookup']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 8a06943c44ab48e3b7a1c0d26d6100d3
+      name: 'PCP NFS (1s): NFSv4 OPEN ops/s'
+      type: DEPENDENT
+      key: pcp.nfs4.server.reqs.open
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['nfs4.server.reqs']['open']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 8a64a3161c7f4174b175ef217147ada4
+      name: 'PCP ZFS (1s): Prefetch hit ratio'
+      type: DEPENDENT
+      key: pcp.zfs.pcp.zfetch_hit_pct
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.FAST}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var m = JSON.parse(value).metrics || {};var h = Number(m[''zfs.zfetch.hits''] || 0);var ms = Number(m[''zfs.zfetch.misses''] || 0);return (h + ms) > 0 ? Math.round((100.0 * h / (h + ms)) * 1000) / 1000 : 0;'
+      units: '%'
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 92fb484bd25e4f009a827f6a1190c282
+      name: 'PCP (30s): Kernel slab memory'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.slab_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.slab']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: b9a36059e9004859a5a237c6e5f17191
+      name: 'PCP (30s): Kernel slab reclaimable'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.slab_reclaimable_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.slabReclaimable']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 9e1af9578abe4e0ba2f64857f809c253
+      name: 'PCP (30s): Kernel slab unreclaimable'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.slab_unreclaimable_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.slabUnreclaimable']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: b048c7dbcded460f8c18acf6f158d8f6
+      name: 'PCP (30s): Kernel PageTables'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.pagetables_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.pageTables']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: b6d344637f944586997b92c6a10cc52b
+      name: 'PCP (30s): Anonymous memory pages'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.anon_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.anonpages']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: bd2b8f7517f541e79ecc9b8676c0da2e
+      name: 'PCP (30s): Shared memory (shmem)'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.shmem_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.shmem']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: eb3f544f8a124016b74898518e492eef
+      name: 'PCP (30s): Hardware corrupted memory'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.corrupthardware_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.corrupthardware']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: a12445b922a94059be4de97db692da18
+        expression: last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.linux.pcp.mem.corrupthardware_bytes)>0
+        name: 'PCP: Hardware corrupted memory detected (ECC uncorrectable)'
+        priority: DISASTER
+        description: Kernel reported hardware-corrupted RAM pages (HardwareCorrupted > 0).
+        opdata: 'Corrupted: {ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+    - uuid: 8cd788a4d5214ccab0435e0156786c99
+      name: 'PCP (30s): Kernel OOM kills (total)'
+      type: DEPENDENT
+      key: pcp.linux.pcp.oom_kill_total
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.oom_kill']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 7399becb9e4c4fb296ac059e1180bfd4
+        expression: change(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.linux.pcp.oom_kill_total)>0
+        name: 'PCP: Kernel OOM killer triggered'
+        priority: HIGH
+        description: The Linux OOM killer terminated one or more processes.
+        opdata: 'Total OOM kills: {ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+    - uuid: 5a652924b3ed41269d89444a7fb8ed10
+      name: 'PCP (30s): Direct alloc stalls/s'
+      type: DEPENDENT
+      key: pcp.mem.vmstat.allocstall_normal
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.allocstall_normal']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 22b9ab8656b6466a802fbcd6a3df335d
+        expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.mem.vmstat.allocstall_normal,10m)>{$PCPZFS.ALLOCSTALL.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.mem.vmstat.allocstall_normal,10m)<{$PCPZFS.ALLOCSTALL.MAX}/2
+        name: 'PCP: Programs wait for memory (>{$PCPZFS.ALLOCSTALL.MAX} direct reclaims/s for 10m)'
+        opdata: 'Now: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Programs must free memory themselves before they get any: everything slows down. Often a large copy, or a ZFS cache that is too large for this server.'
+        dependencies:
+        - name: 'PCP: Memory is almost exhausted (<{$PCPZFS.MEM.AVAILABLE.MIN}% available for 5m)'
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.mem.available_pct,5m)<{$PCPZFS.MEM.AVAILABLE.MIN}
+          recovery_expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.mem.available_pct,5m)>{$PCPZFS.MEM.AVAILABLE.MIN}+2
+        - name: 'PCP: Slow collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 04dfc22e65bb4d3cb63370f8b033700a
+      name: 'PCP (30s): kswapd pgscan/s'
+      type: DEPENDENT
+      key: pcp.mem.vmstat.pgscan_kswapd
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgscan_kswapd']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 2ba5ad6e2a7a4abc840591b6cd583dae
+      name: 'PCP (30s): kswapd pgsteal/s'
+      type: DEPENDENT
+      key: pcp.mem.vmstat.pgsteal_kswapd
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgsteal_kswapd']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 0afa0d6132404dd5a6148fa3b46881c7
+      name: 'PCP (30s): VFS open inodes'
+      type: DEPENDENT
+      key: pcp.vfs.inodes.count
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['vfs.inodes.count']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: vfs
+      - tag: collector
+        value: pcp
+    - uuid: 85ccd6c5f1e04ad3aa3e88f22ab833d9
+      name: 'PCP (30s): VFS dentry cache'
+      type: DEPENDENT
+      key: pcp.vfs.dentry.count
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['vfs.dentry.count']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: vfs
+      - tag: collector
+        value: pcp
+    - uuid: 0fe0c7332fcf4646af07229c6a7b4c90
+      name: 'PCP ZFS (30s): ARC target c'
+      type: DEPENDENT
+      key: pcp.zfs.arc.c
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.arc.c']
+        error_handler: DISCARD_VALUE
+      units: B
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 74632d144b5b429ca7093942c275eb55
+      name: 'PCP ZFS (30s): ARC MRU target p'
+      type: DEPENDENT
+      key: pcp.zfs.arc.p
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.arc.p']
+        error_handler: DISCARD_VALUE
+      units: B
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 59aa89ca54f44dcf91783f1ad5afe6e1
+      name: 'PCP ZFS (30s): ARC overhead size'
+      type: DEPENDENT
+      key: pcp.zfs.arc.overhead_size
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.arc.overhead_size']
+        error_handler: DISCARD_VALUE
+      units: B
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: b2ee40d9e3f146399f4bd9ecd7d91ee2
+      name: 'PCP ZFS (30s): dbuf cache entries'
+      type: DEPENDENT
+      key: pcp.zfs.pcp.dbuf.cache_count
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.dbuf.cache.count']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 1c8db1e39455491b8ca34cf38c58e24d
+      name: 'PCP ZFS (30s): dbuf cache size'
+      type: DEPENDENT
+      key: pcp.zfs.dbuf.cache.size_bytes
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.dbuf.cache.size_bytes']
+        error_handler: DISCARD_VALUE
+      units: B
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: b04bb3b47f7f4c2bb1ddc3d4833a92df
+      name: 'PCP ZFS (30s): ABD scatter data size'
+      type: DEPENDENT
+      key: pcp.zfs.abd.scatter.data_size
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zfs.abd.scatter.data_size']
+        error_handler: DISCARD_VALUE
+      units: B
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 3a9e0fc7c927439ba5e9729647dbe074
+      name: 'PCP Zswap (30s): Stored pages rate/s'
+      type: DEPENDENT
+      key: pcp.zswap.stored_pages
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.stored_pages']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: db11488dff3f40039b5b3537b38670e2
+      name: 'PCP Zswap (30s): Pool total size'
+      type: DEPENDENT
+      key: pcp.zswap.pool_total_size
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.pool_total_size']
+        error_handler: DISCARD_VALUE
+      units: B
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: c2e787a6d9cf448b91fe30f1adf8cab4
+      name: 'PCP Zswap (30s): Pool limit hits/s'
+      type: DEPENDENT
+      key: pcp.zswap.pool_limit_hit
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.pool_limit_hit']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: d300f766c4354493a150b9f194f6e72e
+      name: 'PCP Zswap (30s): Reject reclaim fail/s'
+      type: DEPENDENT
+      key: pcp.zswap.reject_reclaim_fail
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.reject_reclaim_fail']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: ee3aa6017be54bb4a850f122d6e8cdbb
+      name: 'PCP Zswap (30s): Reject alloc fail/s'
+      type: DEPENDENT
+      key: pcp.zswap.reject_alloc_fail
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.reject_alloc_fail']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: 5b0200ff5d904fcfbfd0dcfa878f3c2e
+      name: 'PCP NFS (30s): Server threads configured'
+      type: DEPENDENT
+      key: pcp.rpc.server.th_cnt
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.th_cnt']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 9a2018a61b844ff395ae9467830aa573
+      name: 'PCP RPC (30s): Server bad format errors/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rpcbadfmt
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpcbadfmt']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 05dad788b9674db783e16f9c566155cf
+      name: 'PCP RPC (30s): Server bad auth errors/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rpcbadauth
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpcbadauth']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 9b5b9195b5aa4c969c3da2d069599228
+      name: 'PCP RPC (30s): Server bad client errors/s'
+      type: DEPENDENT
+      key: pcp.rpc.server.rpcbadclnt
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpcbadclnt']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+    - uuid: 95420f26fd114c1d8843a435acb176d7
+      name: 'PCP (30s): Kernel slab share of RAM'
+      type: DEPENDENT
+      key: pcp.linux.pcp.mem.slab_pct
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var m = JSON.parse(value).metrics || {};var slab = Number(m[''mem.util.slab''] || 0);var phys = Number(m[''hinv.physmem''] || 0);return phys > 0 ? Math.round((100.0 * (slab / 1024.0) / phys) * 1000) / 1000 : 0;'
+      units: '%'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: beecda965e0d439b9bdc592f3bf83ba8
+        expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.linux.pcp.mem.slab_pct,1h)>{$PCPZFS.SLAB.MAX.WARN}
+        name: 'PCP: The kernel itself uses too much memory (>{$PCPZFS.SLAB.MAX.WARN}% for 1h)'
+        opdata: 'Slab: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Memory that no process shows: a leak in a kernel module, or millions of cached files. See the largest caches with slabtop -s c.'
+        dependencies:
+        - name: 'PCP: Slow collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 82776b45db194f518b24f79935cfd0ad
+      name: 'PCP ZFS (30s): ARC MRU share'
+      type: DEPENDENT
+      key: pcp.zfs.pcp.arc_mru_pct
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var m = JSON.parse(value).metrics || {};var sz = Number(m[''zfs.arc.size''] || 0);var mru = Number(m[''zfs.arc.mru.size''] || 0);return sz > 0 ? Math.round((100.0 * mru / sz) * 1000) / 1000 : 0;'
+      units: '%'
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 87d243c4cc73458db1c68c5c7dccd2a1
+      name: 'PCP ZFS (30s): ARC MFU share'
+      type: DEPENDENT
+      key: pcp.zfs.pcp.arc_mfu_pct
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - 'var m = JSON.parse(value).metrics || {};var sz = Number(m[''zfs.arc.size''] || 0);var mfu = Number(m[''zfs.arc.mfu.size''] || 0);return sz > 0 ? Math.round((100.0 * mfu / sz) * 1000) / 1000 : 0;'
+      units: '%'
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+    - uuid: 5299195d1478451fa5a64570b91525d5
+      name: 'PCP: Get extra metrics snapshot'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[zfs-extra]
+      delay: '{$PCPZFS.INTERVAL.EXTRA}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master item polling zabbix-agent2-plugin-pcp (profile zfs-extra), read only by the added alerts.
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 2537b148f0a347b09879dbc994573ca6
+      name: 'PCP: Slow collector status'
+      type: DEPENDENT
+      key: pcp.collector.slow.ok
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: UNSIGNED
+      description: 1 when the slow profile was read, 0 otherwise.
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      tags:
+      - tag: component
+        value: collector
+      - tag: collector
+        value: pcp
+    - uuid: 14ac0c53bdf14fc7b743032e0437d473
+      name: 'PCP: Extra collector status'
+      type: DEPENDENT
+      key: pcp.collector.extra.ok
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: UNSIGNED
+      description: 1 when the extra profile was read, 0 otherwise, for example when its file is not installed.
+      master_item:
+        key: pcp.fetch[zfs-extra]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      tags:
+      - tag: component
+        value: collector
+      - tag: collector
+        value: pcp
+    - uuid: 3462a7ebe5f643a6b89e93b0a357273a
+      name: 'PCP: Number of fast metrics received'
+      type: DEPENDENT
+      key: pcp.collector.fast.metrics
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: UNSIGNED
+      description: Metrics present in the last fast reading.
+      master_item:
+        key: pcp.fetch[zfs-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              if (d.pmcd_ok !== 1) { throw 'pmcd did not answer'; }
+              return Object.keys(d.metrics).length;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 5m
+      tags:
+      - tag: component
+        value: collector
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: e6f9dc568e7c44a5b26c9b92f07bbafe
+        expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.fast.metrics,10m)<max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.fast.metrics,1d)-{$PCPZFS.PARTIAL.MAX}
+        name: 'PCP: Fast data is partial (metrics are missing)'
+        opdata: 'Metrics now: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: pmcd answers, but a module that worked within the last 24 hours gives nothing any more. See which one with 'pcp' and 'pminfo -f pmcd.agent.status' on the host. If a module was removed on purpose, the problem closes by itself within 24 hours.
+        manual_close: 'YES'
+        dependencies:
+        - name: PCP collector cannot reach pmcd
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        - name: 'PCP fast collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: d1323f2bc2284f69b1d00dd2250ccbf8
+      name: 'PCP: Number of slow metrics received'
+      type: DEPENDENT
+      key: pcp.collector.slow.metrics
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: UNSIGNED
+      description: Metrics present in the last slow reading.
+      master_item:
+        key: pcp.fetch[zfs-slow]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              if (d.pmcd_ok !== 1) { throw 'pmcd did not answer'; }
+              return Object.keys(d.metrics).length;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 5m
+      tags:
+      - tag: component
+        value: collector
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: e0a3e3c32f4b4c3c98ac0f0574cebe24
+        expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.metrics,10m)<max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.metrics,1d)-{$PCPZFS.PARTIAL.MAX}
+        name: 'PCP: Slow data is partial (metrics are missing)'
+        opdata: 'Metrics now: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: pmcd answers, but a module that worked within the last 24 hours gives nothing any more. See which one with 'pcp' and 'pminfo -f pmcd.agent.status' on the host. If a module was removed on purpose, the problem closes by itself within 24 hours.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'PCP: Slow collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ddf1311d827141b6a56f6fd920b26617
+      name: 'PCP: pmcd process ID'
+      type: DEPENDENT
+      key: pcp.pmcd.pid
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '0'
+      value_type: UNSIGNED
+      description: Changes each time pmcd starts.
+      master_item:
+        key: pcp.fetch[zfs-extra]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['pmcd.pid']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collector
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 1e248e30f8fd48df8fca26a4d6508f02
+        expression: changecount(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.pid,1h)>={$PCPZFS.RESTARTS.MAX}
+        name: 'PCP: pmcd keeps restarting (>={$PCPZFS.RESTARTS.MAX} times in 1h)'
+        opdata: 'PID: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: Each restart leaves a hole in the data and resets the counters. Read /var/log/pcp/pmcd/pmcd.log and pmcd.log.prev, and 'systemctl status pmcd'.
+        dependencies:
+        - name: 'PCP: Extra collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: dfb6f718780c4752abade85e255cf200
+        expression: changecount(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.pid,10m)>0 and changecount(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.pid,1h)<{$PCPZFS.RESTARTS.MAX}
+        name: 'PCP: pmcd has been restarted'
+        opdata: 'PID: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: Normal after an update or a restart that you started. Closes by itself within 10 minutes.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'PCP: pmcd keeps restarting (>={$PCPZFS.RESTARTS.MAX} times in 1h)'
+          expression: changecount(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.pid,1h)>={$PCPZFS.RESTARTS.MAX}
+        - name: 'PCP: Extra collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: a75a66a034944c93ba06f405c3961477
+      name: 'PCP: pmcd configuration sequence number'
+      type: DEPENDENT
+      key: pcp.pmcd.seqnum
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '0'
+      value_type: UNSIGNED
+      description: pmcd adds 1 each time it starts one of its modules.
+      master_item:
+        key: pcp.fetch[zfs-extra]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['pmcd.seqnum']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collector
+      - tag: collector
+        value: pcp
+    - uuid: 3b6dda019e7a4bfdb4cf1462bbb365c2
+      name: 'PCP (30s): Available memory'
+      type: DEPENDENT
+      key: pcp.mem.available_pct
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      description: Memory that programs can still get without swapping. Most of the ZFS cache is not counted in it.
+      master_item:
+        key: pcp.fetch[zfs-extra]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var m = JSON.parse(value).metrics;
+              function n(k) {
+                  if (typeof m[k] !== 'number') { throw k + ' is missing'; }
+                  return m[k];
+              }
+              return Math.round(n('mem.util.available') / 1024 / n('hinv.physmem') * 10000) / 100;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: a8a189692b8e4e448a608ef3fc7460e1
+        expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.mem.available_pct,5m)<{$PCPZFS.MEM.AVAILABLE.MIN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.mem.available_pct,5m)>{$PCPZFS.MEM.AVAILABLE.MIN}+2
+        name: 'PCP: Memory is almost exhausted (<{$PCPZFS.MEM.AVAILABLE.MIN}% available for 5m)'
+        opdata: 'Available: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: The kernel is about to kill a process. Find what grows (ps aux --sort=-rss), and check zfs_arc_max if the ZFS cache does not give memory back fast enough.
+        dependencies:
+        - name: 'PCP: Extra collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: f5833b15a5b746fa888bcf3373d4c955
+      name: 'PCP ZFS (30s): ARC demand hit ratio'
+      type: DEPENDENT
+      key: pcp.zfs.arc.demand_hit_pct
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      description: Share of the requests of programs served from memory, data and metadata. No value when there are few requests.
+      master_item:
+        key: pcp.fetch[zfs-extra]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var m = JSON.parse(value).metrics;
+              function n(k) {
+                  if (typeof m[k] !== 'number') { throw k + ' is missing'; }
+                  return m[k];
+              }
+              var hits = n('zfs.arc.demand.data_hits') + n('zfs.arc.demand.metadata_hits');
+              var all = hits + n('zfs.arc.demand.data_misses') + n('zfs.arc.demand.metadata_misses');
+              if (all < Number('{$PCPZFS.ARC.OPS.MIN}')) { throw 'too few requests'; }
+              return Math.round(hits / all * 10000) / 100;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: zfs
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: f6bf3005a6b042d484cb60036f730714
+        expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.zfs.arc.demand_hit_pct,1h)>=60 and avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.zfs.arc.demand_hit_pct,1h)<{$PCPZFS.ARC.HIT.MIN.WARN} and avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.zfs.arc.demand_hit_pct,1d:now-1h)>{$PCPZFS.ARC.HIT.USUAL}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.zfs.arc.demand_hit_pct,1h)>{$PCPZFS.ARC.HIT.MIN.WARN}+5 or avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.zfs.arc.demand_hit_pct,1d:now-1h)<={$PCPZFS.ARC.HIT.USUAL}
+        name: 'PCP ZFS: Cache efficiency has collapsed (<{$PCPZFS.ARC.HIT.MIN.WARN}% for 1h)'
+        opdata: 'Hit ratio: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Requests that memory served the day before now go to the disks. Either the cache was forced to shrink (memory taken by a program), or a new job reads everything (backup, indexing, scan). Closes by itself once this becomes the usual ratio.
+        dependencies:
+        - name: 'PCP: Extra collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 1432e2f8902b4cbea59e1ca12134df02
+      name: 'PCP (30s): TCP segments retransmitted'
+      type: DEPENDENT
+      key: pcp.network.tcp.retrans_pct
+      delay: '0'
+      history: '{$PCPZFS.HISTORY.SLOW}'
+      trends: '{$PCPZFS.TRENDS}'
+      value_type: FLOAT
+      description: Share of the sent segments that had to be sent again. No value when there is little traffic.
+      master_item:
+        key: pcp.fetch[zfs-extra]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var m = JSON.parse(value).metrics;
+              function n(k) {
+                  if (typeof m[k] !== 'number') { throw k + ' is missing'; }
+                  return m[k];
+              }
+              if (n('network.tcp.outsegs') < Number('{$PCPZFS.TCP.OUT.MIN}')) { throw 'too few segments'; }
+              return Math.round(n('network.tcp.retranssegs') / n('network.tcp.outsegs') * 10000) / 100;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 77a263274799494d8631010651921d3c
+        expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.network.tcp.retrans_pct,10m)>=10 and avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.network.tcp.retrans_pct,10m)>{$PCPZFS.TCP.RETRANS.MAX}
+        name: 'PCP: The network loses packets (>{$PCPZFS.TCP.RETRANS.MAX}% sent again over 10m)'
+        opdata: 'Sent again: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Bad cable or port, saturated link, or wrong MTU somewhere on the way. Look at the errors of the interfaces and of the switch ports. A distant or Wi-Fi client can also cause it: ss -ti shows the connections concerned.'
+        dependencies:
+        - name: 'PCP: Extra collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        tags:
+        - tag: scope
+          value: performance
+    discovery_rules:
+    - uuid: 6742328c62e24ed8b9b5cbe5ba17f318
+      name: PCP NUMA nodes discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[kernel.pernode.cpu.user]
+      delay: '{$PCPZFS.LLD.INTERVAL}'
+      lifetime: 7d
+      description: Discovers NUMA nodes exposed by PCP pmdalinux.
+      item_prototypes:
+      - uuid: 9cf768bef44c4820a3db3fc4074606ec
+        name: 'PCP NUMA (1s): CPU user ms/s ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.kernel.pernode.cpu.user[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.FAST}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        units: ms/s
+        master_item:
+          key: pcp.fetch[zfs-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.pernode.cpu.user']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: numa
+        - tag: numa_node
+          value: '{#PCP.INST}'
+      - uuid: 129a0664a8b843d9a8f44b2a33e51d6a
+        name: 'PCP NUMA (1s): CPU sys ms/s ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.kernel.pernode.cpu.sys[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.FAST}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        units: ms/s
+        master_item:
+          key: pcp.fetch[zfs-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.pernode.cpu.sys']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: numa
+        - tag: numa_node
+          value: '{#PCP.INST}'
+    - uuid: b31803743cb048e6ae4658a944853638
+      name: PCP ZFS pools discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[zfs.pool.state]
+      delay: '{$PCPZFS.LLD.INTERVAL}'
+      lifetime: 7d
+      description: Discovers ZFS pools exposed by PCP pmdazfs.
+      item_prototypes:
+      - uuid: 9bea6bf477b648429b8b9999291f165f
+        name: 'PCP ZFS (1s): Pool read IOPS ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.zfs.pool.rcnt[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.FAST}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        units: /s
+        master_item:
+          key: pcp.fetch[zfs-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['zfs.pool.rcnt']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: zfs
+        - tag: zfs_pool
+          value: '{#PCP.INST}'
+      - uuid: 6ce476c44bc04537b7c8fb4f5a7ccb6e
+        name: 'PCP ZFS (1s): Pool write IOPS ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.zfs.pool.wcnt[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.FAST}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        units: /s
+        master_item:
+          key: pcp.fetch[zfs-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['zfs.pool.wcnt']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: zfs
+        - tag: zfs_pool
+          value: '{#PCP.INST}'
+      - uuid: beda78236ae740b588c2e86486f35c29
+        name: 'PCP ZFS (1s): Pool read throughput ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.zfs.pool.nread[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.FAST}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        units: B/s
+        master_item:
+          key: pcp.fetch[zfs-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['zfs.pool.nread']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: zfs
+        - tag: zfs_pool
+          value: '{#PCP.INST}'
+      - uuid: 18431d5bedc141899f05f28e7a569db1
+        name: 'PCP ZFS (1s): Pool write throughput ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.zfs.pool.nwritten[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.FAST}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        units: B/s
+        master_item:
+          key: pcp.fetch[zfs-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['zfs.pool.nwritten']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: zfs
+        - tag: zfs_pool
+          value: '{#PCP.INST}'
+      - uuid: d54776e17fd4488f9065702f2e47d230
+        name: 'PCP ZFS (1s): Pool read await ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.zfs.pcp.pool.read_await_ms[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.FAST}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        units: ms
+        master_item:
+          key: pcp.fetch[zfs-fast]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - 'var m = JSON.parse(value).metrics || {};var p = ''{#PCP.INST}'';var c = Number((m[''zfs.pool.rcnt''] || {})[p] || 0);var t = Number((m[''zfs.pool.rtime''] || {})[p] || 0);return c > 0 ? Math.round(((t / 1000000.0) / c) * 1000) / 1000 : 0;'
+        tags:
+        - tag: component
+          value: zfs
+        - tag: zfs_pool
+          value: '{#PCP.INST}'
+      - uuid: 192ce9c4d52e4865bcbd6fa796670003
+        name: 'PCP ZFS (1s): Pool write await ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.zfs.pcp.pool.write_await_ms[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.FAST}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        units: ms
+        master_item:
+          key: pcp.fetch[zfs-fast]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - 'var m = JSON.parse(value).metrics || {};var p = ''{#PCP.INST}'';var c = Number((m[''zfs.pool.wcnt''] || {})[p] || 0);var t = Number((m[''zfs.pool.wtime''] || {})[p] || 0);return c > 0 ? Math.round(((t / 1000000.0) / c) * 1000) / 1000 : 0;'
+        tags:
+        - tag: component
+          value: zfs
+        - tag: zfs_pool
+          value: '{#PCP.INST}'
+      - uuid: b0f3f2965a42471081ae0378cae78d94
+        name: 'PCP ZFS (30s): Pool state ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.zfs.pool.state[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: UNSIGNED
+        master_item:
+          key: pcp.fetch[zfs-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['zfs.pool.state']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: zfs
+        - tag: zfs_pool
+          value: '{#PCP.INST}'
+        trigger_prototypes:
+        - uuid: 7398baed316c449f9ee11cf9219851c8
+          expression: last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.zfs.pool.state[{#PCP.INST}])<>{$PCPZFS.ZFS.POOL.STATE.OK}
+          name: 'PCP ZFS: Pool {#PCP.INST} is not ONLINE'
+          priority: HIGH
+          description: ZFS pool {#PCP.INST} state differs from expected ONLINE code ({$PCPZFS.ZFS.POOL.STATE.OK}).
+          opdata: 'State: {ITEM.LASTVALUE1}'
+    - uuid: cfe3a6b072974dec929110252f860439
+      name: PCP SATA/SAS SMART disks discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[smart.attributes.temperature_celsius.raw]
+      delay: '{$PCPZFS.LLD.INTERVAL}'
+      lifetime: 7d
+      description: Discovers SATA/SAS disks exposed by PCP pmdasmart.
+      item_prototypes:
+      - uuid: c149deacf66b4fd1a74af157e2f4a7c6
+        name: 'PCP SMART (30s): Temperature ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.smart.attributes.temperature_celsius.raw[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        master_item:
+          key: pcp.fetch[zfs-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.temperature_celsius.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#PCP.INST}'
+        units: °C
+        trigger_prototypes:
+        - uuid: 53b3fc6f0d574a77b2f1bfdb0f262dd3
+          expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.temperature_celsius.raw[{#PCP.INST}],5m)>{$PCPZFS.SMART.TEMP.MAX.WARN}
+          name: 'PCP SMART: High disk temperature on {#PCP.INST}'
+          priority: WARNING
+          description: SMART disk {#PCP.INST} temperature exceeded {$PCPZFS.SMART.TEMP.MAX.WARN} C for 5 minutes.
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          dependencies:
+          - name: 'PCP SMART: {#PCP.INST} is dangerously hot (>{$PCPZFS.SMART.TEMP.MAX.CRIT}°C)'
+            expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.temperature_celsius.raw[{#PCP.INST}],5m)>{$PCPZFS.SMART.TEMP.MAX.CRIT}
+            recovery_expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.temperature_celsius.raw[{#PCP.INST}],5m)<{$PCPZFS.SMART.TEMP.MAX.CRIT}-3
+        - uuid: bc819d7f511d4bfd959966cd83a55ed3
+          expression: min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.temperature_celsius.raw[{#PCP.INST}],5m)>{$PCPZFS.SMART.TEMP.MAX.CRIT}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.temperature_celsius.raw[{#PCP.INST}],5m)<{$PCPZFS.SMART.TEMP.MAX.CRIT}-3
+          name: 'PCP SMART: {#PCP.INST} is dangerously hot (>{$PCPZFS.SMART.TEMP.MAX.CRIT}°C)'
+          opdata: 'Temperature: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: Above this temperature a disk loses years of life and can stop. Check the fans and the air conditioning, and shut the server down if it keeps rising.
+          dependencies:
+          - name: 'PCP: Slow collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 181df41950eb4d3daa27ee815f7296ce
+        name: 'PCP SMART (30s): Reallocated sectors ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.smart.attributes.reallocated_sector_count.raw[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: UNSIGNED
+        master_item:
+          key: pcp.fetch[zfs-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.reallocated_sector_count.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#PCP.INST}'
+        trigger_prototypes:
+        - uuid: f1748157c13d412fb288e68f35e043c5
+          expression: last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.reallocated_sector_count.raw[{#PCP.INST}])>{$PCPZFS.SMART.REALLOC.MAX.CRIT}
+          name: 'PCP SMART: Reallocated sectors on {#PCP.INST}'
+          priority: HIGH
+          description: SMART disk {#PCP.INST} reports reallocated sectors.
+          opdata: 'Sectors: {ITEM.LASTVALUE1}'
+      - uuid: 071e32353b0d4f09a8fd9ea183f30445
+        name: 'PCP SMART (30s): Current pending sectors ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.smart.attributes.current_pending_sector.raw[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: UNSIGNED
+        master_item:
+          key: pcp.fetch[zfs-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.current_pending_sector.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#PCP.INST}'
+        trigger_prototypes:
+        - uuid: b1e5e07beda44d00bd2eda28b30dc1ce
+          expression: last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.current_pending_sector.raw[{#PCP.INST}])>{$PCPZFS.SMART.PENDING.MAX.CRIT}
+          name: 'PCP SMART: Pending sectors on {#PCP.INST}'
+          priority: HIGH
+          description: SMART disk {#PCP.INST} reports unstable pending sectors.
+          opdata: 'Pending: {ITEM.LASTVALUE1}'
+      - uuid: 602f3f130b01419c9179231118c64cb3
+        name: 'PCP SMART (30s): Offline uncorrectable ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.smart.attributes.offline_uncorrectable.raw[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: UNSIGNED
+        master_item:
+          key: pcp.fetch[zfs-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.offline_uncorrectable.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#PCP.INST}'
+        trigger_prototypes:
+        - uuid: 2172b02a08fb4386b3afc4d35a46c74a
+          expression: last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.offline_uncorrectable.raw[{#PCP.INST}])>{$PCPZFS.SMART.OFFLINE.MAX.CRIT}
+          name: 'PCP SMART: Offline uncorrectable sectors on {#PCP.INST}'
+          priority: DISASTER
+          description: SMART disk {#PCP.INST} reports offline uncorrectable sectors.
+          opdata: 'Uncorrectable: {ITEM.LASTVALUE1}'
+      - uuid: 1ab110e34df14bb392cbda3b919833d3
+        name: 'PCP SMART (30s): UDMA CRC errors ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.smart.attributes.udma_crc_error_count.raw[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: UNSIGNED
+        master_item:
+          key: pcp.fetch[zfs-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.udma_crc_error_count.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#PCP.INST}'
+        trigger_prototypes:
+        - uuid: cbe2f0e73e6e4b3a91e84160996ef54a
+          expression: change(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.udma_crc_error_count.raw[{#PCP.INST}])>{$PCPZFS.SMART.CRC.MAX.WARN}
+          name: 'PCP SMART: UDMA CRC errors increasing on {#PCP.INST}'
+          priority: WARNING
+          description: SMART UDMA CRC error count increased on {#PCP.INST} (check SATA/SAS cable or backplane).
+          opdata: 'CRC errors: {ITEM.LASTVALUE1}'
+          manual_close: 'YES'
+      - uuid: 5fb6695d8aed46c6aed8c782fbc12549
+        name: 'PCP SMART (30s): Power-on hours ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.smart.attributes.power_on_hours.raw[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: UNSIGNED
+        master_item:
+          key: pcp.fetch[zfs-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.power_on_hours.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#PCP.INST}'
+        units: h
+      - uuid: c128f318db9b4ba797a908576f91c2b9
+        name: 'PCP SMART (30s): Power cycle count ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.smart.attributes.power_cycle_count.raw[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: UNSIGNED
+        master_item:
+          key: pcp.fetch[zfs-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.power_cycle_count.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#PCP.INST}'
+      - uuid: b878c27eccaf493c97b816bcf0249f15
+        name: 'PCP SMART (30s): Health ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.smart.health[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '0'
+        value_type: CHAR
+        description: 'Verdict of the disk on itself: PASSED or OK. Virtual disks give none.'
+        master_item:
+          key: pcp.fetch[zfs-extra]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.health']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - ^$
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#PCP.INST}'
+        trigger_prototypes:
+        - uuid: 4b8553ee65f54d8980b83ceb41c20314
+          expression: find(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.health[{#PCP.INST}],,"regexp","^(PASSED|OK)$")=0
+          name: 'PCP SMART: {#PCP.INST} says that it is failing'
+          opdata: 'Health: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: 'The disk itself expects to fail soon. Check the backups, then replace it: zpool replace. smartctl -a gives the attribute that is out of limits.'
+          dependencies:
+          - name: 'PCP: Extra collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          tags:
+          - tag: scope
+            value: availability
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: 3c0fe8129c924fc480de9b6c7349cb25
+        expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.temperature_celsius.raw[{#PCP.INST}],{$PCPZFS.SMART.NODATA})=1 and count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.smart.attributes.temperature_celsius.raw[{#PCP.INST}],1d)>0 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.ok,{$PCPZFS.NODATA.SLOW})=0
+        name: 'PCP SMART: {#PCP.INST} no longer gives any value'
+        opdata: 'Last temperature: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'This disk was read within the last day and is not any more, although pmcd works: dead or unplugged disk, or smartctl that hangs on it. Look at lsblk, dmesg and zpool status. If it was removed on purpose, close the problem by hand; it also closes after 24 hours.'
+        manual_close: 'YES'
+        dependencies:
+        - name: 'PCP: Slow data is partial (metrics are missing)'
+          expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.metrics,10m)<max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.metrics,1d)-{$PCPZFS.PARTIAL.MAX}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: a99f7c302d36433190e09d269be6ed86
+      name: PCP PMDAs discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.pmda.list
+      delay: '{$PCPZFS.LLD.INTERVAL}'
+      lifetime: 7d
+      description: Discovers all active PCP PMDAs (present and future) from pmcd.agent.status.
+      item_prototypes:
+      - uuid: 667d917c3ce04167af5b4d22535a4eab
+        name: 'PCP PMDA (30s): Agent status ({#PMDA.NAME})'
+        type: DEPENDENT
+        key: pcp.pmda.status[{#PMDA.NAME}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: UNSIGNED
+        master_item:
+          key: pcp.fetch[zfs-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['pmcd.agent.status']['{#PMDA.NAME}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pmda
+        - tag: pmda
+          value: '{#PMDA.NAME}'
+        trigger_prototypes:
+        - uuid: 2dc8f39758bc43f9b3a27e260e3255d2
+          expression: last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmda.status[{#PMDA.NAME}])<>0
+          name: PCP PMDA {#PMDA.NAME} is not healthy
+          priority: WARNING
+          description: PCP PMDA {#PMDA.NAME} reported non-zero pmcd.agent.status.
+          opdata: 'Status: {ITEM.LASTVALUE1}'
+      overrides:
+      - name: Essential modules
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#PMDA.NAME}'
+            value: '{$PCPZFS.PMDA.ESSENTIAL.MATCHES}'
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: is not healthy
+          severity: HIGH
+    - uuid: f6c47944179b4182a3d7e533888e7d60
+      name: PCP disks discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[disk.dev.total]
+      delay: '{$PCPZFS.LLD.INTERVAL}'
+      filter:
+        conditions:
+        - macro: '{#PCP.INST}'
+          value: '{$PCPZFS.DISK.MATCHES}'
+          formulaid: A
+      lifetime: 7d
+      description: Discovers the disks seen by the linux module of pmcd.
+      item_prototypes:
+      - uuid: 5102e5b97e2545b0b8aac238785fb952
+        name: 'PCP Disk (30s): Latency ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.disk.await_ms[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        description: Average time of a request, waiting included. No value when the disk is almost idle.
+        master_item:
+          key: pcp.fetch[zfs-extra]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                var m = JSON.parse(value).metrics, ops = m['disk.dev.total'] || {}, busy = m['disk.dev.total_rawactive'] || {};
+                var disk = '{#PCP.INST}', least = Number('{$PCPZFS.DISK.OPS.MIN}');
+                function latency(d) {
+                    return ops[d] > 0 && ops[d] >= least && typeof busy[d] === 'number' ? busy[d] / ops[d] : -1;
+                }
+                var mine = latency(disk);
+                if (mine < 0) { throw 'too few operations'; }
+                return Math.round(mine * 100) / 100;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: disk
+        - tag: disk
+          value: '{#PCP.INST}'
+        units: ms
+        trigger_prototypes:
+        - uuid: c8a779c9935f4d5fa8f3a251f3818ab1
+          expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],15m)>=12 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],15m)>{$PCPZFS.DISK.AWAIT.MAX.WARN:"{#PCP.INST}"}
+          name: 'PCP Disk: {#PCP.INST} answers slowly (>{$PCPZFS.DISK.AWAIT.MAX.WARN:"{#PCP.INST}"}ms for 15m)'
+          opdata: 'Latency: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: When all the disks are concerned, the pool has more work than it can do (copy, scrub, resilver) or the controller has a problem. Raise the limit if this is normal for this server.
+          dependencies:
+          - name: 'PCP Disk: {#PCP.INST} is much slower than the others (>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} times for 10m)'
+            expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>=8 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.AWAIT.MIN}
+            recovery_expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],5m)<{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"}
+          - name: 'PCP: Extra collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: b80e85f1a61b476ba701096065a7bfb5
+        name: 'PCP Disk (30s): Latency compared with the other disks ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.disk.await_ratio[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        description: Latency divided by the median of the other disks of the same kind. 1 is normal in a pool. No value with less than two others at work.
+        master_item:
+          key: pcp.fetch[zfs-extra]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                var m = JSON.parse(value).metrics, ops = m['disk.dev.total'] || {}, busy = m['disk.dev.total_rawactive'] || {};
+                var disk = '{#PCP.INST}', least = Number('{$PCPZFS.DISK.OPS.MIN}');
+                function latency(d) {
+                    return ops[d] > 0 && ops[d] >= least && typeof busy[d] === 'number' ? busy[d] / ops[d] : -1;
+                }
+                var mine = latency(disk);
+                if (mine < 0) { throw 'too few operations'; }
+                var others = [];
+                Object.keys(ops).forEach(function (d) {
+                    if (d !== disk && d.slice(0, 2) === disk.slice(0, 2) && latency(d) >= 0) { others.push(latency(d)); }
+                });
+                if (others.length < 2) { throw 'no disk to compare with'; }
+                others.sort(function (a, b) { return a - b; });
+                var half = Math.floor(others.length / 2);
+                var median = others.length % 2 ? others[half] : (others[half - 1] + others[half]) / 2;
+                return Math.round(mine / Math.max(median, 0.1) * 100) / 100;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: disk
+        - tag: disk
+          value: '{#PCP.INST}'
+      trigger_prototypes:
+      - uuid: 6f7377f24cf148ab823b0919f68555ee
+        expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>=8 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.AWAIT.MIN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],5m)<{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"}
+        name: 'PCP Disk: {#PCP.INST} is much slower than the others (>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} times for 10m)'
+        opdata: 'Times slower: {ITEM.LASTVALUE1}, latency: {ITEM.LASTVALUE3}'
+        priority: AVERAGE
+        description: In a pool, one slow disk slows down everything, often weeks before SMART or ZFS report an error. Look at dmesg, at smartctl -x (pending sectors, command timeouts) and at the cable, and prepare a replacement disk.
+        dependencies:
+        - name: 'PCP: Extra collector: no data received'
+          expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: a29ef79b543243b69b2cdfe22cb8ac0f
+      name: PCP network interfaces discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[network.interface.in.bytes]
+      delay: '{$PCPZFS.LLD.INTERVAL}'
+      filter:
+        conditions:
+        - macro: '{#PCP.INST}'
+          value: '{$PCPZFS.IF.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: A
+      lifetime: 7d
+      description: Discovers the network interfaces seen by the linux module of pmcd.
+      item_prototypes:
+      - uuid: 706cecdf786c485ab4c6a0abbddfa94f
+        name: 'PCP Network (30s): Errors ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.net.if.errors[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        description: Errors per second, both directions.
+        master_item:
+          key: pcp.fetch[zfs-extra]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                var m = JSON.parse(value).metrics;
+                function n(k) {
+                    if (!m[k] || typeof m[k]['{#PCP.INST}'] !== 'number') { throw k + ' is missing'; }
+                    return m[k]['{#PCP.INST}'];
+                }
+                return n('network.interface.in.errors') + n('network.interface.out.errors');
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#PCP.INST}'
+        units: /s
+        trigger_prototypes:
+        - uuid: 22224082f185488f9e71b48b5904e7c3
+          expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.net.if.errors[{#PCP.INST}],10m)>{$PCPZFS.IF.ERRORS.MAX:"{#PCP.INST}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.net.if.errors[{#PCP.INST}],10m)<{$PCPZFS.IF.ERRORS.MAX:"{#PCP.INST}"}*0.8
+          name: 'PCP Network: {#PCP.INST} has errors (>{$PCPZFS.IF.ERRORS.MAX:"{#PCP.INST}"}/s for 10m)'
+          opdata: 'Now: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Damaged frames: bad cable, connector, SFP module or port. Replace the cable first, then try another port.'
+          dependencies:
+          - name: 'PCP: Extra collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 58c2905f73d7499f8aa29e703e8f2564
+        name: 'PCP Network (30s): Dropped packets ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.net.if.drops[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        description: Dropped packets per second, both directions.
+        master_item:
+          key: pcp.fetch[zfs-extra]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                var m = JSON.parse(value).metrics;
+                function n(k) {
+                    if (!m[k] || typeof m[k]['{#PCP.INST}'] !== 'number') { throw k + ' is missing'; }
+                    return m[k]['{#PCP.INST}'];
+                }
+                return n('network.interface.in.drops') + n('network.interface.out.drops');
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#PCP.INST}'
+        units: /s
+        trigger_prototypes:
+        - uuid: a5364279401c4a7a909a1ef17ff0b3cd
+          expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.net.if.drops[{#PCP.INST}],10m)>{$PCPZFS.IF.DROPS.MAX:"{#PCP.INST}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.net.if.drops[{#PCP.INST}],10m)<{$PCPZFS.IF.DROPS.MAX:"{#PCP.INST}"}*0.8
+          name: 'PCP Network: {#PCP.INST} drops packets (>{$PCPZFS.IF.DROPS.MAX:"{#PCP.INST}"}/s for 10m)'
+          opdata: 'Now: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: The system cannot follow, or receives packets that nobody wants. Look at ethtool -S (ring buffer), at the load of the processors and at a broadcast storm.
+          dependencies:
+          - name: 'PCP: Extra collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: a82cc17d77654be2821724c51dda0a90
+        name: 'PCP Network (30s): Utilization ({#PCP.INST})'
+        type: DEPENDENT
+        key: pcp.net.if.util[{#PCP.INST}]
+        delay: '0'
+        history: '{$PCPZFS.HISTORY.SLOW}'
+        trends: '{$PCPZFS.TRENDS}'
+        value_type: FLOAT
+        description: Busiest direction, in % of the speed given by the driver. RDMA traffic is not counted.
+        master_item:
+          key: pcp.fetch[zfs-extra]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                var m = JSON.parse(value).metrics;
+                function n(k) {
+                    if (!m[k] || typeof m[k]['{#PCP.INST}'] !== 'number') { throw k + ' is missing'; }
+                    return m[k]['{#PCP.INST}'];
+                }
+                var speed = n('network.interface.speed') * 1048576;
+                if (speed <= 0) { throw 'unknown speed'; }
+                return Math.round(Math.max(n('network.interface.in.bytes'), n('network.interface.out.bytes')) / speed * 10000) / 100;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#PCP.INST}'
+        units: '%'
+        trigger_prototypes:
+        - uuid: 8296d7bfdd0b41428a1b7cd3ccbc65fb
+          expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.net.if.util[{#PCP.INST}],15m)>{$PCPZFS.IF.UTIL.MAX:"{#PCP.INST}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: avg(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.net.if.util[{#PCP.INST}],15m)<{$PCPZFS.IF.UTIL.MAX:"{#PCP.INST}"}*0.8
+          name: 'PCP Network: {#PCP.INST} is saturated (>{$PCPZFS.IF.UTIL.MAX:"{#PCP.INST}"}% for 15m)'
+          opdata: 'Now: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Every client shares what is left. Find the transfer with ss -ti or the traffic graphs, and limit or move it.
+          dependencies:
+          - name: 'PCP: Extra collector: no data received'
+            expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+          tags:
+          - tag: scope
+            value: performance
+    macros:
+    - macro: '{$PCPZFS.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast PCP metrics.
+    - macro: '{$PCPZFS.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for slow PCP metrics.
+    - macro: '{$PCPZFS.LLD.INTERVAL}'
+      value: 1h
+      description: Discovery interval for NUMA, ZFS pools, SMART disks and PMDAs.
+    - macro: '{$PCPZFS.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast (1s) items.
+    - macro: '{$PCPZFS.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow (30s) items.
+    - macro: '{$PCPZFS.TRENDS}'
+      value: 1095d
+      description: Trends retention (3 years).
+    - macro: '{$PCPZFS.NODATA.FAST}'
+      value: 60s
+      description: Nodata/failure window for pmcd fast collector.
+    - macro: '{$PCPZFS.TCP.LISTENDROPS.MAX.WARN}'
+      value: '1'
+      description: Warning threshold for TCP listen drops/s.
+    - macro: '{$PCPZFS.ZFS.THROTTLE.MAX.WARN}'
+      value: '0'
+      description: Warning threshold for ZFS ARC memory throttle/s.
+    - macro: '{$PCPZFS.ZFS.POOL.STATE.OK}'
+      value: '1'
+      description: Expected pmdazfs zfs.pool.state code for ONLINE (1 on Linux ZFS).
+    - macro: '{$PCPZFS.SMART.TEMP.MAX.WARN}'
+      value: '50'
+      description: Warning threshold for SATA/SAS disk temperature (C).
+    - macro: '{$PCPZFS.SMART.PENDING.MAX.CRIT}'
+      value: '0'
+      description: High threshold for SMART current pending sectors.
+    - macro: '{$PCPZFS.SMART.OFFLINE.MAX.CRIT}'
+      value: '0'
+      description: Disaster threshold for SMART offline uncorrectable sectors.
+    - macro: '{$PCPZFS.SMART.REALLOC.MAX.CRIT}'
+      value: '0'
+      description: High threshold for SMART reallocated sectors.
+    - macro: '{$PCPZFS.SMART.CRC.MAX.WARN}'
+      value: '0'
+      description: Warning threshold for SMART UDMA CRC error increase.
+    - macro: '{$PCPZFS.INTERVAL.EXTRA}'
+      value: 30s
+      description: Polling interval of the profile used only by the added alerts.
+    - macro: '{$PCPZFS.NODATA.SLOW}'
+      value: 3m
+      description: Time without any slow or extra data before the alert.
+    - macro: '{$PCPZFS.FAST.VALUES.MIN}'
+      value: '94'
+      description: Average threshold for the share of the expected fast values received, in %.
+    - macro: '{$PCPZFS.FETCH.SLOW.MS}'
+      value: '1000'
+      description: A fast reading that takes longer than this, in ms, means that pmcd was blocked.
+    - macro: '{$PCPZFS.FETCH.SLOW.COUNT}'
+      value: '5'
+      description: Warning threshold for the number of blocked readings within 10 minutes.
+    - macro: '{$PCPZFS.PARTIAL.MAX}'
+      value: '2'
+      description: Number of metrics that may be missing, compared with the last 24 hours, before the alert.
+    - macro: '{$PCPZFS.RESTARTS.MAX}'
+      value: '3'
+      description: Average threshold for the number of restarts of pmcd, or of its modules, within 1 hour.
+    - macro: '{$PCPZFS.PMDA.ESSENTIAL.MATCHES}'
+      value: ^(linux|pmcd|smart|zfs)$
+      description: Modules whose failure is High instead of Warning.
+    - macro: '{$PCPZFS.DISK.MATCHES}'
+      value: ^(sd[a-z]+|nvme[0-9]+n[0-9]+)$
+      description: Disks to watch.
+    - macro: '{$PCPZFS.DISK.OPS.MIN}'
+      value: '2'
+      description: Operations per second under which the latency of a disk is not calculated.
+    - macro: '{$PCPZFS.DISK.RATIO.MAX}'
+      value: '3'
+      description: Average threshold for the latency of a disk divided by the median of the similar disks. Accepts the disk name as context.
+    - macro: '{$PCPZFS.DISK.RATIO.AWAIT.MIN}'
+      value: '20'
+      description: Latency, in ms, under which a disk is never called slower than the others.
+    - macro: '{$PCPZFS.DISK.AWAIT.MAX.WARN}'
+      value: '100'
+      description: Warning threshold for the latency of a disk, in ms. Accepts the disk name as context.
+    - macro: '{$PCPZFS.ARC.OPS.MIN}'
+      value: '100'
+      description: Requests per second under which the hit ratio of the ZFS cache is not calculated.
+    - macro: '{$PCPZFS.ARC.HIT.MIN.WARN}'
+      value: '70'
+      description: Warning threshold for the hit ratio of the ZFS cache over 1 hour, in %.
+    - macro: '{$PCPZFS.ARC.HIT.USUAL}'
+      value: '90'
+      description: The alert on the cache needs at least this ratio over the 24 hours before, in %.
+    - macro: '{$PCPZFS.BLOCKED.MAX}'
+      value: '10'
+      description: Average threshold for the number of tasks blocked on disk or network, averaged over 15 minutes.
+    - macro: '{$PCPZFS.WRITEBACK.MAX}'
+      value: 1M
+      description: Warning threshold for the data being written that never falls under this size for 10 minutes.
+    - macro: '{$PCPZFS.MEM.AVAILABLE.MIN}'
+      value: '5'
+      description: Average threshold for the available memory, in %.
+    - macro: '{$PCPZFS.ALLOCSTALL.MAX}'
+      value: '10'
+      description: Warning threshold for the direct memory reclaims per second, over 10 minutes.
+    - macro: '{$PCPZFS.SLAB.MAX.WARN}'
+      value: '25'
+      description: Warning threshold for the memory of the kernel itself, in % of the RAM, for 1 hour.
+    - macro: '{$PCPZFS.RPC.ERRORS.MAX}'
+      value: '0.1'
+      description: Warning threshold for the refused RPC requests per second, over 5 minutes.
+    - macro: '{$PCPZFS.NFS.STALE.MAX}'
+      value: '1'
+      description: Warning threshold for the stale NFS file handles per second, over 10 minutes.
+    - macro: '{$PCPZFS.TCP.OUT.MIN}'
+      value: '100'
+      description: Segments sent per second under which the share of retransmissions is not calculated.
+    - macro: '{$PCPZFS.TCP.RETRANS.MAX}'
+      value: '5'
+      description: Warning threshold for the retransmitted TCP segments, in % over 10 minutes.
+    - macro: '{$PCPZFS.IF.NOT_MATCHES}'
+      value: ^(lo|(docker|br-|veth|virbr|tap|fw|bonding_masters).*)$
+      description: Network interfaces to ignore.
+    - macro: '{$PCPZFS.IF.ERRORS.MAX}'
+      value: '0.1'
+      description: Warning threshold for the network errors per second, over 10 minutes. Accepts the interface name as context.
+    - macro: '{$PCPZFS.IF.DROPS.MAX}'
+      value: '10'
+      description: Warning threshold for the dropped packets per second, over 10 minutes. Accepts the interface name as context.
+    - macro: '{$PCPZFS.IF.UTIL.MAX}'
+      value: '90'
+      description: Warning threshold for the utilization of a network interface, in % over 15 minutes. Accepts the interface name as context.
+    - macro: '{$PCPZFS.SMART.TEMP.MAX.CRIT}'
+      value: '60'
+      description: High threshold for the temperature of a disk, in °C.
+    - macro: '{$PCPZFS.SMART.NODATA}'
+      value: 15m
+      description: Time without SMART values of a disk, read within the last day, before the alert.
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux-zfs-pcp
+    - tag: collector
+      value: zabbix-agent2-plugin-pcp
+  triggers:
+  - uuid: dbc1d83d626744ca8e0b78b93a44498c
+    expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.slow.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+    name: 'PCP: Slow collector: no data received'
+    opdata: 'Last status: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'SMART, memory and the state of the modules are not watched any more, although fast data still arrives. One module answers too late: Zabbix gives up after its agent timeout (3s by default). Find the module with the most CPU time (ps -eo time,args | grep pmda), then restart pmcd.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 90554726fc9f40129b6867f516a94e17
+    expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+    name: 'PCP: Extra collector: no data received'
+    opdata: 'Last status: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'Disks, network, cache and restarts are not watched any more, although fast data still arrives. One module answers too late: Zabbix gives up after its agent timeout (3s by default). Find the module with the most CPU time (ps -eo time,args | grep pmda), then restart pmcd.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: c3458c5fa7054a97921d3c85a0a43ab3
+    expression: changecount(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.pid,1h)=0 and (last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.seqnum)-min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.seqnum,1h))>={$PCPZFS.RESTARTS.MAX}
+    name: 'PCP: Modules of pmcd keep restarting (>={$PCPZFS.RESTARTS.MAX} times in 1h)'
+    opdata: 'Sequence number: {ITEM.LASTVALUE2}'
+    priority: AVERAGE
+    description: pmcd stops a module that takes more than 5s to answer and starts it again, too fast for the state of the modules to show it. Find it in /var/log/pcp/pmcd/pmcd.log (CleanupAgent), then fix or remove it.
+    dependencies:
+    - name: 'PCP: Extra collector: no data received'
+      expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 7b388b3d343e4526b7ea7ebd12aa2e37
+    expression: changecount(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.pid,1h)=0 and last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.seqnum)>min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.seqnum,10m) and (last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.seqnum)-min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.seqnum,1h))<{$PCPZFS.RESTARTS.MAX}
+    name: 'PCP: A module of pmcd has been restarted'
+    opdata: 'Sequence number: {ITEM.LASTVALUE2}'
+    priority: WARNING
+    description: pmcd itself did not restart. Either an administrator did it, or the module crashed or took more than 5s to answer. Look for CleanupAgent in /var/log/pcp/pmcd/pmcd.log. Closes by itself within 10 minutes.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'PCP: Modules of pmcd keep restarting (>={$PCPZFS.RESTARTS.MAX} times in 1h)'
+      expression: changecount(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.pid,1h)=0 and (last(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.seqnum)-min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.pmcd.seqnum,1h))>={$PCPZFS.RESTARTS.MAX}
+    - name: 'PCP: Extra collector: no data received'
+      expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: c4ef70596fe14df89f5929dac78b4411
+    expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,10m)=0 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,1m)=1
+    name: 'PCP: Extra profile cannot be read'
+    opdata: 'Status: {ITEM.LASTVALUE1}'
+    priority: INFO
+    description: The added alerts about disks, network, cache, memory and restarts do not work. Install files/zfs-extra.metrics in /etc/zabbix/pcp-profiles/ with mode 0644; no restart is needed.
+    dependencies:
+    - name: 'PCP: Extra collector: no data received'
+      expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+    - name: PCP collector cannot reach pmcd
+      expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
+    - name: 'PCP fast collector: no data received'
+      expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=1
+    tags:
+    - tag: scope
+      value: notice
