@@ -210,7 +210,7 @@ zabbix_export:
         name: 'Dell iDRAC6: Controller has been restarted'
         opdata: 'Uptime: {ITEM.LASTVALUE1}'
         priority: INFO
-        description: The iDRAC6 SNMP agent uptime is below 10 minutes, indicating a controller reboot or reset.
+        description: 'The iDRAC6 SNMP engine started less than 10 minutes ago: the controller has restarted. The server itself keeps running.'
         manual_close: 'YES'
         tags:
         - tag: scope
@@ -242,7 +242,7 @@ zabbix_export:
       history: '{$IDRAC6.HISTORY.SLOW}'
       trends: '{$IDRAC6.TRENDS}'
       units: uptime
-      description: 'MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds).'
+      description: 'MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds). It follows the clock of the iDRAC6 and jumps when that clock is set, so no trigger reads it.'
       preprocessing:
       - type: MULTIPLIER
         parameters:

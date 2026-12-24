@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 EXPORT_VERSION = "7.0"
-TEMPLATE_VERSION = "7.0-0"
+TEMPLATE_VERSION = "7.0-1"
 TEMPLATE = "Dell iDRAC6 by SNMP"
 T = TEMPLATE
 GROUP = "Templates/Server hardware"
@@ -179,6 +179,16 @@ def build_template() -> dict:
             "units": "uptime",
             "description": "MIB: SNMP-FRAMEWORK-MIB::snmpEngineTime. Time since the SNMP engine started.",
             "tags": [{"tag": "component", "value": "system"}],
+            "triggers": [{
+                "uuid": u4("trigger:uptime_reset"),
+                "expression": f"last(/{T}/dell.server.net.uptime[snmpEngineTime])<10m",
+                "name": "Dell iDRAC6: Controller has been restarted",
+                "opdata": "Uptime: {ITEM.LASTVALUE1}",
+                "priority": "INFO",
+                "description": "The iDRAC6 SNMP engine started less than 10 minutes ago: the controller has restarted. The server itself keeps running.",
+                "manual_close": "YES",
+                "tags": [{"tag": "scope", "value": "notice"}],
+            }],
         },
         {
             "uuid": u4("item:sysUpTime"),
@@ -190,19 +200,9 @@ def build_template() -> dict:
             "history": "{$IDRAC6.HISTORY.SLOW}",
             "trends": "{$IDRAC6.TRENDS}",
             "units": "uptime",
-            "description": "MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds).",
+            "description": "MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds). It follows the clock of the iDRAC6 and jumps when that clock is set, so no trigger reads it.",
             "preprocessing": [{"type": "MULTIPLIER", "parameters": ["0.01"]}],
             "tags": [{"tag": "component", "value": "system"}],
-            "triggers": [{
-                "uuid": u4("trigger:uptime_reset"),
-                "expression": f"last(/{T}/dell.server.hw.uptime[sysUpTime])<10m",
-                "name": "Dell iDRAC6: Controller has been restarted",
-                "opdata": "Uptime: {ITEM.LASTVALUE1}",
-                "priority": "INFO",
-                "description": "The iDRAC6 SNMP agent uptime is below 10 minutes, indicating a controller reboot or reset.",
-                "manual_close": "YES",
-                "tags": [{"tag": "scope", "value": "notice"}],
-            }],
         },
         scalar_str(
             "dell.server.location[sysLocation]",

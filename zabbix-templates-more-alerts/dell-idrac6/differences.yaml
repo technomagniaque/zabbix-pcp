@@ -16,5 +16,5 @@ added:
   'item:dell.server.pet.state[power]': same
   'item:dell.server.pet.state[sdcard]': same
 changed:
-  'trigger:Dell iDRAC6: Controller has been restarted': "reads snmpEngineTime: sysUpTime follows the clock of the iDRAC6 and was seen 409 days ahead after a restart, so the alert could not fire. Silent when the alert about repeated restarts applies"
+  'trigger:Dell iDRAC6: Controller has been restarted': "silent when the alert about repeated restarts applies"
 removed: {}
