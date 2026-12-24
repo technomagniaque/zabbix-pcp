@@ -1,0 +1,1322 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 33c1c849324e4de8a54680cfd2d25cd0
+    name: Templates/Operating systems
+  templates:
+  - uuid: c436069edc7e4a3686a5338968eeb621
+    template: Linux PCP Telemetry by pcp2zabbix extended alerts
+    name: Linux PCP Telemetry by pcp2zabbix extended alerts
+    description: |-
+      Monitors high-frequency Linux kernel, scheduler, NUMA, memory/slab/zswap, TCP/softnet, jbd2 and NVMe SMART metrics pushed natively by Performance Co-Pilot (pcp2zabbix@fast at 1s, pcp2zabbix@slow at 30s) with LLD instance discovery and collector health checks via pcp-lld-publisher.
+
+      Author: technomagniaque
+      Source: https://github.com/technomagniaque/zabbix-template-linux-pcp
+      License: MIT
+      Template version: 7.0-1
+      Extended alerts version: link it instead of the standard template, never with it.
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: 4ef72fe77be446a196f99bc9d5f0eae0
+      name: 'PCP: Service pcp2zabbix@fast active'
+      type: TRAP
+      key: pcp.exporter.fast.active
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: 1 when pcp2zabbix@fast.service is active.
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: PCP service state
+      triggers:
+      - uuid: 24055e5dfe1f46d597887dd056a3dbd3
+        expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.fast.active)=0
+        name: PCP pcp2zabbix@fast service is down
+        priority: HIGH
+        description: pcp2zabbix@fast.service is reported inactive by pcp-lld-publisher.
+        dependencies:
+        - name: PCP pmcd service is down or publisher silent
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: fd91dc5415e44c45987533b29c5961ab
+      name: 'PCP: Service pmcd active'
+      type: TRAP
+      key: pcp.exporter.pmcd.active
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: 1 when pmcd.service is active (pushed by pcp-lld-publisher every 30s).
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: PCP service state
+      triggers:
+      - uuid: 354a11506c75447dbab7263b224b561f
+        expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
+        name: PCP pmcd service is down or publisher silent
+        priority: HIGH
+        description: pmcd.service is inactive or pcp-lld-publisher stopped sending health heartbeats.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: a99f93bba0254d2dbf64679802cad631
+      name: 'PCP: LLD publisher version'
+      type: TRAP
+      key: pcp.exporter.publisher.version
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '0'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Version of pcp-lld-publisher.
+      tags:
+      - tag: component
+        value: inventory
+      value_type: CHAR
+    - uuid: 3cde3c044dcf478fac59d2b9180f693e
+      name: 'PCP: Service pcp2zabbix@slow active'
+      type: TRAP
+      key: pcp.exporter.slow.active
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: 1 when pcp2zabbix@slow.service is active.
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: PCP service state
+      triggers:
+      - uuid: b9ee8a5ff7e94f6099dcdf2ee30437f7
+        expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.slow.active)=0
+        name: PCP pcp2zabbix@slow service is down
+        priority: WARNING
+        description: pcp2zabbix@slow.service is reported inactive by pcp-lld-publisher.
+        dependencies:
+        - name: PCP pmcd service is down or publisher silent
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: e3aefab2049145fb962c9911be133f1e
+      name: 'PCP (1s): Kernel blocked tasks'
+      type: TRAP
+      key: pcp.kernel.all.blocked
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Number of processes blocked waiting for I/O.
+      tags:
+      - tag: component
+        value: cpu
+      value_type: FLOAT
+    - uuid: 5e0296f860534f0d9aa8e9a2eab5d9ff
+      name: 'PCP (1s): Context switches/s'
+      type: TRAP
+      key: pcp.kernel.all.pswitch
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Kernel context switches per second.
+      tags:
+      - tag: component
+        value: cpu
+      value_type: FLOAT
+      units: /s
+      triggers:
+      - uuid: 5d333f0c90024fb28758b81d221a69e9
+        expression: nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,{$PCP.NODATA.FAST})=1
+        name: PCP fast telemetry (1s) stopped arriving
+        priority: HIGH
+        description: No pcp2zabbix@fast trapper metric received for {$PCP.NODATA.FAST}. Check pmcd and pcp2zabbix@fast.service.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: PCP pmcd service is down or publisher silent
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
+      - uuid: 8b67ee70ef2a4f63a4c1331d5debdd1f
+        expression: count(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,5m)*{$PCP.INTERVAL.FAST}/3<{$PCP.FAST.VALUES.MIN} and count(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,5m:now-5m)*{$PCP.INTERVAL.FAST}/3<{$PCP.FAST.VALUES.MIN} and count(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,5m:now-10m)*{$PCP.INTERVAL.FAST}/3<{$PCP.FAST.VALUES.MIN} and count(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,5m:now-5m)*{$PCP.INTERVAL.FAST}/3>0 and count(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,5m:now-10m)*{$PCP.INTERVAL.FAST}/3>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,5m)*{$PCP.INTERVAL.FAST}/3>={$PCP.FAST.VALUES.MIN}+2
+        name: PCP fast telemetry has holes (<{$PCP.FAST.VALUES.MIN}% of the values for 15m)
+        opdata: 'Last value: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Values are lost regularly, so graphs and alerts miss short events. pmcd serves one request at a time: a slow module blocks everybody. Find it with ps -eo time,rss,args | grep pmda, and look at the load of the host. systemctl restart pmcd often gives a normal speed back.'
+        dependencies:
+        - name: PCP fast telemetry (1s) stopped arriving
+          expression: nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,{$PCP.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 3126aa1437fa426f95ed37031c036b98
+        expression: max(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,5m)=0 and count(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,5m)*{$PCP.INTERVAL.FAST}/3>=50
+        name: PCP counters are frozen (no context switch for 5m)
+        opdata: 'Context switches: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'A running system always switches tasks. pmcd still answers, but its linux module gives the same values again and again: no alert of this template can be trusted. Run systemctl restart pmcd.'
+        dependencies:
+        - name: PCP fast telemetry (1s) stopped arriving
+          expression: nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,{$PCP.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ae1a925cd3914c16b1132b1d4757c156
+      name: 'PCP (1s): Kernel runnable tasks'
+      type: TRAP
+      key: pcp.kernel.all.runnable
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Number of runnable processes on run queues.
+      tags:
+      - tag: component
+        value: cpu
+      value_type: FLOAT
+    - uuid: 53df37c6a3a9414687df80806497ff41
+      name: 'PCP (1s): Process forks/s'
+      type: TRAP
+      key: pcp.kernel.all.sysfork
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Kernel process creations (forks) per second.
+      tags:
+      - tag: component
+        value: cpu
+      value_type: FLOAT
+      units: /s
+      triggers:
+      - uuid: 8030117040e74e77817ba9434a5fb27d
+        expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.sysfork,10m)>{$PCP.FORKS.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.sysfork,10m)<{$PCP.FORKS.MAX}*0.8
+        name: 'Kernel: Too many processes are created (>{$PCP.FORKS.MAX}/s for 10m)'
+        opdata: 'Processes created: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: A script runs in a loop, or a service crashes and starts again without a pause. systemctl list-units --state=activating, or execsnoop, shows it. Raise the limit on a host that compiles software.
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: fda3338c764f47b89fce1d905c6a7770
+      name: 'PCP (30s): Anonymous memory pages'
+      type: TRAP
+      key: pcp.linux.pcp.mem.anon_bytes
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Anonymous memory pages (bytes).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+    - uuid: c767ce94bbbf492487f60883c9a4e4cb
+      name: 'PCP (30s): Hardware corrupted memory'
+      type: TRAP
+      key: pcp.linux.pcp.mem.corrupthardware_bytes
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Memory pages poisoned due to hardware ECC errors (bytes).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+      triggers:
+      - uuid: ecf0ef25c1284ef3859416c600856a63
+        expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.corrupthardware_bytes)>0
+        name: Hardware memory corruption detected
+        opdata: 'Corrupted: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Kernel reported HardwareCorrupted pages > 0 (ECC uncorrectable memory error).
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: bcc84784d6d34070a39650f3c04098bd
+      name: 'PCP (1s): Dirty memory pages'
+      type: TRAP
+      key: pcp.linux.pcp.mem.dirty_bytes
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Memory waiting to be written back to disk (bytes).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+    - uuid: 996c8cb0040c4ffc8a7f63142c0264b8
+      name: 'PCP (30s): Kernel PageTables'
+      type: TRAP
+      key: pcp.linux.pcp.mem.pagetables_bytes
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Memory consumed by page tables (bytes).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+    - uuid: cbac89c8d0a24afcbcea096b82e9d8b4
+      name: 'PCP (30s): Shared memory (shmem)'
+      type: TRAP
+      key: pcp.linux.pcp.mem.shmem_bytes
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Shared memory / tmpfs usage (bytes).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+    - uuid: 981468b69f844f6d8916f5497841b858
+      name: 'PCP (30s): Kernel slab memory'
+      type: TRAP
+      key: pcp.linux.pcp.mem.slab_bytes
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Total kernel slab allocator memory (bytes).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+    - uuid: c4047f962a1c4145bba76be73bf765ba
+      name: 'PCP (30s): Kernel slab share of RAM'
+      type: TRAP
+      key: pcp.linux.pcp.mem.slab_pct
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Percentage of total physical RAM occupied by kernel slab.
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: '%'
+    - uuid: 3672c96d6c1d4903a22212cdce8637eb
+      name: 'PCP (30s): Kernel slab reclaimable'
+      type: TRAP
+      key: pcp.linux.pcp.mem.slab_reclaimable_bytes
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Reclaimable kernel slab memory (bytes).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+    - uuid: 0eddb86a1d0c491bbd8da154e2246582
+      name: 'PCP (30s): Kernel slab unreclaimable'
+      type: TRAP
+      key: pcp.linux.pcp.mem.slab_unreclaimable_bytes
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Unreclaimable kernel slab memory (bytes).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+    - uuid: bdc64ae923f544b3aeaa7d30b3d0cf12
+      name: 'PCP (1s): Writeback memory pages'
+      type: TRAP
+      key: pcp.linux.pcp.mem.writeback_bytes
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Memory actively being written back to disk (bytes).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+      triggers:
+      - uuid: b3e230972ba24351b2086ef86c5ee7e5
+        expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.writeback_bytes,10m)>{$PCP.WRITEBACK.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.writeback_bytes,5m)<{$PCP.WRITEBACK.MAX}*0.5
+        name: 'Memory: Writes do not reach the disk (>{$PCP.WRITEBACK.MAX} waiting for 10m)'
+        opdata: 'Being written: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Data being written never finishes: a disk or a network share hangs, or the disk has more work than it can do. Look at dmesg, at iostat -x 1 and at the network mounts (findmnt -t nfs4,cifs).'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: bee772953218426e9b4bed0e0f382687
+      name: 'PCP (30s): Kernel OOM kills (total)'
+      type: TRAP
+      key: pcp.linux.pcp.oom_kill_total
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Cumulative kernel OOM kill count since boot.
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      triggers:
+      - uuid: 6047ef4b0191461aac8515fbc615b252
+        expression: change(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.oom_kill_total)>0
+        name: Kernel OOM kill detected
+        opdata: 'Total OOM kills: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Linux OOM killer terminated a process (mem.vmstat.oom_kill incremented).
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Memory: Processes are killed again and again (>={$PCP.OOM.MAX} in 1h)'
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.oom_kill_total)-min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.oom_kill_total,1h)>={$PCP.OOM.MAX}
+      - uuid: a9551969b03e440ca8ee9154d28b4b70
+        expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.oom_kill_total)-min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.oom_kill_total,1h)>={$PCP.OOM.MAX}
+        name: 'Memory: Processes are killed again and again (>={$PCP.OOM.MAX} in 1h)'
+        opdata: 'Kills since boot: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'Killing one process was not enough: memory runs out again. Find the victims with journalctl -k -g ''Killed process'', then the program that grows with ps -eo rss,args --sort=-rss, and stop it or limit it (MemoryMax in its systemd unit).'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 216b6d3926744b879bd77093920314ff
+      name: 'PCP (30s): Direct alloc stalls/s'
+      type: TRAP
+      key: pcp.mem.vmstat.allocstall_normal
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Direct memory reclaim allocation stalls per second.
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: /s
+    - uuid: 69ec2ce04dec42b5ad70b4d461e1db99
+      name: 'PCP (30s): kswapd pgscan/s'
+      type: TRAP
+      key: pcp.mem.vmstat.pgscan_kswapd
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Pages scanned by kswapd per second.
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: /s
+    - uuid: 8fa350ab20d64c339f4b8583eb573ae9
+      name: 'PCP (30s): kswapd pgsteal/s'
+      type: TRAP
+      key: pcp.mem.vmstat.pgsteal_kswapd
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Pages reclaimed by kswapd per second.
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: /s
+    - uuid: 21fe0e482352482692b70238fcc99c5d
+      name: 'PCP (1s): Softnet packet drops/s'
+      type: TRAP
+      key: pcp.network.softnet.dropped
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Softnet RX packets dropped due to backlog overflow.
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: /s
+      triggers:
+      - uuid: 96a3f1ba32fb48838b8247036d9e40b4
+        expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.softnet.dropped,1m)>{$PCP.SOFTNET.DROPS.MAX.WARN}
+        name: Kernel softnet packet drops detected
+        opdata: 'Drops: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Softnet packet drops/s stayed above {$PCP.SOFTNET.DROPS.MAX.WARN} for 1 minute (consider tuning net.core.netdev_max_backlog).
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 1bb719cc1fcf4798ac520a8dc1d03189
+      name: 'PCP (1s): Softnet time_squeeze/s'
+      type: TRAP
+      key: pcp.network.softnet.time_squeeze
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Softnet NAPI budget exhaustion events per second.
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: /s
+    - uuid: 9f74f757dbfa43788c322f44a0d6f13d
+      name: 'PCP (1s): TCP listen drops/s'
+      type: TRAP
+      key: pcp.network.tcp.listendrops
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: TCP listen queue drops per second.
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: /s
+      triggers:
+      - uuid: a0e6d609c73b4f16b48d92727552df9d
+        expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcp.listendrops,1m)>{$PCP.TCP.LISTENDROPS.MAX.WARN}
+        name: TCP listen queue drops detected
+        opdata: 'Drops: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: TCP listen queue drops/s stayed above {$PCP.TCP.LISTENDROPS.MAX.WARN} for 1 minute.
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: ff85c80f2a3b49d0af8ce2876692d2eb
+        expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcp.listendrops,10m)*600>{$PCP.TCP.LISTENDROPS.BURST.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcp.listendrops,10m)*600<{$PCP.TCP.LISTENDROPS.BURST.MAX}*0.5
+        name: 'TCP: Connections are refused in bursts (>{$PCP.TCP.LISTENDROPS.BURST.MAX} in 10m)'
+        opdata: 'Now: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'A local service does not accept its connections fast enough at times: its clients wait or fail. ss -ltn shows the full queue (Recv-Q above Send-Q). Raise the backlog of the service and net.core.somaxconn, or give it more workers.'
+        dependencies:
+        - name: TCP listen queue drops detected
+          expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcp.listendrops,1m)>{$PCP.TCP.LISTENDROPS.MAX.WARN}
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 7537e1d9e79a4851bd42a8e87b4f0ed2
+      name: 'PCP (1s): TCP listen overflows/s'
+      type: TRAP
+      key: pcp.network.tcp.listenoverflows
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: TCP listen queue overflows per second.
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: /s
+    - uuid: 503716153e9f492eab80c026ed7a84a9
+      name: 'PCP (1s): TCP CLOSE_WAIT connections'
+      type: TRAP
+      key: pcp.network.tcpconn.close_wait
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Count of CLOSE_WAIT TCP sockets.
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      triggers:
+      - uuid: b65a79b551294c839417e52b3771fb15
+        expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.close_wait,30m)>{$PCP.TCP.CLOSE_WAIT.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.close_wait,5m)<{$PCP.TCP.CLOSE_WAIT.MAX}*0.8
+        name: 'TCP: A program does not close its connections (>{$PCP.TCP.CLOSE_WAIT.MAX} in CLOSE_WAIT for 30m)'
+        opdata: 'CLOSE_WAIT: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The other side has left and the local program keeps the connection open: it is stuck or has a bug, and will run out of file descriptors. ss -tnp state close-wait gives the program. Restart it.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: bf22cd22808a4658a180a4864fabacb2
+      name: 'PCP (1s): TCP established connections'
+      type: TRAP
+      key: pcp.network.tcpconn.established
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Count of ESTABLISHED TCP sockets.
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      triggers:
+      - uuid: 133671fcd296465cbb0d7468b5f6f718
+        expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.established,1h:now-10m)>{$PCP.TCP.ESTABLISHED.USUAL} and avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.established,5m)*100<{$PCP.TCP.ESTABLISHED.MIN}*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.established,1h:now-10m)
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.established,1h:now-10m)<={$PCP.TCP.ESTABLISHED.USUAL} or avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.established,5m)*100>({$PCP.TCP.ESTABLISHED.MIN}+10)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.established,1h:now-10m)
+        name: 'TCP: Almost all connections were lost (<{$PCP.TCP.ESTABLISHED.MIN}% of the hour before)'
+        opdata: 'Connections: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Clients or services left at the same time: service stopped, network or firewall change, link down. Look at the services and at the network. Closes when they come back, or when this has become the usual number.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 9c41abf411df4025a077a1ce76131f7e
+      name: 'PCP (1s): TCP TIME_WAIT connections'
+      type: TRAP
+      key: pcp.network.tcpconn.time_wait
+      delay: '0'
+      history: '{$PCP.HISTORY.FAST}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Count of TIME_WAIT TCP sockets.
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      triggers:
+      - uuid: cbbf95f587d44e0a88e89dcb45128fc6
+        expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.time_wait,10m)>{$PCP.TCP.TIME_WAIT.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.network.tcpconn.time_wait,5m)<{$PCP.TCP.TIME_WAIT.MAX}*0.8
+        name: 'TCP: Local ports may run out (>{$PCP.TCP.TIME_WAIT.MAX} in TIME_WAIT for 10m)'
+        opdata: 'TIME_WAIT: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Programs open and close connections very fast. Once the local ports toward one destination are used up, new connections fail. ss -tn state time-wait gives the destination. Use persistent connections or a connection pool.
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 5b5f43859f3f40deb3faa7dd0ec81566
+      name: 'PCP (30s): VFS dentry cache'
+      type: TRAP
+      key: pcp.vfs.dentry.count
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Active VFS directory entry cache objects.
+      tags:
+      - tag: component
+        value: os
+      value_type: FLOAT
+    - uuid: 6f629a33e4654fdfa4306b36fb7083d3
+      name: 'PCP (30s): VFS open inodes'
+      type: TRAP
+      key: pcp.vfs.inodes.count
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Active VFS inode cache objects.
+      tags:
+      - tag: component
+        value: os
+      value_type: FLOAT
+      triggers:
+      - uuid: cf0c66873f864d798a86a0b63146ba49
+        expression: nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.vfs.inodes.count,{$PCP.NODATA.SLOW})=1
+        name: PCP slow telemetry (30s) stopped arriving (nothing for {$PCP.NODATA.SLOW})
+        opdata: 'Last value: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The slow metrics are not received, although their service is said to be active: memory, out of memory kills and SMART are no longer watched. Look at journalctl -u pcp2zabbix@slow, then restart this service.'
+        dependencies:
+        - name: PCP pmcd service is down or publisher silent
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
+        - name: PCP pcp2zabbix@slow service is down
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.slow.active)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 5f9be0eaccd244fc87883921d99266f3
+      name: 'PCP Zswap (30s): Pool limit hits/s'
+      type: TRAP
+      key: pcp.zswap.pool_limit_hit
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Zswap pool limit hit events per second.
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: /s
+      triggers:
+      - uuid: 0144c99c4cd743a5bb6ae7983102d55c
+        expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.zswap.pool_limit_hit,10m)>{$PCP.ZSWAP.LIMIT.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.zswap.pool_limit_hit,10m)<{$PCP.ZSWAP.LIMIT.MAX}*0.5
+        name: 'Zswap: The compressed pool is full (>{$PCP.ZSWAP.LIMIT.MAX} times/s for 10m)'
+        opdata: 'Limit reached: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Pages now go to the swap disk, much slower. The host needs more memory than it has: find the largest programs. If memory is left, raise /sys/module/zswap/parameters/max_pool_percent.'
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 7abcaeec6929474e96d3f1d9bf6332dd
+      name: 'PCP Zswap (30s): Pool total size'
+      type: TRAP
+      key: pcp.zswap.pool_total_size
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Total compressed zswap pool size in memory (converted from Kbyte to B).
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: B
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+    - uuid: ce43da483141413aaee508393d7f3a84
+      name: 'PCP Zswap (30s): Reject alloc fail/s'
+      type: TRAP
+      key: pcp.zswap.reject_alloc_fail
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Zswap rejections due to allocation failure per second.
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: /s
+    - uuid: 8f709640eee345eaa8b39810882221c4
+      name: 'PCP Zswap (30s): Reject reclaim fail/s'
+      type: TRAP
+      key: pcp.zswap.reject_reclaim_fail
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Zswap rejections due to reclaim failure per second.
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: /s
+    - uuid: 9f3bee7da1164c56b3746b311a229842
+      name: 'PCP Zswap (30s): Stored pages rate/s'
+      type: TRAP
+      key: pcp.zswap.stored_pages
+      delay: '0'
+      history: '{$PCP.HISTORY.SLOW}'
+      trends: '{$PCP.TRENDS}'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      description: Zswap stored pages rate.
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: /s
+    discovery_rules:
+    - uuid: 65ea9d624fa7419781bfafb8568adca6
+      name: PCP NUMA nodes discovery
+      type: TRAP
+      key: pcp.numa.discovery
+      delay: '0'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers NUMA nodes pushed by pcp-lld-publisher.
+      item_prototypes:
+      - uuid: c7355b4706964e92acac2f50c7d9edac
+        name: 'PCP NUMA (1s): CPU sys ms/s ({#PCP.NUMA})'
+        type: TRAP
+        key: pcp.kernel.pernode.cpu.sys[{#PCP.NUMA}]
+        delay: '0'
+        history: '{$PCP.HISTORY.FAST}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: Per-NUMA-node kernel CPU time (ms/s).
+        tags:
+        - tag: component
+          value: cpu
+        - tag: numa-node
+          value: '{#PCP.NUMA}'
+        value_type: FLOAT
+        units: ms/s
+      - uuid: 47c27faf1c7e4e78a2bf63f0f19426e6
+        name: 'PCP NUMA (1s): CPU user ms/s ({#PCP.NUMA})'
+        type: TRAP
+        key: pcp.kernel.pernode.cpu.user[{#PCP.NUMA}]
+        delay: '0'
+        history: '{$PCP.HISTORY.FAST}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: Per-NUMA-node user CPU time (ms/s).
+        tags:
+        - tag: component
+          value: cpu
+        - tag: numa-node
+          value: '{#PCP.NUMA}'
+        value_type: FLOAT
+        units: ms/s
+    - uuid: 4c8e1b0dbcd1405b8d39cde86a8ae346
+      name: PCP NVMe SMART discovery
+      type: TRAP
+      key: pcp.nvme.discovery
+      delay: '0'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers NVMe devices exposed by PCP pmdasmart (pushed by pcp-lld-publisher).
+      item_prototypes:
+      - uuid: d6bf3651ba3f4e5c9af40adfdb25f7e2
+        name: 'PCP SMART (30s): NVMe available spare ({#PCP.NVME})'
+        type: TRAP
+        key: pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}]
+        delay: '0'
+        history: '{$PCP.HISTORY.SLOW}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: NVMe SMART available spare percentage.
+        tags:
+        - tag: component
+          value: storage
+        - tag: nvme
+          value: '{#PCP.NVME}'
+        value_type: FLOAT
+        units: '%'
+        trigger_prototypes:
+        - uuid: 9f5135ac694a4465aed4182f60a7fcd0
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}])<{$PCP.NVME.SPARE.MIN.WARN}
+          name: NVMe available spare low (< {$PCP.NVME.SPARE.MIN.WARN}%) ({#PCP.NVME})
+          opdata: 'Spare: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: NVMe SMART available spare blocks fell below {$PCP.NVME.SPARE.MIN.WARN}%.
+          tags:
+          - tag: scope
+            value: capacity
+        - uuid: 07ddf7b9fb2f4e1ea1a5e9f24348fb3d
+          expression: trendmax(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}],{$PCP.NVME.SPARE.WINDOW}:now/h)-last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}])>={$PCP.NVME.SPARE.DROP.MAX}
+          name: 'NVMe {#PCP.NVME}: Spare blocks are being used up (>={$PCP.NVME.SPARE.DROP.MAX} points in {$PCP.NVME.SPARE.WINDOW})'
+          opdata: 'Spare: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: The drive replaces memory blocks that fail, and more of them fail now. It is an early sign, long before the limit. Check the backups and plan a replacement.
+          tags:
+          - tag: scope
+            value: capacity
+      - uuid: 79ec57936b464e6fa3d109f8850ed531
+        name: 'PCP SMART (30s): NVMe composite temperature ({#PCP.NVME})'
+        type: TRAP
+        key: pcp.smart.nvme_attributes.composite_temperature[{#PCP.NVME}]
+        delay: '0'
+        history: '{$PCP.HISTORY.SLOW}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: NVMe SMART composite temperature (°C).
+        tags:
+        - tag: component
+          value: temperature
+        - tag: nvme
+          value: '{#PCP.NVME}'
+        value_type: FLOAT
+        units: °C
+        trigger_prototypes:
+        - uuid: 0e22251f171f424793b0de9c0bd61f11
+          expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.composite_temperature[{#PCP.NVME}],2m)>{$PCP.NVME.TEMP.MAX.WARN}
+          name: NVMe SMART temperature high (> {$PCP.NVME.TEMP.MAX.WARN} °C) ({#PCP.NVME})
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: NVMe SMART composite temperature stayed above {$PCP.NVME.TEMP.MAX.WARN} °C for 2 minutes.
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 1bc1b8a690884c1faac4e4c0fa7fbc07
+        name: 'PCP SMART (30s): NVMe critical warning ({#PCP.NVME})'
+        type: TRAP
+        key: pcp.smart.nvme_attributes.critical_warning[{#PCP.NVME}]
+        delay: '0'
+        history: '{$PCP.HISTORY.SLOW}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: NVMe SMART critical_warning bitmask (hex string decoded to integer).
+        tags:
+        - tag: component
+          value: health
+        - tag: nvme
+          value: '{#PCP.NVME}'
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var s = String(value).trim();
+            var n = parseInt(s, 16);
+            if (isNaN(n)) n = parseInt(s, 10);
+            if (isNaN(n)) throw 'invalid hex/int: ' + s;
+            return n;
+        trigger_prototypes:
+        - uuid: 8c4ac78b20524cb981686ef17e2d5e26
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.critical_warning[{#PCP.NVME}])>0
+          name: NVMe SMART critical warning ({#PCP.NVME})
+          opdata: 'Flags: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: NVMe SMART critical_warning bitmask is non-zero.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies:
+          - name: 'NVMe {#PCP.NVME}: The drive no longer accepts writes'
+            expression: bitand(last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.critical_warning[{#PCP.NVME}]),8)=8
+        - uuid: 455b72e92f9a4ebf95e787e717edb08a
+          expression: bitand(last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.critical_warning[{#PCP.NVME}]),8)=8
+          name: 'NVMe {#PCP.NVME}: The drive no longer accepts writes'
+          opdata: 'Flags: {ITEM.LASTVALUE1}'
+          priority: DISASTER
+          description: 'The drive has put itself in read-only mode to protect its data (bit 3 of critical_warning). Everything that writes on it fails. Copy the data now, then replace the drive. Do not restart the host before the copy: the drive may not come back.'
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: c930d58b245c4ae188b2334c04fabc42
+        name: 'PCP SMART (30s): NVMe media integrity errors ({#PCP.NVME})'
+        type: TRAP
+        key: pcp.smart.nvme_attributes.media_and_data_integrity_errors[{#PCP.NVME}]
+        delay: '0'
+        history: '{$PCP.HISTORY.SLOW}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: NVMe SMART media and data integrity error counter.
+        tags:
+        - tag: component
+          value: storage
+        - tag: nvme
+          value: '{#PCP.NVME}'
+        value_type: FLOAT
+        trigger_prototypes:
+        - uuid: 0e30b6aa1c1746f5872b89dae574a536
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.media_and_data_integrity_errors[{#PCP.NVME}])>0
+          name: NVMe SMART media integrity errors ({#PCP.NVME})
+          opdata: 'Errors: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: NVMe controller reported non-zero media and data integrity errors.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies:
+          - name: 'NVMe {#PCP.NVME}: Media errors are increasing (new ones within {$PCP.NVME.EVENT.WINDOW})'
+            expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.media_and_data_integrity_errors[{#PCP.NVME}])-min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.media_and_data_integrity_errors[{#PCP.NVME}],{$PCP.NVME.EVENT.WINDOW})>0
+        - uuid: aaba1a1ce74b453fbc88184a3063ba95
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.media_and_data_integrity_errors[{#PCP.NVME}])-min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.media_and_data_integrity_errors[{#PCP.NVME}],{$PCP.NVME.EVENT.WINDOW})>0
+          name: 'NVMe {#PCP.NVME}: Media errors are increasing (new ones within {$PCP.NVME.EVENT.WINDOW})'
+          opdata: 'Errors: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: 'The drive could not read back some data without error, and it happens again now: data is being lost. Check the backups, look at dmesg for the files concerned, and replace the drive.'
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 1338206a937748eaacbf871f796392d5
+        name: 'PCP SMART (30s): NVMe percentage used ({#PCP.NVME})'
+        type: TRAP
+        key: pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}]
+        delay: '0'
+        history: '{$PCP.HISTORY.SLOW}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: NVMe SMART estimated endurance percentage used.
+        tags:
+        - tag: component
+          value: storage
+        - tag: nvme
+          value: '{#PCP.NVME}'
+        value_type: FLOAT
+        units: '%'
+        trigger_prototypes:
+        - uuid: bf4ffa31f5864965943043f1f3bab58c
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}])>={$PCP.NVME.WEAR.MAX.WARN}
+          name: NVMe wear >= {$PCP.NVME.WEAR.MAX.WARN}% ({#PCP.NVME})
+          opdata: 'Used: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: NVMe SMART percentage_used reached {$PCP.NVME.WEAR.MAX.WARN}%.
+          tags:
+          - tag: scope
+            value: capacity
+          dependencies:
+          - name: 'NVMe {#PCP.NVME}: The rated endurance is exceeded (>={$PCP.NVME.WEAR.MAX.CRIT}%)'
+            expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}])>={$PCP.NVME.WEAR.MAX.CRIT}
+        - uuid: 6ddb410b00e642cfa2d44fc784543540
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}])>={$PCP.NVME.WEAR.MAX.CRIT}
+          name: 'NVMe {#PCP.NVME}: The rated endurance is exceeded (>={$PCP.NVME.WEAR.MAX.CRIT}%)'
+          opdata: 'Used: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: The drive has written more than its maker guarantees. It can work for a long time or become read-only at any moment. Replace it now, while it can still be copied.
+          tags:
+          - tag: scope
+            value: capacity
+        - uuid: b4bddb63985942ec96c6df9c2c3c5c37
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}])-trendmin(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}],{$PCP.NVME.WEAR.WINDOW}:now/h)>={$PCP.NVME.WEAR.SPEED.MAX}
+          name: 'NVMe {#PCP.NVME}: The drive wears out too fast (>={$PCP.NVME.WEAR.SPEED.MAX} points in {$PCP.NVME.WEAR.WINDOW})'
+          opdata: 'Used: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'At this speed the endurance of a new drive is used up in about a year. Something writes a lot: database, logs, swap, or backup. Find it with iotop -ao, then reduce it or move it to another drive.'
+          tags:
+          - tag: scope
+            value: capacity
+      - uuid: 7b24d6ce61f54476bb2b5ef58943368d
+        name: 'PCP SMART (30s): NVMe power-on hours ({#PCP.NVME})'
+        type: TRAP
+        key: pcp.smart.nvme_attributes.power_on_hours[{#PCP.NVME}]
+        delay: '0'
+        history: '{$PCP.HISTORY.SLOW}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: NVMe SMART cumulative power-on hours.
+        tags:
+        - tag: component
+          value: storage
+        - tag: nvme
+          value: '{#PCP.NVME}'
+        value_type: FLOAT
+        units: h
+      - uuid: 4314c0429c2a42adbce924e07c2721a3
+        name: 'PCP SMART (30s): NVMe unsafe shutdowns ({#PCP.NVME})'
+        type: TRAP
+        key: pcp.smart.nvme_attributes.unsafe_shutdowns[{#PCP.NVME}]
+        delay: '0'
+        history: '{$PCP.HISTORY.SLOW}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: NVMe SMART unsafe shutdown count.
+        tags:
+        - tag: component
+          value: storage
+        - tag: nvme
+          value: '{#PCP.NVME}'
+        value_type: FLOAT
+        trigger_prototypes:
+        - uuid: dca102487e58449aabfaf85d78140139
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.unsafe_shutdowns[{#PCP.NVME}])-min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.unsafe_shutdowns[{#PCP.NVME}],{$PCP.NVME.EVENT.WINDOW})>0
+          name: 'NVMe {#PCP.NVME}: Power was lost without warning (within {$PCP.NVME.EVENT.WINDOW})'
+          opdata: 'Unsafe shutdowns: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The drive was not told to stop before it lost power: power cut, host crash, forced power off, or drive that disconnects by itself. If the host did not restart (uptime), suspect the drive, its slot or its power supply. Otherwise look for the reason of the crash and check the file systems.'
+          tags:
+          - tag: scope
+            value: availability
+      trigger_prototypes:
+      - uuid: 51f26f56ee13424a872ca75c01fb068b
+        expression: nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.composite_temperature[{#PCP.NVME}],{$PCP.NVME.NODATA})=1 and nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.composite_temperature[{#PCP.NVME}],1d)=0 and nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.vfs.inodes.count,{$PCP.NODATA.SLOW})=0
+        name: 'NVMe {#PCP.NVME}: The drive no longer gives any value (for {$PCP.NVME.NODATA})'
+        opdata: 'Last temperature: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'SMART of this drive was read within the last day and is not any more, although PCP works: dead drive, drive lost by the bus, or smart module of pmcd that stopped. Look at lsblk, at dmesg and at pminfo -f smart.nvme_attributes. If it was removed on purpose, close the problem by hand; it also closes after 24 hours.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 0ddfcb914789418db38aa94132e22f29
+      name: PCP jbd2 journals discovery
+      type: TRAP
+      key: pcp.jbd2.discovery
+      delay: '0'
+      allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers ext4/jbd2 journals exposed by PCP (pushed by pcp-lld-publisher).
+      item_prototypes:
+      - uuid: 4fa77a8f908f414b8970a665e79c6158
+        name: 'PCP jbd2 (1s): avg transaction run time ({#PCP.JBD2})'
+        type: TRAP
+        key: pcp.jbd2.transaction.average.time.running[{#PCP.JBD2}]
+        delay: '0'
+        history: '{$PCP.HISTORY.FAST}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: Average jbd2 journal transaction run time (ms).
+        tags:
+        - tag: component
+          value: storage
+        - tag: jbd2
+          value: '{#PCP.JBD2}'
+        value_type: FLOAT
+        units: ms
+      - uuid: 583b467fc450470eb7316145d962a1db
+        name: 'PCP jbd2 (1s): transactions/s ({#PCP.JBD2})'
+        type: TRAP
+        key: pcp.jbd2.transaction.count[{#PCP.JBD2}]
+        delay: '0'
+        history: '{$PCP.HISTORY.FAST}'
+        trends: '{$PCP.TRENDS}'
+        allowed_hosts: '{HOST.IP},127.0.0.1,::1'
+        description: jbd2 journal transactions per second.
+        tags:
+        - tag: component
+          value: storage
+        - tag: jbd2
+          value: '{#PCP.JBD2}'
+        value_type: FLOAT
+        units: /s
+        trigger_prototypes:
+        - uuid: 9225e1c47fb74c0faf2788952269ef29
+          expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.jbd2.transaction.count[{#PCP.JBD2}],1h)>{$PCP.JBD2.COMMITS.MAX:"{#PCP.JBD2}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.jbd2.transaction.count[{#PCP.JBD2}],1h)<{$PCP.JBD2.COMMITS.MAX:"{#PCP.JBD2}"}*0.8
+          name: 'Journal {#PCP.JBD2}: A program forces writes all the time (>{$PCP.JBD2.COMMITS.MAX:"{#PCP.JBD2}"} transactions/s for 1h)'
+          opdata: 'Transactions: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Each transaction waits for the disk: this slows down the other programs and wears out an SSD. Find the program with iotop -o or pidstat -d 1. A database should group its commits. Raise the limit for this journal if this is normal.'
+          tags:
+          - tag: scope
+            value: performance
+      trigger_prototypes:
+      - uuid: 50ba5a2d545441b589f66be74b84d167
+        expression: nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.jbd2.transaction.count[{#PCP.JBD2}],{$PCP.JBD2.NODATA:"{#PCP.JBD2}"})=1 and nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.jbd2.transaction.count[{#PCP.JBD2}],1d)=0 and nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,{$PCP.NODATA.FAST})=0
+        name: 'Journal {#PCP.JBD2}: The file system is no longer there (no value for {$PCP.JBD2.NODATA:"{#PCP.JBD2}"})'
+        opdata: 'Last value: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'This ext4 file system was mounted within the last day and is not any more, although PCP works: disk lost, or volume unmounted. Programs may now write in the empty folder below. Look at findmnt, lsblk and dmesg. If it was done on purpose, close the problem by hand; it also closes after 24 hours.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux
+    - tag: target
+      value: pcp
+    macros:
+    - macro: '{$PCP.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for fast (1s) PCP trapper items.
+    - macro: '{$PCP.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for slow (30s) PCP trapper items.
+    - macro: '{$PCP.TRENDS}'
+      value: 1095d
+      description: Trends retention period (default 3 years).
+    - macro: '{$PCP.NODATA.FAST}'
+      value: 60s
+      description: Window without fast PCP metrics before raising a collector-down alert.
+    - macro: '{$PCP.NODATA.SLOW}'
+      value: 5m
+      description: Window without exporter health heartbeat before alerting.
+    - macro: '{$PCP.NVME.WEAR.MAX.WARN}'
+      value: '90'
+      description: Warning threshold (%) for NVMe SMART percentage used.
+    - macro: '{$PCP.NVME.SPARE.MIN.WARN}'
+      value: '15'
+      description: Warning threshold (%) for NVMe SMART available spare.
+    - macro: '{$PCP.NVME.TEMP.MAX.WARN}'
+      value: '65'
+      description: Warning threshold (°C) for NVMe SMART composite temperature.
+    - macro: '{$PCP.SOFTNET.DROPS.MAX.WARN}'
+      value: '1'
+      description: Warning threshold (/s) for kernel softnet packet drops.
+    - macro: '{$PCP.TCP.LISTENDROPS.MAX.WARN}'
+      value: '1'
+      description: Warning threshold (/s) for TCP listen drops.
+    - macro: '{$PCP.INTERVAL.FAST}'
+      value: '1'
+      description: Interval of pcp2zabbix@fast in seconds, as a plain number. Change it if fast.conf uses another one.
+    - macro: '{$PCP.FAST.VALUES.MIN}'
+      value: '94'
+      description: Average threshold for the share of the expected fast values received, in %.
+    - macro: '{$PCP.RESTARTS.MAX}'
+      value: '3'
+      description: Average threshold for the number of times the collector services stopped and started again within 1 hour.
+    - macro: '{$PCP.OOM.MAX}'
+      value: '3'
+      description: High threshold for the number of processes killed within 1 hour because memory ran out.
+    - macro: '{$PCP.PAGETABLES.MAX}'
+      value: '10'
+      description: Warning threshold for the memory used by page tables, in % of the RAM.
+    - macro: '{$PCP.SLAB.UNRECLAIMABLE.MAX}'
+      value: '25'
+      description: Warning threshold for the kernel memory that cannot be freed, in % of the RAM.
+    - macro: '{$PCP.SHMEM.MAX}'
+      value: '50'
+      description: Average threshold for shared memory and tmpfs, in % of the RAM.
+    - macro: '{$PCP.RECLAIM.SCAN.MIN}'
+      value: '1000'
+      description: Pages scanned per second under which the efficiency of memory reclaim is not judged.
+    - macro: '{$PCP.RECLAIM.MIN}'
+      value: '30'
+      description: Average threshold for the share of the scanned pages that could be freed, in %.
+    - macro: '{$PCP.WRITEBACK.MAX}'
+      value: 1M
+      description: Warning threshold for the data being written that never falls under this size for 10 minutes.
+    - macro: '{$PCP.DIRTY.MAX}'
+      value: '15'
+      description: Warning threshold for the data not written to disk yet, in % of the RAM. The kernel starts to write at 10 and blocks the programs at 20 by default.
+    - macro: '{$PCP.ZSWAP.LIMIT.MAX}'
+      value: '0.1'
+      description: Warning threshold for the times per second that the zswap pool is full, over 10 minutes.
+    - macro: '{$PCP.ZSWAP.REJECT.MAX}'
+      value: '1'
+      description: Warning threshold for the pages per second that zswap could not store, over 10 minutes.
+    - macro: '{$PCP.TCP.LISTENDROPS.BURST.MAX}'
+      value: '30'
+      description: Warning threshold for the number of TCP connections refused within 10 minutes.
+    - macro: '{$PCP.TCP.CLOSE_WAIT.MAX}'
+      value: '100'
+      description: Warning threshold for the connections that a local program does not close.
+    - macro: '{$PCP.TCP.TIME_WAIT.MAX}'
+      value: '20000'
+      description: Warning threshold for the connections in TIME_WAIT. A client has about 28000 local ports for each destination.
+    - macro: '{$PCP.TCP.ESTABLISHED.USUAL}'
+      value: '50'
+      description: Usual number of connections under which their sudden loss is not watched.
+    - macro: '{$PCP.TCP.ESTABLISHED.MIN}'
+      value: '10'
+      description: Average threshold for the connections left, in % of the hour before.
+    - macro: '{$PCP.FORKS.MAX}'
+      value: '300'
+      description: Warning threshold for the processes created per second, over 10 minutes.
+    - macro: '{$PCP.JBD2.COMMITS.MAX}'
+      value: '100'
+      description: Warning threshold for the journal transactions per second, over 1 hour. Accepts the journal name as context.
+    - macro: '{$PCP.JBD2.NODATA}'
+      value: 10m
+      description: Time without values of a journal, seen within the last day, before the alert. Accepts the journal name as context.
+    - macro: '{$PCP.NVME.NODATA}'
+      value: 15m
+      description: Time without SMART values of an NVMe drive, seen within the last day, before the alert. Keep it above {$PCP.NODATA.SLOW}.
+    - macro: '{$PCP.NVME.EVENT.WINDOW}'
+      value: 1d
+      description: Period in which new media errors and unsafe shutdowns are looked for.
+    - macro: '{$PCP.NVME.WEAR.MAX.CRIT}'
+      value: '100'
+      description: High threshold for the NVMe endurance used, in %. It can exceed 100.
+    - macro: '{$PCP.NVME.WEAR.WINDOW}'
+      value: 7d
+      description: Period in which the speed of NVMe wear is measured, from the hourly trends. Full hours only.
+    - macro: '{$PCP.NVME.WEAR.SPEED.MAX}'
+      value: '2'
+      description: Warning threshold for the endurance used within {$PCP.NVME.WEAR.WINDOW}, in points of %.
+    - macro: '{$PCP.NVME.SPARE.WINDOW}'
+      value: 7d
+      description: Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Full hours only.
+    - macro: '{$PCP.NVME.SPARE.DROP.MAX}'
+      value: '3'
+      description: Warning threshold for the spare blocks lost within {$PCP.NVME.SPARE.WINDOW}, in points of %.
+    valuemaps:
+    - uuid: 7581c3c4cedf4e6389c69e647caa7c6e
+      name: PCP service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Active
+  triggers:
+  - uuid: 3e39660d98b440e3837b3430762c16b7
+    expression: (changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,1h)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.fast.active,1h)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.slow.active,1h))/2>={$PCP.RESTARTS.MAX}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,30m)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.fast.active,30m)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.slow.active,30m)=0
+    name: PCP collector services keep restarting (>={$PCP.RESTARTS.MAX} times in 1h)
+    opdata: 'pmcd: {ITEM.LASTVALUE1}, fast: {ITEM.LASTVALUE2}, slow: {ITEM.LASTVALUE3}'
+    priority: AVERAGE
+    description: pmcd, pcp2zabbix@fast or pcp2zabbix@slow stops and starts again and again. The state is read every 30 seconds, so there are probably more restarts than counted. Look at systemctl status and journalctl -u of the three services.
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 86ffb0907ee54143ba43cff6729e0a81
+    expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.pagetables_bytes,30m)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,30m)>{$PCP.PAGETABLES.MAX}*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,30m)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.pagetables_bytes,30m)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,30m)<{$PCP.PAGETABLES.MAX}*0.8*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,30m)
+    name: 'Memory: Page tables use too much memory (>{$PCP.PAGETABLES.MAX}% of the RAM for 30m)'
+    opdata: 'Page tables: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'Many processes map the same large memory, each with its own tables: typical of a database without huge pages. Use huge pages (huge_pages in PostgreSQL) or fewer connections. grep VmPTE /proc/*/status gives the processes.'
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: ada245effe4d4fe69f693f77b8956dd4
+    expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_unreclaimable_bytes,1h)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,1h)>{$PCP.SLAB.UNRECLAIMABLE.MAX}*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,1h)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_unreclaimable_bytes,1h)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,1h)<{$PCP.SLAB.UNRECLAIMABLE.MAX}*0.8*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,1h)
+    name: 'Memory: The kernel holds too much memory (>{$PCP.SLAB.UNRECLAIMABLE.MAX}% of the RAM for 1h)'
+    opdata: 'Unreclaimable: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'This memory belongs to no process and cannot be freed on demand: probably a leak in a kernel module or driver. slabtop -s c gives the cache concerned. Only a restart gives leaked memory back. Raise the limit if this is normal, for example with a large ZFS cache.'
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: 58c689e7b9a943ee9238925440a1b96e
+    expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.shmem_bytes,10m)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,10m)>{$PCP.SHMEM.MAX}*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,10m)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.shmem_bytes,10m)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,10m)<{$PCP.SHMEM.MAX}*0.9*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,10m)
+    name: 'Memory: Files in memory take too much space (>{$PCP.SHMEM.MAX}% of the RAM for 10m)'
+    opdata: 'Shared memory and tmpfs: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: Files in a tmpfs (/tmp, /dev/shm, /run) or shared memory fill the RAM, containers included. The kernel cannot free them, so it will kill processes instead. Look at df -h -t tmpfs and ipcs -m, and move large files to a disk. Raise the limit for a database with a large shared memory.
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: 9c5e7caa8f7e423ebec136abe7c5371e
+    expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.mem.vmstat.pgscan_kswapd,10m)>{$PCP.RECLAIM.SCAN.MIN} and avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.mem.vmstat.pgsteal_kswapd,10m)*100<{$PCP.RECLAIM.MIN}*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.mem.vmstat.pgscan_kswapd,10m)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.mem.vmstat.pgscan_kswapd,10m)<{$PCP.RECLAIM.SCAN.MIN}*0.8 or avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.mem.vmstat.pgsteal_kswapd,10m)*100>({$PCP.RECLAIM.MIN}+10)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.mem.vmstat.pgscan_kswapd,10m)
+    name: 'Memory: The kernel hardly finds memory to free (<{$PCP.RECLAIM.MIN}% of the pages scanned for 10m)'
+    opdata: 'Scanned: {ITEM.LASTVALUE1}, freed: {ITEM.LASTVALUE2}'
+    priority: AVERAGE
+    description: 'The kernel looks for memory and most pages are in use: the host is about to become very slow, then to kill processes. Find the largest programs with ps -eo rss,args --sort=-rss and stop or move one.'
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: 6009da26008b4f0faf96488042b81c69
+    expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.dirty_bytes,15m)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,15m)>{$PCP.DIRTY.MAX}*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,15m)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.dirty_bytes,5m)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,5m)<{$PCP.DIRTY.MAX}*0.8*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,5m)
+    name: 'Memory: A lot of data is not on disk yet (>{$PCP.DIRTY.MAX}% of the RAM for 15m)'
+    opdata: 'Not written: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: A power cut or a crash now would lose this data, and stopping the host will take long. A program writes faster than the disk. Find it with iotop or pidstat -d 1. Lower vm.dirty_bytes and vm.dirty_background_bytes if this is usual.
+    dependencies:
+    - name: 'Memory: Writes do not reach the disk (>{$PCP.WRITEBACK.MAX} waiting for 10m)'
+      expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.writeback_bytes,10m)>{$PCP.WRITEBACK.MAX}
+      recovery_expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.writeback_bytes,5m)<{$PCP.WRITEBACK.MAX}*0.5
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: 0b621c89083444868e1152b40ceb2e83
+    expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.zswap.reject_alloc_fail,10m)+avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.zswap.reject_reclaim_fail,10m)>{$PCP.ZSWAP.REJECT.MAX}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.zswap.reject_alloc_fail,10m)+avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.zswap.reject_reclaim_fail,10m)<{$PCP.ZSWAP.REJECT.MAX}*0.5
+    name: 'Zswap: Pages cannot be stored (>{$PCP.ZSWAP.REJECT.MAX}/s for 10m)'
+    opdata: 'Allocation failures: {ITEM.LASTVALUE1}, reclaim failures: {ITEM.LASTVALUE2}'
+    priority: WARNING
+    description: zswap finds no memory for its pool, or cannot move old pages to the swap disk. Check that a swap device is active and not full (swapon --show), and which program takes the memory.
+    dependencies:
+    - name: 'Zswap: The compressed pool is full (>{$PCP.ZSWAP.LIMIT.MAX} times/s for 10m)'
+      expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.zswap.pool_limit_hit,10m)>{$PCP.ZSWAP.LIMIT.MAX}
+      recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.zswap.pool_limit_hit,10m)<{$PCP.ZSWAP.LIMIT.MAX}*0.5
+    tags:
+    - tag: scope
+      value: performance

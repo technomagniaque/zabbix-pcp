@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Periodic LLD and health publisher for Linux PCP Telemetry by pcp2zabbix.
+
+Every INTERVAL seconds (default 30s), discovers active PCP instances (NUMA nodes,
+SMART NVMe devices, jbd2 journals) via pminfo, checks pcp2zabbix@fast/slow
+systemd unit health, and pushes them to Zabbix Server using the native Zabbix
+Trapper protocol (ZBXD\x01, pure Python stdlib, zero external dependencies).
+
+SPDX-License-Identifier: MIT
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+VERSION = "1.0.0"
+DEFAULT_FAST_CONF = "/etc/pcp/pcp2zabbix/fast.conf"
+INST_RE = re.compile(r'inst \[\d+ or "([^"]+)"\]')
+INST_VAL_RE = re.compile(r'inst \[\d+ or "([^"]+)"\]\s+value\s+"?([^"\n]+)"?')
+
+_running = True
+
+
+def _stop_handler(_signum: int, _frame: object) -> None:
+    global _running
+    _running = False
+
+
+def parse_pcp2zabbix_conf(path: Path) -> dict[str, str]:
+    out = {
+        "zabbix_server": "127.0.0.1",
+        "zabbix_port": "10051",
+        "zabbix_host": socket.gethostname(),
+    }
+    if not path.is_file():
+        return out
+    for raw in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", ";", "[")) or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip().lower()
+        v = v.strip()
+        if k in out and v:
+            out[k] = v
+    return out
+
+
+def pminfo_instances(metric: str) -> list[str]:
+    try:
+        r = subprocess.run(["pminfo", "-f", metric], capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    seen: list[str] = []
+    for m in INST_RE.finditer(r.stdout):
+        inst = m.group(1)
+        if inst not in seen:
+            seen.append(inst)
+    return sorted(seen)
+
+
+def check_units(units: tuple[str, ...]) -> dict[str, int]:
+    try:
+        r = subprocess.run(["systemctl", "is-active", *units], capture_output=True, text=True, timeout=5, check=False)
+        lines = r.stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        lines = []
+    out: dict[str, int] = {}
+    for i, u in enumerate(units):
+        st = lines[i].strip() if i < len(lines) else "unknown"
+        out[u] = 1 if st == "active" else 0
+    return out
+
+
+def zabbix_trap_send(server: str, port: int, host: str, items: list[tuple[str, str]], timeout: float = 5.0) -> dict:
+    payload = json.dumps({
+        "request": "sender data",
+        "data": [{"host": host, "key": k, "value": v} for k, v in items],
+    }, separators=(",", ":")).encode("utf-8")
+    pkt = b"ZBXD\x01" + struct.pack("<Q", len(payload)) + payload
+    with socket.create_connection((server, port), timeout=timeout) as sock:
+        sock.sendall(pkt)
+        hdr = b""
+        while len(hdr) < 13:
+            chunk = sock.recv(13 - len(hdr))
+            if not chunk:
+                break
+            hdr += chunk
+        if len(hdr) < 13 or hdr[:5] != b"ZBXD\x01":
+            raise RuntimeError(f"unexpected Zabbix header: {hdr!r}")
+        length = struct.unpack("<Q", hdr[5:13])[0]
+        body = b""
+        while len(body) < length:
+            chunk = sock.recv(min(4096, length - len(body)))
+            if not chunk:
+                break
+            body += chunk
+    return json.loads(body.decode("utf-8"))
+
+
+def pminfo_kv(metric: str) -> dict[str, str]:
+    try:
+        r = subprocess.run(["pminfo", "-f", metric], capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    out: dict[str, str] = {}
+    for m in INST_VAL_RE.finditer(r.stdout):
+        out[m.group(1)] = m.group(2).strip()
+    return out
+
+
+def build_payload() -> tuple[dict, list[tuple[str, str]]]:
+    numa = pminfo_instances("kernel.pernode.cpu.user")
+    nvme = pminfo_instances("smart.nvme_attributes.composite_temperature")
+    jbd2 = pminfo_instances("jbd2.transaction.count")
+    nvme_cw = pminfo_kv("smart.nvme_attributes.critical_warning")
+    units = check_units(("pcp2zabbix@fast.service", "pcp2zabbix@slow.service", "pmcd.service"))
+    summary = {
+        "version": VERSION,
+        "numa": numa,
+        "nvme": nvme,
+        "nvme_critical_warning": nvme_cw,
+        "jbd2": jbd2,
+        "units": units,
+    }
+    items = [
+        ("pcp.numa.discovery", json.dumps([{"{#PCP.NUMA}": x} for x in numa])),
+        ("pcp.nvme.discovery", json.dumps([{"{#PCP.NVME}": x} for x in nvme])),
+        ("pcp.jbd2.discovery", json.dumps([{"{#PCP.JBD2}": x} for x in jbd2])),
+        ("pcp.exporter.fast.active", str(units["pcp2zabbix@fast.service"])),
+        ("pcp.exporter.slow.active", str(units["pcp2zabbix@slow.service"])),
+        ("pcp.exporter.pmcd.active", str(units["pmcd.service"])),
+        ("pcp.exporter.publisher.version", VERSION),
+    ]
+    # pcp2zabbix drops PM_TYPE_STRING metrics declared with byte units (pmdasmart bug);
+    # publish the raw SMART critical_warning value here so Zabbix decodes it cleanly.
+    for inst, val in sorted(nvme_cw.items()):
+        items.append((f"pcp.smart.nvme_attributes.critical_warning[{inst}]", val))
+    return summary, items
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("-c", "--conf", default=DEFAULT_FAST_CONF, help="pcp2zabbix fast.conf path")
+    ap.add_argument("--interval", type=int, default=30, help="publish interval in seconds (default: 30)")
+    ap.add_argument("--check", action="store_true", help="discover once and print JSON without sending")
+    ap.add_argument("--once", action="store_true", help="discover and push once, then exit")
+    args = ap.parse_args()
+
+    cfg = parse_pcp2zabbix_conf(Path(args.conf))
+    server = os.environ.get("ZABBIX_SERVER", cfg["zabbix_server"])
+    port = int(os.environ.get("ZABBIX_PORT", cfg["zabbix_port"]))
+    host = os.environ.get("ZABBIX_HOST", cfg["zabbix_host"])
+
+    if args.check:
+        summary, _ = build_payload()
+        summary["target"] = {"server": server, "port": port, "host": host}
+        print(json.dumps(summary, indent=2, sort_keys=True))
+        print("RESULT: OK")
+        return 0
+
+    if args.once:
+        _, items = build_payload()
+        res = zabbix_trap_send(server, port, host, items)
+        print(json.dumps(res))
+        return 0 if res.get("response") == "success" else 1
+
+    signal.signal(signal.SIGTERM, _stop_handler)
+    signal.signal(signal.SIGINT, _stop_handler)
+    interval = max(10, args.interval)
+    while _running:
+        try:
+            _, items = build_payload()
+            zabbix_trap_send(server, port, host, items)
+        except Exception as exc:  # noqa: BLE001
+            print(f"pcp-lld-publisher error: {exc}", file=sys.stderr, flush=True)
+        for _ in range(interval * 4):
+            if not _running:
+                break
+            time.sleep(0.25)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

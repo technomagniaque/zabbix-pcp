@@ -1,0 +1,18 @@
+# Fast PCP metrics (1s) pushed by pcp2zabbix@fast
+kernel.all.runnable
+kernel.all.blocked
+kernel.all.pswitch
+kernel.all.sysfork
+kernel.pernode.cpu.user
+kernel.pernode.cpu.sys
+linux.pcp.mem.dirty_bytes
+linux.pcp.mem.writeback_bytes
+network.softnet.dropped
+network.softnet.time_squeeze
+network.tcp.listenoverflows
+network.tcp.listendrops
+network.tcpconn.established
+network.tcpconn.time_wait
+network.tcpconn.close_wait
+jbd2.transaction.count
+jbd2.transaction.average.time.running

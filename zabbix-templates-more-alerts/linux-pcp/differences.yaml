@@ -1,0 +1,8 @@
+# Reasons for every difference with ../../zabbix-templates/linux-pcp/ (read by ../tools/compare_versions.py).
+added: {}
+changed:
+  'trigger:Kernel OOM kill detected': silent while processes are killed again and again
+  'trigger:NVMe SMART critical warning ({#PCP.NVME})': silent while the drive no longer accepts writes
+  'trigger:NVMe SMART media integrity errors ({#PCP.NVME})': silent while the errors are increasing
+  'trigger:NVMe wear >= {$PCP.NVME.WEAR.MAX.WARN}% ({#PCP.NVME})': silent once the rated endurance is exceeded
+removed: {}
