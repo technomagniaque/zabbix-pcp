@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import live_test  # noqa: E402
 
 live_test.COLLECTED = (*live_test.COLLECTED, "SNMP_AGENT", "SIMPLE", "INTERNAL", "CALCULATED")
+started: set[str] = set()
 send, trapper_copy = live_test.push, live_test.trapper_copy
 
 
@@ -42,7 +43,8 @@ def new_host(api, name, templates, macros=None, port=161):
 def push(api, host, values):
     clocks = [list(part) for _, part in itertools.groupby(values, key=lambda v: v[0])]
     if len(clocks) < 100:
-        if len(values) > 2:  # the walks that feed the discovery rules: older than the timeline
+        if host not in started:  # the walks that feed the discovery rules: older than the timeline
+            started.add(host)
             values = [(time.time() - 12 * 86400, k, v) for _, k, v in values]
         send(api, host, values)
         return

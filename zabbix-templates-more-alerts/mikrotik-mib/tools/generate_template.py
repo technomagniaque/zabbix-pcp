@@ -210,12 +210,14 @@ def build(filename: str) -> dict:
 
     # min() of the state: 1 is up, anything else is not
     lasting = f"min({status},{m('IF.DOWN.TIME')})>1 and count({status},{m('IF.DOWN.TIME')})>=2 and last({admin})=1"
+    # One missing reading must not close and open the alert again
+    back = f"last({status})=1 or last({admin})<>1"
     wan_down = port("Internet access is down", f"{wan}=1 and {lasting}", "HIGH",
                     "The connection to the provider has been lost for {$MIKROTIK.IF.DOWN.TIME}. Look at the modem or the optical terminal and at its cable, then at the log of the router (user name refused, no answer), then call the provider. Disabling the interface closes the alert.",
-                    f"State: {last1}")
+                    f"State: {last1}", recovery=back)
     port_down = port("Important port is down", f"{critical}=1 and {wan}<>1 and {lasting}", "HIGH",
                      "This port is declared as important with {$MIKROTIK.IF.CRITICAL}. Look at the cable, the module and the power of the device at the other end. Disabling the interface closes the alert.",
-                     f"State: {last1}")
+                     f"State: {last1}", recovery=back)
     hide("Interface {#IFNAME}: Link down", wan_down, port_down)
     mute = f"max({w['rx']},{m('IF.MUTE.TIME')})=0 and count({w['rx']},{m('IF.MUTE.TIME')})>=5 and last({admin})=1"
     port("Internet access is up but receives nothing", f"{wan}=1 and {mute} and last({status})=1", "HIGH",

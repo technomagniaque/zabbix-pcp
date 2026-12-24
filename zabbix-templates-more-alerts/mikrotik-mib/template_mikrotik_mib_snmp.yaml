@@ -1292,8 +1292,10 @@ zabbix_export:
           dependencies:
           - name: 'Interface {#IFNAME}: Internet access is down'
             expression: '{$MIKROTIK.IF.WAN:"{#IFNAME}"}=1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+            recovery_expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}])=1 or last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])<>1
           - name: 'Interface {#IFNAME}: Important port is down'
             expression: '{$MIKROTIK.IF.CRITICAL:"{#IFNAME}"}=1 and {$MIKROTIK.IF.WAN:"{#IFNAME}"}<>1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+            recovery_expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}])=1 or last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])<>1
       - uuid: 2abc04c0dbf74b79aea0d30eec32d3fc
         name: 'Interface {#IFNAME}: Speed'
         type: DEPENDENT
@@ -1613,6 +1615,8 @@ zabbix_export:
       trigger_prototypes:
       - uuid: 631c585f56ff477eaab5f247335c8ec4
         expression: '{$MIKROTIK.IF.WAN:"{#IFNAME}"}=1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}])=1 or last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])<>1
         name: 'Interface {#IFNAME}: Internet access is down'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: HIGH
@@ -1622,6 +1626,8 @@ zabbix_export:
           value: availability
       - uuid: c7253596fa0b47c3ad073099c7af69f3
         expression: '{$MIKROTIK.IF.CRITICAL:"{#IFNAME}"}=1 and {$MIKROTIK.IF.WAN:"{#IFNAME}"}<>1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}])=1 or last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])<>1
         name: 'Interface {#IFNAME}: Important port is down'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: HIGH
@@ -1638,6 +1644,7 @@ zabbix_export:
         dependencies:
         - name: 'Interface {#IFNAME}: Internet access is down'
           expression: '{$MIKROTIK.IF.WAN:"{#IFNAME}"}=1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+          recovery_expression: last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}])=1 or last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])<>1
         tags:
         - tag: scope
           value: availability
