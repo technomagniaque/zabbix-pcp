@@ -8,9 +8,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_template as g  # noqa: E402
 
-# Only the nodata windows are shortened, and the gap threshold follows the 10s step used here.
+# Only the nodata windows are shortened, with the heartbeat that must stay well below them (1m for 3m by default),
+# and the gap threshold follows the 10s step used here.
 MACROS = {"{$LKH.NODATA.NATIVE}": "1m", "{$LKH.NVME.NODATA}": "1m", "{$LKH.RESTARTS.NODATA}": "1m",
-          "{$LKH.NODATA.SLOW}": "30s", "{$LKH.GAPS.MIN.COUNT}": "15"}
+          "{$LKH.NODATA.SLOW}": "30s", "{$LKH.HEARTBEAT}": "5s", "{$LKH.GAPS.MIN.COUNT}": "15"}
 LIVE_SECONDS = 420
 # Also in problem state before the first value, then again when the collection stops at the end.
 MAX_PROBLEMS = {"Linux kernel telemetry: No fast telemetry data": 2, "Linux kernel telemetry: No slow telemetry data": 2}

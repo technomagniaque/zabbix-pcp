@@ -83,6 +83,9 @@ The macros of the standard version are unchanged. Added ones:
 | `{$LKH.RESTARTS.MAX.AVG}` | `5` | Average threshold for automatic service restarts in 15m. |
 | `{$LKH.RESTARTS.MAX.HIGH}` | `60` | High threshold for automatic service restarts in 1h. |
 
+Keep every `{$LKH.*NODATA*}` window at least twice as long as `{$LKH.HEARTBEAT}`: unchanged values are only stored once per
+heartbeat, so a shorter window raises false "no data" alerts.
+
 To change a threshold for one object only, add its name as context, for example `{$LKH.NUMA.AVAIL.MIN.WARN:"0"}` for a node that a
 large virtual machine fills on purpose, or `{$LKH.SENSOR.TEMP.MAX:"amdgpu_0_junction"}` for a GPU that runs hot.
 

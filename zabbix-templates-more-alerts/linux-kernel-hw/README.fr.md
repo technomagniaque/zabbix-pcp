@@ -46,6 +46,8 @@ l'hôte et la version normale dans le conteneur, sinon la même panne alerte deu
 ## Macros
 
 Celles de la version normale ne changent pas. Les macros ajoutées et leurs valeurs sont dans le [README anglais](README.md#macros).
+Garder chaque fenêtre `{$LKH.*NODATA*}` au moins deux fois plus longue que `{$LKH.HEARTBEAT}` : une valeur inchangée n'est enregistrée
+qu'une fois par battement, une fenêtre plus courte donne donc de fausses alertes d'absence de données.
 Pour changer un seuil sur un seul objet, ajouter son nom en contexte, par exemple `{$LKH.NUMA.AVAIL.MIN.WARN:"0"}`.
 
 ## Licence
