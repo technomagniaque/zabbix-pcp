@@ -3126,7 +3126,7 @@ zabbix_export:
         - tag: scope
           value: availability
       - uuid: 8420a00805824ac48672301fbb070198
-        expression: max(/NUT UPS by Zabbix agent extended alerts/nut.ups.load["{#NUT.ID}"],{$NUT.TIME.PERIOD})*100<avg(/NUT UPS by Zabbix agent extended alerts/nut.ups.load["{#NUT.ID}"],1h:now-10m)*(100-{$NUT.LOAD.DROP.MAX:"{#NUT.ID}"}) and avg(/NUT UPS by Zabbix agent extended alerts/nut.ups.load["{#NUT.ID}"],1h:now-10m)>{$NUT.LOAD.DROP.MIN} and max(/NUT UPS by Zabbix agent extended alerts/nut.ups.on_battery["{#NUT.ID}"],1h)=0
+        expression: count(/NUT UPS by Zabbix agent extended alerts/nut.ups.load["{#NUT.ID}"],1h:now-10m)>0 and max(/NUT UPS by Zabbix agent extended alerts/nut.ups.load["{#NUT.ID}"],{$NUT.TIME.PERIOD})*100<avg(/NUT UPS by Zabbix agent extended alerts/nut.ups.load["{#NUT.ID}"],1h:now-10m)*(100-{$NUT.LOAD.DROP.MAX:"{#NUT.ID}"}) and avg(/NUT UPS by Zabbix agent extended alerts/nut.ups.load["{#NUT.ID}"],1h:now-10m)>{$NUT.LOAD.DROP.MIN} and max(/NUT UPS by Zabbix agent extended alerts/nut.ups.on_battery["{#NUT.ID}"],1h)=0
         name: 'NUT [{#NUT.ID}]: Load has suddenly dropped by more than {$NUT.LOAD.DROP.MAX}%'
         opdata: 'Load: {ITEM.LASTVALUE1}'
         priority: WARNING

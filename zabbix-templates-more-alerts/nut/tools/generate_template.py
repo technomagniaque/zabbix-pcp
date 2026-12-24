@@ -265,7 +265,7 @@ def build(filename: str) -> dict:
            "What the UPS delivers is far from its nominal voltage: the connected equipment can stop or be damaged. Move it to another source, then have the UPS repaired. If the UPS announces a wrong nominal voltage, raise {$NUT.OUTPUT.VOLTAGE.DEVIATION.MAX} for this device.",
            opdata="Deviation: {ITEM.LASTVALUE1}")
     device("Load has suddenly dropped by more than {$NUT.LOAD.DROP.MAX}%",
-           f"max({load},{{$NUT.TIME.PERIOD}})*100<avg({load},1h:now-10m)*(100-{m('LOAD.DROP.MAX')}) and avg({load},1h:now-10m)>{{$NUT.LOAD.DROP.MIN}} and max({battery},1h)=0", "WARNING",
+           f"count({load},1h:now-10m)>0 and max({load},{{$NUT.TIME.PERIOD}})*100<avg({load},1h:now-10m)*(100-{m('LOAD.DROP.MAX')}) and avg({load},1h:now-10m)>{{$NUT.LOAD.DROP.MIN}} and max({battery},1h)=0", "WARNING",
            "Something that the UPS feeds has stopped: a server that went down, a power supply or a cable. Check the connected equipment. Closes by itself about one hour later, or when the load comes back.",
            opdata="Load: {ITEM.LASTVALUE1}", scope="notice", manual_close=True)
 

@@ -153,8 +153,8 @@ def timeline(now: int) -> list[tuple]:
         # --- exporter: three crashes, 5 minutes apart
         seq = int((t - 100) % 5 * 60) + 1 if during(100, 115) else None
         put(c, ch, seq=seq, lost=lost, down=down, missing=(f"gone@{S3}",) if during(330, 340) else ())
-    # The alerts that count over 24h close here, one heartbeat after the other.
-    for c in range(start + 6 * HOUR, now, HOUR):
+    # The alerts that count over 24h close here. changecount() over 1h needs at least two values.
+    for c in range(start + 6 * HOUR, now, 25 * MIN):
         put(c, alive(c))
     v.append((now - 1, CONFIG, "OK: 3 server(s)"))
     return v

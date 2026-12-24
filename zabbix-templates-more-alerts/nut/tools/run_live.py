@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""../../tools/live_test.py with the detailed part of the scenarios sent one document per second.
+"""../../tools/live_test.py with the last part of the scenarios sent one document per second.
 
     ../tools/disposable-zabbix.sh run python3 -u -B tools/run_live.py . [--only fire|switch]
 
@@ -9,6 +9,7 @@ Zabbix refuses values older than the storage period, and one alert compares the 
 
 SPDX-License-Identifier: MIT
 """
+import json
 import sys
 import time
 from pathlib import Path
@@ -20,9 +21,17 @@ send, trapper_copy = live_test.push, live_test.trapper_copy
 
 
 def push(api, host, values):
-    first = next((i for i, v in enumerate(values) if i and v[0] - values[i - 1][0] < 3600), len(values))
+    detail = next((i for i, v in enumerate(values) if i and v[0] - values[i - 1][0] < 3600), len(values))
+    first = max(detail - 9 * 24, 0)  # the last 9 days have scenarios too
     if len(values) < 1000:
-        return send(api, host, values)
+        send(api, host, values)
+        # A single document looks like a stopped exporter, and that alert hides the others until it closes: send a second one.
+        for clock, key, value in values:
+            document = json.loads(value)
+            document["exporter"]["seq"] += 2
+            time.sleep(2)
+            send(api, host, [(clock + 2, key, json.dumps(document))])
+        return
     for i in range(0, first, 100):
         send(api, host, values[i:i + 100])
         time.sleep(1)
