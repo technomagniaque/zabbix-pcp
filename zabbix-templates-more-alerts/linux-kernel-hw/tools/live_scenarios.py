@@ -23,9 +23,14 @@ def _entries(paths: list[str]) -> str:
     return json.dumps([{"basename": p.rsplit("/", 1)[1], "pathname": p, "dirname": p.rsplit("/", 1)[0]} for p in paths])
 
 
+def sensors(*lost: str) -> str:
+    return json.dumps([{"{#TEMP.ID}": s, "{#TEMP.CHIP}": s.rsplit("_", 1)[0], "{#TEMP.LABEL}": s.rsplit("_", 1)[1]}
+                       for s in SENSORS if s not in lost])
+
+
+TEMP_KEY = "linux.telemetry[temp.discovery]"
 DISCOVERY = {
-    "linux.telemetry[temp.discovery]": json.dumps(
-        [{"{#TEMP.ID}": s, "{#TEMP.CHIP}": s.rsplit("_", 1)[0], "{#TEMP.LABEL}": s.rsplit("_", 1)[1]} for s in SENSORS]),
+    TEMP_KEY: sensors(),
     g.NODES_KEY: _entries(["/sys/devices/system/node/node0", "/sys/devices/system/node/node1"]),
     g.EDAC_KEY: _entries(["/sys/devices/system/edac/mc/mc0"]),
     g.AER_KEY: _entries([AER + "/aer_rootport_total_err_fatal"]),
@@ -119,11 +124,14 @@ def live(second: int) -> list[tuple]:
 
     0-160 native items, NVMe sensor and restart counter; 200-270 slow collector; 300-370 everything:
     only "No fast telemetry data" may fire then, the others depend on it.
+    The lost NVMe drive also leaves the discovery at once: its alert must sound all the same.
     """
     partial = second < 160
     if 300 <= second < 370:
         return []
     out = [(g.FAST_MASTER, fast({}))]
+    if second in (0, 160):
+        out.append((TEMP_KEY, sensors("nvme_0_Composite") if partial else sensors()))
     if not 200 <= second < 270:
         out.append((g.SLOW_MASTER, slow(restarts=None if partial else 189, temps={"nvme_0_Composite": None} if partial else None)))
     return out if partial else [*out, (g.OOM, 4)]

@@ -25,5 +25,5 @@ changed:
   'trigger:Linux kernel telemetry: No fast telemetry data': nodata() reads a numeric item that keeps its history; on the master item (history 0) Zabbix 8.0 cannot evaluate it and the alert never fires
   'trigger:Linux kernel telemetry: No slow telemetry data': same reason
   'trigger:Systemd: Failed units detected': depends on the new "Many failed units" alert, so that one failure raises one alert
-  'discovery:linux.telemetry[temp.discovery]': overrides decide which discovered sensors get the new temperature and NVMe alerts
+  'discovery:linux.telemetry[temp.discovery]': overrides decide which discovered sensors get the new temperature and NVMe alerts; a lost sensor stays enabled until it is deleted (7d), otherwise losing a drive would switch off its own alert
 removed: {}

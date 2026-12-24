@@ -231,6 +231,7 @@ def main() -> int:
     ap.add_argument("folder", type=Path)
     ap.add_argument("--agent", type=int, help="port of a real test agent on 127.0.0.1")
     ap.add_argument("--only", choices=("fire", "switch", "agent"))
+    ap.add_argument("--file", help="only this template file")
     args = ap.parse_args()
     folder = args.folder.resolve()
     spec = importlib.util.spec_from_file_location("live_scenarios", folder / "tools" / "live_scenarios.py")
@@ -238,7 +239,7 @@ def main() -> int:
     spec.loader.exec_module(sc)
     api = Api()
     failed = 0
-    for path in sorted(folder.glob("template_*.yaml")):
+    for path in sorted(folder.glob(args.file or "template_*.yaml")):
         print(f"== {path.name}")
         errors = []
         if args.only in (None, "fire"):

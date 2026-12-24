@@ -366,13 +366,17 @@ def build(filename: str) -> dict:
     # --- discovered sensors: other chips too hot, NVMe drive gone
     temps = next(d for d in x.tpl["discovery_rules"] if d["key"] == "linux.telemetry[temp.discovery]")
     sensor = temps["item_prototypes"][0]
+    # By default Zabbix disables an object as soon as the discovery no longer returns it: the alert on a lost
+    # drive would be switched off by the loss itself. "lifetime" (7d) still deletes what stays lost.
+    # The other rules keep the default: none of their alerts is about something that disappears.
+    temps["enabled_lifetime_type"] = "DISABLE_NEVER"
     limit = '{$LKH.SENSOR.TEMP.MAX:"{#TEMP.ID}"}'
     sensor["trigger_prototypes"] = [
         x.trigger("Temperature: {#TEMP.CHIP} {#TEMP.LABEL} is too hot", f"min({r(sensor['key'])},10m)>{limit}", "AVERAGE",
                   "This sensor (memory module, network card, GPU, chipset, controller) stayed above its limit for 10 minutes. Check the airflow around the part, the fans and the room temperature; a hot network card or memory module causes errors before it fails.",
-                  opdata="Now: {ITEM.LASTVALUE1}, limit: " + limit + "°C", scope="performance", recovery=f"max({r(sensor['key'])},5m)<{limit}-5", depends=(no_slow,)),
+                  opdata="Now: {ITEM.LASTVALUE1}, limit: " + limit + "°C", scope="performance", recovery=f"max({r(sensor['key'])},5m)<{limit}-5", manual_close=True, depends=(no_slow,)),
         x.trigger("NVMe: {#TEMP.CHIP} {#TEMP.LABEL} no longer answers", f"nodata({r(sensor['key'])},{{$LKH.NVME.NODATA}})=1", "AVERAGE",
-                  "The temperature of this NVMe drive was read before and no longer is: the drive may have dropped off the PCIe bus. Check 'nvme list' and 'journalctl -k | grep -i nvme' before anything is written, and back up. If the drive was removed on purpose, close the alert by hand.",
+                  "The temperature of this NVMe drive was read before and no longer is: the drive may have dropped off the PCIe bus. Check 'nvme list' and 'journalctl -k | grep -i nvme' before anything is written, and back up. If the drive was removed on purpose, close the alert by hand; Zabbix deletes the sensor after 7 days.",
                   opdata="Last value: {ITEM.LASTVALUE1}", manual_close=True, depends=(no_slow,))]
 
     def override(step: int, name: str, regex: str, target: str, negate: bool = False) -> dict:

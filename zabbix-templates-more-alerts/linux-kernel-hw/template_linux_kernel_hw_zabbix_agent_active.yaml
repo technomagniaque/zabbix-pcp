@@ -1123,6 +1123,7 @@ zabbix_export:
           opdata: 'Now: {ITEM.LASTVALUE1}, limit: {$LKH.SENSOR.TEMP.MAX:"{#TEMP.ID}"}°C'
           priority: AVERAGE
           description: This sensor (memory module, network card, GPU, chipset, controller) stayed above its limit for 10 minutes. Check the airflow around the part, the fans and the room temperature; a hot network card or memory module causes errors before it fails.
+          manual_close: 'YES'
           dependencies:
           - name: 'Linux kernel telemetry: No slow telemetry data'
             expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
@@ -1134,7 +1135,7 @@ zabbix_export:
           name: 'NVMe: {#TEMP.CHIP} {#TEMP.LABEL} no longer answers'
           opdata: 'Last value: {ITEM.LASTVALUE1}'
           priority: AVERAGE
-          description: 'The temperature of this NVMe drive was read before and no longer is: the drive may have dropped off the PCIe bus. Check ''nvme list'' and ''journalctl -k | grep -i nvme'' before anything is written, and back up. If the drive was removed on purpose, close the alert by hand.'
+          description: 'The temperature of this NVMe drive was read before and no longer is: the drive may have dropped off the PCIe bus. Check ''nvme list'' and ''journalctl -k | grep -i nvme'' before anything is written, and back up. If the drive was removed on purpose, close the alert by hand; Zabbix deletes the sensor after 7 days.'
           manual_close: 'YES'
           dependencies:
           - name: 'Linux kernel telemetry: No slow telemetry data'
@@ -1142,6 +1143,7 @@ zabbix_export:
           tags:
           - tag: scope
             value: availability
+      enabled_lifetime_type: DISABLE_NEVER
       overrides:
       - name: CPU and NVMe have their own temperature alerts
         step: '1'

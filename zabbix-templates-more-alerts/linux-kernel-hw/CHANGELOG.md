@@ -6,3 +6,4 @@
 - 12 added items and 3 discovery rules (NUMA nodes, ECC memory controllers, PCIe root ports), read with native agent keys.
 - `files/linux-telemetry.sh` also reports automatic service restarts, every hwmon sensor, and answers `temp.discovery`.
 - The two "No ... telemetry data" alerts read an item that keeps its history, so Zabbix 8.0 can evaluate them.
+- A discovered sensor that disappears stays enabled until its deletion (7 days), so that the alert on a lost NVMe drive can sound.

@@ -21,6 +21,7 @@ How severities are used in these templates:
 
 | Severity | Meaning |
 |---|---|
+| Disaster | Data is unavailable and what depends on it is stopped: act now, before anything else |
 | High | A service or data is lost or about to be: act now |
 | Average | Something is broken or will break: act today |
 | Warning | Unusual, worth a look |
@@ -33,6 +34,7 @@ Each folder has a `COMPARISON.md` that lists every added alert with its severity
 | Template | Added alerts | Comparison |
 |---|---|---|
 | [`linux-kernel-hw/`](linux-kernel-hw/) — Linux Kernel and Hardware Telemetry by Zabbix agent (passive and active) | 34 | [COMPARISON.md](linux-kernel-hw/COMPARISON.md) |
+| [`linux-zfs-nas/`](linux-zfs-nas/) — Linux ZFS Storage and File Services by Zabbix agent | 32 | [COMPARISON.md](linux-zfs-nas/COMPARISON.md) |
 
 ## Move from one version to the other
 
@@ -75,6 +77,8 @@ To add a template:
 2. Write the reason for every added or changed object in `<name>/differences.yaml`. Added alerts are not declared there: they
    must have a row in `COMPARISON.md`.
    `nodata()` must read an item that keeps its history: on a master item with `history: 0`, Zabbix 8.0 never evaluates it.
+   An alert about a discovered object that disappears needs `enabled_lifetime_type: DISABLE_NEVER` on its discovery rule, with a
+   bounded `lifetime`: by default Zabbix disables the object, and its alert, as soon as it is lost.
 3. Copy `COMPARISON.template.md` to `<name>/COMPARISON.md` and fill it in. The check reads the first two columns.
 4. Write `<name>/tools/live_scenarios.py`: every added alert must fire once and recover.
 
