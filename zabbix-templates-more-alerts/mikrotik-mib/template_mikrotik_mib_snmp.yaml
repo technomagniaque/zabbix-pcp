@@ -1291,9 +1291,9 @@ zabbix_export:
           description: Fires when the interface operational status becomes down (2) after a state change, only if {$MIKROTIK.IFCONTROL} is 1 for this interface. Check the cable, the peer device and the port; set {$MIKROTIK.IFCONTROL:"<interface>"} to 0 to ignore a port that is normally unused.
           dependencies:
           - name: 'Interface {#IFNAME}: Internet access is down'
-            expression: '{$MIKROTIK.IF.WAN:"{#IFNAME}"}=1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+            expression: '{$MIKROTIK.IF.WAN:"{#IFNAME}"}=1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
           - name: 'Interface {#IFNAME}: Important port is down'
-            expression: '{$MIKROTIK.IF.CRITICAL:"{#IFNAME}"}=1 and {$MIKROTIK.IF.WAN:"{#IFNAME}"}<>1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+            expression: '{$MIKROTIK.IF.CRITICAL:"{#IFNAME}"}=1 and {$MIKROTIK.IF.WAN:"{#IFNAME}"}<>1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
       - uuid: 2abc04c0dbf74b79aea0d30eec32d3fc
         name: 'Interface {#IFNAME}: Speed'
         type: DEPENDENT
@@ -1612,7 +1612,7 @@ zabbix_export:
             key: mikrotik.net.if.out[{#SNMPINDEX}]
       trigger_prototypes:
       - uuid: 631c585f56ff477eaab5f247335c8ec4
-        expression: '{$MIKROTIK.IF.WAN:"{#IFNAME}"}=1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+        expression: '{$MIKROTIK.IF.WAN:"{#IFNAME}"}=1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
         name: 'Interface {#IFNAME}: Internet access is down'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: HIGH
@@ -1621,7 +1621,7 @@ zabbix_export:
         - tag: scope
           value: availability
       - uuid: c7253596fa0b47c3ad073099c7af69f3
-        expression: '{$MIKROTIK.IF.CRITICAL:"{#IFNAME}"}=1 and {$MIKROTIK.IF.WAN:"{#IFNAME}"}<>1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+        expression: '{$MIKROTIK.IF.CRITICAL:"{#IFNAME}"}=1 and {$MIKROTIK.IF.WAN:"{#IFNAME}"}<>1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
         name: 'Interface {#IFNAME}: Important port is down'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: HIGH
@@ -1637,7 +1637,7 @@ zabbix_export:
         description: The link looks good, but not one byte came in for {$MIKROTIK.IF.MUTE.TIME}. Disable and enable the interface to open a new session, restart the modem, then call the provider.
         dependencies:
         - name: 'Interface {#IFNAME}: Internet access is down'
-          expression: '{$MIKROTIK.IF.WAN:"{#IFNAME}"}=1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
+          expression: '{$MIKROTIK.IF.WAN:"{#IFNAME}"}=1 and min(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>1 and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.status[{#SNMPINDEX}],{$MIKROTIK.IF.DOWN.TIME})>=2 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.net.if.admin[{#SNMPINDEX}])=1'
         tags:
         - tag: scope
           value: availability
@@ -1803,7 +1803,7 @@ zabbix_export:
           - tag: scope
             value: availability
         - uuid: 45171a32315d4ff6b4818bde9a9338b6
-          expression: trendcount(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],7d:now/d)>=24 and trendavg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],7d:now/d)>5 and abs(avg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],10m)-trendavg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],7d:now/d))*100>{$MIKROTIK.VOLTAGE.DEVIATION}*trendavg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],7d:now/d)
+          expression: trendcount(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],7d:now/d)>=24 and trendavg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],7d:now/d)>5 and (avg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],10m)*100<(100-{$MIKROTIK.VOLTAGE.DEVIATION})*trendavg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],7d:now/d) or avg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],10m)*100>(100+{$MIKROTIK.VOLTAGE.DEVIATION})*trendmax(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.health.gauge[{#SNMPINDEX}],7d:now/d))
           name: 'Sensor {#GAUGE.NAME}: Voltage is unusual (>{$MIKROTIK.VOLTAGE.DEVIATION}% away from the last 7 days)'
           opdata: 'Voltage: {ITEM.LASTVALUE1}'
           priority: AVERAGE
@@ -2007,7 +2007,7 @@ zabbix_export:
           priority: HIGH
           description: Fires when the PoE-Out port status is overload (4) or shortCircuit (5). Check the connected device and its cable, and the total PoE budget of the router.
         - uuid: 3d2c49bde70d4f6a8522eb2eba817dc0
-          expression: count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.poe.status[{#SNMPINDEX}],#2,"regexp","^(6|7|9|10|13|15)$")=2
+          expression: count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.poe.status[{#SNMPINDEX}],#2,"regexp","^(6|9|10|13|15)$")=2
           name: 'PoE [{#POE.NAME}]: Power fault'
           opdata: 'State: {ITEM.LASTVALUE1}'
           priority: HIGH
@@ -3419,7 +3419,7 @@ zabbix_export:
       description: 'Real bandwidth in bps, with the interface name as context (for example 500M for an Internet access). 0: negotiated speed.'
     - macro: '{$MIKROTIK.IF.DOWN.TIME}'
       value: 2m
-      description: High threshold for the time that an important or Internet interface may stay down.
+      description: High threshold for the time that an important or Internet interface may stay down. Must be more than twice {$MIKROTIK.INTERVAL.FAST}.
     - macro: '{$MIKROTIK.IF.MUTE.TIME}'
       value: 10m
       description: Threshold for the time without any received data on an Internet interface or a declared tunnel.
@@ -3467,7 +3467,7 @@ zabbix_export:
       description: Warning threshold for the temperature above the average of the last 7 days, in °C.
     - macro: '{$MIKROTIK.VOLTAGE.DEVIATION}'
       value: '10'
-      description: Average threshold for the distance between a voltage and its average of the last 7 days, in %.
+      description: Average threshold for a voltage under its average, or over its highest value, of the last 7 days, in %.
     - macro: '{$MIKROTIK.SFP.DROP}'
       value: '3'
       description: Warning threshold for the loss of optical power compared with the last 7 days, in dB (3 dB is half of the light).
@@ -3686,7 +3686,7 @@ zabbix_export:
     - tag: scope
       value: availability
   - uuid: 0c8873742d01457fa90e2f5811a18162
-    expression: trendcount(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.dhcp.leases,1d:now/d)>0 and trendavg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.dhcp.leases,1d:now/d)>={$MIKROTIK.DHCP.LEASES.USUAL.MIN} and max(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.dhcp.leases,10m)=0 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.system.uptime)>15m
+    expression: trendcount(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.dhcp.leases,1d:now/d)>0 and trendavg(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.dhcp.leases,1d:now/d)>={$MIKROTIK.DHCP.LEASES.USUAL.MIN} and count(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.dhcp.leases,10m)>0 and max(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.dhcp.leases,10m)=0 and last(/MikroTik RouterOS MIKROTIK-MIB by SNMP extended alerts/mikrotik.system.uptime)>15m
     name: 'DHCP: All leases have disappeared'
     opdata: 'Leases: {ITEM.LASTVALUE1}'
     priority: AVERAGE

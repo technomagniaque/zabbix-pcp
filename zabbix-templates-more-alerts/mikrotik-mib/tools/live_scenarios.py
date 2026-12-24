@@ -173,6 +173,12 @@ def timeline(now: int) -> list[tuple]:
 
 def live(second: int) -> list[tuple]:
     """Ping and SNMP answer; SNMP stops for 4 minutes; both answer."""
-    ping = [("icmpping", 1)]
-    walk = [(g.SYSTEM, f".1.3.6.1.2.1.1.3.0 = INTEGER: {10 ** 7 + second * 100}")]
-    return ping if 20 <= second < 270 else ping + walk
+    global router
+    if second == 0:
+        router = Router()
+    walks = router.walks(second + 1, 10 ** 6, 30, 10 ** 5 + second if second >= 10 else None)
+    # The ping starts after the uptime, and the walks without the uptime come first (see timeline).
+    out = [(k, v) for k, v in walks.items() if k in (g.SYSTEM, g.FAST)]
+    if 40 <= second < 270:
+        out = [(k, "\n".join(line for line in v.split("\n") if not line.startswith(".1.3.6.1.2.1.1.3.0 "))) for k, v in out]
+    return out + ([("icmpping", 1)] if second >= 20 else [])

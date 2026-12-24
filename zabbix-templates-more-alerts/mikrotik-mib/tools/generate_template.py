@@ -38,7 +38,7 @@ MACROS = [
     (f'IF.ERRCONTROL:regex:"{TUNNEL_NAMES}"', "0", "WireGuard counts each packet to an absent peer as an error: this is normal."),
     ("IF.SPEEDCONTROL", "1", "Set to 0, with the interface name as context, for a port whose speed changes normally (computer asleep)."),
     ("IF.BANDWIDTH", "0", "Real bandwidth in bps, with the interface name as context (for example 500M for an Internet access). 0: negotiated speed."),
-    ("IF.DOWN.TIME", "2m", "High threshold for the time that an important or Internet interface may stay down."),
+    ("IF.DOWN.TIME", "2m", "High threshold for the time that an important or Internet interface may stay down. Must be more than twice {$MIKROTIK.INTERVAL.FAST}."),
     ("IF.MUTE.TIME", "10m", "Threshold for the time without any received data on an Internet interface or a declared tunnel."),
     ("IF.CHANGES.MAX", "20", "Warning threshold for the number of state changes of an interface within 1h (one cut is two changes)."),
     ("WAN.CHANGES.MAX", "6", "Average threshold for the number of state changes of an Internet interface within 24h (one cut is two changes)."),
@@ -54,7 +54,7 @@ MACROS = [
     ("DHCP.LEASES.USUAL.MIN", "3", "The alert about leases that all disappeared needs at least this daily average."),
     ("STORAGE.FORECAST.DAYS", "7", "Warning threshold for the estimated number of days before a storage or the memory is full."),
     ("TEMP.RISE", "12", "Warning threshold for the temperature above the average of the last 7 days, in °C."),
-    ("VOLTAGE.DEVIATION", "10", "Average threshold for the distance between a voltage and its average of the last 7 days, in %."),
+    ("VOLTAGE.DEVIATION", "10", "Average threshold for a voltage under its average, or over its highest value, of the last 7 days, in %."),
     ("SFP.DROP", "3", "Warning threshold for the loss of optical power compared with the last 7 days, in dB (3 dB is half of the light)."),
     ("SFP.RX.HIGH", "2", "Warning threshold for a received optical power that is too strong, in dBm."),
     ("SFP.TEMP.CRIT", "80", "High threshold for the temperature of an SFP module, in °C."),
@@ -175,7 +175,7 @@ def build(filename: str) -> dict:
           "More than 90% of the addresses are given. Soon a new device will get no network. Make the pool larger or the leases shorter, and look for unknown devices.",
           f"Leases: {last1}", scope="capacity")
     alert("", "DHCP: All leases have disappeared",
-          f"trendcount({leases},1d:now/d)>0 and trendavg({leases},1d:now/d)>={m('DHCP.LEASES.USUAL.MIN')} and max({leases},10m)=0 and last({uptime})>15m", "AVERAGE",
+          f"trendcount({leases},1d:now/d)>0 and trendavg({leases},1d:now/d)>={m('DHCP.LEASES.USUAL.MIN')} and count({leases},10m)>0 and max({leases},10m)=0 and last({uptime})>15m", "AVERAGE",
           "The router had leases yesterday and has none now: DHCP server disabled, or its interface changed. Devices lose the network one after the other as their lease ends. See /ip dhcp-server print.",
           f"Leases: {last1}")
     ipsec = r(IPSEC)
@@ -209,7 +209,7 @@ def build(filename: str) -> dict:
         return alert(IF_RULE, f"Interface {name}: " + args[0], *args[1:], **kw)
 
     # min() of the state: 1 is up, anything else is not
-    lasting = f"min({status},{m('IF.DOWN.TIME')})>1 and last({admin})=1"
+    lasting = f"min({status},{m('IF.DOWN.TIME')})>1 and count({status},{m('IF.DOWN.TIME')})>=2 and last({admin})=1"
     wan_down = port("Internet access is down", f"{wan}=1 and {lasting}", "HIGH",
                     "The connection to the provider has been lost for {$MIKROTIK.IF.DOWN.TIME}. Look at the modem or the optical terminal and at its cable, then at the log of the router (user name refused, no answer), then call the provider. Disabling the interface closes the alert.",
                     f"State: {last1}")
@@ -282,7 +282,7 @@ def build(filename: str) -> dict:
                  "The speed is 30% below its lowest value of the last 7 days: dust or worn bearing. Clean it, and order a spare one.", f"Speed: {last1}", depends=(stop,))
     lost = alert(ga, s + "Voltage has disappeared", f"{known} and trendmin({g},{WEEK})>5 and max({g},5m)<1", "HIGH",
                  "This input was powered during the last 7 days and is not any more: dead power supply, unplugged cable, tripped breaker. The router runs on its other input, without any reserve.", f"Voltage: {last1}")
-    volt = alert(ga, s + f"Voltage is unusual (>{m('VOLTAGE.DEVIATION')}% away from the last 7 days)", f"{known} and trendavg({g},{WEEK})>5 and abs(avg({g},10m)-trendavg({g},{WEEK}))*100>{m('VOLTAGE.DEVIATION')}*trendavg({g},{WEEK})", "AVERAGE",
+    volt = alert(ga, s + f"Voltage is unusual (>{m('VOLTAGE.DEVIATION')}% away from the last 7 days)", f"{known} and trendavg({g},{WEEK})>5 and (avg({g},10m)*100<(100-{m('VOLTAGE.DEVIATION')})*trendavg({g},{WEEK}) or avg({g},10m)*100>(100+{m('VOLTAGE.DEVIATION')})*trendmax({g},{WEEK}))", "AVERAGE",
                  "A power adapter that drops under load is about to fail, and causes restarts. Measure it, or try another one. After a change of adapter, the alert closes within some days.", f"Voltage: {last1}", depends=(lost,))
     state = alert(ga, s + "State has changed", f"{known} and min({g},#2)=max({g},#2) and last({g})<>round(trendavg({g},{WEEK}),0)", "HIGH",
                   "The value of this state (power supply, fan or board) is not its usual one of the last 7 days: most often, a power supply lost its input or failed. Look at /system health print. If the change is wanted, the alert closes after about 4 days.", f"State: {last1}", manual_close=True)
@@ -294,7 +294,7 @@ def build(filename: str) -> dict:
 
     # --- PoE and modules
     poe = r(f"mikrotik.poe.status{I}")
-    alert("mikrotik.poe.discovery", "PoE [{#POE.NAME}]: Power fault", f'count({poe},#2,"regexp","^(6|7|9|10|13|15)$")=2', "HIGH",
+    alert("mikrotik.poe.discovery", "PoE [{#POE.NAME}]: Power fault", f'count({poe},#2,"regexp","^(6|9|10|13|15)$")=2', "HIGH",
           "The port no longer powers its device (camera, access point): wrong voltage, controller error, or no power supply able to feed it. Look at /interface ethernet poe monitor and at the power adapter.", f"State: {last1}")
     op = "mikrotik.optical.discovery"
     rules[op]["enabled_lifetime_type"] = "DISABLE_NEVER"
