@@ -77,14 +77,14 @@ def timeline(now: int) -> list[tuple]:
 
 
 def live(second: int) -> list[tuple]:
-    """The linux module stops, a disk is lost, the slow profile goes silent, then the computer is switched off and starts again."""
+    """The linux module stops (its slow values come back 30s after the fast ones), a disk is lost, the slow profile goes silent, then the computer is switched off and starts again."""
     if 490 <= second < 650:
         return []                                     # switched off: nothing may fire
     if 650 <= second < 670:
         return [(FAST, fast(ok=0)), (SLOW, slow(ok=0))]  # the agent is ready before pmcd: nothing may fire either
     out = [(FAST, fast(switches=None if 60 <= second < 170 else 4000.5))]
     if not (340 <= second < 460 or 670 <= second < 695):  # the first slow values come after the fast ones
-        out.append((SLOW, slow(kernel=not 60 <= second < 170, lost="sdb" if 200 <= second < 310 else "")))
+        out.append((SLOW, slow(kernel=not 60 <= second < 200, lost="sdb" if 200 <= second < 310 else "")))
     return out
 
 

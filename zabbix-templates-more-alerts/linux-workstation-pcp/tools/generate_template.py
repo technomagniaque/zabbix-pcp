@@ -89,7 +89,9 @@ def build(filename: str) -> dict:
     blind = alert("", "PCP Workstation: Kernel values are missing although pmcd answers", f"nodata({switches},{m('NODATA.KERNEL')})=1 and {running(m('NODATA.KERNEL'))}", "AVERAGE",
                   "The linux module of pmcd has stopped: memory, processes killed for lack of memory, TCP and processors are no longer watched. Look at /var/log/pcp/pmcd/linux.log, then run systemctl restart pmcd.",
                   f"Last context switches: {last1}")
-    alert("", f"PCP Workstation: Slow values stopped arriving (nothing for {m('NODATA.SLOW')})", f"nodata({alive},{m('NODATA.SLOW')})=1 and {running(m('NODATA.SLOW'))}", "AVERAGE",
+    # Kernel values are counted, not the answers of pmcd: when the linux module comes back, the slow values return up to 30s after the fast ones.
+    alert("", f"PCP Workstation: Slow values stopped arriving (nothing for {m('NODATA.SLOW')})",
+          f"nodata({alive},{m('NODATA.SLOW')})=1 and nodata({ok},1m)=0 and count({switches},{m('NODATA.SLOW')})*{fast}>={m('NODATA.SLOW')}/2", "AVERAGE",
           "Fast values still arrive, but memory, processes killed for lack of memory, SMART and the modules are no longer watched. Either workstation-slow.metrics is missing from /etc/zabbix/pcp-profiles/, or a module answers too late and Zabbix gives up (3s by default). Find the module with the most processor time: ps -eo time,args | grep pmda.",
           f"Last value: {last1}", depends=(blind,))
     shares = [f"count({ok},5m{s})*{fast}/3" for s in ("", ":now-5m", ":now-10m")]

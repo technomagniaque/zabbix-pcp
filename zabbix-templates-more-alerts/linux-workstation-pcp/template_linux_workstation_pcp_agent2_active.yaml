@@ -1387,7 +1387,7 @@ zabbix_export:
     - tag: scope
       value: availability
   - uuid: fe08466678214dccbe8194f20814adf2
-    expression: nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.vfs.inodes,{$PCPWS.NODATA.SLOW})=1 and nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,1m)=0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,{$PCPWS.NODATA.SLOW},"eq","1")*{$PCPWS.FAST.INTERVAL}>={$PCPWS.NODATA.SLOW}/2
+    expression: nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.vfs.inodes,{$PCPWS.NODATA.SLOW})=1 and nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,1m)=0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.kernel.pswitch,{$PCPWS.NODATA.SLOW})*{$PCPWS.FAST.INTERVAL}>={$PCPWS.NODATA.SLOW}/2
     name: 'PCP Workstation: Slow values stopped arriving (nothing for {$PCPWS.NODATA.SLOW})'
     opdata: 'Last value: {ITEM.LASTVALUE1}'
     priority: AVERAGE
