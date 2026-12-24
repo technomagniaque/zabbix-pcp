@@ -37,7 +37,7 @@ RESTARTS = "linux.systemd.restarts"
 NODES_KEY = 'vfs.dir.get[/sys/devices/system,"^node[0-9]+$",,dir,,1,,,,,"^(cpu|memory|edac)$"]'
 EDAC_KEY = 'vfs.dir.get[/sys/devices/system,"^mc[0-9]+$",,dir,,2,,,,,"^(cpu|memory|node)$"]'
 AER_KEY = 'vfs.dir.get[/sys/devices,"^aer_rootport_total_err_fatal$",,file,,,,,,,"^(system|virtual|platform|LNXSYSTM.*|pnp.*|breakpoint|software|tracepoint)$"]'
-SLOW_MASTER = "linux.telemetry[slow]"
+FAST_MASTER, SLOW_MASTER = "linux.telemetry[fast]", "linux.telemetry[slow]"
 
 MACROS = [
     ("INTERVAL.HW", "1m", "Polling interval for hardware error counters (MCE, EDAC, PCIe AER, thermal events)."),
