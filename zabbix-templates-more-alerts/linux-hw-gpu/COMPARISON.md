@@ -103,12 +103,9 @@ of the two templates.
 
 | Alert or rule | Change | Why |
 |---|---|---|
-| Linux hardware exporter: No data from collector | `nodata()` reads the sequence number instead of the raw document, and the agent must have answered 3 times in the same 2 minutes | The document keeps no history, so Zabbix cannot evaluate the standard expression and **the alert never fires**. The second condition keeps it silent when the computer is off |
-| Linux hardware exporter: Collector sequence stalled | Window of 2m, and a value older than 1m is needed | After a start, the first value alone is both the minimum and the maximum: the standard version raises a *High* alert **at every start**. Seen in production, 92 times in 33 days |
-| Get raw JSON (item) | A missing file is ignored instead of being an error | The file is missing while the collector is stopped, and for a moment at every start. About 100 items went into error, and those that the computer does not feed stayed there, which can mute an alert. "No data from collector" tells it instead |
 | Physical network interfaces discovery | An override removes two alerts from USB interfaces | Docks and phones come and go |
 
-When a host moves from the standard version, its two old alerts stay on it: delete them by hand.
+The corrections of "No data from collector", "Collector sequence stalled" and of the raw document, first made here, are now in the standard version too (7.0-2).
 
 ## Changes in the collector (1.1.0)
 

@@ -19,7 +19,6 @@ import extend  # noqa: E402
 FILES = ["template_zabbix_server_pg_web_zabbix_agent.yaml"]
 VERSION = "7.0-1"
 MASTER = 'vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]'
-SEQ = "zbxpg.exporter.seq"
 STATS = "zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]"
 QUEUE = "zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT},queue,10m]"
 FREE, PFREE = ('vfs.fs.size["{$ZBXPG.DATA.PATH}",%s]' % m for m in ("free", "pfree"))
@@ -112,28 +111,8 @@ HEARTBEAT = {"type": "DISCARD_UNCHANGED_HEARTBEAT", "parameters": ["{$ZBXPG.HEAR
 HOURLY = {"type": "DISCARD_UNCHANGED_HEARTBEAT", "parameters": ["{$ZBXPG.LLD.HEARTBEAT}"]}
 
 
-def fix_nodata(x: extend.Extended) -> None:
-    """nodata() needs an item that keeps its history; the master item keeps none (history: 0).
-
-    Zabbix 8.0 then answers "item history is disabled" and the alert never fires.
-    """
-    def walk(node):
-        if isinstance(node, dict):
-            return {k: walk(v) for k, v in node.items()}
-        if isinstance(node, list):
-            return [walk(v) for v in node]
-        return node.replace(f"nodata({x.ref(MASTER)},", f"nodata({x.ref(SEQ)},") if isinstance(node, str) else node
-
-    fixed = walk(x.export)
-    x.export.clear()
-    x.export.update(fixed)
-    x.tpl = x.export["templates"][0]
-    x.item(SEQ)["triggers"] += x.item(MASTER).pop("triggers")
-
-
 def build(filename: str) -> dict:
     x = extend.Extended(ROOT.name, filename)
-    fix_nodata(x)
     r = x.ref
     items = x.tpl["items"]
     multi: list[dict] = []  # triggers that read several items

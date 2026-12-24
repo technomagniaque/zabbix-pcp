@@ -76,11 +76,19 @@ def jp(path: str, discard: bool = True) -> dict:
     return s
 
 
-def js(code: str, discard: bool = True) -> dict:
-    s: dict = {"type": "JAVASCRIPT", "parameters": [code.strip()]}
-    if discard:
-        s["error_handler"] = "DISCARD_VALUE"
-    return s
+def js(code: str) -> dict:
+    return {"type": "JAVASCRIPT", "parameters": [code.strip()]}
+
+
+def js_or_discard(code: str) -> list[dict]:
+    """JavaScript whose errors discard the value, as two steps.
+
+    Zabbix has no "custom on fail" for a JavaScript step: it drops ``error_handler`` at import without a word, and a script
+    that throws makes the item unsupported. The script therefore returns a marker, and the next step discards it.
+    """
+    body = "\n".join(f"    {line}" if line else line for line in code.strip().split("\n"))
+    return [{"type": "JAVASCRIPT", "parameters": [f"try {{\n{body}\n}} catch (error) {{\n    return 'no value: ' + error;\n}}"]},
+            {"type": "NOT_MATCHES_REGEX", "parameters": ["^no value: "], "error_handler": "DISCARD_VALUE"}]
 
 
 def heartbeat(period: str) -> dict:
@@ -569,7 +577,7 @@ def build(*, active: bool = False) -> dict:
                  [jp(f"$.metrics['nvidiasmi.gpu.memory.free']['{g}']")],
                  "Free GPU framebuffer memory in bytes.", units="B", value_type="UNSIGNED", comp="memory"),
         mk_proto(f"nvidiasmi.gpu.memory.used.pct[{g}]", f"NVIDIA {g_label} (1s): VRAM used %", FAST_MASTER,
-                 [js(JS_VRAM_PCT)],
+                 js_or_discard(JS_VRAM_PCT),
                  "Percentage of total GPU framebuffer memory currently allocated.",
                  units="%", comp="memory", triggers=[tr_vram_crit, tr_vram_warn]),
         mk_proto(f"nvidiasmi.gpu.temperature.gpu[{g}]", f"NVIDIA {g_label} (1s): Core temperature", FAST_MASTER,
@@ -751,7 +759,7 @@ def build(*, active: bool = False) -> dict:
             "item_prototypes": gpu_protos,
             "graph_prototypes": graph_protos,
             "master_item": {"key": FAST_MASTER},
-            "preprocessing": [js(JS_GPU_DISCOVERY, discard=False), heartbeat("{$NVGPU.LLD.HEARTBEAT}")],
+            "preprocessing": [js(JS_GPU_DISCOVERY), heartbeat("{$NVGPU.LLD.HEARTBEAT}")],
         }
     ]
 
@@ -788,7 +796,7 @@ def build(*, active: bool = False) -> dict:
                         "zabbix-agent2-plugin-pcp (0 forks/s), including dynamic driver compatibility, "
                         "thermals, clocks, power, PCIe link, throttling reasons, ECC, and compute process counts."
                     ),
-                    "vendor": {"name": "technomagniaque", "version": "7.0-0"},
+                    "vendor": {"name": "technomagniaque", "version": "7.0-1"},
                     "groups": [{"name": GROUP_NAME}],
                     "items": items,
                     "discovery_rules": discovery_rules,

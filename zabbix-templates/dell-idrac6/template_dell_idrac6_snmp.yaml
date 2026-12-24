@@ -11,7 +11,7 @@ zabbix_export:
       SNMPv2-MIB OIDs exposed out-of-band by iDRAC6, instead of iDRAC7/8/9 (.5.*) OIDs.
     vendor:
       name: technomagniaque
-      version: 7.0-0
+      version: 7.0-1
     groups:
     - name: Templates/Server hardware
     items:
@@ -168,6 +168,18 @@ zabbix_export:
       tags:
       - tag: component
         value: system
+      triggers:
+      - uuid: e46644f53aa843eaa8815b79e7d04e7d
+        expression: last(/Dell iDRAC6 by SNMP/dell.server.net.uptime[snmpEngineTime])<10m
+        name: 'Dell iDRAC6: Controller has been restarted'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: 'The iDRAC6 SNMP engine started less than 10 minutes ago: the controller has restarted. The server itself
+          keeps running.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
     - uuid: ddc7cfb175cc4d7dafae25abdb040a63
       name: Uptime (SNMP agent)
       type: SNMP_AGENT
@@ -177,7 +189,8 @@ zabbix_export:
       history: '{$IDRAC6.HISTORY.SLOW}'
       trends: '{$IDRAC6.TRENDS}'
       units: uptime
-      description: 'MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds).'
+      description: 'MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds). It follows the clock of the iDRAC6
+        and jumps when that clock is set, so no trigger reads it.'
       preprocessing:
       - type: MULTIPLIER
         parameters:
@@ -185,17 +198,6 @@ zabbix_export:
       tags:
       - tag: component
         value: system
-      triggers:
-      - uuid: e46644f53aa843eaa8815b79e7d04e7d
-        expression: last(/Dell iDRAC6 by SNMP/dell.server.hw.uptime[sysUpTime])<10m
-        name: 'Dell iDRAC6: Controller has been restarted'
-        opdata: 'Uptime: {ITEM.LASTVALUE1}'
-        priority: INFO
-        description: The iDRAC6 SNMP agent uptime is below 10 minutes, indicating a controller reboot or reset.
-        manual_close: 'YES'
-        tags:
-        - tag: scope
-          value: notice
     - uuid: 94212771df2d48dea55f8d54babeebe3
       name: System location
       type: SNMP_AGENT

@@ -20,6 +20,14 @@ function _n($a, $b, $n) { return $n == 1 ? $a : $b; }
 if (!function_exists('_params')) { function _params($f, array $a) { return vsprintf($f, $a); } }
 if (!function_exists('trigger_deprecation')) { function trigger_deprecation(...$a) {} }
 
+// Zabbix requires bcmath (time shifts such as now-5m); plain PHP images do not have it. Integers only here.
+if (!function_exists('bccomp')) {
+	function bccomp($a, $b) {
+		if (!preg_match('/^-?\d+$/', $a.'') || !preg_match('/^-?\d+$/', $b.'')) throw new Exception('bccomp: integers only');
+		return (int) $a <=> (int) $b;
+	}
+}
+
 spl_autoload_register(function ($class) use ($ui, $sy) {
 	if (strpos($class, 'Symfony\\Component\\Yaml\\') === 0) {
 		$rel = str_replace('\\', '/', substr($class, strlen('Symfony\\Component\\Yaml\\')));

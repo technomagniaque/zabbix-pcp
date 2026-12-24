@@ -16,10 +16,10 @@ zabbix_export:
       Author: technomagniaque
       Source: https://github.com/technomagniaque/zabbix-template-rmon
       License: MIT
-      Template version: 7.0-2
+      Template version: 7.0-3
     vendor:
       name: technomagniaque
-      version: 7.0-2
+      version: 7.0-3
     groups:
     - name: Templates/Network devices
     items:
@@ -407,22 +407,29 @@ zabbix_export:
         - type: JAVASCRIPT
           parameters:
           - |-
-            // Sum of the frame-error counters of one etherStats entry:
-            // CRCAlignErrors (8) + UndersizePkts (9) + Fragments (11) + Jabbers (12).
-            // Oversize (10) is excluded: jumbo frames are counted there. Collisions (13) are separate.
-            var idx = '{#SNMPINDEX}', want = { '8': 1, '9': 1, '11': 1, '12': 1 }, sum = 0, found = 0, i, m;
-            var re = /^\.?1\.3\.6\.1\.2\.1\.16\.1\.1\.1\.(\d+)\.(\d+)\s*=\s*[A-Za-z0-9-]+:\s*(\d+)/, lines = value.split('\n');
-            for (i = 0; i < lines.length; i++) {
-                m = re.exec(lines[i]);
-                if (m && m[2] === idx && want[m[1]]) {
-                    sum += parseInt(m[3], 10);
-                    found++;
+            try {
+                // Sum of the frame-error counters of one etherStats entry:
+                // CRCAlignErrors (8) + UndersizePkts (9) + Fragments (11) + Jabbers (12).
+                // Oversize (10) is excluded: jumbo frames are counted there. Collisions (13) are separate.
+                var idx = '{#SNMPINDEX}', want = { '8': 1, '9': 1, '11': 1, '12': 1 }, sum = 0, found = 0, i, m;
+                var re = /^\.?1\.3\.6\.1\.2\.1\.16\.1\.1\.1\.(\d+)\.(\d+)\s*=\s*[A-Za-z0-9-]+:\s*(\d+)/, lines = value.split('\n');
+                for (i = 0; i < lines.length; i++) {
+                    m = re.exec(lines[i]);
+                    if (m && m[2] === idx && want[m[1]]) {
+                        sum += parseInt(m[3], 10);
+                        found++;
+                    }
                 }
+                if (found === 0) {
+                    throw 'etherStats entry ' + idx + ': no error counter in the walk';
+                }
+                return sum;
+            } catch (error) {
+                return 'no value: ' + error;
             }
-            if (found === 0) {
-                throw 'etherStats entry ' + idx + ': no error counter in the walk';
-            }
-            return sum;
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
           error_handler: DISCARD_VALUE
         - type: CHANGE_PER_SECOND
         master_item:

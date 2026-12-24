@@ -122,6 +122,29 @@ class Conformity(unittest.TestCase):
         ex["templates"][0]["items"][2]["triggers"][0]["priority"] = "WARNING"
         self.assertEqual(cc.check_dependency_sources("t/x.yaml", "t", ex), [])
 
+    def test_trigger_on_item_without_history_is_reported(self):
+        trigger = """
+      history: '%s'
+      triggers:
+      - uuid: 7f9d17c07abb4fabbf6fdca5f6d4dcf1
+        name: muet
+        expression: nodata(/T/k,30s)=1
+        priority: HIGH
+        description: d
+"""
+        self.assertTrue(any("sans historique" in e for e in self.check(GOOD.rstrip() + trigger % "0")))
+        self.assertEqual(self.check(GOOD.rstrip() + trigger % "60d"), [])
+
+    def test_error_handler_ignored_by_zabbix_is_reported(self):
+        step = """
+      preprocessing:
+      - type: %s
+        parameters: ['x']
+        error_handler: DISCARD_VALUE
+"""
+        self.assertTrue(any("ignore error_handler" in e for e in self.check(GOOD.rstrip() + step % "JAVASCRIPT")))
+        self.assertEqual(self.check(GOOD.rstrip() + step % "NOT_MATCHES_REGEX"), [])
+
     def test_real_repo_has_no_gap(self):
         errs = cc.run(ROOT / "zabbix-templates")
         self.assertEqual(errs, [], "\n".join(errs))

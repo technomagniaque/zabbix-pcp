@@ -11,6 +11,8 @@ dans ``zabbix/community-templates`` (modèle : ``rmon/``) :
 * ``vendor``, ``description`` et ``groups`` présents sur chaque template ;
 * chaque macro ``{$NOM}`` utilisée est déclarée dans ``macros`` avec une description ;
 * chaque déclencheur a une ``priority`` et une ``description`` ;
+* aucun déclencheur ne lit un élément à ``history: 0`` : Zabbix 8.0 ne l'évalue jamais ;
+* aucun ``error_handler`` sur un type d'étape où Zabbix l'ignore sans rien dire (JavaScript, remplacement…) ;
 * aucune donnée propre au homelab ni secret apparent (adresses privées,
   courriels, jetons).
 
@@ -137,6 +139,39 @@ def check_dependency_sources(label: str, folder: str, export: dict) -> list[str]
     return errors
 
 
+def check_history(label: str, export: dict) -> list[str]:
+    """Un déclencheur (nodata() compris) ne peut pas lire un élément qui ne garde pas d'historique."""
+    without = set()
+    for tpl in export.get("templates") or []:
+        nodes = list(tpl.get("items") or [])
+        for rule in tpl.get("discovery_rules") or []:
+            nodes += rule.get("item_prototypes") or []
+        without |= {f"/{tpl.get('template')}/{i['key']}" for i in nodes if str(i.get("history")) == "0" and "key" in i}
+    errors = []
+    for p, node in _walk(export):
+        if isinstance(node, dict) and "expression" in node and "name" in node and "/dependencies" not in p:
+            text = f"{node['expression']} {node.get('recovery_expression', '')}"
+            errors += [f"{label}: «{node['name']}» lit {ref}, sans historique (history: 0)"
+                       for ref in sorted(without) if re.search(re.escape(ref) + r"[,)]", text)]
+    return errors
+
+
+# Types d'étape où Zabbix garde « personnalisé en cas d'échec » ; ailleurs, l'import l'efface sans message.
+WITH_ERROR_HANDLER = set("""MULTIPLIER REGEX BOOL_TO_DECIMAL OCTAL_TO_DECIMAL HEX_TO_DECIMAL SIMPLE_CHANGE CHANGE_PER_SECOND XMLPATH
+    JSONPATH IN_RANGE MATCHES_REGEX NOT_MATCHES_REGEX CHECK_JSON_ERROR CHECK_XML_ERROR CHECK_REGEX_ERROR PROMETHEUS_PATTERN
+    PROMETHEUS_TO_JSON CSV_TO_JSON CHECK_NOT_SUPPORTED XML_TO_JSON SNMP_WALK_VALUE SNMP_WALK_TO_JSON SNMP_GET_VALUE""".split())
+
+
+def check_error_handlers(label: str, export: dict) -> list[str]:
+    errors = []
+    for _, node in _walk(export):
+        if isinstance(node, dict):
+            for n, step in enumerate(node.get("preprocessing") or [], 1):
+                if "error_handler" in step and step.get("type") not in WITH_ERROR_HANDLER:
+                    errors.append(f"{label}: {node.get('key')}: étape {n}: Zabbix ignore error_handler sur {step.get('type')}")
+    return errors
+
+
 def check_template_file(path: Path, seen_uuids: dict) -> list[str]:
     errors: list[str] = []
     label = f"{path.parent.name}/{path.name}"
@@ -164,6 +199,8 @@ def check_template_file(path: Path, seen_uuids: dict) -> list[str]:
                 seen_uuids[u] = (label, p)
 
     errors += check_dependency_sources(label, path.parent.name, export)
+    errors += check_history(label, export)
+    errors += check_error_handlers(label, export)
 
     for tpl in export.get("templates") or []:
         name = tpl.get("template", "?")

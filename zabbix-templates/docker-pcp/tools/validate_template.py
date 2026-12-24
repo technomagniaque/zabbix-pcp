@@ -78,10 +78,16 @@ def eval_js_cases(t: dict, dr: dict) -> None:
 
     cid = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     js_lld = dr["preprocessing"][0]["parameters"][0]
-    lld_in = [{"{#PCP.INST}": cid, "{#PCP.INST_ID}": 0, "{#PCP.METRIC}": "docker.name"}]
-    disc = json.loads(run_js(js_lld, json.dumps(lld_in)))
-    assert disc == [{"{#PCP.INST}": cid, "{#PCP.INST_ID}": 0, "{#PCP.METRIC}": "docker.name", "{#CONTAINER.SHORT_ID}": cid[:12]}]
-    assert json.loads(run_js(js_lld, "[]")) == []
+    lld_ok = {"pmcd_ok": 1, "metrics": {"pmcd.agent.status": {"docker": 0}, "docker.name": {cid: "/web", "17": "ghost"}}}
+    assert json.loads(run_js(js_lld, json.dumps(lld_ok))) == [
+        {"{#PCP.INST}": cid, "{#CONTAINER.NAME}": "web", "{#CONTAINER.SHORT_ID}": cid[:12]}]
+    # No container left: empty list. Unknown state: discarded, so that the known containers are not taken for removed ones.
+    assert run_js(js_lld, json.dumps({"pmcd_ok": 1, "metrics": {"pmcd.agent.status": {"docker": 0}}})) == "[]"
+    unknown = dr["preprocessing"][1]
+    assert unknown["type"] == "NOT_MATCHES_REGEX" and unknown["error_handler"] == "DISCARD_VALUE"
+    for doc in ({"pmcd_ok": 0, "metrics": {}}, {"pmcd_ok": 1, "metrics": {}}, {"pmcd_ok": 1, "metrics": {"pmcd.agent.status": {"docker": 1}}}):
+        assert re.search(unknown["parameters"][0], run_js(js_lld, json.dumps(doc)))
+    assert dr["enabled_lifetime_type"] == "DISABLE_IMMEDIATELY", "removed containers must not stay in the configuration cache"
 
     by_key = {it["key"]: it["preprocessing"][0]["parameters"][0] for it in t["items"] if it.get("preprocessing")}
     proto_item_by_key = {ip["key"]: ip for ip in dr["item_prototypes"] if ip.get("preprocessing")}
@@ -160,8 +166,13 @@ def eval_js_cases(t: dict, dr: dict) -> None:
         assert run_js(cpu_js, json.dumps(p)) == "0"
 
     # Missing metrics / zero system CPU / zero or unlimited (> 2^62) memory limit: never throws
-    assert run_js(cpu_js, json.dumps({"pmcd_ok": 1, "metrics": {}})) == "0"
-    assert run_js(cpu_js, json.dumps({"pmcd_ok": 0, "metrics": {}})) == "0"
+    cpu_steps = proto_item_by_key["docker.cpu_stats.host_pct[{#PCP.INST}]"]["preprocessing"]
+    assert cpu_steps[1]["type"] == "MATCHES_REGEX" and cpu_steps[1].get("error_handler") == "DISCARD_VALUE"
+    for raw in ("0", "12.5", "100"):
+        assert re.search(cpu_steps[1]["parameters"][0], raw)
+    # A removed container has no metric: a 0 every second would fill the history for nothing
+    for doc in ({"pmcd_ok": 1, "metrics": {}}, {"pmcd_ok": 0, "metrics": {}}):
+        assert not re.search(cpu_steps[1]["parameters"][0], run_js(cpu_js, json.dumps(doc)))
     assert run_js(cpu_js, json.dumps({"pmcd_ok": 1, "metrics": {"docker.running": {cid: 1}, "docker.cpu_stats.cpu_usage.total_usage": {cid: 0}, "docker.cpu_stats.system_cpu_usage": {cid: 0}}})) == "0"
 
     for p in (
@@ -264,10 +275,10 @@ def validate_file(tpl_path: pathlib.Path) -> set[str]:
             assert tr.get("opdata"), f"trigger missing opdata: {tr['name']}"
             assert any(tg.get("tag") == "scope" for tg in tr.get("tags", [])), f"trigger missing scope tag: {tr['name']}"
 
-    produced_lld = {"{#PCP.INST}", "{#PCP.INST_ID}", "{#PCP.METRIC}", "{#CONTAINER.SHORT_ID}"}
+    produced_lld = {"{#PCP.INST}", "{#CONTAINER.NAME}", "{#CONTAINER.SHORT_ID}"}
     for dr in t["discovery_rules"]:
         check_uuid(dr["uuid"], f"lld:{dr['key']}")
-        assert dr["type"] == expected_master_type, f"LLD must be {expected_master_type}: {dr['key']}"
+        assert dr["type"] == "DEPENDENT" and dr["master_item"]["key"] in masters, f"LLD must read a master item: {dr['key']}"
         assert dr.get("description"), f"LLD missing description: {dr['key']}"
         proto_keys: set[str] = set()
         for ip in dr["item_prototypes"]:

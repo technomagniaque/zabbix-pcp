@@ -27,13 +27,16 @@ OUTPUT = ROOT / "template_linux_zfs_nas_zabbix_agent.yaml"
 
 NS = uuid.UUID("3d8e4a12-9b61-4f5c-a723-8c1e5b0f94d2")
 EXPORT_VERSION = "7.0"
-TEMPLATE_VERSION = "7.0-1"
+TEMPLATE_VERSION = "7.0-2"
 AUTHOR = "technomagniaque"
 REPO_URL = "https://github.com/technomagniaque/zabbix-template-linux-zfs-nas"
 T = "Linux ZFS Storage and File Services by Zabbix agent"
 GROUP = "Templates/Operating systems"
 MASTER_FAST = "nas.telemetry[fast]"
 MASTER_SLOW = "nas.telemetry[slow]"
+# nodata() needs an item that keeps its history: on a master item (history 0), Zabbix 8.0 never evaluates it.
+ALIVE_FAST = "zfs.arc.size"
+ALIVE_SLOW = "zfs.pool.size"
 
 
 def uid(seed: str) -> str:
@@ -100,7 +103,7 @@ def build_template() -> dict:
     # Master items (UserParameter nas.telemetry[fast] and nas.telemetry[slow])
     tr_nodata_fast = {
         "uuid": uid("trigger/nodata_fast"),
-        "expression": f"nodata({ref(MASTER_FAST)},{{$LZFS.NODATA.FAST}})=1",
+        "expression": f"nodata({ref(ALIVE_FAST)},{{$LZFS.NODATA.FAST}})=1",
         "name": "ZFS NAS telemetry: No fast data from agent",
         "priority": "HIGH",
         "description": "Zabbix agent has not returned fast ZFS/file-service telemetry within {$LZFS.NODATA.FAST}. Check zabbix-agent2 and /usr/local/bin/nas-telemetry.sh.",
@@ -108,7 +111,7 @@ def build_template() -> dict:
     }
     tr_nodata_slow = {
         "uuid": uid("trigger/nodata_slow"),
-        "expression": f"nodata({ref(MASTER_SLOW)},{{$LZFS.NODATA.SLOW}})=1",
+        "expression": f"nodata({ref(ALIVE_SLOW)},{{$LZFS.NODATA.SLOW}})=1",
         "name": "ZFS NAS telemetry: No slow data from agent",
         "priority": "WARNING",
         "description": "Zabbix agent has not returned slow ZFS pool/service telemetry within {$LZFS.NODATA.SLOW}. Check zabbix-agent2, zpool permissions and /usr/local/bin/nas-telemetry.sh.",
@@ -124,7 +127,6 @@ def build_template() -> dict:
         "trends": "0",
         "value_type": "TEXT",
         "description": "Collects fast (1s) ZFS ARC/L2ARC stats, pool I/O counters and active SMB/NFS-RDMA/WebUI connections via UserParameter nas.telemetry[fast].",
-        "triggers": [tr_nodata_fast],
         "tags": tags(("component", "raw")),
     }
     i_master_slow = {
@@ -136,7 +138,6 @@ def build_template() -> dict:
         "trends": "0",
         "value_type": "TEXT",
         "description": "Collects slow (30s) ZFS pool capacity/health, RDMA link state and systemd service states via UserParameter nas.telemetry[slow].",
-        "triggers": [tr_nodata_slow],
         "tags": tags(("component", "raw")),
     }
 
@@ -184,7 +185,7 @@ def build_template() -> dict:
     i_arc_size = dep_item(
         "arc_size", "zfs.arc.size", "ZFS ARC: Size",
         "Current memory consumed by the ZFS Adaptive Replacement Cache (ARC) from /proc/spl/kstat/zfs/arcstats.",
-        [jsonpath("$.arc_size_b")], "memory", fast=True, units="B",
+        [jsonpath("$.arc_size_b")], "memory", fast=True, units="B", triggers=[tr_nodata_fast],
     )
     i_arc_cmax = dep_item(
         "arc_c_max", "zfs.arc.c_max", "ZFS ARC: Target max size",
@@ -281,7 +282,7 @@ def build_template() -> dict:
     i_pool_size = dep_item(
         "pool_size", "zfs.pool.size", "ZFS pool: Total size",
         "Total physical size of the configured ZFS pool reported by zpool list.",
-        [jsonpath("$.pool_size_b")], "storage", fast=False, units="B",
+        [jsonpath("$.pool_size_b")], "storage", fast=False, units="B", triggers=[tr_nodata_slow],
     )
     i_pool_alloc = dep_item(
         "pool_alloc", "zfs.pool.alloc", "ZFS pool: Allocated space",

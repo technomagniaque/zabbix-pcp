@@ -3,7 +3,7 @@
 | | [Standard version](../../zabbix-templates/dell-idrac6/) | Extended alerts version (this folder) |
 |---|---|---|
 | Items and keys of the standard version | yes | **the same**, checked by `tools/run_checks.sh` |
-| Alerts of the standard version | yes, 8 | the same, one of them corrected (see below) |
+| Alerts of the standard version | yes, 8 | the same, one of them quieter (see below) |
 | Added alerts | — | 34: 10 by polling, 24 by the traps that the iDRAC6 sends |
 | Added items | — | 15: one more SNMP request every 5 minutes, and 14 read from the traps |
 | Changes on the monitored iDRAC6 | — | none for the alerts by polling; the others need [traps](README.md#configure-the-traps) |
@@ -70,7 +70,7 @@ Thresholds are those of the server itself. Each alert shows the text of the even
 
 | Alert | Change | Reason |
 |---|---|---|
-| Dell iDRAC6: Controller has been restarted | reads `snmpEngineTime` instead of `sysUpTime` | `sysUpTime` follows the clock of the iDRAC6. When the clock is set after a start, it jumps: it was **seen 409 days ahead**, and the alert could not fire. It would also start again from 0 after 497 days |
+| Dell iDRAC6: Controller has been restarted | silent when "Controller keeps restarting" applies | One alert for one fault |
 
 ## One failure, sometimes several alerts
 

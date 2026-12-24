@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-TEMPLATE_VERSION = "7.0-2"          # <zabbix export version>-<template revision>
+TEMPLATE_VERSION = "7.0-3"          # <zabbix export version>-<template revision>
 EXPORT_VERSION = "7.0"
 TEMPLATE = "RMON by SNMP"
 T = TEMPLATE                         # short alias used in expressions
@@ -318,6 +318,17 @@ def k(metric: str, mib_object: str = "") -> str:
     return f"rmon.ether.{metric}[{param}]"
 
 
+def js_or_discard(code: str) -> list[dict]:
+    """JavaScript whose errors discard the value, as two steps.
+
+    Zabbix has no "custom on fail" for a JavaScript step: it drops ``error_handler`` at import without a word, and a script
+    that throws makes the item unsupported. The script therefore returns a marker, and the next step discards it.
+    """
+    body = "\n".join(f"    {line}" if line else line for line in code.strip().split("\n"))
+    return [{"type": "JAVASCRIPT", "parameters": [f"try {{\n{body}\n}} catch (error) {{\n    return 'no value: ' + error;\n}}"]},
+            {"type": "NOT_MATCHES_REGEX", "parameters": ["^no value: "], "error_handler": "DISCARD_VALUE"}]
+
+
 # Per-interface rate items --------------------------------------------------
 RATE_ITEMS: list[dict] = []
 
@@ -326,7 +337,7 @@ def rate_item(key: str, name: str, oid_param: str, units: str, component: str, d
               multiplier: str | None = None, js: str | None = None) -> dict:
     pre = []
     if js is not None:
-        pre.append({"type": "JAVASCRIPT", "parameters": [js], "error_handler": "DISCARD_VALUE"})
+        pre += js_or_discard(js)
     else:
         pre.append(walk_value(oid_param))
     pre.append({"type": "CHANGE_PER_SECOND"})
