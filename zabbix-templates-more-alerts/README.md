@@ -37,6 +37,7 @@ Each folder has a `COMPARISON.md` that lists every added alert with its severity
 | [`linux-hw-gpu/`](linux-hw-gpu/) — Linux Workstation Hardware and AMD GPU by Zabbix agent | 35 | [COMPARISON.md](linux-hw-gpu/COMPARISON.md) |
 | [`linux-kernel-hw/`](linux-kernel-hw/) — Linux Kernel and Hardware Telemetry by Zabbix agent (passive and active) | 34 | [COMPARISON.md](linux-kernel-hw/COMPARISON.md) |
 | [`linux-zfs-nas/`](linux-zfs-nas/) — Linux ZFS Storage and File Services by Zabbix agent | 32 | [COMPARISON.md](linux-zfs-nas/COMPARISON.md) |
+| [`mikrotik-mib/`](mikrotik-mib/) — MikroTik RouterOS by SNMP (MIKROTIK-MIB) | 43 | [COMPARISON.md](mikrotik-mib/COMPARISON.md) |
 | [`nut/`](nut/) — NUT UPS by Zabbix agent | 28 | [COMPARISON.md](nut/COMPARISON.md) |
 | [`zabbix-server-pg-web/`](zabbix-server-pg-web/) — Zabbix Server PostgreSQL and Web by Zabbix agent | 44 | [COMPARISON.md](zabbix-server-pg-web/COMPARISON.md) |
 
