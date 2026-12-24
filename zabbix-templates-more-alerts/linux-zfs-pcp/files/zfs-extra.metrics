@@ -1,0 +1,23 @@
+# Extra PCP metrics profile (30s) for zabbix-agent2-plugin-pcp, used only by the extended alerts template.
+# Deploy to: /etc/zabbix/pcp-profiles/zfs-extra.metrics (no restart needed: the plugin reads profiles again when they change).
+# Suffix :raw forces raw counter values instead of per-second rates. Metrics unknown to this host are skipped.
+pmcd.pid:raw
+pmcd.seqnum:raw
+hinv.physmem
+mem.util.available
+disk.dev.total
+disk.dev.total_rawactive
+zfs.arc.demand.data_hits
+zfs.arc.demand.data_misses
+zfs.arc.demand.metadata_hits
+zfs.arc.demand.metadata_misses
+network.tcp.outsegs
+network.tcp.retranssegs
+network.interface.in.bytes
+network.interface.out.bytes
+network.interface.in.errors
+network.interface.out.errors
+network.interface.in.drops
+network.interface.out.drops
+network.interface.speed
+smart.health

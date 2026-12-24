@@ -1,0 +1,44 @@
+# Slow PCP metrics profile (30s) for zabbix-agent2-plugin-pcp
+# Deploy to: /etc/zabbix/pcp-profiles/zfs-slow.metrics
+# Suffix :raw forces raw counter values instead of per-second rates.
+pmcd.agent.status:raw
+hinv.physmem
+mem.util.slab
+mem.util.slabReclaimable
+mem.util.slabUnreclaimable
+mem.util.pageTables
+mem.util.anonpages
+mem.util.shmem
+mem.util.corrupthardware
+mem.vmstat.oom_kill:raw
+mem.vmstat.allocstall_normal
+mem.vmstat.pgscan_kswapd
+mem.vmstat.pgsteal_kswapd
+vfs.inodes.count
+vfs.dentry.count
+zfs.arc.size
+zfs.arc.mru.size
+zfs.arc.mfu.size
+zfs.arc.c
+zfs.arc.p
+zfs.arc.overhead_size
+zfs.dbuf.cache.count:raw
+zfs.dbuf.cache.size_bytes
+zfs.abd.scatter.data_size
+zfs.pool.state
+zswap.stored_pages
+zswap.pool_total_size
+zswap.pool_limit_hit
+zswap.reject_reclaim_fail
+zswap.reject_alloc_fail
+smart.attributes.temperature_celsius.raw
+smart.attributes.reallocated_sector_count.raw
+smart.attributes.current_pending_sector.raw
+smart.attributes.offline_uncorrectable.raw
+smart.attributes.udma_crc_error_count.raw
+smart.attributes.power_on_hours.raw
+smart.attributes.power_cycle_count.raw
+rpc.server.th_cnt:raw
+rpc.server.rpcbadfmt
+rpc.server.rpcbadauth
+rpc.server.rpcbadclnt
