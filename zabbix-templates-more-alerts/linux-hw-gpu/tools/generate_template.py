@@ -92,6 +92,10 @@ def build(filename: str) -> dict:
             d["expression"] = fixed.get(d["name"], d["expression"])
     silent = tuple(x.trigger_named(n) for n in COLLECTOR_ALERTS)
 
+    # The file is missing while the collector is stopped, and for a moment at every start. The error would spread to about 100 items, and
+    # those that this computer does not feed (discarded values) would stay in error for good, which mutes the alerts that read them.
+    x.item(MASTER)["preprocessing"] = [{"type": "CHECK_NOT_SUPPORTED", "parameters": ["0", "(?i)no such file"], "error_handler": "DISCARD_VALUE"}]
+
     # --- helpers
     def path(p, missing=None):
         return {"type": "JSONPATH", "parameters": [p]} | (
@@ -191,14 +195,18 @@ def build(filename: str) -> dict:
     ce = add("gpu.ecc.ce", "Corrected memory errors", "Total of the RAS counters since the start of the driver (cards with ECC memory only).", path("$.gpus['{#LHW.GPU}'].ecc_ce"), beat())
     edge, junction, memory = (g(f"gpu.temp.{k}") for k in ("edge", "junction", "mem"))
     busy, sclk, used, total, gtt, gtt_total, fan = (g(f"gpu.{k}") for k in ("busy", "freq.sclk", "vram.used", "vram.total", "gtt.used", "gtt.total", "fan.rpm"))
-    fewer = f"last({r('lhw.gpu.count')})<max({r('lhw.gpu.count')},{{$LHW.SEEN.TIME}})"
+    # The alerts on something missing recover only when it is back, not at the next start of the computer, when the windows are empty.
+    def compared(count, operator):
+        return f"last({count}){operator}max({count},{{$LHW.SEEN.TIME}})"
+    fewer, enough = compared(r("lhw.gpu.count"), "<"), compared(r("lhw.gpu.count"), ">=")
 
     alert("Card has disappeared", f'count({power},3m,"ne","gone")=0 and count({power},3m)>=2 and {fewer}', "HIGH",
           "The card is no longer on the PCIe bus. Read 'journalctl -k' for \"fallen off the bus\" or \"device lost\". Save your work, shut down completely, then check the power cables of the card, its slot and its temperature. If you removed it on purpose, the alert closes after {$LHW.SEEN.TIME}.",
-          opdata="State: {ITEM.LASTVALUE1}")
+          opdata="State: {ITEM.LASTVALUE1}", recovery=f'find({power},,"like","gone")=0 or {enough}')
     alert("Driver no longer answers", f'max({answers},5m)=0 and count({answers},5m)>=4 and find({power},,"regexp","^(gone|suspend.*)$")=0 and {fewer}', "AVERAGE",
           "The card is still on the bus but amdgpu gives nothing: the driver is not loaded, or it stopped after an error. Read 'journalctl -k -g amdgpu'. After a kernel or firmware update, start the previous kernel. Otherwise restart the computer.",
-          opdata="Answers: {ITEM.LASTVALUE1}, power state: {ITEM.LASTVALUE2}")
+          opdata="Answers: {ITEM.LASTVALUE1}, power state: {ITEM.LASTVALUE2}",
+          recovery=f'last({answers})=1 or find({power},,"regexp","^(gone|suspend.*)$")=1 or {enough}')
     resets = f'changecount({dump},1d,"inc")'
     alert("Driver has reset the card", f"max({dump},1h)=1 and {resets}<{{$LHW.GPU.RESETS.MAX}}", "AVERAGE",
           "The card stopped answering and the driver restarted it: the programs that used it have probably crashed. Read 'journalctl -k -g amdgpu' to find the program and the kind of hang (ring timeout). Once may be a bug of a game or of Mesa. Closes after 1h.",
@@ -220,7 +228,7 @@ def build(filename: str) -> dict:
     gap = m("GPU.HOTSPOT.GAP.MAX", "GPU")
     alert("Hot spot is far above the rest of the chip", f"min({junction},10m)-max({edge},10m)>{gap} and count({junction},10m)>=5", "WARNING",
           "Part of the chip no longer touches the cooler well: dried thermal paste, or a cooler that is not flat or not tight. The card will slow down, then stop. Plan to clean it and to replace the paste.",
-          opdata="Hot spot: {ITEM.LASTVALUE1}, edge: {ITEM.LASTVALUE2}", scope="notice", recovery=f"avg({junction},10m)-avg({edge},10m)<{gap}-5")
+          opdata="Hot spot: {ITEM.LASTVALUE1}, edge: {ITEM.LASTVALUE2}", scope="notice", recovery=f"count({junction},10m)=0 or avg({junction},10m)-avg({edge},10m)<{gap}-5")
     start = m("GPU.FAN.EDGE.MIN", "GPU")
     alert("Fan is stopped although the card is hot", f'min({edge},3m)>{start} and count({fan},3m,"gt",0)=0 and count({fan},3m)>=2', "HIGH",
           "At this temperature the fan must turn. Stop what uses the card now. Look for a cable in the blades, a failed fan, or a manual fan control (pwm1_enable, CoreCtrl, LACT) that was left at 0. If this card starts its fan later, raise {$LHW.GPU.FAN.EDGE.MIN} for it.",
@@ -267,7 +275,7 @@ def build(filename: str) -> dict:
     pace = add(f'vfs.file.contents["{files}device/current_link_speed"]', "PCIe speed", "Speed of each lane.", skip, number(r"^([0-9.]+) GT/s"), beat(), native=True, unit="GT/s", kind="FLOAT")
     alert("Drive is dead or has disappeared", f'count({state},3m,"regexp","^(gone|dead)$")=count({state},3m) and count({state},3m)>=2', "HIGH",
           "The drive no longer answers and its data cannot be reached. Read 'journalctl -k -g nvme'. Shut down completely (a restart is not enough), then start again. If it comes back, save its data now, check its temperature and firmware, and plan its replacement. If you removed it on purpose, the alert closes when the drive is deleted, after 7 days.",
-          opdata="State: {ITEM.LASTVALUE1}", collector=False)
+          opdata="State: {ITEM.LASTVALUE1}", collector=False, recovery=f'find({state},,"regexp","^(gone|dead)$")=0')
     alert("PCIe link is slower than before", f"({slower(lanes, '1h')} or {slower(pace, '1h')}) and trendcount({lanes},{PAST})>=24 and count({lanes},1h)>=10", "WARNING",
           "The drive lost PCIe lanes or speed, compared with the last 30 days: bad contact, dirty connector, or a slot shared with another card. Shut down and put the drive back in its slot. If you moved it on purpose, the alert closes when the old values are 30 days old.",
           opdata="Lanes: {ITEM.LASTVALUE1}, speed: {ITEM.LASTVALUE2}", scope="performance", collector=False)
@@ -280,10 +288,11 @@ def build(filename: str) -> dict:
     seen = f'(count({link},1h:now-5m,"eq",1)>0 or trendcount({link},7d:now/d)>0 and trendmax({link},7d:now/d)=1)'
     lost = alert("Link is lost", f"max({link},5m)=0 and count({link},5m)>=4 and {seen}", "WARNING",
                  "This interface was connected within the last 7 days and its link is now down: cable, transceiver, port of the switch, or a switch without power. If you unplugged it on purpose, the alert closes after 7 days; to forget the interface, use {$LHW.NIC.FILTER.NOT_MATCHES}.",
-                 opdata="State: {ITEM.LASTVALUE1}")
+                 opdata="State: {ITEM.LASTVALUE1}",
+                 recovery=f'last({link})<>0 or count({link},1h:now-5m,"eq",1)=0 and trendcount({link},7d:now/d)>0 and trendmax({link},7d:now/d)<1')
     missing = alert("Interface has disappeared", f"max({link},5m)=-1 and count({link},5m)>=4", "AVERAGE",
                     "The kernel no longer has this interface: card lost from the bus, driver that failed after an update, or an interface that changed its name. Read 'journalctl -k' and 'ip link'. After a change of name, the alert closes when the old one is deleted, after 7 days.",
-                    opdata="State: {ITEM.LASTVALUE1}")
+                    opdata="State: {ITEM.LASTVALUE1}", recovery=f"last({link})>-1")
     nic["overrides"] = [{
         "name": "Removable interface", "step": "1", "filter": {"conditions": [{"macro": "{#LHW.NIC}", "value": "{$LHW.NIC.REMOVABLE.MATCHES}", "formulaid": "A"}]},
         "operations": [{"operationobject": "TRIGGER_PROTOTYPE", "operator": "REGEXP", "value": "(" + "|".join(t["name"].split(": ")[1] for t in (lost, missing)) + ")$", "discover": "NO_DISCOVER"}]}]
@@ -311,9 +320,9 @@ def build(filename: str) -> dict:
     rdma_rate = add("rdma.rate", "Speed", "Speed of the active port.", path("$.rdma['{#LHW.RDMA}'].rate_bps"), beat(), unit="bps")
     bad = add("rdma.errors", "Link errors", "Sum of symbol errors, link recoveries, link losses, receive errors, integrity errors and buffer overruns. Empty for drivers without these counters (most iWARP cards).", path("$.rdma['{#LHW.RDMA}'].errors"), beat())
     count = r("lhw.rdma.count")
-    alert("Port has disappeared", f"max({present},5m)=0 and count({present},5m)>=4 and last({count})<max({count},{{$LHW.SEEN.TIME}})", "AVERAGE",
+    alert("Port has disappeared", f"max({present},5m)=0 and count({present},5m)>=4 and {compared(count, '<')}", "AVERAGE",
           "The RDMA device no longer exists: NFS over RDMA, iSER or SMB Direct on this port have stopped or gone back to TCP. The RDMA driver was not loaded (after a kernel update, for example), or the card is lost. Read 'rdma link' and 'journalctl -k'. If you removed it on purpose, the alert closes after {$LHW.SEEN.TIME}.",
-          opdata="Port exists: {ITEM.LASTVALUE1}")
+          opdata="Port exists: {ITEM.LASTVALUE1}", recovery=f"last({present})=1 or {compared(count, '>=')}")
     alert("Link keeps going down (>={$LHW.RDMA.DROPS.MAX} times in 1h)", f'changecount({d("rdma.active")},1h,"dec")>={{$LHW.RDMA.DROPS.MAX}}', "WARNING",
           "Every cut breaks the RDMA connections, which freezes the mounts that use them. Check the cable or the transceiver, the port of the switch and its flow control settings.",
           opdata="Active: {ITEM.LASTVALUE1}")

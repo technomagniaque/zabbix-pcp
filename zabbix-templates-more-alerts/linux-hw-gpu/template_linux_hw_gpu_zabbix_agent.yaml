@@ -548,6 +548,12 @@ zabbix_export:
       tags:
       - tag: component
         value: raw
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '0'
+        - (?i)no such file
+        error_handler: DISCARD_VALUE
     - uuid: 57c6ccffd3c04317b0b13bc2cb756867
       name: 'Linux hardware exporter: Output file mtime'
       key: vfs.file.time["{$LHW.EXPORTER.FILE}",modify]
@@ -1295,6 +1301,8 @@ zabbix_export:
       trigger_prototypes:
       - uuid: 835e1a46095740dca0bfc7b4af30fac8
         expression: count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"],3m,"ne","gone")=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"],3m)>=2 and last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count)<max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count,{$LHW.SEEN.TIME})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: find(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"],,"like","gone")=0 or last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count)>=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count,{$LHW.SEEN.TIME})
         name: 'GPU [{#LHW.GPU}]: Card has disappeared'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: HIGH
@@ -1311,6 +1319,8 @@ zabbix_export:
           value: availability
       - uuid: 889a0e0181cc4dc5890d730c9856a42f
         expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.answers["{#LHW.GPU}"],5m)=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.answers["{#LHW.GPU}"],5m)>=4 and find(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"],,"regexp","^(gone|suspend.*)$")=0 and last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count)<max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count,{$LHW.SEEN.TIME})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.answers["{#LHW.GPU}"])=1 or find(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"],,"regexp","^(gone|suspend.*)$")=1 or last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count)>=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count,{$LHW.SEEN.TIME})
         name: 'GPU [{#LHW.GPU}]: Driver no longer answers'
         opdata: 'Answers: {ITEM.LASTVALUE1}, power state: {ITEM.LASTVALUE2}'
         priority: AVERAGE
@@ -1414,7 +1424,7 @@ zabbix_export:
       - uuid: 2bbe5504c9f14199a1c8dd464c9d6538
         expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],10m)-max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.edge["{#LHW.GPU}"],10m)>{$LHW.GPU.HOTSPOT.GAP.MAX:"{#LHW.GPU}"} and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],10m)>=5
         recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],10m)-avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.edge["{#LHW.GPU}"],10m)<{$LHW.GPU.HOTSPOT.GAP.MAX:"{#LHW.GPU}"}-5
+        recovery_expression: count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],10m)=0 or avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],10m)-avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.edge["{#LHW.GPU}"],10m)<{$LHW.GPU.HOTSPOT.GAP.MAX:"{#LHW.GPU}"}-5
         name: 'GPU [{#LHW.GPU}]: Hot spot is far above the rest of the chip'
         opdata: 'Hot spot: {ITEM.LASTVALUE1}, edge: {ITEM.LASTVALUE2}'
         priority: WARNING
@@ -1885,6 +1895,8 @@ zabbix_export:
       trigger_prototypes:
       - uuid: d6edb5c45fbd42598c75702e10bd05b0
         expression: count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/state"],3m,"regexp","^(gone|dead)$")=count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/state"],3m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/state"],3m)>=2
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: find(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/state"],,"regexp","^(gone|dead)$")=0
         name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Drive is dead or has disappeared'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: HIGH
@@ -2153,6 +2165,8 @@ zabbix_export:
       trigger_prototypes:
       - uuid: 56dea415a03e484cadf8edd16bab4d9e
         expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],5m)=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],5m)>=4 and (count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],1h:now-5m,"eq",1)>0 or trendcount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],7d:now/d)>0 and trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],7d:now/d)=1)
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"])<>0 or count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],1h:now-5m,"eq",1)=0 and trendcount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],7d:now/d)>0 and trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],7d:now/d)<1
         name: 'NIC [{#LHW.NIC}]: Link is lost'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: WARNING
@@ -2169,6 +2183,8 @@ zabbix_export:
           value: availability
       - uuid: ccc6454990a24040962b2ffd54618e37
         expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],5m)=-1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],5m)>=4
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"])>-1
         name: 'NIC [{#LHW.NIC}]: Interface has disappeared'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: AVERAGE
@@ -2436,6 +2452,8 @@ zabbix_export:
           value: availability
       - uuid: 6899d01fd0704352b958641da659365c
         expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.present["{#LHW.RDMA}"],5m)=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.present["{#LHW.RDMA}"],5m)>=4 and last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.count)<max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.count,{$LHW.SEEN.TIME})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.present["{#LHW.RDMA}"])=1 or last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.count)>=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.count,{$LHW.SEEN.TIME})
         name: 'RDMA port [{#LHW.RDMA}]: Port has disappeared'
         opdata: 'Port exists: {ITEM.LASTVALUE1}'
         priority: AVERAGE
