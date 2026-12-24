@@ -85,5 +85,6 @@ The history is read over 10 minutes, 1 hour or 6 hours, on items that change slo
 - **Energy used while the program was stopped.** It is in no counter, not even in the gaps. "Contract file is stale" tells it at that moment.
 - A program that restarts again and again, if it does so quickly.
 - What does not go through the UPS, hence the real bill.
-- A reference server that was never measured, or a device that was never there.
+- A reference server that was never measured. Its alert is shown as "unknown" during the first 7 days, without any effect.
+- A device that was never there.
 - A usual value that is already wrong when the monitoring starts.

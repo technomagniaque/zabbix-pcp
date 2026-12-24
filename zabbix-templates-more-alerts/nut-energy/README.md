@@ -44,7 +44,8 @@ The macros of the standard version are unchanged. Added ones:
 
 ## Tested
 
-TESTED_EN
+- Every added alert was fired and closed on a disposable Zabbix 8.0 server, with simulated values and the real windows of the long alerts.
+- A new host, and a host without a reference server, raise no alert.
 - **Not tested on a real host.** The thresholds about consumption were not compared with a real history.
 
 ## Validation

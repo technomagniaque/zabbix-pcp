@@ -29,7 +29,8 @@ Toutes les macros : [README anglais](README.md#macros).
 
 ## Essais
 
-TESTED_FR
+- Chaque alerte ajoutée a été déclenchée puis fermée sur un Zabbix 8.0 jetable, avec des valeurs simulées et les vraies durées des longues fenêtres.
+- Un hôte neuf, ou sans serveur de référence, ne déclenche aucune alerte.
 - **Pas essayé sur un vrai hôte.** Les seuils de consommation n'ont pas été comparés à un vrai historique.
 
 Licence MIT : [`LICENSE`](LICENSE).
