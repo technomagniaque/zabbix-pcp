@@ -28,7 +28,7 @@ OUTPUT_ACTIVE = ROOT / "template_linux_kernel_hw_zabbix_agent_active.yaml"
 
 NS = uuid.UUID("3a8d4e1f-9b2c-4f6a-8e15-c7a2b9d04f31")
 EXPORT_VERSION = "7.0"
-TEMPLATE_VERSION = "7.0-1"
+TEMPLATE_VERSION = "7.0-3"
 AUTHOR = "technomagniaque"
 REPO_URL = "https://github.com/technomagniaque/zabbix-template-linux-kernel-hw"
 T = "Linux Kernel and Hardware Telemetry by Zabbix agent"
@@ -38,6 +38,9 @@ GROUP = "Templates/Operating systems"
 GROUP_UUID = "846977d1dfed4968bc5f8bdb363285bc"
 MASTER_FAST = "linux.telemetry[fast]"
 MASTER_SLOW = "linux.telemetry[slow]"
+# nodata() needs an item that keeps its history: on a master item (history 0), Zabbix 8.0 never evaluates it.
+ALIVE_FAST = "linux.fs.file_nr_alloc"
+ALIVE_SLOW = "linux.systemd.failed_units"
 
 
 def uid(seed: str, *, active: bool = False) -> str:
@@ -120,7 +123,7 @@ def build_template(*, active: bool = False) -> dict:
 
     tr_nodata_fast = {
         "uuid": u("trigger/nodata_fast"),
-        "expression": f"nodata({r(MASTER_FAST)},{{$LKH.NODATA.FAST}})=1",
+        "expression": f"nodata({r(ALIVE_FAST)},{{$LKH.NODATA.FAST}})=1",
         "name": "Linux kernel telemetry: No fast telemetry data",
         "priority": "HIGH",
         "description": (
@@ -131,7 +134,7 @@ def build_template(*, active: bool = False) -> dict:
     }
     tr_nodata_slow = {
         "uuid": u("trigger/nodata_slow"),
-        "expression": f"nodata({r(MASTER_SLOW)},{{$LKH.NODATA.SLOW}})=1",
+        "expression": f"nodata({r(ALIVE_SLOW)},{{$LKH.NODATA.SLOW}})=1",
         "name": "Linux kernel telemetry: No slow telemetry data",
         "priority": "WARNING",
         "description": (
@@ -148,7 +151,6 @@ def build_template(*, active: bool = False) -> dict:
         key: str,
         delay: str,
         desc: str,
-        triggers: list[dict],
     ) -> dict:
         it: dict = {"uuid": u(seed), "name": name}
         if active:
@@ -160,7 +162,6 @@ def build_template(*, active: bool = False) -> dict:
             "trends": "0",
             "value_type": "TEXT",
             "description": desc,
-            "triggers": triggers,
             "tags": tags(("component", "raw")),
         })
         return it
@@ -174,7 +175,6 @@ def build_template(*, active: bool = False) -> dict:
             "Collects fast Linux kernel telemetry as JSON via UserParameter linux.telemetry[fast] "
             "(/proc/vmstat, /proc/net/snmp, /proc/net/softnet_stat, entropy, file-nr, cpufreq)."
         ),
-        [tr_nodata_fast],
     )
     i_master_slow = master_item(
         "item/master_slow",
@@ -185,7 +185,6 @@ def build_template(*, active: bool = False) -> dict:
             "Collects slow Linux telemetry as JSON via UserParameter linux.telemetry[slow] "
             "(systemd active/failed unit counts and CPU/NVMe hwmon max temperatures)."
         ),
-        [tr_nodata_slow],
     )
 
     def dep_item(
@@ -311,6 +310,7 @@ def build_template(*, active: bool = False) -> dict:
         [jsonpath("$.file_nr_alloc")],
         "os",
         fast=True,
+        triggers=[tr_nodata_fast],
     )
     i_entropy = dep_item(
         "entropy_avail",
@@ -494,7 +494,7 @@ def build_template(*, active: bool = False) -> dict:
         [jsonpath("$.systemd_failed"), heartbeat("{$LKH.HEARTBEAT}")],
         "os",
         fast=False,
-        triggers=[tr_systemd_failed],
+        triggers=[tr_systemd_failed, tr_nodata_slow],
     )
     i_hwmon_cpu = dep_item(
         "hwmon_cpu_max_c",

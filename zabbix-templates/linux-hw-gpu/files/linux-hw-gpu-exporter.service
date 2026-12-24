@@ -4,6 +4,9 @@ After=multi-user.target
 
 [Service]
 Type=simple
+# The user of the Zabbix agent already exists, so it is used as is. Without this line systemd makes up a user that the
+# D-Bus daemon refuses: systemctl then fails and failed units are never counted.
+User=zabbix
 DynamicUser=yes
 RuntimeDirectory=linux-hw-gpu-exporter
 RuntimeDirectoryMode=0755

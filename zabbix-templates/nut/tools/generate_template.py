@@ -31,7 +31,7 @@ from pathlib import Path
 
 import yaml
 
-TEMPLATE_VERSION = "7.0-1"          # <zabbix export version>-<template revision>
+TEMPLATE_VERSION = "7.0-2"          # <zabbix export version>-<template revision>
 EXPORT_VERSION = "7.0"
 TEMPLATE = "NUT UPS by Zabbix agent"
 T = TEMPLATE
@@ -368,11 +368,19 @@ def jsonpath(path: str, on_error: str = "DISCARD_VALUE", msg: str | None = None)
     return s
 
 
-def js(code: str, on_error: str | None = "DISCARD_VALUE") -> dict:
-    s = {"type": "JAVASCRIPT", "parameters": [code]}
-    if on_error:
-        s["error_handler"] = on_error
-    return s
+def js(code: str) -> dict:
+    return {"type": "JAVASCRIPT", "parameters": [code]}
+
+
+def js_or_discard(code: str) -> list[dict]:
+    """JavaScript whose errors discard the value, as two steps.
+
+    Zabbix has no "custom on fail" for a JavaScript step: it drops ``error_handler`` at import without a word, and a script
+    that throws makes the item unsupported. The script therefore returns a marker, and the next step discards it.
+    """
+    body = "\n".join(f"    {line}" if line else line for line in code.strip().split("\n"))
+    return [{"type": "JAVASCRIPT", "parameters": [f"try {{\n{body}\n}} catch (error) {{\n    return 'no value: ' + error;\n}}"]},
+            {"type": "NOT_MATCHES_REGEX", "parameters": ["^no value: "], "error_handler": "DISCARD_VALUE"}]
 
 
 def heartbeat(macro: str) -> dict:
@@ -446,7 +454,7 @@ I_SERVERS = {
     "key": "nut.exporter.servers",
     "delay": "0",
     "description": "Number of NUT servers the exporter is polling.",
-    "preprocessing": [js(JS_COUNT % "servers"), heartbeat("{$NUT.HEARTBEAT.INVENTORY}")],
+    "preprocessing": [*js_or_discard(JS_COUNT % "servers"), heartbeat("{$NUT.HEARTBEAT.INVENTORY}")],
     "master_item": {"key": MASTER_KEY},
     "tags": tags(("component", "application")),
 }
@@ -457,7 +465,7 @@ I_DEVICES = {
     "key": "nut.exporter.devices",
     "delay": "0",
     "description": "Number of devices (UPS, PDU, power supplies...) served by all the polled NUT servers.",
-    "preprocessing": [js(JS_COUNT % "devices"), heartbeat("{$NUT.HEARTBEAT.INVENTORY}")],
+    "preprocessing": [*js_or_discard(JS_COUNT % "devices"), heartbeat("{$NUT.HEARTBEAT.INVENTORY}")],
     "master_item": {"key": MASTER_KEY},
     "tags": tags(("component", "application")),
 }
@@ -573,7 +581,7 @@ S_ERR = srv_item("error", f'nut.server.error["{S}"]', "Last error",
                  "connected.", [jsonpath("$.error"), heartbeat("{$NUT.HEARTBEAT}")], trends="0", value_type="CHAR")
 S_RT = srv_item("response_time", f'nut.server.response_time["{S}"]', "Poll duration",
                 "Duration of one full poll of the server (LIST UPS + LIST VAR of every device) over the "
-                "persistent connection.", [js(JS_RESPONSE_TIME)], value_type="FLOAT", units="s")
+                "persistent connection.", [*js_or_discard(JS_RESPONSE_TIME)], value_type="FLOAT", units="s")
 S_NDEV = srv_item("devices", f'nut.server.devices["{S}"]', "Devices",
                   "Number of devices listed by LIST UPS.", [jsonpath("$.devices"), heartbeat("{$NUT.HEARTBEAT}")])
 S_VER = srv_item("version", f'nut.server.version["{S}"]', "upsd version",
@@ -626,7 +634,7 @@ SERVER_RULE = {
     "item_prototypes": [],
     "trigger_prototypes": [TS_DOWN],
     "master_item": {"key": MASTER_KEY},
-    "preprocessing": [js(JS_SERVER_DISCOVERY, None), heartbeat("{$NUT.LLD.HEARTBEAT}")],
+    "preprocessing": [js(JS_SERVER_DISCOVERY), heartbeat("{$NUT.LLD.HEARTBEAT}")],
 }
 S_RT["trigger_prototypes"] = [TS_SLOW]
 SERVER_RULE["item_prototypes"] = sorted([S_GET, S_CONN, S_ERR, S_RT, S_NDEV, S_VER], key=lambda x: x["key"])
@@ -786,11 +794,11 @@ D_STATUS = dev_item("ups.status", f'nut.ups.status["{D}"]', "Status",
 D_SOURCE = dev_item("power_source", f'nut.ups.power_source["{D}"]', "Power source",
                     "Power source decoded from ups.status, for graphs and dashboards.\n0 - Unknown\n"
                     "1 - Utility (OL)\n2 - Battery (OB)\n3 - Bypass (BYPASS)\n4 - Output off (OFF)",
-                    [js(JS_POWER_SOURCE), heartbeat("{$NUT.HEARTBEAT}")], "power", trends="0",
+                    [*js_or_discard(JS_POWER_SOURCE), heartbeat("{$NUT.HEARTBEAT}")], "power", trends="0",
                     valuemap={"name": "NUT power source"})
 D_ALARM = dev_item("ups.alarm", f'nut.ups.alarm["{D}"]', "Alarm",
                    "ups.alarm: alarm text published by the driver (empty when there is no alarm).",
-                   [js(JS_ALARM), heartbeat("{$NUT.HEARTBEAT}")], "health", trends="0", value_type="CHAR")
+                   [*js_or_discard(JS_ALARM), heartbeat("{$NUT.HEARTBEAT}")], "health", trends="0", value_type="CHAR")
 
 VAR_ITEMS: dict[str, dict] = {}
 for var, name, units, vt, comp, kind, desc in VARIABLES:
@@ -802,7 +810,7 @@ for var, name, units, vt, comp, kind, desc in VARIABLES:
         extra["trends"] = "0"
     pre = [jsonpath(f"$.vars['{var}']")]
     if var == "experimental.sel.percent_used":
-        pre.append(js(JS_PERCENT_NUM))
+        pre += js_or_discard(JS_PERCENT_NUM)
     pre.append(heartbeat(hb))
     it = dev_item(var, f'nut.{var}["{D}"]', name, f"NUT variable {var}. {desc}",
                   pre, comp, **extra)
@@ -812,7 +820,7 @@ for var, name, units, vt, comp, kind, desc in VARIABLES:
 D_REALPOWER = dev_item("ups.realpower", f'nut.ups.realpower["{D}"]', "Real power",
                        "NUT variable ups.realpower (W). When the device does not report it, it is estimated as "
                        "ups.load x ups.realpower.nominal / 100 (the item is created only if one of the two is "
-                       "possible).", [js(JS_REALPOWER), heartbeat("{$NUT.HEARTBEAT}")], "power",
+                       "possible).", [*js_or_discard(JS_REALPOWER), heartbeat("{$NUT.HEARTBEAT}")], "power",
                        value_type="FLOAT", units="W")
 VAR_ITEMS["ups.realpower"] = D_REALPOWER
 GATED[D_REALPOWER["name"]] = "ups.realpower"
@@ -1211,7 +1219,7 @@ def build_device_rule() -> dict:
         "trigger_prototypes": multi,
         "graph_prototypes": GRAPHS,
         "master_item": {"key": MASTER_KEY},
-        "preprocessing": [js(JS_DEVICE_DISCOVERY, None), heartbeat("{$NUT.LLD.HEARTBEAT}")],
+        "preprocessing": [js(JS_DEVICE_DISCOVERY), heartbeat("{$NUT.LLD.HEARTBEAT}")],
         "overrides": build_overrides(),
     }
 
@@ -1339,7 +1347,7 @@ def build_exp_psu_rule() -> dict:
         "item_prototypes": sorted([i_v, i_a, i_p, i_pres, i_stat, i_st], key=lambda x: x["key"]),
         "graph_prototypes": [g_psu],
         "master_item": {"key": MASTER_KEY},
-        "preprocessing": [js(JS_EXP_PSU_DISCOVERY, None), heartbeat("{$NUT.LLD.HEARTBEAT}")],
+        "preprocessing": [js(JS_EXP_PSU_DISCOVERY), heartbeat("{$NUT.LLD.HEARTBEAT}")],
     }
 
 
@@ -1430,7 +1438,7 @@ def build_exp_fan_rule() -> dict:
         "trigger_prototypes": [t_low],
         "graph_prototypes": [g_fan],
         "master_item": {"key": MASTER_KEY},
-        "preprocessing": [js(JS_EXP_FAN_DISCOVERY, None), heartbeat("{$NUT.LLD.HEARTBEAT}")],
+        "preprocessing": [js(JS_EXP_FAN_DISCOVERY), heartbeat("{$NUT.LLD.HEARTBEAT}")],
         "overrides": [{
             "name": "Without BMC low critical threshold",
             "step": "1",
@@ -1511,7 +1519,7 @@ def build_ipmi_sensor_rule() -> dict:
                        "IPMI/PDU NUT drivers. Produces nothing on standard UPS devices.",
         "item_prototypes": sorted([i_val, i_st], key=lambda x: x["key"]),
         "master_item": {"key": MASTER_KEY},
-        "preprocessing": [js(JS_IPMI_SENSOR_DISCOVERY, None), heartbeat("{$NUT.LLD.HEARTBEAT}")],
+        "preprocessing": [js(JS_IPMI_SENSOR_DISCOVERY), heartbeat("{$NUT.LLD.HEARTBEAT}")],
     }
 
 

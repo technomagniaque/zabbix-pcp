@@ -3,7 +3,7 @@
 | | [Standard version](../../zabbix-templates/zabbix-server-pg-web/) | Extended alerts version (this folder) |
 |---|---|---|
 | Items and keys of the standard version | yes | **the same**, checked by `tools/run_checks.sh` |
-| Alerts of the standard version | yes | the same, with one [correction](#changed-alerts) |
+| Alerts of the standard version | yes | the same |
 | Added alerts | — | 44 (41 on the host, 1 per service, 2 per backup job) |
 | Added items | — | 35, plus 1 per service and 2 per backup job |
 | Changes on the monitored host | — | none for 27 of the added alerts; the other 17 concern the exporter of this folder |
@@ -90,13 +90,7 @@ Levels of the same measurement exclude each other. These alerts say different th
 - TimescaleDB jobs that do not run: "Background jobs do not run", then "Old data is not compressed" two days later.
 - PostgreSQL that crashes, then is restarted by hand: one alert for each.
 
-## Changed alerts
-
-| Alert | Change | Why |
-|---|---|---|
-| Zabbix server extra exporter: No data from collector | `nodata()` reads `zbxpg.exporter.seq` instead of the master item `vfs.file.contents[...]` | The master item keeps no history, so Zabbix 8.0 reports "item history is disabled" and **the alert never fires**. Seen in production |
-
-When a host moves from the standard version, its old "No data from collector" alert stays on it: delete it by hand.
+The correction of the "No data from collector" alert, first made here, is now in the standard version too (7.0-2).
 
 ## With the official templates
 

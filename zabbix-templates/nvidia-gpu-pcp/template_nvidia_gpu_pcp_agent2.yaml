@@ -10,7 +10,7 @@ zabbix_export:
     description: Monitors any NVIDIA GPU via the persistent Python nvidiasmi PCP PMDA and zabbix-agent2-plugin-pcp (0 forks/s), including dynamic driver compatibility, thermals, clocks, power, PCIe link, throttling reasons, ECC, and compute process counts.
     vendor:
       name: technomagniaque
-      version: 7.0-0
+      version: 7.0-1
     groups:
     - name: Templates/Operating systems
     items:
@@ -549,7 +549,10 @@ zabbix_export:
         preprocessing:
         - type: JAVASCRIPT
           parameters:
-          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar used = (m['nvidiasmi.gpu.memory.used'] || {})['{#GPU.INST}'];\nvar total = (m['nvidiasmi.gpu.memory.total'] || {})['{#GPU.INST}'];\nif (used === undefined || !total || total <= 0) {\n  throw 'VRAM metrics absent';\n}\nreturn Math.round((used / total) * 10000) / 100;"
+          - "try {\n    var d = JSON.parse(value);\n    var m = d.metrics || {};\n    var used = (m['nvidiasmi.gpu.memory.used'] || {})['{#GPU.INST}'];\n    var total = (m['nvidiasmi.gpu.memory.total'] || {})['{#GPU.INST}'];\n    if (used === undefined || !total || total <= 0) {\n      throw 'VRAM metrics absent';\n    }\n    return Math.round((used / total) * 10000) / 100;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
           error_handler: DISCARD_VALUE
         tags:
         - tag: component

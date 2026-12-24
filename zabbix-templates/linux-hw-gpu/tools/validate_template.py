@@ -58,6 +58,8 @@ def strings(node):
 
 
 def all_triggers(tpl: dict):
+    for t in tpl.get("host_triggers", []):
+        yield t, False
     for i in tpl.get("items", []):
         for t in i.get("triggers", []):
             yield t, False
@@ -111,7 +113,7 @@ def apply_steps(steps: list[dict], value: str, lld: dict | None = None):
         elif t == "JAVASCRIPT":
             res = run_js(p[0], value)
             value = res if isinstance(res, str) else json.dumps(res)
-        elif t in ("DISCARD_UNCHANGED_HEARTBEAT", "CHANGE_PER_SECOND"):
+        elif t in ("DISCARD_UNCHANGED_HEARTBEAT", "CHANGE_PER_SECOND", "CHECK_NOT_SUPPORTED"):
             pass
         else:
             raise ValueError(t)
@@ -133,6 +135,7 @@ def check_structure(data: dict) -> dict:
                 err(f"{path}: duplicate UUID {u}")
             seen[u] = path
     print(f"  uuids: {len(seen)} unique UUIDv4")
+    tpl["host_triggers"] = zx.get("triggers", [])
 
     items = {i["key"]: i for i in tpl.get("items", [])}
     protos = {}
@@ -235,6 +238,10 @@ def check_end_to_end(tpl: dict) -> None:
     nv_p = {p["key"].split("[")[0]: p for p in rules["lhw.nvme.discovery"]["item_prototypes"]}
     if apply_steps(nv_p["lhw.nvme.temp.alarm"]["preprocessing"], sample, {"{#LHW.NVME}": "nvme0"}) != "0":
         err("nvme alarm extraction failed")
+
+    # systemctl fails for a user made up by DynamicUser alone, and failed units are then never counted
+    if "\nUser=zabbix\n" not in (gen.ROOT / "files" / "linux-hw-gpu-exporter.service").read_text(encoding="utf-8"):
+        err("the service must run as the user of the agent")
 
     # Verify exporter syntax/import cleanly
     sys.dont_write_bytecode = True

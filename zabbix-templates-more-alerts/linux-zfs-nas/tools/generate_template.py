@@ -142,32 +142,8 @@ OPTIONAL = {"type": "CHECK_NOT_SUPPORTED", "parameters": ["-1"], "error_handler"
 HEARTBEAT = {"type": "DISCARD_UNCHANGED_HEARTBEAT", "parameters": ["{$LZFS.HEARTBEAT}"]}
 
 
-def fix_nodata(x: extend.Extended) -> None:
-    """nodata() needs an item that keeps its history; the master items keep none (history: 0).
-
-    Zabbix 8.0 then answers "item history is disabled" and the alert never fires.
-    """
-    moves = {FAST_MASTER: "zfs.arc.size", SLOW_MASTER: "zfs.pool.size"}
-
-    def walk(node):
-        if isinstance(node, dict):
-            return {k: walk(v) for k, v in node.items()}
-        if isinstance(node, list):
-            return [walk(v) for v in node]
-        if isinstance(node, str):
-            for master, numeric in moves.items():
-                node = node.replace(f"nodata({x.ref(master)},", f"nodata({x.ref(numeric)},")
-        return node
-
-    for i in x.tpl["items"]:
-        i.update(walk(i))
-    for master, numeric in moves.items():
-        x.item(numeric).setdefault("triggers", []).extend(x.item(master).pop("triggers"))
-
-
 def build(filename: str) -> dict:
     x = extend.Extended(ROOT.name, filename)
-    fix_nodata(x)
     r = x.ref
     items = x.tpl["items"]
     multi: list[dict] = []  # triggers that read several items

@@ -15,10 +15,10 @@ zabbix_export:
       Author: technomagniaque
       Source: https://github.com/technomagniaque/zabbix-template-linux-zfs-nas
       License: MIT
-      Template version: 7.0-1
+      Template version: 7.0-2
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Operating systems
     items:
@@ -87,7 +87,7 @@ zabbix_export:
         description: The configured RDMA port under /sys/class/infiniband/ is not ACTIVE. Check physical link, transceiver and RDMA kernel modules.
         dependencies:
         - name: 'ZFS NAS telemetry: No slow data from agent'
-          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -139,7 +139,7 @@ zabbix_export:
         description: The configured file application systemd unit (APP_UNIT in /etc/default/zabbix-telemetry) is not active.
         dependencies:
         - name: 'ZFS NAS telemetry: No slow data from agent'
-          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -174,7 +174,7 @@ zabbix_export:
         description: The configured NFS systemd unit (NFS_UNIT in /etc/default/zabbix-telemetry) is not active.
         dependencies:
         - name: 'ZFS NAS telemetry: No slow data from agent'
-          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -209,7 +209,7 @@ zabbix_export:
         description: The configured SMB systemd unit (SMB_UNIT in /etc/default/zabbix-telemetry) is not active.
         dependencies:
         - name: 'ZFS NAS telemetry: No slow data from agent'
-          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -221,15 +221,6 @@ zabbix_export:
       trends: '0'
       value_type: TEXT
       description: Collects fast (1s) ZFS ARC/L2ARC stats, pool I/O counters and active SMB/NFS-RDMA/WebUI connections via UserParameter nas.telemetry[fast].
-      triggers:
-      - uuid: b96b10961fa442b493121101a3f3ca27
-        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[fast],{$LZFS.NODATA.FAST})=1
-        name: 'ZFS NAS telemetry: No fast data from agent'
-        priority: HIGH
-        description: Zabbix agent has not returned fast ZFS/file-service telemetry within {$LZFS.NODATA.FAST}. Check zabbix-agent2 and /usr/local/bin/nas-telemetry.sh.
-        tags:
-        - tag: scope
-          value: availability
       tags:
       - tag: component
         value: raw
@@ -241,15 +232,6 @@ zabbix_export:
       trends: '0'
       value_type: TEXT
       description: Collects slow (30s) ZFS pool capacity/health, RDMA link state and systemd service states via UserParameter nas.telemetry[slow].
-      triggers:
-      - uuid: afd818a7ea3940feab84a4cfefa7dfe7
-        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
-        name: 'ZFS NAS telemetry: No slow data from agent'
-        priority: WARNING
-        description: Zabbix agent has not returned slow ZFS pool/service telemetry within {$LZFS.NODATA.SLOW}. Check zabbix-agent2, zpool permissions and /usr/local/bin/nas-telemetry.sh.
-        tags:
-        - tag: scope
-          value: availability
       tags:
       - tag: component
         value: raw
@@ -299,7 +281,7 @@ zabbix_export:
         description: Cumulative ZFS ARC hit ratio stayed below {$LZFS.ARC.HIT.MIN.WARN}% for 15 minutes. Check memory pressure or workload cacheability.
         dependencies:
         - name: 'ZFS NAS telemetry: No fast data from agent'
-          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[fast],{$LZFS.NODATA.FAST})=1
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.arc.size,{$LZFS.NODATA.FAST})=1
         tags:
         - tag: scope
           value: performance
@@ -361,6 +343,15 @@ zabbix_export:
       - tag: component
         value: memory
       units: B
+      triggers:
+      - uuid: b96b10961fa442b493121101a3f3ca27
+        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.arc.size,{$LZFS.NODATA.FAST})=1
+        name: 'ZFS NAS telemetry: No fast data from agent'
+        priority: HIGH
+        description: Zabbix agent has not returned fast ZFS/file-service telemetry within {$LZFS.NODATA.FAST}. Check zabbix-agent2 and /usr/local/bin/nas-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
     - uuid: 6f5692bd121b476abcc633b3aa06f19d
       name: 'ZFS L2ARC: Hits/s'
       type: DEPENDENT
@@ -532,7 +523,7 @@ zabbix_export:
         description: ZFS pool space usage reached or exceeded {$LZFS.POOL.CAP.CRIT}%. Free space promptly to prevent severe copy-on-write fragmentation and write stalls.
         dependencies:
         - name: 'ZFS NAS telemetry: No slow data from agent'
-          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: capacity
@@ -544,7 +535,7 @@ zabbix_export:
         description: ZFS pool space usage reached or exceeded {$LZFS.POOL.CAP.WARN}%. Plan capacity expansion or snapshot pruning.
         dependencies:
         - name: 'ZFS NAS telemetry: No slow data from agent'
-          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
         - name: ZFS pool capacity is critically high (over {$LZFS.POOL.CAP.CRIT}%)
           expression: last(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.cap_pct)>={$LZFS.POOL.CAP.CRIT}
         tags:
@@ -663,7 +654,7 @@ zabbix_export:
         description: The configured ZFS pool is no longer in ONLINE state (DEGRADED, FAULTED, OFFLINE or missing). Inspect zpool status immediately.
         dependencies:
         - name: 'ZFS NAS telemetry: No slow data from agent'
-          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/nas.telemetry[slow],{$LZFS.NODATA.SLOW})=1
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -688,6 +679,15 @@ zabbix_export:
       - tag: component
         value: storage
       units: B
+      triggers:
+      - uuid: afd818a7ea3940feab84a4cfefa7dfe7
+        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        name: 'ZFS NAS telemetry: No slow data from agent'
+        priority: WARNING
+        description: Zabbix agent has not returned slow ZFS pool/service telemetry within {$LZFS.NODATA.SLOW}. Check zabbix-agent2, zpool permissions and /usr/local/bin/nas-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
     tags:
     - tag: class
       value: os

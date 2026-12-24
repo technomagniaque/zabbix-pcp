@@ -79,11 +79,11 @@ zabbix_export:
         value: health
       triggers:
       - uuid: 6bdf33c00cd54013be91ab48cc72f9b2
-        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME}) and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq)=last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,#1:now-30s)
         name: 'Zabbix server extra exporter: Collector sequence stalled'
         opdata: 'Seq: {ITEM.LASTVALUE1}'
         priority: HIGH
-        description: 'The exporter sequence number did not increment over {$ZBXPG.NODATA.TIME}: the collector loop is frozen.'
+        description: 'The exporter sequence number did not increment over {$ZBXPG.NODATA.TIME} (30 seconds at least): the collector loop is frozen.'
         dependencies:
         - name: 'Zabbix server extra exporter: No data from collector'
           expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
@@ -212,7 +212,7 @@ zabbix_export:
         - name: 'Zabbix server extra exporter: Output file is stale'
           expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
         - name: 'Zabbix server extra exporter: Collector sequence stalled'
-          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME}) and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq)=last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,#1:now-30s)
         - name: PostgreSQL collector connection failed
           expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.error))>=0
         tags:
@@ -267,7 +267,7 @@ zabbix_export:
         - name: 'Zabbix server extra exporter: Output file is stale'
           expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
         - name: 'Zabbix server extra exporter: Collector sequence stalled'
-          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME}) and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq)=last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,#1:now-30s)
         - name: PostgreSQL collector connection failed
           expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.error))>=0
         tags:
@@ -1882,7 +1882,7 @@ zabbix_export:
         - name: 'Zabbix server extra exporter: Output file is stale'
           expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
         - name: 'Zabbix server extra exporter: Collector sequence stalled'
-          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME}) and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq)=last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,#1:now-30s)
         tags:
         - tag: scope
           value: availability
@@ -2338,7 +2338,7 @@ zabbix_export:
     - name: 'Zabbix server extra exporter: Output file is stale'
       expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
     - name: 'Zabbix server extra exporter: Collector sequence stalled'
-      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME}) and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq)=last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,#1:now-30s)
     tags:
     - tag: scope
       value: availability

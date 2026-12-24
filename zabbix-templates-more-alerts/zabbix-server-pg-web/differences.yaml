@@ -40,6 +40,4 @@ added:
   'prototype:zbxpg.job.result["{#ZBXPG.JOB}"]': result of the last backup
   'prototype:zbxpg.job.last_success["{#ZBXPG.JOB}"]': age of the last good backup, kept by Zabbix over a reboot
 changed:
-  'item:zbxpg.pg.cache.hit_ratio': an error in the script discards the value, as the standard version asks for but Zabbix ignores on a JavaScript step
-  'trigger:Zabbix server extra exporter: No data from collector': nodata() reads a numeric item that keeps its history; on the master item (history 0) Zabbix 8.0 cannot evaluate it and the alert never fires
 removed: {}

@@ -85,11 +85,15 @@ def jp(path: str, discard: bool = True) -> dict:
     return s
 
 
-def js(code: str, discard: bool = True) -> dict:
-    s: dict = {"type": "JAVASCRIPT", "parameters": [code.strip()]}
-    if discard:
-        s["error_handler"] = "DISCARD_VALUE"
-    return s
+def js_or_discard(code: str) -> list[dict]:
+    """JavaScript whose errors discard the value, as two steps.
+
+    Zabbix has no "custom on fail" for a JavaScript step: it drops ``error_handler`` at import without a word, and a script
+    that throws makes the item unsupported. The script therefore returns a marker, and the next step discards it.
+    """
+    body = "\n".join(f"    {line}" if line else line for line in code.strip().split("\n"))
+    return [{"type": "JAVASCRIPT", "parameters": [f"try {{\n{body}\n}} catch (error) {{\n    return 'no value: ' + error;\n}}"]},
+            {"type": "NOT_MATCHES_REGEX", "parameters": ["^no value: "], "error_handler": "DISCARD_VALUE"}]
 
 
 def mult(factor: str) -> dict:
@@ -416,7 +420,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.atop.cpu.util.total",
             "PCP atop (1s): CPU utilization total",
             FAST_MASTER,
-            [js(JS_CPU_TOTAL)],
+            js_or_discard(JS_CPU_TOTAL),
             "Total non-idle CPU percentage across all cores (100 - kernel.cpu.util.idle).",
             units="%",
             comp="cpu",
@@ -426,7 +430,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.atop.mem.available.pct",
             "PCP atop (1s): Memory available %",
             FAST_MASTER,
-            [js(JS_MEM_AVAIL_PCT)],
+            js_or_discard(JS_MEM_AVAIL_PCT),
             "Percentage of physical memory available without swapping.",
             units="%",
             comp="memory",
@@ -477,7 +481,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.atop.proc.top_cpu",
             "PCP atop (30s): Top 5 CPU consumers",
             SLOW_MASTER,
-            [js(JS_TOP_CPU)],
+            js_or_discard(JS_TOP_CPU),
             "Top 5 processes ranked by proc.hog.cpu (% average CPU since process start, 0 forks).",
             value_type="TEXT",
             history="{$ATOP.HISTORY.SLOW}",
@@ -487,7 +491,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.atop.proc.top_mem",
             "PCP atop (30s): Top 5 memory consumers",
             SLOW_MASTER,
-            [js(JS_TOP_MEM)],
+            js_or_discard(JS_TOP_MEM),
             "Top 5 processes ranked by proc.hog.mem (RSS + swap in MiB, 0 forks).",
             value_type="TEXT",
             history="{$ATOP.HISTORY.SLOW}",
@@ -809,7 +813,7 @@ def build(*, active: bool = False) -> dict:
                         "global and per-core CPU, load, memory/swap, PSI pressure, physical/NVMe and LVM/DM "
                         "disks, NICs, process state counters, top 5 CPU/RAM process consumers, and RPC/NFS."
                     ),
-                    "vendor": {"name": "technomagniaque", "version": "7.0-0"},
+                    "vendor": {"name": "technomagniaque", "version": "7.0-1"},
                     "groups": [{"name": GROUP_NAME}],
                     "items": items,
                     "discovery_rules": discovery_rules,

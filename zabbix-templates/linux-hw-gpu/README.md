@@ -17,6 +17,9 @@ sudo bash files/install.sh
 
 Import `template_linux_hw_gpu_zabbix_agent.yaml` in Zabbix and link it to the host. Use `{$LHW.RDMA.FILTER.NOT_MATCHES}` to exclude unplugged RDMA ports if needed.
 
+The service runs as `zabbix`, the usual user of the Zabbix agent, so that `systemctl` answers it. If your agent has another user, change
+`User=` in `files/linux-hw-gpu-exporter.service` before the installation: otherwise failed systemd units are never counted.
+
 ## Validation
 
 ```bash
@@ -29,6 +32,7 @@ Template macros not documented elsewhere in this file:
 
 | Macro | Default | Description |
 | --- | --- | --- |
+| `{$LHW.COLLECTOR.TIME}` | `2m` | Time without data from the collector while the agent answers. At least 4 times {$LHW.INTERVAL.SLOW}. |
 | `{$LHW.CPU.TEMP.MAX.CRIT}` | `92` | High threshold (°C) for CPU package temperature. |
 | `{$LHW.CPU.TEMP.MAX.WARN}` | `80` | Warning threshold (°C) for CPU package temperature. |
 | `{$LHW.EXPORTER.FILE}` | `/run/linux-hw-gpu-exporter/state.json` | Path to the atomic JSON file written by linux-hw-gpu-exporter. |
@@ -43,7 +47,7 @@ Template macros not documented elsewhere in this file:
 | `{$LHW.LLD.HEARTBEAT}` | `1h` | Discard-unchanged heartbeat for discovery rules. |
 | `{$LHW.NIC.FILTER.MATCHES}` | `.*` | Regex of physical NIC names to include in discovery. |
 | `{$LHW.NIC.FILTER.NOT_MATCHES}` | `CHANGE_IF_NEEDED` | Regex of physical NIC names to exclude. |
-| `{$LHW.NODATA.TIME}` | `30s` | Window without new exporter data or sequence increments before alerting. |
+| `{$LHW.NODATA.TIME}` | `30s` | Shortest time without sequence increments before alerting, counted from 1m after the start of the collector. |
 | `{$LHW.NVME.TEMP.MAX.CRIT}` | `75` | High threshold (°C) for NVMe composite temperature. |
 | `{$LHW.NVME.TEMP.MAX.WARN}` | `65` | Warning threshold (°C) for NVMe composite temperature. |
 | `{$LHW.RDMA.FILTER.MATCHES}` | `.*` | Regex of RDMA/InfiniBand device:port names to include. |
