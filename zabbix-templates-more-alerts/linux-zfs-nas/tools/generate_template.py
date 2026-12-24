@@ -246,7 +246,7 @@ def build(filename: str) -> dict:
         opdata="Listening: {ITEM.LASTVALUE1}", recovery=f"last({ports})>0 or last({svc_nfs})=0")
     multi += [deaf, x.trigger(
         "NFS: RDMA listener is gone, clients cannot use NFS over RDMA",
-        f"max({ports},2m)<2 and max({ports},{{$LZFS.SEEN.WINDOW}})>=2 and min({svc_nfs},2m)=1", "HIGH",
+        f"max({ports},2m)<2 and max({ports},2m)>0 and max({ports},{{$LZFS.SEEN.WINDOW}})>=2 and min({svc_nfs},2m)=1", "HIGH",
         "The NFS server listened on RDMA within {$LZFS.SEEN.WINDOW} and no longer does; clients mounted with proto=rdma hang. It often starts before the RDMA card is ready. Check 'cat /proc/fs/nfsd/portlist' and 'rdma link', then add the listener again with 'echo rdma 20049 > /proc/fs/nfsd/portlist' or restart the NFS server. If RDMA was removed on purpose, close the alert by hand.",
         opdata="Listening: {ITEM.LASTVALUE1}", recovery=f"last({ports})>=2 or last({svc_nfs})=0", manual_close=True, depends=(deaf,))]
     items.append(item(
@@ -303,16 +303,17 @@ def build(filename: str) -> dict:
     many = named(x.trigger(
         "ZFS pool: Repeated device errors (>={$LZFS.ERRORS.MAX.HIGH} in {$LZFS.EVENT.WINDOW})", f"{both}>={{$LZFS.ERRORS.MAX.HIGH}}", "HIGH",
         "A device returns errors one after the other and will probably be dropped from the pool. Make sure that the backup is recent, then check the cable, the controller ('journalctl -k') and SMART ('smartctl -a'), and prepare a replacement disk. Errors on several disks at once point to the controller, the cables or memory.",
-        opdata="Read/write: {ITEM.LASTVALUE1}, checksum: {ITEM.LASTVALUE2}", manual_close=True, depends=(failed,)))
+        opdata="Read/write: {ITEM.LASTVALUE1}, checksum: {ITEM.LASTVALUE2}", manual_close=True))
     # A dependency is not enough here: when many errors come at once, both levels would be raised together.
+    # A failed device hides none of these alerts: errors on another disk matter most when redundancy is already reduced.
     few = f"{both}<{{$LZFS.ERRORS.MAX.HIGH}}"
     multi += [many, named(x.trigger(
         "ZFS pool: New read or write errors on a device", f"{rise(io)}>0 and {few}", "AVERAGE",
         "A device did not answer correctly; ZFS used the redundancy of the pool. Check the cable and 'journalctl -k', then SMART with 'smartctl -a'. Replace the disk if errors continue; otherwise reset the counters with 'zpool clear'.",
-        opdata="Errors since the last clear: {ITEM.LASTVALUE1}", manual_close=True, depends=(many, failed))), named(x.trigger(
+        opdata="Errors since the last clear: {ITEM.LASTVALUE1}", manual_close=True, depends=(many,))), named(x.trigger(
         "ZFS pool: New checksum errors on a device", f"{rise(ck)}>0 and {few}", "AVERAGE",
         "A device returned wrong data without reporting an error. ZFS repaired it if the pool has redundancy. Suspect the disk, its cable, the controller or memory without ECC. Run 'zpool scrub', and replace the part if errors come back.",
-        opdata="Errors since the last clear: {ITEM.LASTVALUE1}", manual_close=True, depends=(many, failed)))]
+        opdata="Errors since the last clear: {ITEM.LASTVALUE1}", manual_close=True, depends=(many,)))]
     items.append(status("io_errors", "io_errors", "ZFS pool: Read and write errors",
                         "Read and write errors of all devices since the last import or 'zpool clear'."))
     items.append(status("cksum_errors", "cksum_errors", "ZFS pool: Checksum errors",
@@ -354,14 +355,16 @@ def build(filename: str) -> dict:
     items.append(status("scan_end", "scan_end", "ZFS pool: Last complete scrub",
                         "End of the last complete scrub, or of a complete resilver, which also reads the data in use. 0 when none ever ran. Keeps its value while a scrub is running.",
                         discard=True, unit="unixtime", triggers=[old, x.trigger(
-                            "ZFS pool: Last complete scrub is old (>{$LZFS.SCRUB.AGE.WARN})", f"now()-last({end})>{{$LZFS.SCRUB.AGE.WARN}}", "WARNING",
+                            "ZFS pool: Last complete scrub is old (>{$LZFS.SCRUB.AGE.WARN})", f"now()-last({end})>{{$LZFS.SCRUB.AGE.WARN}} and now()-last({end})<={{$LZFS.SCRUB.AGE.AVG}}", "WARNING",
                             "A scheduled scrub was missed. Check the monthly job (/etc/cron.d/zfsutils-linux or the zfs-scrub timer), or run 'zpool scrub' by hand. If you scrub less often on purpose, raise the two {$LZFS.SCRUB.AGE.*} macros.",
                             opdata="Last end: {ITEM.LASTVALUE1}", scope="notice", depends=(old,))]))
     items.append(status("scan_errors", "scan_errors", "ZFS pool: Errors of the last scrub",
-                        "Errors that the last complete scrub or resilver could not repair.", discard=True, triggers=[named(x.trigger(
-                            "ZFS pool: The last scrub found errors it could not repair", f"last({s('scan_errors')})>0", "HIGH",
-                            "Data on the disks is damaged beyond what redundancy can repair. List the files with 'zpool status -v' and restore them, find the faulty part, then run 'zpool scrub' again: a clean scrub closes this alert.",
-                            opdata="Errors: {ITEM.LASTVALUE1}", depends=(damaged,)))]))
+                        "Errors that the last complete scrub or resilver could not repair.", discard=True))
+    # 2m: both values come from one answer but are stored one after the other.
+    multi.append(named(x.trigger(
+        "ZFS pool: The last scrub found errors it could not repair", f"min({s('scan_errors')},2m)>0 and last({s('data_errors')})=0", "HIGH",
+        "Data on the disks was damaged beyond what redundancy can repair, although no damaged file is listed now. Find the faulty part ('zpool status -v', 'journalctl -k', 'smartctl -a'), then run 'zpool scrub' again: a clean scrub closes this alert.",
+        opdata="Errors: {ITEM.LASTVALUE1}", depends=(damaged,))))
 
     # --- space that datasets can really use
     usable, pct = s("usable"), s("usable_pct")
@@ -372,15 +375,23 @@ def build(filename: str) -> dict:
                             opdata="Usable: {ITEM.LASTVALUE1}", scope="capacity", recovery=f"last({pct})>{{$LZFS.USABLE.MIN.HIGH}}*1.25")]))
 
     def forecast(name_high, name_avg, key, guard="", release="", note=""):
-        """Two levels of the estimated time before a value reaches zero; a day of data is needed first."""
-        left, enough = f"timeleft({key},7d,0)", f"count({key},1h:now-1d)>0"
+        """Two levels of the estimated time before a value reaches zero; a day of data is needed first.
+
+        The line fitted over 7 days keeps pointing down long after space was freed or the growth stopped. The line over
+        2 days must agree: it follows within hours, and two days still smooth out a nightly backup (one day would not).
+        """
+        long, short, enough = f"timeleft({key},7d,0)", f"timeleft({key},2d,0)", f"count({key},1h:now-1d)>0"
+        high = "{$LZFS.FULL.TIME.HIGH}"
 
         def one(name, level, prio, text, depends=()):
-            return x.trigger(name, f"{enough}{guard} and {left}>=0 and {left}<{{$LZFS.FULL.TIME.{level}}}", prio, text + note,
-                             opdata="Space left: {ITEM.LASTVALUE1}", scope="capacity", recovery=f"{left}>{{$LZFS.FULL.TIME.{level}}}*1.3{release}", depends=depends)
+            m = f"{{$LZFS.FULL.TIME.{level}}}"
+            # Both levels can be reached by the same value: a dependency is not enough, they exclude each other.
+            above = f" and ({long}>={high} or {short}>={high})" if depends else ""
+            return x.trigger(name, f"{enough}{guard} and {long}>=0 and {long}<{m} and {short}>=0 and {short}<{m}{above}", prio, text + note,
+                             opdata="Space left: {ITEM.LASTVALUE1}", scope="capacity", recovery=f"{long}>{m}*1.3 or {short}>{m}*1.3{release}", depends=depends)
 
-        top = one(name_high, "HIGH", "HIGH", "At the pace of the last 7 days, writes will soon fail. Find what grows ('zfs list -o space -s used', 'zfs get -r written'), stop it or free space now.")
-        return [top, one(name_avg, "AVG", "AVERAGE", "At the pace of the last 7 days, the pool will be full within weeks. Delete old snapshots or data, or order disks now.", depends=(top,))]
+        top = one(name_high, "HIGH", "HIGH", "At the pace of the last 7 days, confirmed by the last 2 days, writes will soon fail. Find what grows ('zfs list -o space -s used', 'zfs get -r written'), stop it or free space now.")
+        return [top, one(name_avg, "AVG", "AVERAGE", "At the pace of the last 7 days, confirmed by the last 2 days, the pool will be full within weeks. Delete old snapshots or data, or order disks now.", depends=(top,))]
 
     items.append(status("usable", "usable", "ZFS pool: Usable space left",
                         "Space that a dataset without quota can still use: the smallest \"available\" of the root dataset and its children ('zfs list'). Takes parity and reservations into account, unlike \"ZFS pool: Free space\".",

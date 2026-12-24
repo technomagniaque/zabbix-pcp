@@ -1241,7 +1241,7 @@ zabbix_export:
         - tag: scope
           value: notice
       - uuid: 38e485eeb08344af992955ecbb8e8b3b
-        expression: now()-last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan_end)>{$LZFS.SCRUB.AGE.WARN}
+        expression: now()-last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan_end)>{$LZFS.SCRUB.AGE.WARN} and now()-last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan_end)<={$LZFS.SCRUB.AGE.AVG}
         name: 'ZFS pool: Last complete scrub is old (>{$LZFS.SCRUB.AGE.WARN})'
         opdata: 'Last end: {ITEM.LASTVALUE1}'
         priority: WARNING
@@ -1273,20 +1273,6 @@ zabbix_export:
       tags:
       - tag: component
         value: storage
-      triggers:
-      - uuid: 5c004b41571d4969a6a3e1e3dcdb48f4
-        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan_errors)>0
-        name: 'ZFS pool: The last scrub found errors it could not repair'
-        event_name: 'ZFS pool: The last scrub found errors it could not repair: {?last(//zfs.status.devices)}'
-        opdata: 'Errors: {ITEM.LASTVALUE1}'
-        priority: HIGH
-        description: 'Data on the disks is damaged beyond what redundancy can repair. List the files with ''zpool status -v'' and restore them, find the faulty part, then run ''zpool scrub'' again: a clean scrub closes this alert.'
-        dependencies:
-        - name: 'ZFS pool: Files are damaged (permanent data errors)'
-          expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.data_errors)>0
-        tags:
-        - tag: scope
-          value: availability
     - uuid: 68c10157f1484e2f90968fb9070bf291
       name: 'ZFS pool: Usable space left, in percent'
       type: DEPENDENT
@@ -1344,28 +1330,28 @@ zabbix_export:
         value: capacity
       triggers:
       - uuid: 20fda610b6f046eca51144c5628ff9e2
-        expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,1h:now-1d)>0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)<{$LZFS.FULL.TIME.HIGH}
+        expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,1h:now-1d)>0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)<{$LZFS.FULL.TIME.HIGH} and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)<{$LZFS.FULL.TIME.HIGH}
         recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3
+        recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)>{$LZFS.FULL.TIME.HIGH}*1.3
         name: 'ZFS pool: Full in less than {$LZFS.FULL.TIME.HIGH} at the current pace'
         opdata: 'Space left: {ITEM.LASTVALUE1}'
         priority: HIGH
-        description: At the pace of the last 7 days, writes will soon fail. Find what grows ('zfs list -o space -s used', 'zfs get -r written'), stop it or free space now.
+        description: At the pace of the last 7 days, confirmed by the last 2 days, writes will soon fail. Find what grows ('zfs list -o space -s used', 'zfs get -r written'), stop it or free space now.
         tags:
         - tag: scope
           value: capacity
       - uuid: 728e83e4738345798eaef596a136c74e
-        expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,1h:now-1d)>0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)<{$LZFS.FULL.TIME.AVG}
+        expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,1h:now-1d)>0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)<{$LZFS.FULL.TIME.AVG} and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)<{$LZFS.FULL.TIME.AVG} and (timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>={$LZFS.FULL.TIME.HIGH} or timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)>={$LZFS.FULL.TIME.HIGH})
         recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>{$LZFS.FULL.TIME.AVG}*1.3
+        recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>{$LZFS.FULL.TIME.AVG}*1.3 or timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)>{$LZFS.FULL.TIME.AVG}*1.3
         name: 'ZFS pool: Full in less than {$LZFS.FULL.TIME.AVG} at the current pace'
         opdata: 'Space left: {ITEM.LASTVALUE1}'
         priority: AVERAGE
-        description: At the pace of the last 7 days, the pool will be full within weeks. Delete old snapshots or data, or order disks now.
+        description: At the pace of the last 7 days, confirmed by the last 2 days, the pool will be full within weeks. Delete old snapshots or data, or order disks now.
         dependencies:
         - name: 'ZFS pool: Full in less than {$LZFS.FULL.TIME.HIGH} at the current pace'
-          expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,1h:now-1d)>0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)<{$LZFS.FULL.TIME.HIGH}
-          recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3
+          expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,1h:now-1d)>0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)<{$LZFS.FULL.TIME.HIGH} and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)<{$LZFS.FULL.TIME.HIGH}
+          recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,2d,0)>{$LZFS.FULL.TIME.HIGH}*1.3
         tags:
         - tag: scope
           value: capacity
@@ -1733,7 +1719,7 @@ zabbix_export:
     - tag: scope
       value: availability
   - uuid: 4bd999f613a2415ebb64209f830abc2f
-    expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist],2m)<2 and max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist],{$LZFS.SEEN.WINDOW})>=2 and min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs,2m)=1
+    expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist],2m)<2 and max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist],2m)>0 and max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist],{$LZFS.SEEN.WINDOW})>=2 and min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs,2m)=1
     recovery_mode: RECOVERY_EXPRESSION
     recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist])>=2 or last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs)=0
     name: 'NFS: RDMA listener is gone, clients cannot use NFS over RDMA'
@@ -1767,9 +1753,6 @@ zabbix_export:
     priority: HIGH
     description: A device returns errors one after the other and will probably be dropped from the pool. Make sure that the backup is recent, then check the cable, the controller ('journalctl -k') and SMART ('smartctl -a'), and prepare a replacement disk. Errors on several disks at once point to the controller, the cables or memory.
     manual_close: 'YES'
-    dependencies:
-    - name: 'ZFS pool: A device failed or is missing'
-      expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad)>0
     tags:
     - tag: scope
       value: availability
@@ -1784,8 +1767,6 @@ zabbix_export:
     dependencies:
     - name: 'ZFS pool: Repeated device errors (>={$LZFS.ERRORS.MAX.HIGH} in {$LZFS.EVENT.WINDOW})'
       expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors,{$LZFS.EVENT.WINDOW}))+(last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors,{$LZFS.EVENT.WINDOW}))>={$LZFS.ERRORS.MAX.HIGH}
-    - name: 'ZFS pool: A device failed or is missing'
-      expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad)>0
     tags:
     - tag: scope
       value: availability
@@ -1800,34 +1781,45 @@ zabbix_export:
     dependencies:
     - name: 'ZFS pool: Repeated device errors (>={$LZFS.ERRORS.MAX.HIGH} in {$LZFS.EVENT.WINDOW})'
       expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors,{$LZFS.EVENT.WINDOW}))+(last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors,{$LZFS.EVENT.WINDOW}))>={$LZFS.ERRORS.MAX.HIGH}
-    - name: 'ZFS pool: A device failed or is missing'
-      expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad)>0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 5c004b41571d4969a6a3e1e3dcdb48f4
+    expression: min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan_errors,2m)>0 and last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.data_errors)=0
+    name: 'ZFS pool: The last scrub found errors it could not repair'
+    event_name: 'ZFS pool: The last scrub found errors it could not repair: {?last(//zfs.status.devices)}'
+    opdata: 'Errors: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'Data on the disks was damaged beyond what redundancy can repair, although no damaged file is listed now. Find the faulty part (''zpool status -v'', ''journalctl -k'', ''smartctl -a''), then run ''zpool scrub'' again: a clean scrub closes this alert.'
+    dependencies:
+    - name: 'ZFS pool: Files are damaged (permanent data errors)'
+      expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.data_errors)>0
     tags:
     - tag: scope
       value: availability
   - uuid: 693e4506ba554b28bca00a3cb5bc122e
-    expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,1h:now-1d)>0 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=1 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)<{$LZFS.FULL.TIME.HIGH}
+    expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,1h:now-1d)>0 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=1 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)<{$LZFS.FULL.TIME.HIGH} and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)<{$LZFS.FULL.TIME.HIGH}
     recovery_mode: RECOVERY_EXPRESSION
-    recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=0
+    recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=0
     name: 'ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.HIGH} at the current pace'
     opdata: 'Space left: {ITEM.LASTVALUE1}'
     priority: HIGH
-    description: At the pace of the last 7 days, writes will soon fail. Find what grows ('zfs list -o space -s used', 'zfs get -r written'), stop it or free space now. This estimate uses raw free space, because nas.zpool.status is not available; datasets will be full earlier than estimated.
+    description: At the pace of the last 7 days, confirmed by the last 2 days, writes will soon fail. Find what grows ('zfs list -o space -s used', 'zfs get -r written'), stop it or free space now. This estimate uses raw free space, because nas.zpool.status is not available; datasets will be full earlier than estimated.
     tags:
     - tag: scope
       value: capacity
   - uuid: 09f2b77ea0244e70879fb109b7049504
-    expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,1h:now-1d)>0 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=1 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)<{$LZFS.FULL.TIME.AVG}
+    expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,1h:now-1d)>0 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=1 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)<{$LZFS.FULL.TIME.AVG} and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)<{$LZFS.FULL.TIME.AVG} and (timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>={$LZFS.FULL.TIME.HIGH} or timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)>={$LZFS.FULL.TIME.HIGH})
     recovery_mode: RECOVERY_EXPRESSION
-    recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>{$LZFS.FULL.TIME.AVG}*1.3 or nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=0
+    recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>{$LZFS.FULL.TIME.AVG}*1.3 or timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)>{$LZFS.FULL.TIME.AVG}*1.3 or nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=0
     name: 'ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.AVG} at the current pace'
     opdata: 'Space left: {ITEM.LASTVALUE1}'
     priority: AVERAGE
-    description: At the pace of the last 7 days, the pool will be full within weeks. Delete old snapshots or data, or order disks now. This estimate uses raw free space, because nas.zpool.status is not available; datasets will be full earlier than estimated.
+    description: At the pace of the last 7 days, confirmed by the last 2 days, the pool will be full within weeks. Delete old snapshots or data, or order disks now. This estimate uses raw free space, because nas.zpool.status is not available; datasets will be full earlier than estimated.
     dependencies:
     - name: 'ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.HIGH} at the current pace'
-      expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,1h:now-1d)>0 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=1 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)<{$LZFS.FULL.TIME.HIGH}
-      recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=0
+      expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,1h:now-1d)>0 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=1 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)<{$LZFS.FULL.TIME.HIGH} and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)<{$LZFS.FULL.TIME.HIGH}
+      recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,2d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=0
     tags:
     - tag: scope
       value: capacity

@@ -55,7 +55,10 @@ et le nom des périphériques en défaut.
 ## Macros
 
 Celles de la version normale ne changent pas. Les macros ajoutées et leurs valeurs sont dans le [README anglais](README.md#macros).
-Les estimations de remplissage commencent après un jour de données ; une grosse copie les raccourcit pendant 7 jours au plus.
+
+La date estimée de remplissage commence après un jour de données. Elle suit le rythme des 7 derniers jours **et** celui des 2 derniers ; il faut
+les deux pour une alerte. Après une grosse libération, l'alerte se ferme en 3 heures environ ; si le remplissage s'arrête sans rien libérer, en
+2 jours au plus ; après une petite libération sans effet réel, elle reste ouverte. Si le remplissage reprend, elle repart.
 
 ## Licence
 
