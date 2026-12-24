@@ -1,0 +1,1262 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: e960332b3f6c46a1956486d4f3f99fce
+    name: Templates/Server hardware
+  templates:
+  - uuid: b783b016514e4ecc93605369f2712fcd
+    template: Dell iDRAC6 by SNMP extended alerts
+    name: Dell iDRAC6 by SNMP extended alerts
+    description: |
+      Extended alerts version of "Dell iDRAC6 by SNMP": same items and same keys, more alerts.
+      Link this version OR the standard one to a host, never both (duplicate keys).
+
+      By polling: lasting critical state, unstable, unknown or missing health status, silent or restarting iDRAC6, changed address, refused SNMP requests.
+      By platform event traps, to be configured on the iDRAC6 and on the Zabbix server: fan, power supply, redundancy, temperature, voltage, battery, chassis intrusion, processor, full event log, watchdog, power consumption, SD card.
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Server hardware
+    items:
+    - uuid: e50dd1d23ee24159b0a56fa815b62153
+      name: System contact details
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.4.0]
+      key: dell.server.contact[sysContact]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysContact. Contact information configured on the iDRAC6 node.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: CONTACT
+    - uuid: 9189630e41be4c49b066abadf7114d89
+      name: System description
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.1.0]
+      key: dell.server.descr[sysDescr]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysDescr. Full system description reported by iDRAC6.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: b7c4c8dc7c094a1cbbc6cec94d5c5df3
+      name: Firmware version
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.674.10892.2.1.1.5.0]
+      key: dell.server.hw.firmware[racFirmwareVersion]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: Dell-RAC-MIB::drsProductVersion. Remote access controller firmware version (iDRAC6).'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: 55aff18914b347bd9b870318f62bd6df
+        expression: change(/Dell iDRAC6 by SNMP extended alerts/dell.server.hw.firmware[racFirmwareVersion])=1 and length(last(/Dell iDRAC6 by SNMP extended alerts/dell.server.hw.firmware[racFirmwareVersion]))>0
+        name: 'Dell iDRAC6: Firmware has changed'
+        event_name: 'Dell iDRAC6: Firmware has changed (new version: {ITEM.VALUE})'
+        opdata: 'Version: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The iDRAC6 firmware version changed since the previous poll. Acknowledge to close manually.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: c69bdb1133a742f7b3940f17bc27dd56
+      name: Hardware model name
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.674.10892.2.1.1.1.0]
+      key: dell.server.hw.model[systemModelName]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: Dell-RAC-MIB::drsProductName. Product name reported by iDRAC6.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: MODEL
+    - uuid: fb317f7809a346ac9506c4f9e4204b27
+      name: Product short name
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.674.10892.2.1.1.2.0]
+      key: dell.server.hw.short_name[drsProductShortName]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: Dell-RAC-MIB::drsProductShortName. Short product identifier (e.g. iDRAC6).'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: b23b048f085443739576b4b07ba49d9e
+        expression: find(/Dell iDRAC6 by SNMP extended alerts/dell.server.hw.short_name[drsProductShortName],,"iregexp","idrac6")=0
+        name: 'Dell iDRAC6: This controller is not an iDRAC6'
+        opdata: 'Product: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: 'This template only knows the iDRAC6 of the 11th generation of servers. For another controller, use the template made for it: some alerts would stay silent.'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 69fd4128f7f9449ab0708c3f6cdab8dd
+      name: Hardware serial number
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.674.10892.2.1.1.11.0]
+      key: dell.server.hw.serialnumber[systemServiceTag]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: Dell-RAC-MIB::drsProductChassisServiceTag. Dell chassis Service Tag reported by iDRAC6.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: SERIALNO_A
+      triggers:
+      - uuid: 276025a13ab34892948ffbad1a57030f
+        expression: change(/Dell iDRAC6 by SNMP extended alerts/dell.server.hw.serialnumber[systemServiceTag])=1 and length(last(/Dell iDRAC6 by SNMP extended alerts/dell.server.hw.serialnumber[systemServiceTag]))>0
+        name: 'Dell iDRAC6: Device has been replaced'
+        opdata: 'Service Tag: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The chassis Service Tag changed. Confirm whether hardware was replaced and acknowledge manually.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+      - uuid: a10d54a7952941f587976ea434326d0d
+        expression: length(last(/Dell iDRAC6 by SNMP extended alerts/dell.server.hw.serialnumber[systemServiceTag]))=0
+        name: 'Dell iDRAC6: Service Tag is empty'
+        opdata: 'Service Tag: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The Service Tag is lost, usually after the replacement of the system board. Support and warranty need it: write it again with the Dell tool for that.'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 2363a25ebb0244e7bd7edcd9eea331de
+      name: iDRAC6 web URL
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.674.10892.2.1.1.7.0]
+      key: dell.server.hw.url[drsProductURL]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: Dell-RAC-MIB::drsProductURL. Management HTTPS URL configured on iDRAC6.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: c13df0cb90a146c6867698c78e0818ad
+        expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.hw.url[drsProductURL],#1)<>last(/Dell iDRAC6 by SNMP extended alerts/dell.server.hw.url[drsProductURL],#2)
+        name: 'Dell iDRAC6: Management address has changed'
+        opdata: 'Address: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The address or port of the web page changed. If nobody did it, the iDRAC6 was reset to its default settings, default password included, or somebody has access to it. Closes by itself within 12 hours.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: security
+    - uuid: 67fb5f8ea02e45c3bc18c35916b16403
+      name: Uptime (network)
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.6.3.10.2.1.3.0]
+      key: dell.server.net.uptime[snmpEngineTime]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      trends: '{$IDRAC6.TRENDS}'
+      units: uptime
+      description: 'MIB: SNMP-FRAMEWORK-MIB::snmpEngineTime. Time since the SNMP engine started.'
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: a8580c030864410caae8ff66a9e52d64
+        expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime])<10m and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime],1d)>=2 and changecount(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime],1d,"dec")>={$IDRAC6.RESTART.COUNT.MAX})=0
+        name: 'Dell iDRAC6: Controller has been restarted'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The iDRAC6 SNMP agent uptime is below 10 minutes, indicating a controller reboot or reset.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+      - uuid: e8f3f2d32dc1443996c0de4892a9671f
+        expression: (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime],1d)>=2 and changecount(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime],1d,"dec")>={$IDRAC6.RESTART.COUNT.MAX})
+        name: 'Dell iDRAC6: Controller keeps restarting (>={$IDRAC6.RESTART.COUNT.MAX} times in 24h)'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The iDRAC6 restarts again and again, so hardware faults and remote control are lost in between. Check its network cable and its firmware, then unplug the server for a minute if nothing helps: the iDRAC6 keeps running on standby power.'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 36592b579de64fc3b42fc10c78bd79f9
+        expression: nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime],{$IDRAC6.SILENT.TIME})=1
+        name: 'Dell iDRAC6: No SNMP answer for {$IDRAC6.SILENT.TIME}, remote management is lost'
+        opdata: 'Last uptime: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Not a short network cut: a hardware fault would go unseen, and the console and remote power control are probably lost too. Try the web page, then restart the iDRAC6 from the operating system (racadm racreset or ipmitool mc reset cold); the server itself keeps running.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 6fb41bf59033435cbf5e578cdacc873b
+      name: Uptime (SNMP agent)
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: dell.server.hw.uptime[sysUpTime]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      trends: '{$IDRAC6.TRENDS}'
+      units: uptime
+      description: 'MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds).'
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: system
+    - uuid: 77c9f7bf5c3b4fdcb7a15e4f1102979e
+      name: System location
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.6.0]
+      key: dell.server.location[sysLocation]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysLocation. Physical location configured on iDRAC6.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: LOCATION
+    - uuid: 88989c087a724cbb844181188373adb7
+      name: System name
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.5.0]
+      key: dell.server.name[sysName]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysName. Administratively assigned host name.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      tags:
+      - tag: component
+        value: system
+      inventory_link: NAME
+      triggers:
+      - uuid: 63e083d5e1b44aa0963734f1633704ba
+        expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.name[sysName],#1)<>last(/Dell iDRAC6 by SNMP extended alerts/dell.server.name[sysName],#2) and length(last(/Dell iDRAC6 by SNMP extended alerts/dell.server.name[sysName]))>0
+        name: 'Dell iDRAC6: System name has changed'
+        event_name: 'Dell iDRAC6: System name has changed (new name: {ITEM.VALUE})'
+        opdata: 'Name: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The SNMP sysName changed. Acknowledge to close the problem manually.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: c1acd9e8a5f749c9bf2be1f074cd0c27
+      name: System object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: dell.server.objectid[sysObjectID]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysObjectID. Vendor enterprise OID identifying the iDRAC6 agent.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: ec385d95cf2045d7baa90e853333e955
+      name: Overall system health status
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.674.10892.2.2.1.0]
+      key: dell.server.status[globalSystemStatus]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      trends: '{$IDRAC6.TRENDS}'
+      description: 'MIB: Dell-RAC-MIB::drsGlobalSystemStatus (iDRAC6 rollup health status: 3=ok, 4=nonCritical, 5=critical, 6=nonRecoverable).'
+      valuemap:
+        name: IDRAC-MIB-SMIv2::ObjectStatusEnum
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: system
+      triggers:
+      - uuid: a23ad3ee2fa74e93bf10cc18760710a3
+        expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])={$DELL.SNMP.HEALTH.STATUS.DISASTER}
+        name: 'Dell iDRAC6: System is in unrecoverable state'
+        opdata: 'Current state: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Dell-RAC-MIB global system status is nonRecoverable (6). Inspect iDRAC6 hardware logs immediately.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: ed966090ec8247f3a61a37d02eb75fee
+        expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])={$DELL.SNMP.HEALTH.STATUS.CRIT}
+        name: 'Dell iDRAC6: System status is in critical state'
+        opdata: 'Current state: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: Dell-RAC-MIB global system status is critical (5). Check hardware faults in iDRAC6.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: b1fea41804114115bb4265262db03362
+        expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])={$DELL.SNMP.HEALTH.STATUS.WARN}
+        name: 'Dell iDRAC6: System status is in warning state'
+        opdata: 'Current state: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Dell-RAC-MIB global system status is nonCritical (4). Review iDRAC6 warnings.
+        dependencies:
+        - name: 'Dell iDRAC6: System status is in critical state'
+          expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])={$DELL.SNMP.HEALTH.STATUS.CRIT}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: a554c16eae854db58dfb3de6ec55a44c
+      name: SNMP traps (fallback)
+      type: SNMP_TRAP
+      key: snmptrap.fallback
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      trends: '0'
+      value_type: LOG
+      description: Collects unmatched SNMP traps received from the iDRAC6 controller.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: f3303152393c423ba9bf0eaf2154b104
+      name: SNMP agent availability
+      type: INTERNAL
+      key: zabbix[host,snmp,available]
+      delay: '{$IDRAC6.INTERVAL.SLOW}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      trends: '{$IDRAC6.TRENDS}'
+      description: Availability of the SNMP interface on the iDRAC6 host (0=not available, 1=available, 2=unknown).
+      valuemap:
+        name: zabbix.host.available
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 14394fce5c0843bd965a3622d78d5b9c
+        expression: max(/Dell iDRAC6 by SNMP extended alerts/zabbix[host,snmp,available],{$DELL.SNMP.TIMEOUT})=0
+        name: 'Dell iDRAC6: No SNMP data collection'
+        opdata: 'Current state: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: SNMP polling to iDRAC6 has failed for {$DELL.SNMP.TIMEOUT}. Verify iDRAC6 network and SNMP community.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c5a781d197574e44b1aaac7e49a47043
+      name: SNMP requests with a wrong community
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.11.4.0]
+      key: dell.server.snmp.bad_community[snmpInBadCommunityNames]
+      delay: '{$IDRAC6.INTERVAL.SNMPSTATS}'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      trends: '{$IDRAC6.TRENDS}'
+      description: 'MIB: SNMPv2-MIB::snmpInBadCommunityNames. Requests refused since the previous poll.'
+      preprocessing:
+      - type: SIMPLE_CHANGE
+        parameters:
+        - ''
+      tags:
+      - tag: component
+        value: security
+      triggers:
+      - uuid: 8090f606d9c64a6da16917b32e9c6941
+        expression: sum(/Dell iDRAC6 by SNMP extended alerts/dell.server.snmp.bad_community[snmpInBadCommunityNames],1h)>={$IDRAC6.BADCOMMUNITY.MAX}
+        name: 'Dell iDRAC6: SNMP requests are refused (wrong community)'
+        opdata: 'Refused since the last poll: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Somebody, or a monitoring tool with old settings, asks this iDRAC6 with a wrong community. The iDRAC6 does not say who: look for the source in the logs of the firewall or of the switch.'
+        tags:
+        - tag: scope
+          value: security
+    - uuid: 7ad768057563485ebb6daf67985223f9
+      name: Last platform event
+      type: DEPENDENT
+      key: dell.server.pet.event
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: 'Platform event trap (PET, enterprise 3183.1.1) sent by the iDRAC6, decoded with DELL-ASF-MIB: [family] level: text (number). Other traps are ignored.'
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var known = {
+          "1001": "[test] info: Test trap",
+          "262400": "[fan] warning: Fan is about to fail",
+          "262528": "[fan] ok: Fan warning cleared",
+          "262402": "[fan] critical: Fan failure",
+          "262530": "[fan] ok: Fan failure cleared",
+          "264962": "[fan_redundancy] warning: Fan redundancy degraded",
+          "264961": "[fan_redundancy] critical: Fan redundancy lost",
+          "264960": "[fan_redundancy] ok: Fan redundancy is back",
+          "552705": "[psu] critical: Power supply failure",
+          "552833": "[psu] ok: Power supply failure cleared",
+          "552706": "[psu] warning: Power supply warning",
+          "552834": "[psu] ok: Power supply warning cleared",
+          "552707": "[psu] critical: Power supply AC lost",
+          "552835": "[psu] ok: Power supply AC restored",
+          "552832": "[psu] critical: Power supply removed",
+          "552704": "[psu] ok: Power supply inserted",
+          "552710": "[psu] critical: Power supply mismatch",
+          "552838": "[psu] ok: Power supply mismatch cleared",
+          "527106": "[psu_redundancy] warning: Power supply redundancy degraded",
+          "527105": "[psu_redundancy] critical: Power supply redundancy lost",
+          "527104": "[psu_redundancy] ok: Power supply redundancy is back",
+          "65792": "[temperature] warning: Under-temperature warning",
+          "65920": "[temperature] ok: Under-temperature warning cleared",
+          "65794": "[temperature] critical: Under-temperature problem",
+          "65922": "[temperature] ok: Under-temperature problem cleared",
+          "65799": "[temperature] warning: Over-temperature warning",
+          "65927": "[temperature] ok: Over-temperature warning cleared",
+          "65801": "[temperature] critical: Over-temperature problem",
+          "65929": "[temperature] ok: Over-temperature problem cleared",
+          "131328": "[voltage] warning: Under-voltage warning",
+          "131456": "[voltage] ok: Under-voltage warning cleared",
+          "131330": "[voltage] critical: Under-voltage problem",
+          "131458": "[voltage] ok: Under-voltage problem cleared",
+          "131335": "[voltage] warning: Over-voltage warning",
+          "131463": "[voltage] ok: Over-voltage warning cleared",
+          "131337": "[voltage] critical: Over-voltage problem",
+          "131465": "[voltage] ok: Over-voltage problem cleared",
+          "131841": "[voltage] critical: Voltage problem",
+          "131840": "[voltage] ok: Voltage problem cleared",
+          "2715392": "[battery] warning: Battery low",
+          "2715520": "[battery] ok: Battery low cleared",
+          "2715393": "[battery] critical: Battery failure",
+          "2715521": "[battery] ok: Battery failure cleared",
+          "356096": "[intrusion] critical: Chassis opened",
+          "356224": "[intrusion] ok: Chassis closed",
+          "487168": "[processor] critical: CPU internal error",
+          "487296": "[processor] ok: CPU internal error cleared",
+          "487169": "[processor] critical: CPU thermal trip",
+          "487297": "[processor] ok: CPU thermal trip cleared",
+          "487170": "[processor] critical: CPU self-test failure",
+          "487298": "[processor] ok: CPU self-test failure cleared",
+          "487173": "[processor] critical: CPU configuration error",
+          "487301": "[processor] ok: CPU configuration error cleared",
+          "487176": "[processor] critical: CPU disabled",
+          "487304": "[processor] ok: CPU enabled",
+          "487303": "[processor] critical: CPU not present",
+          "487175": "[processor] ok: CPU present",
+          "487178": "[processor] warning: CPU slowed down",
+          "487306": "[processor] ok: CPU speed is back to normal",
+          "1076996": "[log] critical: System event log full",
+          "1076994": "[log] ok: System event log cleared",
+          "2322176": "[watchdog] critical: Watchdog expired",
+          "2322177": "[watchdog] critical: Watchdog has reset the server",
+          "2322178": "[watchdog] critical: Watchdog has powered the server off",
+          "2322179": "[watchdog] critical: Watchdog has power cycled the server",
+          "2322180": "[power] warning: System power use is high",
+          "2322181": "[power] ok: System power warning cleared",
+          "2322182": "[power] critical: System power use is critical",
+          "2322183": "[power] ok: System power problem cleared",
+          "552711": "[power] warning: System needs more power than the supplies give (warning)",
+          "552839": "[power] ok: System power warning cleared",
+          "12611334": "[power] critical: System needs more power than the supplies give",
+          "12611462": "[power] ok: System power problem cleared",
+          "1404932": "[sdcard] critical: SD card failure",
+          "1404935": "[sdcard] warning: SD card is write protected",
+          "1405056": "[sdcard] ok: SD card present",
+          "1404928": "[sdcard] info: SD card not present",
+          "1379074": "[sdcard] warning: SD card redundancy degraded",
+          "1379073": "[sdcard] critical: SD card redundancy lost",
+          "1379072": "[sdcard] ok: SD card redundancy is back",
+          "13201152": "[sdcard] info: Internal dual SD module present",
+          "13201280": "[sdcard] critical: Internal dual SD module absent",
+          "13201153": "[sdcard] warning: Internal dual SD module offline",
+          "13201281": "[sdcard] ok: Internal dual SD module online",
+          "13201154": "[sdcard] critical: Internal dual SD module failure",
+          "13201282": "[sdcard] ok: Internal dual SD module is normal",
+          "13201155": "[sdcard] warning: Internal dual SD module is write protected",
+          "13201283": "[sdcard] ok: Internal dual SD module is writable",
+          "13175552": "[sdcard] ok: Internal dual SD module is redundant",
+          "13175553": "[sdcard] critical: Internal dual SD module redundancy lost",
+          "13175555": "[sdcard] info: Internal dual SD module is not redundant"
+          };
+          var m = String(value).match(/(?:\.3183\.1\.1|asfPetEvts)(?:\.0)?\.(\d{4,10})(?!\d)/);
+          if (!m) return '';
+          return (known[m[1]] || '[other] unknown: Event') + ' (' + m[1] + ')';
+      - type: REGEX
+        parameters:
+        - ^(\[.+)$
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: snmptrap.fallback
+      tags:
+      - tag: component
+        value: event
+      triggers:
+      - uuid: af748155d56a4f62be229ed5dd030df9
+        expression: find(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.event,#1,"like","[other]")=1
+        name: 'Dell iDRAC6: Platform event is not known by this template'
+        opdata: '{ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The iDRAC6 sent an event whose number is not in DELL-ASF-MIB. Read the system event log, then close this problem by hand.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 1613610a92fb4793ae962b88d620b767
+      name: 'Platform event: Fan'
+      type: DEPENDENT
+      key: dell.server.pet.state[fan]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[fan\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: c2c9624093364e45a8415cf88a37da59
+      name: 'Platform event: Fan redundancy'
+      type: DEPENDENT
+      key: dell.server.pet.state[fan_redundancy]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[fan_redundancy\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: 12add9dc867d455ea5565a8afcffd674
+      name: 'Platform event: Power supply'
+      type: DEPENDENT
+      key: dell.server.pet.state[psu]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[psu\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: c474d283b3f14d13868b450ebca94d3a
+      name: 'Platform event: Power supply redundancy'
+      type: DEPENDENT
+      key: dell.server.pet.state[psu_redundancy]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[psu_redundancy\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: d3bad55ca57544d0a15603dc7e135c63
+      name: 'Platform event: Temperature'
+      type: DEPENDENT
+      key: dell.server.pet.state[temperature]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[temperature\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: 4394faa0e5684af6be770beb33d278f7
+      name: 'Platform event: Voltage'
+      type: DEPENDENT
+      key: dell.server.pet.state[voltage]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[voltage\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: 93ca5a14e92c479aa29972af1628a637
+      name: 'Platform event: Battery'
+      type: DEPENDENT
+      key: dell.server.pet.state[battery]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[battery\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: 5fddcc5c290f4b89aaf71971820d1605
+      name: 'Platform event: Chassis intrusion'
+      type: DEPENDENT
+      key: dell.server.pet.state[intrusion]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[intrusion\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: 39cdc51ffd024c3fa54a4618dcc45076
+      name: 'Platform event: Processor'
+      type: DEPENDENT
+      key: dell.server.pet.state[processor]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[processor\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: 868e4173b8e341208ac8d25e7ae2dcb0
+      name: 'Platform event: System event log'
+      type: DEPENDENT
+      key: dell.server.pet.state[log]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[log\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+      triggers:
+      - uuid: 250a12efe8ab44d2b6da2b0d981875c5
+        expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[log],#1,"regexp","^critical:")=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[log],#1,"regexp","^ok:")=1
+        name: 'Dell iDRAC6: System event log is full, new hardware events are lost'
+        opdata: '{ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: Save the log, read it, then clear it (iDRAC6 web page, System > Logs, or ipmitool sel). Until then nothing more is recorded. This alert only closes when the iDRAC6 announces that the log was cleared, or by hand.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: f30b0aa4d186487794cd6daeb807ff38
+      name: 'Platform event: Watchdog'
+      type: DEPENDENT
+      key: dell.server.pet.state[watchdog]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[watchdog\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: bcc1ad71e8e44dbca68f2100c5a78f7d
+      name: 'Platform event: Power consumption'
+      type: DEPENDENT
+      key: dell.server.pet.state[power]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[power\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    - uuid: fdf7a183242c4c88b239d325e4882a2b
+      name: 'Platform event: SD card'
+      type: DEPENDENT
+      key: dell.server.pet.state[sdcard]
+      delay: '0'
+      history: '{$IDRAC6.HISTORY.SLOW}'
+      value_type: CHAR
+      trends: '0'
+      description: Last event of this family. No value until the iDRAC6 sends one.
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^\[sdcard\] ((?:critical|warning|ok): .+)$'
+        - \1
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: dell.server.pet.event
+      tags:
+      - tag: component
+        value: event
+    tags:
+    - tag: class
+      value: hardware
+    - tag: target
+      value: dell
+    - tag: target
+      value: idrac6
+    macros:
+    - macro: '{$DELL.SNMP.HEALTH.STATUS.CRIT}'
+      value: '5'
+      description: Critical overall status code in Dell-RAC-MIB::drsGlobalSystemStatus.
+    - macro: '{$DELL.SNMP.HEALTH.STATUS.DISASTER}'
+      value: '6'
+      description: Non-recoverable overall status code in Dell-RAC-MIB::drsGlobalSystemStatus.
+    - macro: '{$DELL.SNMP.HEALTH.STATUS.WARN}'
+      value: '4'
+      description: Warning (non-critical) overall status code in Dell-RAC-MIB::drsGlobalSystemStatus.
+    - macro: '{$DELL.SNMP.TIMEOUT}'
+      value: 5m
+      description: Evaluation window for the SNMP agent availability trigger.
+    - macro: '{$IDRAC6.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for iDRAC6 scalar metrics.
+    - macro: '{$IDRAC6.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for iDRAC6 scalar metrics.
+    - macro: '{$IDRAC6.TRENDS}'
+      value: 1095d
+      description: Trends retention period for numeric iDRAC6 items.
+    - macro: '{$IDRAC6.CRITICAL.TIME}'
+      value: 10m
+      description: High threshold for the time spent in critical state.
+    - macro: '{$IDRAC6.STATUS.CHANGES.MAX}'
+      value: '4'
+      description: Warning threshold for the number of changes of the overall health status within 24h.
+    - macro: '{$IDRAC6.STATUS.NODATA}'
+      value: 13h
+      description: Average threshold for the time without any health status while SNMP answers. Must be more than twice the heartbeat of the item (6h).
+    - macro: '{$IDRAC6.SILENT.TIME}'
+      value: 30m
+      description: Average threshold for the time without any SNMP answer.
+    - macro: '{$IDRAC6.RESTART.COUNT.MAX}'
+      value: '3'
+      description: Average threshold for the number of restarts of the iDRAC6 within 24h.
+    - macro: '{$IDRAC6.INTERVAL.SNMPSTATS}'
+      value: 5m
+      description: Polling interval of the counter of refused SNMP requests.
+    - macro: '{$IDRAC6.BADCOMMUNITY.MAX}'
+      value: '10'
+      description: Warning threshold for the number of SNMP requests refused within 1h because of a wrong community.
+    - macro: '{$IDRAC6.TRAP.KEEP}'
+      value: 1d
+      description: An alert raised by a trap closes after this time without another trap of the same kind, if the overall health is OK.
+    valuemaps:
+    - uuid: cae4ec5ffe6747d499b17738643dd49a
+      name: IDRAC-MIB-SMIv2::ObjectStatusEnum
+      mappings:
+      - value: '1'
+        newvalue: other
+      - value: '2'
+        newvalue: unknown
+      - value: '3'
+        newvalue: ok
+      - value: '4'
+        newvalue: nonCritical
+      - value: '5'
+        newvalue: critical
+      - value: '6'
+        newvalue: nonRecoverable
+    - uuid: 6bcac3068ab741088c401d2536495ba5
+      name: zabbix.host.available
+      mappings:
+      - value: '0'
+        newvalue: not available
+      - value: '1'
+        newvalue: available
+      - value: '2'
+        newvalue: unknown
+  triggers:
+  - uuid: 7742edd3fad54045b25b72e983155039
+    expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])={$DELL.SNMP.HEALTH.STATUS.CRIT} and last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus],#1:now-{$IDRAC6.CRITICAL.TIME})={$DELL.SNMP.HEALTH.STATUS.CRIT} and count(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus],{$IDRAC6.CRITICAL.TIME},"ne",{$DELL.SNMP.HEALTH.STATUS.CRIT})=0 and last(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime])>0
+    name: 'Dell iDRAC6: System has been in critical state for {$IDRAC6.CRITICAL.TIME}'
+    opdata: 'Current state: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'A part has failed and it is not a passing state. The iDRAC6 does not tell which one by SNMP: open its web page (System > Properties) or read the system event log. A trap alert, if traps are configured, names the part.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 648f299315f34ea18e4831b70e2350a3
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus],1d)>=2 and changecount(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus],1d)>={$IDRAC6.STATUS.CHANGES.MAX} and last(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime])>0
+    name: 'Dell iDRAC6: Health status changes again and again (>={$IDRAC6.STATUS.CHANGES.MAX} times in 24h)'
+    opdata: 'Current state: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'Each problem closes on its own, so nobody sees the series: loose power cable, failing fan, value at the edge of a limit. The system event log has one line for each change.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: dc89dd59ca0648e89eba208a216d2179
+    expression: (last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])<3 or last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])>6) and last(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime])>=10m
+    name: 'Dell iDRAC6: Health status is unknown'
+    opdata: 'Current state: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'The iDRAC6 answers "other", "unknown" or a value outside its MIB, more than 10 minutes after its start: a hardware fault would not be seen. Open its web page, then restart the iDRAC6 if its sensors are empty.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 178426d79cf94330b9df80d51c89a09b
+    expression: nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus],{$IDRAC6.STATUS.NODATA})=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime],{$IDRAC6.SILENT.TIME})=0 and count(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime],{$IDRAC6.SILENT.TIME}:now-{$IDRAC6.SILENT.TIME})>0
+    name: 'Dell iDRAC6: Health status is no longer reported'
+    opdata: 'Last state: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'SNMP answers, but not for the health of the server: the last known state stays displayed and a fault would not be seen. Look at the error of the item, then restart the iDRAC6.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: a0581ffc65bc41c786bad9a7216ab19e
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Fan has failed'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'A fan is stopped or too slow: the others speed up, and another failure overheats the server. Find the fan in the iDRAC6 web page (System > Fans) and replace it; it can be done with the server running on most models.'
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 1f5ffb8dfc984897ba19193b290135e9
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Fan is about to fail'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: A fan reports a predictive failure. Order a spare part and replace it before it stops.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Fan has failed'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 3af04e11263b402cba3669a94bca5ebe
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Fan redundancy is lost'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: One more fan failure overheats the server. Look for a failed or missing fan in the iDRAC6 web page (System > Fans).
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Fan has failed'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 31bf50356ae24e19970ba5a2deee7722
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Fan redundancy is degraded'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: A fan is missing or weak. Look at System > Fans in the iDRAC6 web page.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Fan has failed'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan],{$IDRAC6.TRAP.KEEP})=1)
+    - name: 'Dell iDRAC6: Fan redundancy is lost'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[fan_redundancy],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: ad86b9746c87408daff7f1481a3ce94a
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Power supply has failed, was removed or has lost its input'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: The server runs on its other power supply, if it has one. "AC lost" means the cable, the outlet, the breaker or the UPS that feeds it; other texts mean the power supply itself. Fix it before you touch the other one.
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 0ccb21697b364b71924c7293bb3747f1
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Power supply reports a warning'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The power supply announces a failure. Plan its replacement.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Power supply has failed, was removed or has lost its input'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: e6abbf95edbe40a49bf3d142e11a6337
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Power supply redundancy is lost'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'The server runs on one power supply: its failure stops everything. Check both supplies, their cables and what feeds them.'
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Power supply has failed, was removed or has lost its input'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: d98a5f25280341ee8c00497d500d50be
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Power supply redundancy is degraded'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The power supplies no longer cover each other completely. Check both supplies and the power budget in the iDRAC6 web page.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Power supply has failed, was removed or has lost its input'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu],{$IDRAC6.TRAP.KEEP})=1)
+    - name: 'Dell iDRAC6: Power supply redundancy is lost'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[psu_redundancy],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 9c164ef6b10a422da35fcb4a84a49a94
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Temperature is critical'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: The server may slow down or power off to protect itself. Check the cooling of the room, blocked air inlets and the fans, and stop what can be stopped.
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: f398b89e9b9648ccb234a9a5f5fbcc17
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Temperature is out of its normal range'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: The next level is critical. Check the cooling of the room, blocked air inlets and the fans.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Temperature is critical'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[temperature],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: e700ed4037f140b38b4333963043a273
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Voltage is critical'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'A voltage inside the server is outside its limits: unexpected stops and damage are possible. Read the name of the sensor in the system event log, then check the power supplies, the voltage regulators and the system board.'
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: ddb3eb2919244a15acc88cfc926cf101
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Voltage is out of its normal range'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: A voltage inside the server drifts. Read the name of the sensor in the system event log.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Voltage is critical'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[voltage],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: cded14cc012547538095d2c2e2d64ed2
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Battery has failed'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'CMOS battery: BIOS settings and the clock are lost at the next power cut. RAID controller battery: the write cache is turned off. The system event log says which one; replace it.'
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: f750d3f6e4354616a79f05941ef8f429
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Battery is low'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: CMOS or RAID controller battery. The system event log says which one; order a spare part.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Battery has failed'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[battery],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 1ba7f22d0e6e4f35b1b1adb1fa847d07
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[intrusion],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[intrusion],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[intrusion],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[intrusion],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Chassis was opened'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'The cover is open or was removed. If nobody works on this server, go and look: the air flow is wrong with an open cover, and somebody has access to the disks.'
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: security
+  - uuid: fad10b3a14774005bbe7a75a1a57c3fa
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Processor has failed'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: Internal error, thermal trip, failed self-test, disabled or missing processor. The server may have stopped or run with fewer cores and less memory. Read the system event log before restarting.
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 2dfc567d52964366811f73ef24472b7f
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Processor is slowed down'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The processor reduces its speed because of heat or of a power limit. Check the temperatures, the fans and the power supplies.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Processor has failed'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[processor],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: e5cdc8990e094649bd90fbcfacb3e739
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[watchdog],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[watchdog],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[watchdog],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[watchdog],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Watchdog has expired, the operating system was hung'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: The operating system no longer answered, and the iDRAC6 may have reset, stopped or power cycled the server. Check that it is running, then read its logs and the system event log.
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 93ce9849e95f41ce8e4dc465ebab5623
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Power consumption is critical'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'The server needs more power than its supplies or its limit allow: it may slow down or stop. Reduce the load and check that every supply works.'
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 5ba18204372c4f01a9d24391b0e36c27
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: Power consumption is too high'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The server is near its power limit. Check the load, the power budget and that every supply works.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: Power consumption is critical'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[power],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: deb1c47acc7c454eb8904621a0dbb7ad
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: SD card has failed or its redundancy is lost'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: A hypervisor that starts from this module may not start again. Do not restart the server; back up its configuration and replace the card.
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: fea0f0b6b2964ddb8bcbc00c55e51c4e
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],#1,"regexp","^warning:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],2m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],{$IDRAC6.TRAP.KEEP})=1)
+    name: 'Dell iDRAC6: SD card needs attention'
+    opdata: '{ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The card is write protected or offline, or its mirror is degraded. Look at the SD card page of the iDRAC6.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'Dell iDRAC6: SD card has failed or its redundancy is lost'
+      expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],#1,"regexp","^critical:")=1 and nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],2m)=0
+      recovery_expression: last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])=3 and (count(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],#1,"regexp","^ok:")=1 or nodata(/Dell iDRAC6 by SNMP extended alerts/dell.server.pet.state[sdcard],{$IDRAC6.TRAP.KEEP})=1)
+    tags:
+    - tag: scope
+      value: availability

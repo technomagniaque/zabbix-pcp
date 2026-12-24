@@ -1,0 +1,20 @@
+# Reasons for every difference with ../../zabbix-templates/dell-idrac6/ (read by ../tools/compare_versions.py).
+added:
+  'item:dell.server.snmp.bad_community[snmpInBadCommunityNames]': the only sign of somebody trying other SNMP communities on the iDRAC6
+  'item:dell.server.pet.event': an iDRAC6 only names the failed part in the traps it sends; the standard version keeps them as raw text
+  'item:dell.server.pet.state[fan]': last trap of this family, so that a "cleared" trap closes the right alert
+  'item:dell.server.pet.state[fan_redundancy]': same
+  'item:dell.server.pet.state[psu]': same
+  'item:dell.server.pet.state[psu_redundancy]': same
+  'item:dell.server.pet.state[temperature]': same
+  'item:dell.server.pet.state[voltage]': same
+  'item:dell.server.pet.state[battery]': same
+  'item:dell.server.pet.state[intrusion]': same
+  'item:dell.server.pet.state[processor]': same
+  'item:dell.server.pet.state[log]': same
+  'item:dell.server.pet.state[watchdog]': same
+  'item:dell.server.pet.state[power]': same
+  'item:dell.server.pet.state[sdcard]': same
+changed:
+  'trigger:Dell iDRAC6: Controller has been restarted': "reads snmpEngineTime: sysUpTime follows the clock of the iDRAC6 and was seen 409 days ahead after a restart, so the alert could not fire. Silent when the alert about repeated restarts applies"
+removed: {}
