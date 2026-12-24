@@ -1,0 +1,1846 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: ab10f421e2bc45789b0ca618ed7c5ac9
+    name: Templates/Operating systems
+  templates:
+  - uuid: 624559e030d844af82d6e9b5dde01a6d
+    template: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+    name: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+    description: |
+      Extended alerts version of "Linux ZFS Storage and File Services by Zabbix agent": same items and same keys, more alerts.
+      Link this version OR the standard one to a host, never both (duplicate keys).
+
+      Added alerts: pool suspended or gone, failed or missing disk, read, write and checksum errors, damaged files, old, failed or stuck scrub, resilver, usable space, estimated date of a full pool, unusual growth, fragmentation, memory shortage, NFS or SMB server that no longer listens, clients gone, missing data.
+      Disk, error, scrub and usable space alerts need files/nas-zpool-status.sh and files/21-nas-zpool-status.conf on the host (OpenZFS 2.3 or later, no root access). The others need nothing more than the standard version.
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: b35f4628902f43ffa23219a8aabcaa2c
+      name: 'NAS application WebUI: Active TCP connections'
+      type: DEPENDENT
+      key: nas.app.webui.conns
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of established TCP connections on the configured application WebUI port (default 8080).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.app_webui_conns
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+    - uuid: 7d2d82b10c064c0283b56286725122c2
+      name: 'NAS NFS/RDMA: Active connections'
+      type: DEPENDENT
+      key: nas.nfs.rdma.conns
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of connected rpcrdma CM sessions on the configured NFS/RDMA port (default 20049).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.nfs_rdma_conns
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+    - uuid: d93fece0766b40ec8a95600af771cdb9
+      name: 'NAS RDMA: Port active state'
+      type: DEPENDENT
+      key: nas.rdma.up
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured InfiniBand/iWARP/RoCE port state is ACTIVE, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.rdma_up
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: network
+      valuemap:
+        name: LZFS link state
+      triggers:
+      - uuid: bc411be8fbb14ae0ae69918b704b0ae5
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.rdma.up)=0
+        name: RDMA port link is down
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The configured RDMA port under /sys/class/infiniband/ is not ACTIVE. Check physical link, transceiver and RDMA kernel modules.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: b0bedd64d08241f6aa34b1a91a3dc288
+      name: 'NAS SMB: Active TCP connections'
+      type: DEPENDENT
+      key: nas.smb.conns
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of established TCP connections on the configured SMB port (default 445).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.smb_conns
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+    - uuid: 42c112ad97e0473fa77ec5b03a8f1650
+      name: 'NAS service: Application active'
+      type: DEPENDENT
+      key: nas.svc.app
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured file application systemd unit is active, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.svc_app
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: LZFS service state
+      triggers:
+      - uuid: 8475f536ac554bff9809200831571a34
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.app)=0
+        name: File application service is down
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The configured file application systemd unit (APP_UNIT in /etc/default/zabbix-telemetry) is not active.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: d7cff24e27464f6788e6c1d7682f386e
+      name: 'NAS service: NFS active'
+      type: DEPENDENT
+      key: nas.svc.nfs
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured NFS systemd unit is active, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.svc_nfs
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: LZFS service state
+      triggers:
+      - uuid: 1ddb89e7e89c4234828756361d457a15
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs)=0
+        name: NFS file service is down
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The configured NFS systemd unit (NFS_UNIT in /etc/default/zabbix-telemetry) is not active.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 6bf96bcc962841dc8adc51264b3a1d06
+      name: 'NAS service: SMB active'
+      type: DEPENDENT
+      key: nas.svc.smb
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured SMB systemd unit is active, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.svc_smb
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: LZFS service state
+      triggers:
+      - uuid: 66059c3473d6428cba1261578d83a6b3
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.smb)=0
+        name: SMB file service is down
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The configured SMB systemd unit (SMB_UNIT in /etc/default/zabbix-telemetry) is not active.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: f9d2a5d1900646f0bb537def87234c7c
+      name: 'ZFS NAS telemetry: Get fast JSON'
+      key: nas.telemetry[fast]
+      delay: '{$LZFS.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Collects fast (1s) ZFS ARC/L2ARC stats, pool I/O counters and active SMB/NFS-RDMA/WebUI connections via UserParameter nas.telemetry[fast].
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 4e279a8fb95648519418f6e4ca53336c
+      name: 'ZFS NAS telemetry: Get slow JSON'
+      key: nas.telemetry[slow]
+      delay: '{$LZFS.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Collects slow (30s) ZFS pool capacity/health, RDMA link state and systemd service states via UserParameter nas.telemetry[slow].
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 9958afd2b6834a6db7c19478ded8f0bf
+      name: 'ZFS ARC: Target max size'
+      type: DEPENDENT
+      key: zfs.arc.c_max
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Maximum target size (c_max) of the ZFS ARC from /proc/spl/kstat/zfs/arcstats.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_c_max_b
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      units: B
+    - uuid: afdc3a39e50f49fc984f4a11f2f4da4a
+      name: 'ZFS ARC: Hit ratio'
+      type: DEPENDENT
+      key: zfs.arc.hit_pct
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Cumulative ZFS ARC hit ratio (%) computed from hits / (hits + misses).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_hit_pct
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: '%'
+      triggers:
+      - uuid: 30a84e1eebc341e8961e3836319d6fbb
+        expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.hit_pct,15m)<{$LZFS.ARC.HIT.MIN.WARN}
+        name: ZFS ARC hit ratio is low (under {$LZFS.ARC.HIT.MIN.WARN}% for 15m)
+        opdata: 'Hit ratio: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Cumulative ZFS ARC hit ratio stayed below {$LZFS.ARC.HIT.MIN.WARN}% for 15 minutes. Check memory pressure or workload cacheability.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No fast data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.size,{$LZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: d15cf500d8834b5caf53c679e54e9f11
+      name: 'ZFS ARC: Hits/s'
+      type: DEPENDENT
+      key: zfs.arc.hits.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ZFS ARC cache hits per second.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_hits
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: hits/s
+    - uuid: f22f94496ed445be9473065a35c7159c
+      name: 'ZFS ARC: Misses/s'
+      type: DEPENDENT
+      key: zfs.arc.misses.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ZFS ARC cache misses per second.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_misses
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: misses/s
+    - uuid: 2af42d79b3884680a218afcd816b8636
+      name: 'ZFS ARC: Size'
+      type: DEPENDENT
+      key: zfs.arc.size
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Current memory consumed by the ZFS Adaptive Replacement Cache (ARC) from /proc/spl/kstat/zfs/arcstats.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.arc_size_b
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      units: B
+      triggers:
+      - uuid: c1432ac0eeae4ca98db2cd4a037d3b4b
+        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.size,{$LZFS.NODATA.FAST})=1
+        name: 'ZFS NAS telemetry: No fast data from agent'
+        priority: HIGH
+        description: Zabbix agent has not returned fast ZFS/file-service telemetry within {$LZFS.NODATA.FAST}. Check zabbix-agent2 and /usr/local/bin/nas-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 36b2992e9b584114bdf06373ad4efab9
+      name: 'ZFS L2ARC: Hits/s'
+      type: DEPENDENT
+      key: zfs.l2arc.hits.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ZFS L2ARC cache hits per second.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.l2_hits
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: hits/s
+    - uuid: bba7c1e3125443238d59d6808f20ca75
+      name: 'ZFS L2ARC: Misses/s'
+      type: DEPENDENT
+      key: zfs.l2arc.misses.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ZFS L2ARC cache misses per second.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.l2_misses
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: misses/s
+    - uuid: b0e16779993649798188924c7a55427c
+      name: 'ZFS pool: Allocated space'
+      type: DEPENDENT
+      key: zfs.pool.alloc
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Allocated space on the configured ZFS pool reported by zpool list.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_alloc_b
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    - uuid: 629ad48bd24e46a89b2e3d67e169996b
+      name: 'ZFS pool: ARC read throughput'
+      type: DEPENDENT
+      key: zfs.pool.arc_read_bps
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: ARC-served read throughput in bytes per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_arc_read_bytes
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: Bps
+    - uuid: 2a6e1e15675f42749ea2fe04d58b9945
+      name: 'ZFS pool: ARC read ops/s'
+      type: DEPENDENT
+      key: zfs.pool.arc_read_ops.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ARC-served read operations per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_arc_read_ops
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: ops/s
+    - uuid: ac442cbf48c5443f88d7937ad0192901
+      name: 'ZFS pool: ARC write throughput'
+      type: DEPENDENT
+      key: zfs.pool.arc_write_bps
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: ARC-served write throughput in bytes per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_arc_write_bytes
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: Bps
+    - uuid: 48ac0122736142c280c82b08eb69cade
+      name: 'ZFS pool: ARC write ops/s'
+      type: DEPENDENT
+      key: zfs.pool.arc_write_ops.rate
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Rate of ARC-served write operations per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_arc_write_ops
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: ops/s
+    - uuid: 6da8b663ed7f43f08f357ac9cd22c921
+      name: 'ZFS pool: Capacity used'
+      type: DEPENDENT
+      key: zfs.pool.cap_pct
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Used capacity percentage of the configured ZFS pool reported by zpool list.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_cap_pct
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: '%'
+      triggers:
+      - uuid: 61c43cdf9f4c4d10b2f4a1363a1d8361
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.cap_pct)>={$LZFS.POOL.CAP.CRIT}
+        name: ZFS pool capacity is critically high (over {$LZFS.POOL.CAP.CRIT}%)
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: ZFS pool space usage reached or exceeded {$LZFS.POOL.CAP.CRIT}%. Free space promptly to prevent severe copy-on-write fragmentation and write stalls.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: a91834ac596a4a1cae93e65bee43e48a
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.cap_pct)>={$LZFS.POOL.CAP.WARN}
+        name: ZFS pool capacity is high (over {$LZFS.POOL.CAP.WARN}%)
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: ZFS pool space usage reached or exceeded {$LZFS.POOL.CAP.WARN}%. Plan capacity expansion or snapshot pruning.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        - name: ZFS pool capacity is critically high (over {$LZFS.POOL.CAP.CRIT}%)
+          expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.cap_pct)>={$LZFS.POOL.CAP.CRIT}
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 78ef3c67965e4496b2c47700f746206b
+      name: 'ZFS pool: Direct read throughput'
+      type: DEPENDENT
+      key: zfs.pool.direct_read_bps
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Direct (non-ARC) read throughput in bytes per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_direct_read_bytes
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: Bps
+    - uuid: 1ac690c01e334c9b971c0551ce9f8ee4
+      name: 'ZFS pool: Direct write throughput'
+      type: DEPENDENT
+      key: zfs.pool.direct_write_bps
+      delay: '0'
+      history: '{$LZFS.HISTORY.FAST}'
+      trends: '{$LZFS.TRENDS}'
+      description: Direct (non-ARC) write throughput in bytes per second on the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_direct_write_bytes
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: storage
+      value_type: FLOAT
+      units: Bps
+    - uuid: 55c88e7215984ab680e9c26fcb7c16e7
+      name: 'ZFS pool: Fragmentation'
+      type: DEPENDENT
+      key: zfs.pool.frag_pct
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Free-space fragmentation percentage of the configured ZFS pool.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_frag_pct
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: '%'
+      triggers:
+      - uuid: 84feeceaced04ea1b1d7b321e1c47ece
+        expression: min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.frag_pct,1h)>={$LZFS.POOL.FRAG.MAX.WARN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.frag_pct)<{$LZFS.POOL.FRAG.MAX.WARN}*0.9
+        name: 'ZFS pool: Free space is fragmented (>={$LZFS.POOL.FRAG.MAX.WARN}% for 1h)'
+        opdata: 'Fragmentation: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Free space is cut into small pieces, so writes become slow, mostly when the pool is also nearly full. Free space: fragmentation goes down as data is deleted. Only sending the data to a new pool removes it completely.'
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 26d354abd1d94fbf8debcf0b0a5884f4
+      name: 'ZFS pool: Free space'
+      type: DEPENDENT
+      key: zfs.pool.free
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Free space remaining on the configured ZFS pool reported by zpool list.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_free_b
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    - uuid: 5bedcbc63e4348c8a2572829d4733a23
+      name: 'ZFS pool: Health status'
+      type: DEPENDENT
+      key: zfs.pool.healthy
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when the configured ZFS pool health is ONLINE, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_healthy
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      valuemap:
+        name: LZFS pool health
+      triggers:
+      - uuid: f3072e0c60c94651bb294b438f9405a3
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.healthy)=0
+        name: ZFS pool is not ONLINE
+        opdata: 'Status: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The configured ZFS pool is no longer in ONLINE state (DEGRADED, FAULTED, OFFLINE or missing). Inspect zpool status immediately.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 2cd842c4b2de4d4d937422c142d99808
+      name: 'ZFS pool: Total size'
+      type: DEPENDENT
+      key: zfs.pool.size
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Total physical size of the configured ZFS pool reported by zpool list.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pool_size_b
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[slow]
+      tags:
+      - tag: component
+        value: storage
+      units: B
+      triggers:
+      - uuid: 953f6a8fcd854c0ea21886a646e5cfa9
+        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        name: 'ZFS NAS telemetry: No slow data from agent'
+        priority: WARNING
+        description: Zabbix agent has not returned slow ZFS pool/service telemetry within {$LZFS.NODATA.SLOW}. Check zabbix-agent2, zpool permissions and /usr/local/bin/nas-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 41a1e7c9e3ce43e9af3bdb3ec129c921
+      name: 'ZFS ARC: Writes delayed for lack of memory'
+      key: vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_throttle_count +[0-9]+ +(-?[0-9]+)",,,,\1]
+      delay: '{$LZFS.INTERVAL.SLOW}'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of times ZFS delayed writes because memory was short, since boot (memory_throttle_count of arcstats).
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: memory
+      triggers:
+      - uuid: e7182480b3fb4d04b332f97f41c53f7e
+        expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_throttle_count +[0-9]+ +(-?[0-9]+)",,,,\1])-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_throttle_count +[0-9]+ +(-?[0-9]+)",,,,\1],{$LZFS.EVENT.WINDOW}))>0
+        name: 'ZFS ARC: Writes are delayed because memory is short'
+        opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: ZFS slows down programs that write because the host has no memory left for them; a process may soon be killed. Find what grew with 'ps aux --sort=-rss', stop or limit it, or lower zfs_arc_max if other programs need the memory.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 629188c5814e4099b961ab08a0afc163
+        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_throttle_count +[0-9]+ +(-?[0-9]+)",,,,\1],{$LZFS.NODATA.NATIVE})=1
+        name: 'ZFS NAS telemetry: Native items have no data'
+        opdata: 'Last value: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The agent answers but the items that read /proc directly return nothing, so the pool suspended, memory and NFS listener alerts are blind. Check the error of these items in Zabbix, AllowKey/DenyKey in the agent configuration, and that the zfs module is loaded.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No fast data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.size,{$LZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: b612f011371844c3bb00c1690d166cf9
+      name: 'ZFS ARC: Target size'
+      key: vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^c +[0-9]+ +(-?[0-9]+)",,,,\1]
+      delay: '{$LZFS.INTERVAL.SLOW}'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      units: B
+      description: Size that ZFS currently aims for (c of arcstats). It goes down when other programs need memory.
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: memory
+    - uuid: 06b758b5f8684d9797aec142528e912f
+      name: 'ZFS ARC: Free memory seen by ZFS'
+      key: vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_available_bytes +[0-9]+ +(-?[0-9]+)",,,,\1]
+      delay: '{$LZFS.INTERVAL.SLOW}'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      value_type: FLOAT
+      units: B
+      description: Memory that the ARC can still take before it must shrink (memory_available_bytes of arcstats). Negative when memory is short.
+      tags:
+      - tag: component
+        value: memory
+    - uuid: 25b250325fb648569050ebe1fa6509bf
+      name: 'ZFS event daemon: Processes'
+      key: proc.num[zed]
+      delay: '{$LZFS.INTERVAL.SLOW}'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of running zed processes. zed starts hot spares and sends the e-mails of ZFS.
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: cac2dabfb22047efaaf301f33bebc48d
+        expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/proc.num[zed],10m)=0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/proc.num[zed])>0
+        name: ZFS event daemon (zed) is not running
+        opdata: 'Processes: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Without zed, a hot spare does not replace a failed disk by itself and ZFS sends no e-mail. Start it with 'systemctl enable --now zfs-zed' and read 'journalctl -u zfs-zed'.
+        dependencies:
+        - name: 'ZFS NAS telemetry: No fast data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.size,{$LZFS.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ada480972a3943198f90892fc4acf6e3
+      name: 'NAS NFS: Listening transports'
+      key: vfs.file.contents[/proc/fs/nfsd/portlist]
+      delay: '{$LZFS.INTERVAL.SLOW}'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Transports on which the kernel NFS server listens (/proc/fs/nfsd/portlist). No value when the NFS server was never loaded.
+      valuemap:
+        name: LZFS NFS transports
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - 'return (/^tcp /m.test(value) ? 1 : 0) + (/^rdma /m.test(value) ? 2 : 0);'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: network
+    - uuid: 5317cb3d64ab4924be31a20be63bd9d4
+      name: 'NAS SMB: Server listens'
+      key: net.tcp.listen[{$LZFS.SMB.PORT}]
+      delay: '{$LZFS.INTERVAL.SLOW}'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 1 when a program listens on TCP port {$LZFS.SMB.PORT}.
+      valuemap:
+        name: LZFS service state
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: network
+    - uuid: 51b406b7d6e445bea28a7aa8e1e69ba2
+      name: 'NAS NFS/RDMA: Connected clients'
+      type: DEPENDENT
+      key: nas.nfs.rdma.clients
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: 'Same value as "NAS NFS/RDMA: Active connections", stored only when it changes so that a whole day can be compared cheaply.'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.nfs_rdma_conns
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      triggers:
+      - uuid: 90d79b0a8c594ae5a7a30254007dd977
+        expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.nfs.rdma.clients,10m)=0 and max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.nfs.rdma.clients,1d)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.nfs.rdma.clients)>0 or max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.nfs.rdma.clients,1d)=0
+        name: 'NFS/RDMA: All clients have disconnected'
+        opdata: 'Clients: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: At least one NFS/RDMA client was connected during the last day and none has been for 10 minutes. If clients should be connected, check the network link, the RDMA card and the switch ('rdma link', 'rdma res show cm_id'). Closes by itself after a day; where clients come and go every day, disable this alert on the host.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'ZFS NAS telemetry: No fast data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.size,{$LZFS.NODATA.FAST})=1
+        - name: RDMA port link is down
+          expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.rdma.up)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: a8b9408f25bf41ceb07e4ed93080f77d
+      name: 'ZFS pool: Get detailed status'
+      key: nas.zpool.status
+      delay: '{$LZFS.INTERVAL.STATUS}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: 'Devices, error counters, scrub and usable space, from files/nas-zpool-status.sh (OpenZFS 2.3 or later, no root access). Not supported while the script is not installed: the other items do not need it.'
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var data = JSON.parse(value), pools = data.status.pools || {}, name = Object.keys(pools)[0];
+          if (!name) {
+              throw 'no pool in the answer of zpool status';
+          }
+          var pool = pools[name], bad = 0, io = 0, cksum = 0, slow = 0, notes = [];
+          function num(v) {
+              v = Number(v);
+              return isNaN(v) ? 0 : v;
+          }
+          function walk(vdevs) {
+              Object.keys(vdevs || {}).sort().forEach(function (k) {
+                  var v = vdevs[k], rw = num(v.read_errors) + num(v.write_errors), ck = num(v.checksum_errors), note = [];
+                  io += rw;
+                  cksum += ck;
+                  slow += num(v.slow_ios);
+                  if (!v.vdevs && ['ONLINE', 'AVAIL', 'INUSE'].indexOf(v.state) < 0) {
+                      bad++;
+                      note.push(v.state);
+                  }
+                  if (rw) {
+                      note.push(rw + ' read/write errors');
+                  }
+                  if (ck) {
+                      note.push(ck + ' checksum errors');
+                  }
+                  if (note.length) {
+                      notes.push(k + (v.was ? ' (was ' + v.was + ')' : '') + ': ' + note.join(', '));
+                  }
+                  walk(v.vdevs);
+              });
+          }
+          Object.keys(pool.vdevs || {}).forEach(function (root) {
+              walk(pool.vdevs[root].vdevs);
+          });
+          ['special', 'dedup', 'logs', 'l2cache', 'spares'].forEach(function (group) {
+              walk(pool[group]);
+          });
+          var scan = pool.scan_stats || {}, resilver = scan['function'] === 'RESILVER', known = resilver || scan['function'] === 'SCRUB';
+          var out = {bad: bad, io_errors: io, cksum_errors: cksum, slow_ios: slow, data_errors: num(pool.error_count),
+              devices: notes.join('; ') || 'no problem', running_since: 0};
+          if (!known) {
+              out.scan = scan['function'] && scan['function'] !== 'NONE' ? 8 : 0;
+          } else if (scan.state === 'SCANNING') {
+              out.scan = resilver ? 5 : num(scan.scrub_pause) ? 2 : 1;
+              out.running_since = out.scan === 2 ? 0 : num(scan.start_time);
+          } else if (scan.state === 'FINISHED') {
+              out.scan = resilver ? 6 : 4;
+              out.scan_end = num(scan.end_time);
+              out.scan_errors = num(scan.errors);
+          } else {
+              out.scan = scan.state !== 'CANCELED' ? 8 : resilver ? 7 : 3;
+          }
+          if (out.scan === 0) {
+              out.scan_end = 0;
+          }
+          out.usable = data.space.usable_b;
+          out.usable_pct = data.space.used_b + data.space.usable_b > 0 ?
+              Math.round(10000 * data.space.usable_b / (data.space.used_b + data.space.usable_b)) / 100 : 0;
+          return JSON.stringify(out);
+      tags:
+      - tag: component
+        value: raw
+    - uuid: cb01307b99e64021bc9d198562aa3baa
+      name: 'ZFS pool: Devices with problems'
+      type: DEPENDENT
+      key: zfs.status.devices
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '0'
+      value_type: TEXT
+      description: Name, state and error counters of every device that is not healthy, or "no problem".
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.devices
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+    - uuid: 3cc0398b9bd349ba8ce1596e5771dc11
+      name: 'ZFS pool: Failed or missing devices'
+      type: DEPENDENT
+      key: zfs.status.bad
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of disks, log, cache and spare devices that are neither online nor available.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.bad
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: 9d425a3c25d946488f985fe05f5bf0d3
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad)>0
+        name: 'ZFS pool: A device failed or is missing'
+        event_name: 'ZFS pool: A device failed or is missing: {?last(//zfs.status.devices)}'
+        opdata: 'Failed devices: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: At least one disk, log, cache or spare device is absent, removed or faulted. If redundancy is lost, "ZFS pool is not ONLINE" is open too; a failed spare or cache leaves the pool ONLINE and only shows here. Check the cable and 'zpool status', then replace the device with 'zpool replace'.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 761e20059c114990ba3a0361993e1e7d
+        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad,{$LZFS.NODATA.STATUS})=1 and count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad,7d)>0
+        name: 'ZFS NAS telemetry: Detailed pool status stopped arriving'
+        opdata: 'Last value: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'nas.zpool.status worked and no longer does, so failed disks, errors and old scrubs are not seen. Read the error of the item "ZFS pool: Get detailed status"; "a previous zpool command has not finished" means that the pool may be hung: check ''journalctl -k'' now.'
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 28e536b62376482287e7cb0ea2edd0e9
+        expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad,{$LZFS.NODATA.STATUS})=1 and count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad,7d)=0
+        name: 'ZFS NAS telemetry: Disks, scrub and usable space are not monitored (nas.zpool.status missing)'
+        opdata: 'Last value: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The host does not answer nas.zpool.status. Install files/nas-zpool-status.sh and files/21-nas-zpool-status.conf (OpenZFS 2.3 or later), or close this alert by hand.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'ZFS NAS telemetry: No slow data from agent'
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: a11bd36b381a4d09aeb6d0e4e91b99d8
+      name: 'ZFS pool: Read and write errors'
+      type: DEPENDENT
+      key: zfs.status.io_errors
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Read and write errors of all devices since the last import or 'zpool clear'.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.io_errors
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+    - uuid: bf1a0bbb516a4df79b71a0c787b73a46
+      name: 'ZFS pool: Checksum errors'
+      type: DEPENDENT
+      key: zfs.status.cksum_errors
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Checksum errors of all devices since the last import or 'zpool clear'.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cksum_errors
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+    - uuid: 940b7e1d96b7425b8a85b40ec9fa722a
+      name: 'ZFS pool: Slow requests'
+      type: DEPENDENT
+      key: zfs.status.slow_ios
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Disk requests that took more than 30 seconds (zio_slow_io_ms), since the last import or 'zpool clear'.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.slow_ios
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: 47f2c00b672e4b268b8848d3cbb4fc61
+        expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.slow_ios)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.slow_ios,{$LZFS.EVENT.WINDOW}))>{$LZFS.SLOW.IO.MAX.WARN}
+        name: 'ZFS pool: A device answers very slowly (>{$LZFS.SLOW.IO.MAX.WARN} slow requests in {$LZFS.EVENT.WINDOW})'
+        opdata: 'Slow requests: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Requests take more than 30 seconds, which often comes before a disk failure. Find the device with 'zpool status -s' and 'zpool iostat -vl', then check it with 'smartctl -a'.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'ZFS pool: Repeated device errors (>={$LZFS.ERRORS.MAX.HIGH} in {$LZFS.EVENT.WINDOW})'
+          expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors,{$LZFS.EVENT.WINDOW}))+(last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors,{$LZFS.EVENT.WINDOW}))>={$LZFS.ERRORS.MAX.HIGH}
+        - name: 'ZFS pool: A device failed or is missing'
+          expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad)>0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: a008433843a2447c9989f6e45e033dcc
+      name: 'ZFS pool: Permanent data errors'
+      type: DEPENDENT
+      key: zfs.status.data_errors
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Number of files or objects that ZFS could not repair.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data_errors
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: b575f60a64fa4dba86711b66f7a79b40
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.data_errors)>0
+        name: 'ZFS pool: Files are damaged (permanent data errors)'
+        opdata: 'Damaged objects: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'ZFS could not repair some data. List the files with ''zpool status -v'', restore them from a backup, then run ''zpool scrub'': the list is cleared after a clean scrub. Find the cause (disk, cable, memory) before you trust the pool again.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 620e60fc1d71489b8d97e24472a03f87
+      name: 'ZFS pool: Scrub or resilver state'
+      type: DEPENDENT
+      key: zfs.status.scan
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: State of the last scrub or resilver.
+      valuemap:
+        name: LZFS scan state
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.scan
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: a9aab56a9a5041e5af822f10327278f0
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan)=5
+        name: 'ZFS pool: Resilver in progress, redundancy is reduced'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'A disk is being rebuilt. Until it ends, another disk failure can lose the pool: avoid heavy work, do not unplug anything, and follow it with ''zpool status''.'
+        dependencies:
+        - name: 'ZFS pool: Scrub or resilver takes too long (>{$LZFS.SCAN.DURATION.MAX})'
+          expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.running_since)>0 and now()-last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.running_since)>{$LZFS.SCAN.DURATION.MAX}
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: f87f7e1b258449a79779e822bc86f15b
+        expression: min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan,{$LZFS.SCAN.PAUSED.MAX})>=2 and max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan,{$LZFS.SCAN.PAUSED.MAX})<=3 and count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan,1h:now-{$LZFS.SCAN.PAUSED.MAX})>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan)<2 or last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan)>3
+        name: 'ZFS pool: Scrub paused or cancelled for {$LZFS.SCAN.PAUSED.MAX}'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The last scrub did not finish, so silent errors may remain on the disks. Resume or start it again with 'zpool scrub'.
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 8c4cb13f42144d399d1755689005c59a
+      name: 'ZFS pool: Scrub or resilver start time'
+      type: DEPENDENT
+      key: zfs.status.running_since
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      units: unixtime
+      description: Start of the scrub or resilver in progress, 0 when none runs or when it is paused.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.running_since
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: 52d48534830b48888d6e356beb9110a0
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.running_since)>0 and now()-last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.running_since)>{$LZFS.SCAN.DURATION.MAX}
+        name: 'ZFS pool: Scrub or resilver takes too long (>{$LZFS.SCAN.DURATION.MAX})'
+        opdata: 'Started: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: A scrub that used to finish and no longer does often means a slow, failing disk or a pool that is too busy. Compare the disks with 'zpool iostat -vl 5' and read the progress in 'zpool status'. On a very large pool, raise {$LZFS.SCAN.DURATION.MAX}.
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 0399a62a4f6948ab87110a716846fbe3
+      name: 'ZFS pool: Last complete scrub'
+      type: DEPENDENT
+      key: zfs.status.scan_end
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      units: unixtime
+      description: End of the last complete scrub, or of a complete resilver, which also reads the data in use. 0 when none ever ran. Keeps its value while a scrub is running.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.scan_end
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: 2453cec5761141b6b277e385149b3fc2
+        expression: now()-last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan_end)>{$LZFS.SCRUB.AGE.AVG}
+        name: 'ZFS pool: No complete scrub for more than {$LZFS.SCRUB.AGE.AVG}, or never'
+        opdata: 'Last end: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: Errors that nobody reads stay hidden until a disk fails, and then cannot be repaired. Run 'zpool scrub' now and restore the monthly job (/etc/cron.d/zfsutils-linux or the zfs-scrub timer).
+        tags:
+        - tag: scope
+          value: notice
+      - uuid: 38e485eeb08344af992955ecbb8e8b3b
+        expression: now()-last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan_end)>{$LZFS.SCRUB.AGE.WARN}
+        name: 'ZFS pool: Last complete scrub is old (>{$LZFS.SCRUB.AGE.WARN})'
+        opdata: 'Last end: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: A scheduled scrub was missed. Check the monthly job (/etc/cron.d/zfsutils-linux or the zfs-scrub timer), or run 'zpool scrub' by hand. If you scrub less often on purpose, raise the two {$LZFS.SCRUB.AGE.*} macros.
+        dependencies:
+        - name: 'ZFS pool: No complete scrub for more than {$LZFS.SCRUB.AGE.AVG}, or never'
+          expression: now()-last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan_end)>{$LZFS.SCRUB.AGE.AVG}
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 4fe6ae015c1c448ba122c3c9ff16ee39
+      name: 'ZFS pool: Errors of the last scrub'
+      type: DEPENDENT
+      key: zfs.status.scan_errors
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      description: Errors that the last complete scrub or resilver could not repair.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.scan_errors
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: 5c004b41571d4969a6a3e1e3dcdb48f4
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.scan_errors)>0
+        name: 'ZFS pool: The last scrub found errors it could not repair'
+        event_name: 'ZFS pool: The last scrub found errors it could not repair: {?last(//zfs.status.devices)}'
+        opdata: 'Errors: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'Data on the disks is damaged beyond what redundancy can repair. List the files with ''zpool status -v'' and restore them, find the faulty part, then run ''zpool scrub'' again: a clean scrub closes this alert.'
+        dependencies:
+        - name: 'ZFS pool: Files are damaged (permanent data errors)'
+          expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.data_errors)>0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 68c10157f1484e2f90968fb9070bf291
+      name: 'ZFS pool: Usable space left, in percent'
+      type: DEPENDENT
+      key: zfs.status.usable_pct
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Space that datasets can still use, compared with what they use now.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.usable_pct
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: capacity
+      triggers:
+      - uuid: 6e543210a55647e393bf8693d91cc103
+        expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable_pct)<{$LZFS.USABLE.MIN.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable_pct)>{$LZFS.USABLE.MIN.HIGH}*1.25
+        name: 'ZFS pool: Usable space is almost exhausted (<{$LZFS.USABLE.MIN.HIGH}%)'
+        opdata: 'Usable: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Datasets are about to refuse writes, although 'zpool list' still shows free space (it ignores parity and reservations). Delete old snapshots ('zfs list -t snapshot -s used') or files, move data elsewhere, or add disks. ZFS also becomes slow when almost full.
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: ef7ecb2c791b4b2b9ce79d2fe66527ef
+      name: 'ZFS pool: Usable space left'
+      type: DEPENDENT
+      key: zfs.status.usable
+      delay: '0'
+      history: '{$LZFS.HISTORY.SLOW}'
+      trends: '{$LZFS.TRENDS}'
+      units: B
+      description: 'Space that a dataset without quota can still use: the smallest "available" of the root dataset and its children (''zfs list''). Takes parity and reservations into account, unlike "ZFS pool: Free space".'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.usable
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LZFS.HEARTBEAT}'
+      master_item:
+        key: nas.zpool.status
+      tags:
+      - tag: component
+        value: capacity
+      triggers:
+      - uuid: 20fda610b6f046eca51144c5628ff9e2
+        expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,1h:now-1d)>0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)<{$LZFS.FULL.TIME.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3
+        name: 'ZFS pool: Full in less than {$LZFS.FULL.TIME.HIGH} at the current pace'
+        opdata: 'Space left: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: At the pace of the last 7 days, writes will soon fail. Find what grows ('zfs list -o space -s used', 'zfs get -r written'), stop it or free space now.
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: 728e83e4738345798eaef596a136c74e
+        expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,1h:now-1d)>0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)<{$LZFS.FULL.TIME.AVG}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>{$LZFS.FULL.TIME.AVG}*1.3
+        name: 'ZFS pool: Full in less than {$LZFS.FULL.TIME.AVG} at the current pace'
+        opdata: 'Space left: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: At the pace of the last 7 days, the pool will be full within weeks. Delete old snapshots or data, or order disks now.
+        dependencies:
+        - name: 'ZFS pool: Full in less than {$LZFS.FULL.TIME.HIGH} at the current pace'
+          expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,1h:now-1d)>0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)<{$LZFS.FULL.TIME.HIGH}
+          recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3
+        tags:
+        - tag: scope
+          value: capacity
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux
+    - tag: target
+      value: zfs
+    macros:
+    - macro: '{$LZFS.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast ZFS ARC, pool I/O and active connection counters.
+    - macro: '{$LZFS.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for slow ZFS pool capacity/health, RDMA link and service states.
+    - macro: '{$LZFS.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for fast (1s) items.
+    - macro: '{$LZFS.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for slow (30s) items.
+    - macro: '{$LZFS.TRENDS}'
+      value: 1095d
+      description: Trends retention period (default 3 years).
+    - macro: '{$LZFS.HEARTBEAT}'
+      value: 1m
+      description: Discard-unchanged heartbeat period for slow (30s) items.
+    - macro: '{$LZFS.NODATA.FAST}'
+      value: 30s
+      description: Period without fast telemetry before raising a nodata trigger.
+    - macro: '{$LZFS.NODATA.SLOW}'
+      value: 3m
+      description: Period without slow telemetry before raising a nodata trigger.
+    - macro: '{$LZFS.POOL.CAP.WARN}'
+      value: '80'
+      description: Warning threshold (%) for ZFS pool capacity used.
+    - macro: '{$LZFS.POOL.CAP.CRIT}'
+      value: '90'
+      description: High threshold (%) for ZFS pool capacity used.
+    - macro: '{$LZFS.ARC.HIT.MIN.WARN}'
+      value: '80'
+      description: Warning threshold (%) for ZFS ARC hit ratio over 15 minutes.
+    - macro: '{$LZFS.INTERVAL.STATUS}'
+      value: 1m
+      description: Polling interval of nas.zpool.status (devices, errors, scrub, usable space).
+    - macro: '{$LZFS.EVENT.WINDOW}'
+      value: 1h
+      description: How long an alert on an error counter stays open after the last increase.
+    - macro: '{$LZFS.NODATA.NATIVE}'
+      value: 10m
+      description: Window without data from the native /proc items before raising a WARNING trigger.
+    - macro: '{$LZFS.NODATA.POOL}'
+      value: 5m
+      description: Window without the state of a discovered pool before raising a HIGH trigger.
+    - macro: '{$LZFS.NODATA.STATUS}'
+      value: 10m
+      description: Window without data from nas.zpool.status before saying so.
+    - macro: '{$LZFS.ERRORS.MAX.HIGH}'
+      value: '10'
+      description: High threshold for new read, write and checksum errors of the pool within {$LZFS.EVENT.WINDOW}.
+    - macro: '{$LZFS.SLOW.IO.MAX.WARN}'
+      value: '10'
+      description: Warning threshold for new disk requests slower than 30s (zio_slow_io_ms) within {$LZFS.EVENT.WINDOW}.
+    - macro: '{$LZFS.SCRUB.AGE.WARN}'
+      value: 40d
+      description: Warning threshold for the time since the last complete scrub. A monthly scrub is at most 35 days old.
+    - macro: '{$LZFS.SCRUB.AGE.AVG}'
+      value: 75d
+      description: Average threshold for the time since the last complete scrub (two monthly scrubs missed).
+    - macro: '{$LZFS.SCAN.DURATION.MAX}'
+      value: 48h
+      description: Warning threshold for the duration of a scrub or a resilver.
+    - macro: '{$LZFS.SCAN.PAUSED.MAX}'
+      value: 1d
+      description: Warning threshold for the time a scrub stays paused or cancelled.
+    - macro: '{$LZFS.USABLE.MIN.HIGH}'
+      value: '2'
+      description: High threshold (%) for the space that datasets can still use.
+    - macro: '{$LZFS.FULL.TIME.AVG}'
+      value: 30d
+      description: Average threshold for the estimated time before the pool is full.
+    - macro: '{$LZFS.FULL.TIME.HIGH}'
+      value: 7d
+      description: High threshold for the estimated time before the pool is full.
+    - macro: '{$LZFS.POOL.GROWTH.MAX}'
+      value: '3'
+      description: Warning threshold (% of the pool size) for the space allocated within 24h.
+    - macro: '{$LZFS.POOL.FRAG.MAX.WARN}'
+      value: '50'
+      description: Warning threshold (%) for free space fragmentation over 1h.
+    - macro: '{$LZFS.ARC.TARGET.MIN.WARN}'
+      value: '10'
+      description: Warning threshold (% of the maximum) for the ARC target size over 30m, when memory is also short.
+    - macro: '{$LZFS.ARC.FREE.MIN.WARN}'
+      value: '5'
+      description: Free memory seen by ZFS (% of the ARC maximum) under which memory is considered short.
+    - macro: '{$LZFS.SMB.PORT}'
+      value: '445'
+      description: TCP port on which the SMB server must listen.
+    - macro: '{$LZFS.SEEN.WINDOW}'
+      value: 7d
+      description: NFS over RDMA is expected if it was seen within this period.
+    dashboards:
+    - uuid: 6a8db47caf574483a024f46384409c84
+      name: ZFS Storage and File Services overview
+      pages:
+      - name: Overview
+        widgets:
+        - type: graph
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+              name: 'ZFS ARC: Size vs target max'
+          - type: STRING
+            name: reference
+            value: LZFAA
+        - type: graph
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+              name: 'ZFS pool: ARC and direct throughput'
+          - type: STRING
+            name: reference
+            value: LZFAB
+        - type: graph
+          y: '5'
+          width: '72'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+              name: 'NAS file services: Active connections'
+          - type: STRING
+            name: reference
+            value: LZFAC
+    valuemaps:
+    - uuid: fd719429c4af44fe9e40ddf2fd24d6f0
+      name: LZFS pool health
+      mappings:
+      - value: '0'
+        newvalue: Degraded / Faulted
+      - value: '1'
+        newvalue: Online
+    - uuid: 960f7dec30b24d81a5b41cc6ac54e149
+      name: LZFS link state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Active
+    - uuid: 0977f71293f240af82dd64946e2fe29d
+      name: LZFS service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Active
+    - uuid: a75980fdeb794ea0a60426bf6ca4588a
+      name: LZFS pool state
+      mappings:
+      - value: '0'
+        newvalue: ONLINE
+      - value: '1'
+        newvalue: DEGRADED
+      - value: '2'
+        newvalue: FAULTED
+      - value: '3'
+        newvalue: SUSPENDED
+      - value: '4'
+        newvalue: UNAVAIL
+      - value: '5'
+        newvalue: OFFLINE
+      - value: '6'
+        newvalue: REMOVED
+      - value: '7'
+        newvalue: Other
+    - uuid: 7e5f1a44140e4c3e885fd9be583abc7f
+      name: LZFS scan state
+      mappings:
+      - value: '0'
+        newvalue: Never run
+      - value: '1'
+        newvalue: Scrub running
+      - value: '2'
+        newvalue: Scrub paused
+      - value: '3'
+        newvalue: Scrub cancelled
+      - value: '4'
+        newvalue: Scrub finished
+      - value: '5'
+        newvalue: Resilver running
+      - value: '6'
+        newvalue: Resilver finished
+      - value: '7'
+        newvalue: Resilver cancelled
+      - value: '8'
+        newvalue: Other
+    - uuid: 69c798ae5caa485380717647833db766
+      name: LZFS NFS transports
+      mappings:
+      - value: '0'
+        newvalue: None
+      - value: '1'
+        newvalue: TCP
+      - value: '2'
+        newvalue: RDMA
+      - value: '3'
+        newvalue: TCP and RDMA
+    discovery_rules:
+    - uuid: f3f64d24805041e583f7107c25d46059
+      name: ZFS pools discovery
+      key: vfs.dir.get[/proc/spl/kstat/zfs,"^state$",,file,,1]
+      delay: 10m
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers every imported pool, not only the one of /etc/default/zabbix-telemetry.
+      item_prototypes:
+      - uuid: 38925be612e3450d9f0bdc7c0276750e
+        name: 'ZFS pool {#POOL}: State'
+        key: vfs.file.contents["/proc/spl/kstat/zfs/{#POOL}/state"]
+        delay: '{$LZFS.INTERVAL.SLOW}'
+        history: '{$LZFS.HISTORY.SLOW}'
+        trends: '{$LZFS.TRENDS}'
+        description: State of the pool as seen by the kernel (/proc/spl/kstat/zfs/{#POOL}/state).
+        valuemap:
+          name: LZFS pool state
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var states = {ONLINE: 0, DEGRADED: 1, FAULTED: 2, SUSPENDED: 3, UNAVAIL: 4, OFFLINE: 5, REMOVED: 6};
+            value = value.trim();
+            return states[value] === undefined ? 7 : states[value];
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LZFS.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: storage
+        trigger_prototypes:
+        - uuid: 10bdcb3c18fe4927a2a345350ff5197f
+          expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents["/proc/spl/kstat/zfs/{#POOL}/state"])>=2
+          name: 'ZFS pool {#POOL}: Suspended or faulted, data is unavailable'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: DISASTER
+          description: 'ZFS stopped all access to this pool: too many devices are gone. Programs that use it hang. Do not reboot yet: check power, cables and the disk controller (''journalctl -k''), and once the disks are back run ''zpool clear {#POOL}''.'
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: 949ba25c4f4b45e18fd2f8d5a08c0a97
+          expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents["/proc/spl/kstat/zfs/{#POOL}/state"])=1 and last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.healthy)=1
+          name: 'ZFS pool {#POOL}: Degraded'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: 'This pool lost a device; another failure may lose its data. Find the device with ''zpool status {#POOL}'' and replace it. Only raised for the other pools: "ZFS pool is not ONLINE" covers the main one, and hides this alert while it is open.'
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: 8b7a104551cc4b1fa8492e89772efa73
+          expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents["/proc/spl/kstat/zfs/{#POOL}/state"],{$LZFS.NODATA.POOL})=1 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_throttle_count +[0-9]+ +(-?[0-9]+)",,,,\1],{$LZFS.NODATA.POOL})=0
+          name: 'ZFS pool {#POOL}: No longer imported'
+          opdata: 'Last state: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: This pool was imported and has disappeared, while ZFS itself still answers. If nobody exported it, check the disks and the controller ('journalctl -k', 'zpool import'). If it was exported on purpose, close the alert by hand; it is forgotten after 7 days.
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: availability
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          return JSON.stringify(JSON.parse(value).map(function (f) {
+              return {'{#POOL}': f.dirname.split('/').pop()};
+          }));
+  graphs:
+  - uuid: d18359225cce49be9c37f049ae4473dd
+    name: 'ZFS ARC: Size vs target max'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+        key: zfs.arc.size
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+        key: zfs.arc.c_max
+  - uuid: 83fa9d95b71743c99f289b7402c79092
+    name: 'ZFS pool: ARC and direct throughput'
+    graph_items:
+    - color: 2774A4
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+        key: zfs.pool.arc_read_bps
+    - sortorder: '1'
+      color: 1A7C11
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+        key: zfs.pool.arc_write_bps
+    - sortorder: '2'
+      color: A54F10
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+        key: zfs.pool.direct_read_bps
+    - sortorder: '3'
+      color: F63100
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+        key: zfs.pool.direct_write_bps
+  - uuid: 22132cd8ca6f41de88cac91b35c09753
+    name: 'NAS file services: Active connections'
+    graph_items:
+    - color: 2774A4
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+        key: nas.smb.conns
+    - sortorder: '1'
+      color: 1A7C11
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+        key: nas.nfs.rdma.conns
+    - sortorder: '2'
+      color: 6C59DC
+      item:
+        host: Linux ZFS Storage and File Services by Zabbix agent extended alerts
+        key: nas.app.webui.conns
+  triggers:
+  - uuid: b2619bd9c73d4edf94d495d532fad623
+    expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^c +[0-9]+ +(-?[0-9]+)",,,,\1],30m)*100<last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.c_max)*{$LZFS.ARC.TARGET.MIN.WARN} and max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_available_bytes +[0-9]+ +(-?[0-9]+)",,,,\1],30m)*100<last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.c_max)*{$LZFS.ARC.FREE.MIN.WARN}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^c +[0-9]+ +(-?[0-9]+)",,,,\1],10m)*100>last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.c_max)*{$LZFS.ARC.TARGET.MIN.WARN}*1.5 or min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_available_bytes +[0-9]+ +(-?[0-9]+)",,,,\1],10m)*100>last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.c_max)*{$LZFS.ARC.FREE.MIN.WARN}*2
+    name: 'ZFS ARC: Cache squeezed out by other programs (target under {$LZFS.ARC.TARGET.MIN.WARN}% for 30m)'
+    opdata: 'Target: {ITEM.LASTVALUE1}, maximum: {ITEM.LASTVALUE2}, free: {ITEM.LASTVALUE3}'
+    priority: WARNING
+    description: 'The read cache has shrunk to almost nothing because the host has no free memory: disks do all the work and everything slows down. Find what grew with ''ps aux --sort=-rss'', or raise zfs_arc_min to reserve memory for the cache. A small cache right after a boot, with free memory, does not raise this alert.'
+    dependencies:
+    - name: 'ZFS NAS telemetry: No fast data from agent'
+      expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.arc.size,{$LZFS.NODATA.FAST})=1
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: b4152637a8c9450ebc62c27fad91939d
+    expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist],2m)=0 and min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs,2m)=1
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist])>0 or last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs)=0
+    name: 'NFS: The server is active but no longer listens'
+    opdata: 'Listening: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'systemd says that the NFS server is active, but the kernel has no NFS listener: clients hang. Read ''cat /proc/fs/nfsd/portlist'' and ''journalctl -u nfs-server'', then restart the service.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 4bd999f613a2415ebb64209f830abc2f
+    expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist],2m)<2 and max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist],{$LZFS.SEEN.WINDOW})>=2 and min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs,2m)=1
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist])>=2 or last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs)=0
+    name: 'NFS: RDMA listener is gone, clients cannot use NFS over RDMA'
+    opdata: 'Listening: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: The NFS server listened on RDMA within {$LZFS.SEEN.WINDOW} and no longer does; clients mounted with proto=rdma hang. It often starts before the RDMA card is ready. Check 'cat /proc/fs/nfsd/portlist' and 'rdma link', then add the listener again with 'echo rdma 20049 > /proc/fs/nfsd/portlist' or restart the NFS server. If RDMA was removed on purpose, close the alert by hand.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'NFS: The server is active but no longer listens'
+      expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist],2m)=0 and min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs,2m)=1
+      recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/vfs.file.contents[/proc/fs/nfsd/portlist])>0 or last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.nfs)=0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 2a502b956fae4ff2aa8f2a018ca6f916
+    expression: max(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/net.tcp.listen[{$LZFS.SMB.PORT}],2m)=0 and min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.smb,2m)=1
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/net.tcp.listen[{$LZFS.SMB.PORT}])=1 or last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/nas.svc.smb)=0
+    name: 'SMB: The server is active but no longer listens on port {$LZFS.SMB.PORT}'
+    opdata: 'Listening: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'systemd says that the SMB server is active, but nothing listens on its port: clients cannot connect. Read ''ss -ltnp'' and the log of the service, then restart it. If it uses another port, set {$LZFS.SMB.PORT}.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: d9f7e1107ea44194ba7eebdf589a1102
+    expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors,{$LZFS.EVENT.WINDOW}))+(last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors,{$LZFS.EVENT.WINDOW}))>={$LZFS.ERRORS.MAX.HIGH}
+    name: 'ZFS pool: Repeated device errors (>={$LZFS.ERRORS.MAX.HIGH} in {$LZFS.EVENT.WINDOW})'
+    event_name: 'ZFS pool: Repeated device errors (>={$LZFS.ERRORS.MAX.HIGH} in {$LZFS.EVENT.WINDOW}): {?last(//zfs.status.devices)}'
+    opdata: 'Read/write: {ITEM.LASTVALUE1}, checksum: {ITEM.LASTVALUE2}'
+    priority: HIGH
+    description: A device returns errors one after the other and will probably be dropped from the pool. Make sure that the backup is recent, then check the cable, the controller ('journalctl -k') and SMART ('smartctl -a'), and prepare a replacement disk. Errors on several disks at once point to the controller, the cables or memory.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'ZFS pool: A device failed or is missing'
+      expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad)>0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 6c999ecedd114e2e8de41f1c422c1fc7
+    expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors,{$LZFS.EVENT.WINDOW}))>0 and (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors,{$LZFS.EVENT.WINDOW}))+(last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors,{$LZFS.EVENT.WINDOW}))<{$LZFS.ERRORS.MAX.HIGH}
+    name: 'ZFS pool: New read or write errors on a device'
+    event_name: 'ZFS pool: New read or write errors on a device: {?last(//zfs.status.devices)}'
+    opdata: 'Errors since the last clear: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: A device did not answer correctly; ZFS used the redundancy of the pool. Check the cable and 'journalctl -k', then SMART with 'smartctl -a'. Replace the disk if errors continue; otherwise reset the counters with 'zpool clear'.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'ZFS pool: Repeated device errors (>={$LZFS.ERRORS.MAX.HIGH} in {$LZFS.EVENT.WINDOW})'
+      expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors,{$LZFS.EVENT.WINDOW}))+(last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors,{$LZFS.EVENT.WINDOW}))>={$LZFS.ERRORS.MAX.HIGH}
+    - name: 'ZFS pool: A device failed or is missing'
+      expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad)>0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 99a0e18b37e84dcdbb23a03c86fda3a0
+    expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors,{$LZFS.EVENT.WINDOW}))>0 and (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors,{$LZFS.EVENT.WINDOW}))+(last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors,{$LZFS.EVENT.WINDOW}))<{$LZFS.ERRORS.MAX.HIGH}
+    name: 'ZFS pool: New checksum errors on a device'
+    event_name: 'ZFS pool: New checksum errors on a device: {?last(//zfs.status.devices)}'
+    opdata: 'Errors since the last clear: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: A device returned wrong data without reporting an error. ZFS repaired it if the pool has redundancy. Suspect the disk, its cable, the controller or memory without ECC. Run 'zpool scrub', and replace the part if errors come back.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'ZFS pool: Repeated device errors (>={$LZFS.ERRORS.MAX.HIGH} in {$LZFS.EVENT.WINDOW})'
+      expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.io_errors,{$LZFS.EVENT.WINDOW}))+(last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.cksum_errors,{$LZFS.EVENT.WINDOW}))>={$LZFS.ERRORS.MAX.HIGH}
+    - name: 'ZFS pool: A device failed or is missing'
+      expression: last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.bad)>0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 693e4506ba554b28bca00a3cb5bc122e
+    expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,1h:now-1d)>0 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=1 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)<{$LZFS.FULL.TIME.HIGH}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=0
+    name: 'ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.HIGH} at the current pace'
+    opdata: 'Space left: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: At the pace of the last 7 days, writes will soon fail. Find what grows ('zfs list -o space -s used', 'zfs get -r written'), stop it or free space now. This estimate uses raw free space, because nas.zpool.status is not available; datasets will be full earlier than estimated.
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: 09f2b77ea0244e70879fb109b7049504
+    expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,1h:now-1d)>0 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=1 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)<{$LZFS.FULL.TIME.AVG}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>{$LZFS.FULL.TIME.AVG}*1.3 or nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=0
+    name: 'ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.AVG} at the current pace'
+    opdata: 'Space left: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: At the pace of the last 7 days, the pool will be full within weeks. Delete old snapshots or data, or order disks now. This estimate uses raw free space, because nas.zpool.status is not available; datasets will be full earlier than estimated.
+    dependencies:
+    - name: 'ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.HIGH} at the current pace'
+      expression: count(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,1h:now-1d)>0 and nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=1 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>=0 and timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)<{$LZFS.FULL.TIME.HIGH}
+      recovery_expression: timeleft(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.free,7d,0)>{$LZFS.FULL.TIME.HIGH}*1.3 or nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.status.usable,{$LZFS.NODATA.STATUS})=0
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: c0caf7eda72f40c8be37f7f7cfc21159
+    expression: (last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.alloc)-min(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.alloc,1d))*100>last(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size)*{$LZFS.POOL.GROWTH.MAX}
+    name: 'ZFS pool: Unusual growth (>{$LZFS.POOL.GROWTH.MAX}% of the pool in 24h)'
+    opdata: 'Allocated: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'Far more data than usual was written within a day: a runaway log or backup, a copy, or files encrypted by malware (snapshots then grow as well). Find it with ''zfs get -r written'' and ''zfs list -o space''. Expected during a large copy: close it by hand.'
+    manual_close: 'YES'
+    dependencies:
+    - name: 'ZFS NAS telemetry: No slow data from agent'
+      expression: nodata(/Linux ZFS Storage and File Services by Zabbix agent extended alerts/zfs.pool.size,{$LZFS.NODATA.SLOW})=1
+    tags:
+    - tag: scope
+      value: capacity
