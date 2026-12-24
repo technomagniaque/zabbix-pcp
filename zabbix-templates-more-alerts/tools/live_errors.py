@@ -8,8 +8,9 @@ Three checks for each template of the folder:
 * Zabbix kept the ``error_handler`` of every preprocessing step (it drops it silently on some step types);
 * no item becomes unsupported with the values of ``live_scenarios.UNREADABLE``: list of (item key, value) that the
   collector may really return, such as a device that stopped answering;
-* the alerts named in ``live_scenarios.expected_when_lost()`` still open when the source is lost halfway. That optional function
-  returns ({macro: value}, steps, {trigger name}), where steps are (seconds to wait, item key, value).
+* the alerts named in ``live_scenarios.when_a_value_is_missing()`` open although another item of their expression has
+  nothing to store: an unsupported item would make the whole expression unknown. That optional function returns
+  ({macro: value}, steps, {trigger name}), where steps are (seconds to wait, item key, value).
 
 SPDX-License-Identifier: MIT
 """
@@ -25,6 +26,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_test as lt  # noqa: E402
 
+lt.COLLECTED = (*lt.COLLECTED, "INTERNAL")  # the test copy must not poll anything by itself
 HANDLERS = {"ORIGINAL_ERROR": "0", "DISCARD_VALUE": "1", "CUSTOM_VALUE": "2", "CUSTOM_ERROR": "3"}
 
 
@@ -49,7 +51,7 @@ def check(api: lt.Api, path: Path, sc) -> list[str]:
     values = getattr(sc, "UNREADABLE", [])
     if not values:
         return errors
-    macros, steps, wanted = sc.expected_when_lost() if hasattr(sc, "expected_when_lost") else ({}, [], set())
+    macros, steps, wanted = sc.when_a_value_is_missing() if hasattr(sc, "when_a_value_is_missing") else ({}, [], set())
     copy, name = lt.trapper_copy(doc)
     host = f"errors-{int(time.time())}"
     hostid = api.host(host, [api.load(lt.extend.render(copy), name)], macros)
