@@ -6,6 +6,8 @@
 - Corrected: an unreadable value made the item *not supported* (`zbxpg.pg.cache.hit_ratio`; for example PostgreSQL that cannot be reached).
   The template asked Zabbix to discard it with `error_handler` on a JavaScript step, but Zabbix ignores that without a word. The script now
   returns a marker that a second step discards.
+- Corrected: "Collector sequence stalled" fired at every start of the server and after every cut, because the first value received is
+  both the minimum and the maximum. The sequence must now also equal its value of 30 seconds ago.
 - Item keys and UUIDs are unchanged: the history is kept when the template is imported over the previous version.
 
 ## 7.0-1 (2026-11-19)

@@ -197,6 +197,32 @@ def hw_gpu(api) -> list[str]:
     return errors + [f"unsupported {u}" for u in lt.unsupported(api, h.id)]
 
 
+def pg_stalled(api) -> list[str]:
+    """Start of the server, a cut shorter and one longer than the window, then a frozen exporter."""
+    sc, name = scenarios_of("zabbix-server-pg-web"), "Collector sequence stalled"
+    h, errors = Host(api, "zabbix-server-pg-web", "template_zabbix_server_pg_web_zabbix_agent.yaml"), []
+
+    def document():
+        return [(sc.g.MASTER, sc.exporter(time.time()))]
+
+    for step, cut in (("start", 0), ("cut of 20s", 20), ("cut of 45s", 45)):
+        time.sleep(cut)
+        before = h.problems(name)
+        h.push(*document())
+        time.sleep(5)
+        h.feed(40, document)
+        if h.problems(name) != before:
+            errors.append(f"false alert, {step}: {name}")
+    before, frozen = h.problems(name), document()
+    h.feed(50, lambda: frozen)
+    if h.problems(name) != before + 1:
+        errors.append(f"{h.problems(name) - before} alert(s) for a frozen exporter, expected 1")
+    h.feed(10, document)
+    if not h.wait(name, False, 20):
+        errors.append(f"stays open after the return: {name}")
+    return errors
+
+
 WEB, BUILD, FAST = "a" * 64, "b" * 64, "pcp.fetch[docker-fast]"
 
 
@@ -319,7 +345,7 @@ def scripts(api) -> list[str]:
     return sorted(set(errors))
 
 
-SCENARIOS = {f.__name__: f for f in (nodata_kernel, nodata_kernel_active, nodata_zfs, nodata_pg, hw_gpu, docker, docker_active, idrac, scripts)}
+SCENARIOS = {f.__name__: f for f in (nodata_kernel, nodata_kernel_active, nodata_zfs, nodata_pg, hw_gpu, pg_stalled, docker, docker_active, idrac, scripts)}
 
 
 def reimport(api, previous: Path) -> list[str]:

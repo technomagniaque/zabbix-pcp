@@ -76,11 +76,11 @@ zabbix_export:
         value: health
       triggers:
       - uuid: dc0feabd706b42ad9f6d9ffb8dace544
-        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME}) and last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq)=last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,#1:now-30s)
         name: 'Zabbix server extra exporter: Collector sequence stalled'
         opdata: 'Seq: {ITEM.LASTVALUE1}'
         priority: HIGH
-        description: 'The exporter sequence number did not increment over {$ZBXPG.NODATA.TIME}: the collector loop is frozen.'
+        description: 'The exporter sequence number did not increment over {$ZBXPG.NODATA.TIME} (30 seconds at least): the collector loop is frozen.'
         dependencies:
         - &id001
           name: 'Zabbix server extra exporter: No data from collector'
@@ -209,7 +209,7 @@ zabbix_export:
         - *id001
         - *id002
         - name: 'Zabbix server extra exporter: Collector sequence stalled'
-          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME}) and last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq)=last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,#1:now-30s)
         - name: PostgreSQL collector connection failed
           expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.pg.error))>=0
         tags:
@@ -673,7 +673,7 @@ zabbix_export:
         - *id001
         - *id002
         - name: 'Zabbix server extra exporter: Collector sequence stalled'
-          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME}) and last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq)=last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,#1:now-30s)
         tags:
         - tag: scope
           value: availability
@@ -920,7 +920,7 @@ zabbix_export:
     - *id001
     - *id002
     - name: 'Zabbix server extra exporter: Collector sequence stalled'
-      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME}) and last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq)=last(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,#1:now-30s)
     tags:
     - tag: scope
       value: availability

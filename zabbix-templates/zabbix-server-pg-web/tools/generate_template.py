@@ -240,13 +240,16 @@ def build_template() -> dict:
         return it
 
     # Collector health items
+    # The first value alone is both the minimum and the maximum: without the older value, the alert opens at every start of the server.
+    # Zabbix 7.0 takes no user macro in a time shift, hence the fixed 30s.
     tr_seq_stalled = {
         "uuid": uid("trigger/seq_stalled"),
-        "expression": f"min({ref('zbxpg.exporter.seq')},{{$ZBXPG.NODATA.TIME}})=max({ref('zbxpg.exporter.seq')},{{$ZBXPG.NODATA.TIME}})",
+        "expression": f"min({ref('zbxpg.exporter.seq')},{{$ZBXPG.NODATA.TIME}})=max({ref('zbxpg.exporter.seq')},{{$ZBXPG.NODATA.TIME}})"
+                      f" and last({ref('zbxpg.exporter.seq')})=last({ref('zbxpg.exporter.seq')},#1:now-30s)",
         "name": "Zabbix server extra exporter: Collector sequence stalled",
         "opdata": "Seq: {ITEM.LASTVALUE1}",
         "priority": "HIGH",
-        "description": "The exporter sequence number did not increment over {$ZBXPG.NODATA.TIME}: the collector loop is frozen.",
+        "description": "The exporter sequence number did not increment over {$ZBXPG.NODATA.TIME} (30 seconds at least): the collector loop is frozen.",
         "dependencies": base_deps,
         "tags": tags(("scope", "availability")),
     }
