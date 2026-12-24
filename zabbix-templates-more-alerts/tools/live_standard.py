@@ -330,7 +330,12 @@ def reimport(api, previous: Path) -> list[str]:
             continue
         texts = [p.read_text(encoding="utf-8") for p in (old, new)]
         name = yaml.safe_load(texts[0])["zabbix_export"]["templates"][0]["template"]
-        hostid = api.host(f"reimport-{new.stem}-{le.STAMP}", [api.load(texts[0], name)])
+        face = {"main": 1, "useip": 1, "ip": "127.0.0.1", "dns": ""}
+        hostid = api("host.create", {
+            "host": f"reimport-{new.stem}-{le.STAMP}", "groups": [api("hostgroup.get", {"output": ["groupid"], "limit": 1})[0]],
+            "templates": [{"templateid": api.load(texts[0], name)}], "status": 1,  # disabled: nothing is polled
+            "interfaces": [{**face, "type": 1, "port": "10050"},
+                           {**face, "type": 2, "port": "161", "details": {"version": 2, "community": "public"}}]})["hostids"][0]
 
         def ids() -> dict:
             get = {"hostids": hostid, "output": ["key_"]}
