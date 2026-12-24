@@ -1,0 +1,1685 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 846977d1dfed4968bc5f8bdb363285bc
+    name: Templates/Operating systems
+  templates:
+  - uuid: cf8b00a0adfd4a1b893dc2b44743f034
+    template: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+    name: Linux Kernel and Hardware Telemetry by Zabbix agent (active) extended alerts
+    description: |
+      Extended alerts version of "Linux Kernel and Hardware Telemetry by Zabbix agent active": same items and same keys, more alerts.
+      Link this version OR the standard one to a host, never both (duplicate keys).
+
+      Added alerts: processes killed for lack of memory, swap, memory stalls, NUMA node full, storage hangs, kernel errors, machine checks, ECC memory, PCIe errors, heat, connection tracking, TCP and UDP losses, services that fail together or restart in a loop, missing or irregular data.
+      The added items use native agent keys (vfs.file.*, vfs.dir.get) and need no change on the host. Only the restart loop alerts need files/linux-telemetry.sh of this version.
+      In a container, /proc and /sys show the host's memory kills, NUMA nodes and hardware: use the standard version there and this one on the host.
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: ce8dd2a729824c1fb00c34b7fb99e88c
+      name: 'CPU: Average scaling frequency'
+      type: DEPENDENT
+      key: linux.cpu.freq_avg_hz
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Mean current CPU frequency across all cpufreq policies (0 when cpufreq is unavailable).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_freq_avg_hz
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: cpu
+      units: Hz
+    - uuid: a86993d479ce40998653ca5e921c4b4f
+      name: 'Filesystem: Allocated file handles'
+      type: DEPENDENT
+      key: linux.fs.file_nr_alloc
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Total number of allocated file handles from /proc/sys/fs/file-nr.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.file_nr_alloc
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: f80a723068cc43c2abc04df3e5f52b9c
+        expression: count(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,5m)<{$LKH.GAPS.MIN.COUNT} and count(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,5m:now-5m)<{$LKH.GAPS.MIN.COUNT}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,5m)>{$LKH.GAPS.MIN.COUNT}*1.2
+        name: 'Linux kernel telemetry: Fast data arrives with gaps for 10m'
+        opdata: 'Last value: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Fewer than {$LKH.GAPS.MIN.COUNT} samples arrived in each of the last two 5-minute periods, so short incidents can be missed. The host or the Zabbix server is overloaded, or the network loses packets. Check the host's load, the agent log, and the Zabbix queue.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 5b6aac2b46fa4ce58ceef91e880fd977
+      name: 'CPU: Hwmon max temperature'
+      type: DEPENDENT
+      key: linux.hwmon.cpu_max_c
+      delay: '0'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Highest temperature reported across CPU hwmon drivers (coretemp, k10temp, zenpower, acpitz); discarded if absent.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.hwmon_cpu_max_c
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      master_item:
+        key: linux.telemetry[slow]
+      tags:
+      - tag: component
+        value: temperature
+      value_type: FLOAT
+      units: °C
+      triggers:
+      - uuid: 807f5f8ed82a4e4793044fa89ed80639
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.WARN}
+        name: 'CPU: Hwmon temperature is high (>{$LKH.CPU.TEMP.MAX.WARN}°C for 3m)'
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Maximum CPU hwmon temperature stayed above {$LKH.CPU.TEMP.MAX.WARN}°C for 3 minutes.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        - name: 'CPU: Hwmon temperature is critical (>{$LKH.CPU.TEMP.MAX.CRIT}°C for 3m)'
+          expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.CRIT}
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 0bbd3228fa1743efacd466d0e97f7b45
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.CRIT}
+        name: 'CPU: Hwmon temperature is critical (>{$LKH.CPU.TEMP.MAX.CRIT}°C for 3m)'
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Maximum CPU hwmon temperature stayed above {$LKH.CPU.TEMP.MAX.CRIT}°C for 3 minutes. Check cooling, fans and airflow immediately.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 044b0257f646493e8d2d91fde95c14ae
+      name: 'NVMe: Hwmon max temperature'
+      type: DEPENDENT
+      key: linux.hwmon.nvme_max_c
+      delay: '0'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Highest temperature reported across NVMe hwmon sensors; discarded if absent.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.hwmon_nvme_max_c
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      master_item:
+        key: linux.telemetry[slow]
+      tags:
+      - tag: component
+        value: temperature
+      value_type: FLOAT
+      units: °C
+      triggers:
+      - uuid: d40c8cad70af402cacc629a2f10e20e3
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.nvme_max_c,3m)>{$LKH.NVME.TEMP.MAX.WARN}
+        name: 'NVMe: Hwmon temperature is high (>{$LKH.NVME.TEMP.MAX.WARN}°C for 3m)'
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Maximum NVMe hwmon temperature stayed above {$LKH.NVME.TEMP.MAX.WARN}°C for 3 minutes.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        - name: 'NVMe: Hwmon temperature is critical (>{$LKH.NVME.TEMP.MAX.CRIT}°C for 3m)'
+          expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.nvme_max_c,3m)>{$LKH.NVME.TEMP.MAX.CRIT}
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 7a0acdc11b654715b8b241e2f2add499
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.nvme_max_c,3m)>{$LKH.NVME.TEMP.MAX.CRIT}
+        name: 'NVMe: Hwmon temperature is critical (>{$LKH.NVME.TEMP.MAX.CRIT}°C for 3m)'
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Maximum NVMe hwmon temperature stayed above {$LKH.NVME.TEMP.MAX.CRIT}°C for 3 minutes. Thermal throttling or drive degradation risk.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: c156c278a5334b7d8725c127b5c2a982
+      name: 'Kernel: Entropy available'
+      type: DEPENDENT
+      key: linux.kernel.entropy_avail
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Available kernel entropy pool size from /proc/sys/kernel/random/entropy_avail.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.entropy_avail
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: os
+      units: bits
+      triggers:
+      - uuid: a8ea52a79b5c4122a9c17b7a7e458d1e
+        expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.kernel.entropy_avail,5m)<{$LKH.ENTROPY.MIN.WARN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.kernel.entropy_avail,5m)>{$LKH.ENTROPY.MIN.WARN}*1.2
+        name: 'Kernel: Entropy is low (<{$LKH.ENTROPY.MIN.WARN} bits for 5m)'
+        opdata: 'Available: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Programs that need random numbers (TLS, SSH, key generation) may block. Kernels 5.18 and later always report 256; on older kernels install 'rng-tools' or add a virtio-rng device to the virtual machine.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: c1835fd2661c46e098cb787938a96c35
+      name: 'Softnet: Packets dropped/s'
+      type: DEPENDENT
+      key: linux.softnet.dropped.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of packets dropped due to full per-CPU backlog queue from /proc/net/softnet_stat (column 2).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.softnet_dropped
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: pkt/s
+      triggers:
+      - uuid: 665c226b533c4fcf82dd840994e38127
+        expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.softnet.dropped.rate,1m)>{$LKH.SOFTNET.DROPS.MAX.WARN}
+        name: 'Softnet: Packet drops detected (>{$LKH.SOFTNET.DROPS.MAX.WARN} pkt/s)'
+        opdata: 'Drops: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Kernel softnet dropped incoming packets over the last minute. Check net.core.netdev_max_backlog, NAPI budget and NIC IRQ distribution.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 98c62a08d8e54ccd9bebb9087ea9bfe3
+      name: 'Softnet: Packets processed/s'
+      type: DEPENDENT
+      key: linux.softnet.packets.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of network packets processed across all CPUs from /proc/net/softnet_stat (column 1).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.softnet_packets
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: pkt/s
+    - uuid: 5b59df86bff245769c1359d2f3cd303c
+      name: 'Softnet: Time squeeze/s'
+      type: DEPENDENT
+      key: linux.softnet.time_squeeze.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of NAPI poll budget/time-squeeze events across all CPUs from /proc/net/softnet_stat (column 3).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.softnet_time_squeeze
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: /s
+      triggers:
+      - uuid: 792de7f47d1942db9b8e6273b477d556
+        expression: avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.softnet.time_squeeze.rate,10m)>{$LKH.SOFTNET.SQUEEZE.MAX.WARN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.softnet.time_squeeze.rate,10m)<{$LKH.SOFTNET.SQUEEZE.MAX.WARN}*0.5
+        name: 'Softnet: Packet processing runs out of time (>{$LKH.SOFTNET.SQUEEZE.MAX.WARN}/s for 10m)'
+        opdata: 'Squeezes: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The kernel often stops processing packets because its budget is used up; packet drops usually follow. Raise net.core.netdev_budget and net.core.netdev_budget_usecs, and spread the network card interrupts over more CPUs.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        - name: 'Softnet: Packet drops detected (>{$LKH.SOFTNET.DROPS.MAX.WARN} pkt/s)'
+          expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.softnet.dropped.rate,1m)>{$LKH.SOFTNET.DROPS.MAX.WARN}
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 4f2ec5e1f3f5443781cf3d19b9683321
+      name: 'Systemd: Active units count'
+      type: DEPENDENT
+      key: linux.systemd.active_units
+      delay: '0'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Number of systemd units currently in the active state.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.systemd_active
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      master_item:
+        key: linux.telemetry[slow]
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: a73e4352ecd249969296d394ac460ffa
+        expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.active_units,30m)<avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.active_units,1d:now-1h)*(100-{$LKH.UNITS.DROP.MAX})/100
+        name: 'Systemd: Units are missing (active units down by more than {$LKH.UNITS.DROP.MAX}%)'
+        opdata: 'Active units: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Far fewer units are active than during the previous day, although they may not be in the failed state: a target, a set of mounts or services was stopped or did not start after a boot. Compare ''systemctl list-units --state=inactive --all'' with what this host should run. Closes by itself within a day if the change is intended.'
+        manual_close: 'YES'
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 4d33102d9d29441992e7f784a24087c5
+      name: 'Systemd: Failed units count'
+      type: DEPENDENT
+      key: linux.systemd.failed_units
+      delay: '0'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Number of systemd units currently in the failed state.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.systemd_failed
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      master_item:
+        key: linux.telemetry[slow]
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: 8c50116930db4396ae30defcc53776a3
+        expression: last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units)>0
+        name: 'Systemd: Failed units detected'
+        opdata: 'Failed units: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: One or more systemd units are in the failed state. Inspect with 'systemctl --failed'.
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        - name: 'Systemd: Many failed units (>={$LKH.UNITS.FAILED.MAX} for 5m)'
+          expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,5m)>={$LKH.UNITS.FAILED.MAX}
+          recovery_expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,5m)<{$LKH.UNITS.FAILED.MAX}
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 18dd8b4d560147cc8f8fc414d665eafa
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,5m)>={$LKH.UNITS.FAILED.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,5m)<{$LKH.UNITS.FAILED.MAX}
+        name: 'Systemd: Many failed units (>={$LKH.UNITS.FAILED.MAX} for 5m)'
+        opdata: 'Failed units: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'Several services failed together, which points to a common cause: full or read-only disk, missing mount, network or DNS failure, broken update. List them with ''systemctl --failed'' and start with the oldest one (''journalctl -b -p err'').'
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 82274bd834c545628ed84306cf1df24a
+      name: 'TCP: Current established connections'
+      type: DEPENDENT
+      key: linux.tcp.curr_estab
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Current number of TCP connections in ESTABLISHED or CLOSE-WAIT state from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tcp_curr_estab
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+    - uuid: 13e9fc1c7e9147bdbdb1b557d75e8e8c
+      name: 'TCP: Segments received/s'
+      type: DEPENDENT
+      key: linux.tcp.in_segs.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of incoming TCP segments from /proc/net/snmp (Tcp: InSegs).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tcp_in_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: b0d8b13328f4462181741c946f12edc2
+      name: 'TCP: Segments sent/s'
+      type: DEPENDENT
+      key: linux.tcp.out_segs.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of outgoing TCP segments from /proc/net/snmp (Tcp: OutSegs).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tcp_out_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: c51bf090c5064d1ab42cc320f29e07a6
+      name: 'TCP: Segments retransmitted/s'
+      type: DEPENDENT
+      key: linux.tcp.retrans_segs.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of retransmitted TCP segments from /proc/net/snmp (Tcp: RetransSegs).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tcp_retrans_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: 7c5e019915ba44cebd65ca2df88ae50c
+      name: 'Linux kernel telemetry: Get fast JSON'
+      type: ZABBIX_ACTIVE
+      key: linux.telemetry[fast]
+      delay: '{$LKH.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Collects fast Linux kernel telemetry as JSON via UserParameter linux.telemetry[fast] (/proc/vmstat, /proc/net/snmp, /proc/net/softnet_stat, entropy, file-nr, cpufreq).
+      triggers:
+      - uuid: 54fa020f0214438384e709b21d6bc883
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        name: 'Linux kernel telemetry: No fast telemetry data'
+        priority: HIGH
+        description: Zabbix agent has not returned linux.telemetry[fast] within {$LKH.NODATA.FAST}. Check zabbix-agent / zabbix-agent2, 20-linux-telemetry.conf and /usr/local/bin/linux-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
+      tags:
+      - tag: component
+        value: raw
+    - uuid: e6fa69416a2744ec9e2ab72c2e5ac24b
+      name: 'Linux kernel telemetry: Get slow JSON'
+      type: ZABBIX_ACTIVE
+      key: linux.telemetry[slow]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Collects slow Linux telemetry as JSON via UserParameter linux.telemetry[slow] (systemd active/failed unit counts and CPU/NVMe hwmon max temperatures).
+      triggers:
+      - uuid: 677f61c3178849be9853c8f901fd9255
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        name: 'Linux kernel telemetry: No slow telemetry data'
+        priority: WARNING
+        description: Zabbix agent has not returned linux.telemetry[slow] within {$LKH.NODATA.SLOW}. Check systemctl permissions and /usr/local/bin/linux-telemetry.sh slow.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 2521fb73f54849f79f651ec070796e27
+      name: 'UDP: Datagrams received/s'
+      type: DEPENDENT
+      key: linux.udp.in_dgrams.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of incoming UDP datagrams from /proc/net/snmp (Udp: InDatagrams).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.udp_in_dgrams
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: dgrams/s
+    - uuid: 325c825a2c73400f91e6b380c9ce4690
+      name: 'UDP: Datagrams sent/s'
+      type: DEPENDENT
+      key: linux.udp.out_dgrams.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of outgoing UDP datagrams from /proc/net/snmp (Udp: OutDatagrams).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.udp_out_dgrams
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: dgrams/s
+    - uuid: e09a0fb3eae6437999f1a8a94efcd95c
+      name: 'UDP: Receive buffer errors/s'
+      type: DEPENDENT
+      key: linux.udp.rcvbuf_errs.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: 'Rate of UDP receive buffer overflow errors from /proc/net/snmp (Udp: RcvbufErrors).'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.udp_rcvbuf_errs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: errs/s
+      triggers:
+      - uuid: d667863a5d8142cab9a89f711925df5f
+        expression: avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.udp.rcvbuf_errs.rate,10m)>{$LKH.UDP.RCVBUF.MAX.WARN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.udp.rcvbuf_errs.rate,10m)<{$LKH.UDP.RCVBUF.MAX.WARN}*0.5
+        name: 'UDP: Datagrams lost, receive buffer too small (>{$LKH.UDP.RCVBUF.MAX.WARN}/s for 10m)'
+        opdata: 'Lost: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: A program receives UDP datagrams faster than it reads them (DNS, syslog, sFlow, SNMP traps, media). Find it with 'ss -uamp' (column d), then raise net.core.rmem_max and its buffer, or give it more CPU.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 89807df0364f439c929744e8566f474e
+      name: 'VM: Page faults/s'
+      type: DEPENDENT
+      key: linux.vm.pgfault.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of minor and major page faults per second from /proc/vmstat (pgfault).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm_pgfault
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: faults/s
+    - uuid: 41f3302bb7bf4978af841900ebf9360e
+      name: 'VM: Major page faults/s'
+      type: DEPENDENT
+      key: linux.vm.pgmajfault.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of major page faults requiring disk I/O per second from /proc/vmstat (pgmajfault).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm_pgmajfault
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: faults/s
+    - uuid: 0909b70773db4e59ab8994053b174957
+      name: 'VM: Swap pages in/s'
+      type: DEPENDENT
+      key: linux.vm.pswpin.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of pages paged in from swap per second from /proc/vmstat (pswpin).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm_pswpin
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: pages/s
+    - uuid: 8e970d6398564302adc9869685c1dd43
+      name: 'VM: Swap pages out/s'
+      type: DEPENDENT
+      key: linux.vm.pswpout.rate
+      delay: '0'
+      history: '{$LKH.HISTORY.FAST}'
+      trends: '{$LKH.TRENDS}'
+      description: Rate of pages paged out to swap per second from /proc/vmstat (pswpout).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm_pswpout
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: linux.telemetry[fast]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: pages/s
+    - uuid: ee8ef490dc154d47b8ace0eb90e7d46a
+      name: 'Memory: Processes killed by the OOM killer'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.regexp[/proc/vmstat,"^oom_kill ([0-9]+)",,,,\1]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Number of processes killed by the kernel because memory ran out, since boot (oom_kill in /proc/vmstat, kernel 4.13 or later). Includes kills inside a control group (container, service with a memory limit).
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: memory
+      triggers:
+      - uuid: ec4b520eb0314189ae49f164c8c0f879
+        expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/vmstat,"^oom_kill ([0-9]+)",,,,\1])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/vmstat,"^oom_kill ([0-9]+)",,,,\1],{$LKH.EVENT.WINDOW}))>0
+        name: 'Memory: A process was killed because memory ran out'
+        opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The kernel OOM killer ended at least one process within {$LKH.EVENT.WINDOW}: a service or a virtual machine may be gone. Find the victim with ''journalctl -k | grep -i -E "out of memory|oom-kill"'', restart it, then reduce memory use or add memory. The alert closes {$LKH.EVENT.WINDOW} after the last kill.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 7377af073f8e47438447e00e9ef4e5c4
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/vmstat,"^oom_kill ([0-9]+)",,,,\1],{$LKH.NODATA.NATIVE})=1
+        name: 'Linux kernel telemetry: Native kernel items have no data'
+        opdata: 'Last value: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The agent answers but the items that read /proc and /sys directly return nothing, so out-of-memory, hardware error and storage hang alerts are blind. Check the error of these items in Zabbix, AllowKey/DenyKey in the agent configuration, and that the kernel is 4.13 or later.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ce0f0010e04d4b5eb3b3092bfa9baec3
+      name: 'Memory: Swap space used'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.contents[/proc/meminfo]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Used swap space, from /proc/meminfo. No value when the host has no swap.
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var total = value.match(/^SwapTotal:\s+(\d+)/m), free = value.match(/^SwapFree:\s+(\d+)/m);
+          if (!total || !free || total[1] === '0') {
+              throw 'no swap configured';
+          }
+          return (100 * (total[1] - free[1]) / total[1]).toFixed(2);
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      triggers:
+      - uuid: bb439e0b3ce14bcfbaa7edc93f632a92
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/meminfo],10m)>{$LKH.SWAP.USED.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/meminfo],10m)<{$LKH.SWAP.USED.MAX}*0.9
+        name: 'Memory: Swap space is almost full (>{$LKH.SWAP.USED.MAX}% for 10m)'
+        opdata: 'Swap used: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: Once swap is full, the next memory peak ends with a process killed by the kernel. Find the largest users with 'smem -s swap' or 'grep VmSwap /proc/*/status', restart or limit them, or add memory.
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: e635761f519941199535db9be252f928
+      name: 'Memory: Time all tasks were stalled on memory (5m)'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.regexp[/proc/pressure/memory,"^full .*avg300=([0-9.]+)",,,,\1]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Share of the last 5 minutes during which all non-idle tasks waited for memory (PSI, full avg300 of /proc/pressure/memory). No value when the kernel has no PSI.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: memory
+      triggers:
+      - uuid: c2c5bc2ad91c4e93ab9f118641ee82e2
+        expression: last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/pressure/memory,"^full .*avg300=([0-9.]+)",,,,\1])>{$LKH.PSI.MEM.MAX.AVG}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/pressure/memory,"^full .*avg300=([0-9.]+)",,,,\1])<{$LKH.PSI.MEM.MAX.AVG}*0.7
+        name: 'Memory: Tasks are stalled waiting for memory (>{$LKH.PSI.MEM.MAX.AVG}%)'
+        opdata: 'Stalled: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: The host loses time reclaiming memory or reading swap, and services slow down. Look for the process that grows ('ps aux --sort=-rss') and free memory before the kernel starts killing processes.
+        dependencies:
+        - name: 'Memory: The host is stalled waiting for memory (>{$LKH.PSI.MEM.MAX.HIGH}%)'
+          expression: last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/pressure/memory,"^full .*avg300=([0-9.]+)",,,,\1])>{$LKH.PSI.MEM.MAX.HIGH}
+          recovery_expression: last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/pressure/memory,"^full .*avg300=([0-9.]+)",,,,\1])<{$LKH.PSI.MEM.MAX.HIGH}*0.7
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: affdd029b79e4ad5b61496f558b47c46
+        expression: last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/pressure/memory,"^full .*avg300=([0-9.]+)",,,,\1])>{$LKH.PSI.MEM.MAX.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/pressure/memory,"^full .*avg300=([0-9.]+)",,,,\1])<{$LKH.PSI.MEM.MAX.HIGH}*0.7
+        name: 'Memory: The host is stalled waiting for memory (>{$LKH.PSI.MEM.MAX.HIGH}%)'
+        opdata: 'Stalled: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The host does almost nothing but wait for memory; it may stop answering. Stop the largest non-essential process or virtual machine now.
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 503cab07b8de49b3b39edc7ddd35ec98
+      name: 'Kernel: Tasks blocked in I/O wait'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.regexp[/proc/stat,"^procs_blocked ([0-9]+)",,,,\1]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Tasks currently in uninterruptible sleep, usually waiting for a disk or a network file system (procs_blocked in /proc/stat).
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: 9e1c765155e54f7c9700f49b5dd2ac18
+        expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/stat,"^procs_blocked ([0-9]+)",,,,\1],10m)>{$LKH.TASKS.BLOCKED.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/stat,"^procs_blocked ([0-9]+)",,,,\1],5m)<={$LKH.TASKS.BLOCKED.MAX}*0.5
+        name: 'Kernel: Many tasks are blocked waiting for storage (>{$LKH.TASKS.BLOCKED.MAX} for 10m)'
+        opdata: 'Blocked tasks: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Tasks have been waiting for storage without a pause: a disk is failing or saturated, or a network file system (NFS, SMB) no longer answers. List them with ''ps -eo state,pid,wchan:30,cmd | grep ^D'', then check ''dmesg'' and the mounted file systems.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 79b6132df8824ffc95bcbd609dc66102
+      name: 'Kernel: Hung tasks detected'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.contents[/proc/sys/kernel/hung_task_detect_count]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Number of tasks that stayed blocked longer than kernel.hung_task_timeout_secs (usually 120s), since boot. No value on kernels without this counter.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: d04f2e9e52934555b883521f7a9e1575
+        expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/kernel/hung_task_detect_count])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/kernel/hung_task_detect_count],{$LKH.EVENT.WINDOW}))>0
+        name: 'Kernel: A task is hung'
+        opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: A task stayed blocked in the kernel longer than the hung task timeout. Read its name and stack with 'journalctl -k | grep -A 20 "blocked for more than"'; a disk, a controller or a network file system that no longer answers is the usual cause.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c14841dd2744453bb23f1b8d7577ba9e
+      name: 'Kernel: Taint flags'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.contents[/proc/sys/kernel/tainted]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Bit mask of /proc/sys/kernel/tainted. Flags of out-of-tree, unsigned or proprietary modules are ignored by the alerts.
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: 85b5aefe2daf4a2fa00367b38eb8e417
+        expression: bitand(last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/kernel/tainted]),16544)>0
+        name: 'Kernel: Serious kernel error since boot (oops, lockup or bad memory page)'
+        opdata: 'Taint mask: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The kernel recorded an oops (128), a soft lockup (16384) or a bad memory page (32). It keeps running but may be unstable. Save the messages with ''journalctl -k'', then plan a restart: the flag, and this alert, only clear at the next boot. Close it by hand once handled.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 6121301f40674677be185f56ac13b2fe
+        expression: bitand(last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/kernel/tainted]),512)>0
+        name: 'Kernel: Kernel warning since boot'
+        opdata: 'Taint mask: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The kernel issued at least one warning (taint flag 512). Read it with 'journalctl -k | grep -A 20 WARNING:' and look for a known bug of the kernel or of the driver named there. The flag only clears at the next boot; close the alert by hand once handled.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 23b7fad070944ea3b2f74929b6f76df7
+      name: 'Hardware: Machine check exceptions'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.regexp[/proc/interrupts,"^ *MCE:.*"]
+      delay: '{$LKH.INTERVAL.HW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Machine check exceptions of all CPUs since boot (MCE line of /proc/interrupts, x86 only; no value elsewhere).
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var m = value.match(/^\s*[A-Z]+:((?:\s+\d+)+)/);
+          if (!m) {
+              throw 'no such interrupt line';
+          }
+          return m[1].trim().split(/\s+/).reduce(function (a, b) {
+              return a + parseInt(b, 10);
+          }, 0);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: hardware
+      triggers:
+      - uuid: 3f2601ef48854a6caac398412a8b8878
+        expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/interrupts,"^ *MCE:.*"])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/interrupts,"^ *MCE:.*"],{$LKH.EVENT.WINDOW}))>0
+        name: 'Hardware: Machine check exception (uncorrected hardware error)'
+        opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The processor reported a hardware error that it could not correct (CPU, cache, memory or bus). Read the details with 'journalctl -k | grep -i mce' or 'ras-mc-ctl --errors' and the server's hardware log, back up, and plan the replacement of the faulty part.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c49aa125c1d2413f9e057c39e7b7a740
+      name: 'Hardware: Corrected machine check interrupts'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.regexp[/proc/interrupts,"^ *THR:.*"]
+      delay: '{$LKH.INTERVAL.HW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Interrupts raised by corrected hardware errors on all CPUs since boot (THR line of /proc/interrupts, x86 only; no value elsewhere).
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var m = value.match(/^\s*[A-Z]+:((?:\s+\d+)+)/);
+          if (!m) {
+              throw 'no such interrupt line';
+          }
+          return m[1].trim().split(/\s+/).reduce(function (a, b) {
+              return a + parseInt(b, 10);
+          }, 0);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: hardware
+      triggers:
+      - uuid: 3bf648bd0f694893b82c9a84d36108b5
+        expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/interrupts,"^ *THR:.*"])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/interrupts,"^ *THR:.*"],{$LKH.EVENT.WINDOW}))>{$LKH.CE.MAX.WARN}
+        name: 'Hardware: Repeated corrected hardware errors (>{$LKH.CE.MAX.WARN} in {$LKH.EVENT.WINDOW})'
+        opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The hardware corrects errors repeatedly, which often comes before a failure. Find the bank with 'ras-mc-ctl --errors' or 'journalctl -k | grep -i "hardware error"'; reseat or replace the memory module or CPU concerned.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 15c0579852e1441fad525ac7a9020ad0
+      name: 'Hardware: CPU thermal event interrupts'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.regexp[/proc/interrupts,"^ *TRM:.*"]
+      delay: '{$LKH.INTERVAL.HW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Thermal interrupts of all CPUs since boot, raised when a CPU reaches its limit and slows down (TRM line of /proc/interrupts, x86 only; no value elsewhere).
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var m = value.match(/^\s*[A-Z]+:((?:\s+\d+)+)/);
+          if (!m) {
+              throw 'no such interrupt line';
+          }
+          return m[1].trim().split(/\s+/).reduce(function (a, b) {
+              return a + parseInt(b, 10);
+          }, 0);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: hardware
+      triggers:
+      - uuid: 689ce5d85861400f9c171ddbeeaa15c3
+        expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/interrupts,"^ *TRM:.*"])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.regexp[/proc/interrupts,"^ *TRM:.*"],10m))>{$LKH.THROTTLE.MAX.WARN}
+        name: 'CPU: Slowed down by heat (>{$LKH.THROTTLE.MAX.WARN} thermal events in 10m)'
+        opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The CPU repeatedly reaches its thermal limit and lowers its frequency. Check fans, dust, thermal paste and room temperature. A thin laptop under full load does this normally: raise the macro there.'
+        dependencies:
+        - name: 'CPU: Hwmon temperature is high (>{$LKH.CPU.TEMP.MAX.WARN}°C for 3m)'
+          expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.WARN}
+        - name: 'CPU: Hwmon temperature is critical (>{$LKH.CPU.TEMP.MAX.CRIT}°C for 3m)'
+          expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.CRIT}
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 16e9acd2999b4e43b5454b05cf9cbbe4
+      name: 'Network: Tracked connections'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_count]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Entries of the netfilter connection tracking table. No value when connection tracking is not loaded.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+    - uuid: 61e94dd4b7cd4fbea681caa9ec84903f
+      name: 'Network: Tracked connections limit'
+      type: ZABBIX_ACTIVE
+      key: vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_max]
+      delay: '{$LKH.INTERVAL.SLOW}'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Size limit of the netfilter connection tracking table. No value when connection tracking is not loaded.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: network
+    - uuid: 886fe492e6624f779ba7c00b462d030a
+      name: 'Systemd: Automatic service restarts'
+      type: DEPENDENT
+      key: linux.systemd.restarts
+      delay: '0'
+      history: '{$LKH.HISTORY.SLOW}'
+      trends: '{$LKH.TRENDS}'
+      description: Sum of the automatic restarts (NRestarts) of all loaded services. It goes down when a service is unloaded or reset. Needs the collector of the extended alerts version; no value with an older one.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.systemd_restarts_total
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LKH.HEARTBEAT}'
+      master_item:
+        key: linux.telemetry[slow]
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: e0e868dba39f4fa0a31f9fab1d58ce8e
+        expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,15m))>={$LKH.RESTARTS.MAX.AVG}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,15m))=0
+        name: 'Systemd: A service keeps restarting (>={$LKH.RESTARTS.MAX.AVG} times in 15m)'
+        opdata: 'Restarts since boot: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: systemd restarts at least one service again and again; it is never seen in the failed state. Find it with "systemctl show '*' --type=service -p Id,NRestarts | grep -B1 -E 'NRestarts=[1-9]'", then read 'journalctl -u <service>'.
+        dependencies:
+        - name: 'Systemd: A service has been restarting in a loop (>={$LKH.RESTARTS.MAX.HIGH} times in 1h)'
+          expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,1h))>={$LKH.RESTARTS.MAX.HIGH}
+          recovery_expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,15m))=0
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 42dc971ae31349a88130f7ffec886e43
+        expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,1h))>={$LKH.RESTARTS.MAX.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,15m))=0
+        name: 'Systemd: A service has been restarting in a loop (>={$LKH.RESTARTS.MAX.HIGH} times in 1h)'
+        opdata: 'Restarts since boot: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: A service has not managed to stay up for a long time, so what it provides is down. Find it with "systemctl show '*' --type=service -p Id,NRestarts | grep -B1 -E 'NRestarts=[1-9]'", then read 'journalctl -u <service>'.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+      - uuid: c858a031c2e44d84af8d18c2da224751
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,{$LKH.RESTARTS.NODATA})=1
+        name: 'Linux kernel telemetry: Restart loops are not monitored (collector too old)'
+        opdata: 'Last value: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The collector on this host does not send systemd_restarts_total, so a service that restarts in a loop is not seen. Install files/linux-telemetry.sh of the extended alerts version, or close this alert by hand.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'Linux kernel telemetry: No slow telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: notice
+    discovery_rules:
+    - uuid: 684bc0bf926e4d8eb5829a535646c9dd
+      name: Temperature sensors discovery
+      type: ZABBIX_ACTIVE
+      key: linux.telemetry[temp.discovery]
+      delay: 1h
+      lifetime: 7d
+      description: Discovers all hardware temperature sensors exposed under /sys/class/hwmon/hwmon*/temp*_input.
+      item_prototypes:
+      - uuid: a457bf5cbf3541709d60716945e34254
+        name: 'Temperature: {#TEMP.CHIP} {#TEMP.LABEL}'
+        type: DEPENDENT
+        key: linux.hwmon.temp[{#TEMP.ID}]
+        delay: '0'
+        history: '{$LKH.HISTORY.SLOW}'
+        trends: '{$LKH.TRENDS}'
+        value_type: FLOAT
+        units: °C
+        description: Temperature reading for {#TEMP.CHIP} ({#TEMP.LABEL}) from /sys/class/hwmon.
+        master_item:
+          key: linux.telemetry[slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.temps['{#TEMP.ID}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LKH.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: temperature
+        trigger_prototypes:
+        - uuid: c6b24767b4f0442ca54ad9e7400726ae
+          expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.temp[{#TEMP.ID}],10m)>{$LKH.SENSOR.TEMP.MAX:"{#TEMP.ID}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.temp[{#TEMP.ID}],5m)<{$LKH.SENSOR.TEMP.MAX:"{#TEMP.ID}"}-5
+          name: 'Temperature: {#TEMP.CHIP} {#TEMP.LABEL} is too hot'
+          opdata: 'Now: {ITEM.LASTVALUE1}, limit: {$LKH.SENSOR.TEMP.MAX:"{#TEMP.ID}"}°C'
+          priority: AVERAGE
+          description: This sensor (memory module, network card, GPU, chipset, controller) stayed above its limit for 10 minutes. Check the airflow around the part, the fans and the room temperature; a hot network card or memory module causes errors before it fails.
+          dependencies:
+          - name: 'Linux kernel telemetry: No slow telemetry data'
+            expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          tags:
+          - tag: scope
+            value: performance
+        - uuid: 46f21a943a574305ae2b3b9c390fe732
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.temp[{#TEMP.ID}],{$LKH.NVME.NODATA})=1
+          name: 'NVMe: {#TEMP.CHIP} {#TEMP.LABEL} no longer answers'
+          opdata: 'Last value: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: 'The temperature of this NVMe drive was read before and no longer is: the drive may have dropped off the PCIe bus. Check ''nvme list'' and ''journalctl -k | grep -i nvme'' before anything is written, and back up. If the drive was removed on purpose, close the alert by hand.'
+          manual_close: 'YES'
+          dependencies:
+          - name: 'Linux kernel telemetry: No slow telemetry data'
+            expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          tags:
+          - tag: scope
+            value: availability
+      overrides:
+      - name: CPU and NVMe have their own temperature alerts
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#TEMP.ID}'
+            value: ^(coretemp|k10temp|zenpower|acpitz|nvme)_
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: is too hot
+          discover: NO_DISCOVER
+      - name: Only NVMe drives are expected to answer all the time
+        step: '2'
+        filter:
+          conditions:
+          - macro: '{#TEMP.ID}'
+            value: ^nvme_
+            operator: NOT_MATCHES_REGEX
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: no longer answers
+          discover: NO_DISCOVER
+    - uuid: 25971bc8cd034f5d894b82835d152576
+      name: NUMA nodes discovery
+      type: ZABBIX_ACTIVE
+      key: vfs.dir.get[/sys/devices/system,"^node[0-9]+$",,dir,,1,,,,,"^(cpu|memory|edac)$"]
+      delay: 1h
+      lifetime: 7d
+      description: Discovers NUMA nodes. Finds nothing on hosts with a single node, where the usual memory alerts are enough.
+      item_prototypes:
+      - uuid: efa2d323d50b4e51bd25fdce131bb0ab
+        name: 'NUMA node {#NODE}: Allocatable memory'
+        type: ZABBIX_ACTIVE
+        key: vfs.file.contents["/sys/devices/system/node/node{#NODE}/meminfo"]
+        delay: '{$LKH.INTERVAL.SLOW}'
+        history: '{$LKH.HISTORY.SLOW}'
+        trends: '{$LKH.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        description: 'Memory that this node can still provide: free, file cache and reclaimable slab, in % of the node (/sys/devices/system/node/node{#NODE}/meminfo).'
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var kb = {};
+            value.split('\n').forEach(function (line) {
+                var m = line.match(/^Node \d+ ([^:]+):\s+(\d+)/);
+                if (m) {
+                    kb[m[1]] = parseInt(m[2], 10);
+                }
+            });
+            if (!kb.MemTotal || kb.MemFree === undefined) {
+                throw 'unexpected meminfo format';
+            }
+            return (100 * (kb.MemFree + (kb['Active(file)'] || 0) + (kb['Inactive(file)'] || 0) + (kb.SReclaimable || 0)) / kb.MemTotal).toFixed(2);
+        tags:
+        - tag: component
+          value: memory
+        trigger_prototypes:
+        - uuid: 9bb37fc67605430594ec63f8360fdb6b
+          expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/node/node{#NODE}/meminfo"],10m)<{$LKH.NUMA.AVAIL.MIN.WARN:"{#NODE}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/node/node{#NODE}/meminfo"],5m)>{$LKH.NUMA.AVAIL.MIN.WARN:"{#NODE}"}*1.25
+          name: 'NUMA node {#NODE}: Little memory left (<{$LKH.NUMA.AVAIL.MIN.WARN:"{#NODE}"}% for 10m)'
+          opdata: 'Allocatable: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: One NUMA node is nearly full even if the host still has free memory. A program or virtual machine bound to this node ('numactl --membind', numatune strict) cannot use the other nodes. Check 'numastat -m' and 'numastat -p <process>'. If a large virtual machine is meant to fill the node, lower the macro for this node.
+          dependencies:
+          - name: 'NUMA node {#NODE}: Almost no memory left (<{$LKH.NUMA.AVAIL.MIN.HIGH:"{#NODE}"}% for 2m)'
+            expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/node/node{#NODE}/meminfo"],2m)<{$LKH.NUMA.AVAIL.MIN.HIGH:"{#NODE}"}
+            recovery_expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/node/node{#NODE}/meminfo"],5m)>{$LKH.NUMA.AVAIL.MIN.HIGH:"{#NODE}"}*1.25
+          tags:
+          - tag: scope
+            value: capacity
+        - uuid: a0b7fcadeaea4da880f1bca0f8ccedfc
+          expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/node/node{#NODE}/meminfo"],2m)<{$LKH.NUMA.AVAIL.MIN.HIGH:"{#NODE}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/node/node{#NODE}/meminfo"],5m)>{$LKH.NUMA.AVAIL.MIN.HIGH:"{#NODE}"}*1.25
+          name: 'NUMA node {#NODE}: Almost no memory left (<{$LKH.NUMA.AVAIL.MIN.HIGH:"{#NODE}"}% for 2m)'
+          opdata: 'Allocatable: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: The kernel is about to kill a process if a program bound to this node asks for memory, even while other nodes have room. Move or stop a program on this node, or replace the strict binding with a preferred one ('numastat -m').
+          tags:
+          - tag: scope
+            value: capacity
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var nodes = JSON.parse(value).filter(function (d) {
+              return d.dirname === '/sys/devices/system/node';
+          }).map(function (d) {
+              return {'{#NODE}': d.basename.substring(4)};
+          });
+          return JSON.stringify(nodes.length > 1 ? nodes : []);
+    - uuid: 4449a2c7014540afb24a774b5d4e3542
+      name: ECC memory controllers discovery
+      type: ZABBIX_ACTIVE
+      key: vfs.dir.get[/sys/devices/system,"^mc[0-9]+$",,dir,,2,,,,,"^(cpu|memory|node)$"]
+      delay: 1h
+      lifetime: 7d
+      description: Discovers the memory controllers known to the kernel EDAC driver. Finds nothing without ECC memory or in a virtual machine.
+      item_prototypes:
+      - uuid: bfb78526e9444fe8b420ed29033d92f9
+        name: 'ECC {#MC}: Uncorrected memory errors'
+        type: ZABBIX_ACTIVE
+        key: vfs.file.contents["/sys/devices/system/edac/mc/{#MC}/ue_count"]
+        delay: '{$LKH.INTERVAL.HW}'
+        history: '{$LKH.HISTORY.SLOW}'
+        trends: '{$LKH.TRENDS}'
+        description: Memory errors that ECC could not correct, since boot.
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LKH.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: hardware
+        trigger_prototypes:
+        - uuid: 9a4fe8ea64bf441694aa06843d459e7c
+          expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/edac/mc/{#MC}/ue_count"])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/edac/mc/{#MC}/ue_count"],{$LKH.EVENT.WINDOW}))>0
+          name: 'ECC {#MC}: Uncorrected memory error'
+          opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: 'A memory module returned wrong data that ECC could not repair: data may be corrupted. Find the module with ''ras-mc-ctl --errors'' or the server''s hardware log and replace it soon.'
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: d7aa66288ef242a9bda0dc730d39bf38
+        name: 'ECC {#MC}: Corrected memory errors'
+        type: ZABBIX_ACTIVE
+        key: vfs.file.contents["/sys/devices/system/edac/mc/{#MC}/ce_count"]
+        delay: '{$LKH.INTERVAL.HW}'
+        history: '{$LKH.HISTORY.SLOW}'
+        trends: '{$LKH.TRENDS}'
+        description: Memory errors corrected by ECC, since boot.
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LKH.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: hardware
+        trigger_prototypes:
+        - uuid: 828b061e9f874440b1597a70a8212128
+          expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/edac/mc/{#MC}/ce_count"])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["/sys/devices/system/edac/mc/{#MC}/ce_count"],{$LKH.EVENT.WINDOW}))>{$LKH.CE.MAX.WARN}
+          name: 'ECC {#MC}: Repeated corrected memory errors (>{$LKH.CE.MAX.WARN} in {$LKH.EVENT.WINDOW})'
+          opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: ECC corrects errors repeatedly on this controller. A rare error is normal; a steady flow announces a failing module. Find it with 'ras-mc-ctl --errors', reseat it, and replace it if errors continue.
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: notice
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          return JSON.stringify(JSON.parse(value).filter(function (d) {
+              return d.dirname === '/sys/devices/system/edac/mc';
+          }).map(function (d) {
+              return {'{#MC}': d.basename};
+          }));
+    - uuid: 994010c727044ccabdcc1f1f386bf8cd
+      name: PCIe root ports discovery
+      type: ZABBIX_ACTIVE
+      key: vfs.dir.get[/sys/devices,"^aer_rootport_total_err_fatal$",,file,,,,,,,"^(system|virtual|platform|LNXSYSTM.*|pnp.*|breakpoint|software|tracepoint)$"]
+      delay: 1h
+      lifetime: 7d
+      description: Discovers PCIe root ports with Advanced Error Reporting handled by the kernel. One root port counts the errors of all devices behind it.
+      item_prototypes:
+      - uuid: 20401f97c7d7469eb397d1f7e7d69ee1
+        name: 'PCIe {#AER.PORT}: Fatal errors'
+        type: ZABBIX_ACTIVE
+        key: vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_fatal"]
+        delay: '{$LKH.INTERVAL.HW}'
+        history: '{$LKH.HISTORY.SLOW}'
+        trends: '{$LKH.TRENDS}'
+        description: Fatal errors reported to this root port since boot (AER counter aer_rootport_total_err_fatal).
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LKH.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: hardware
+        trigger_prototypes:
+        - uuid: 56a094095a1044d79f2974c83603db8d
+          expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_fatal"])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_fatal"],{$LKH.EVENT.WINDOW}))>0
+          name: 'PCIe {#AER.PORT}: Fatal bus error'
+          opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: A PCIe link failed; the device behind this port (disk controller, network card, GPU) may be lost. Find it with 'lspci -t' and 'journalctl -k | grep -i aer', check that its service still works, then reseat or replace the card.
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 0f5031d49a6d47e69c51c88fc9298afc
+        name: 'PCIe {#AER.PORT}: Non-fatal errors'
+        type: ZABBIX_ACTIVE
+        key: vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_nonfatal"]
+        delay: '{$LKH.INTERVAL.HW}'
+        history: '{$LKH.HISTORY.SLOW}'
+        trends: '{$LKH.TRENDS}'
+        description: Non-fatal errors reported to this root port since boot (AER counter aer_rootport_total_err_nonfatal).
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LKH.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: hardware
+        trigger_prototypes:
+        - uuid: dc4ef98ab7094aa2ba55825f24b44e1a
+          expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_nonfatal"])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_nonfatal"],{$LKH.EVENT.WINDOW}))>0
+          name: 'PCIe {#AER.PORT}: Uncorrected bus error'
+          opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: A PCIe transfer was lost although the link still works. Find the device with 'lspci -t' and 'journalctl -k | grep -i aer'; reseat the card, check its cooling, and update its firmware if it happens again.
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 31dfbc9086764478a55b143d98eb5ca1
+        name: 'PCIe {#AER.PORT}: Corrected errors'
+        type: ZABBIX_ACTIVE
+        key: vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_cor"]
+        delay: '{$LKH.INTERVAL.HW}'
+        history: '{$LKH.HISTORY.SLOW}'
+        trends: '{$LKH.TRENDS}'
+        description: Corrected errors reported to this root port since boot (AER counter aer_rootport_total_err_cor).
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LKH.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: hardware
+        trigger_prototypes:
+        - uuid: b45dd8f9b444453394b6cc49b88ef6b2
+          expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_cor"])-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_cor"],{$LKH.EVENT.WINDOW}))>{$LKH.AER.COR.MAX.WARN:"{#AER.PORT}"}
+          name: 'PCIe {#AER.PORT}: Repeated corrected bus errors (>{$LKH.AER.COR.MAX.WARN:"{#AER.PORT}"} in {$LKH.EVENT.WINDOW})'
+          opdata: 'Total since boot: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: The PCIe link corrects many errors, which costs performance and points to a poor contact, a riser cable or a signal problem. Find the device with 'journalctl -k | grep -i aer', reseat it, or lower the link speed.
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: notice
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          return JSON.stringify(JSON.parse(value).map(function (f) {
+              return {'{#AER.PATH}': f.dirname, '{#AER.PORT}': f.dirname.split('/').pop()};
+          }));
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux
+    macros:
+    - macro: '{$LKH.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast Linux kernel telemetry (linux.telemetry[fast]).
+    - macro: '{$LKH.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for slow systemd and hwmon telemetry (linux.telemetry[slow]).
+    - macro: '{$LKH.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for fast (1s) dependent items.
+    - macro: '{$LKH.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for slow (30s) dependent items.
+    - macro: '{$LKH.TRENDS}'
+      value: 1095d
+      description: Trends retention period (default 3 years).
+    - macro: '{$LKH.HEARTBEAT}'
+      value: 1m
+      description: Discard-unchanged heartbeat period for slow dependent items.
+    - macro: '{$LKH.NODATA.FAST}'
+      value: 30s
+      description: Window without data from linux.telemetry[fast] before raising a HIGH availability trigger.
+    - macro: '{$LKH.NODATA.SLOW}'
+      value: 3m
+      description: Window without data from linux.telemetry[slow] before raising a WARNING availability trigger.
+    - macro: '{$LKH.CPU.TEMP.MAX.WARN}'
+      value: '80'
+      description: Warning threshold (°C) for maximum CPU hwmon temperature sustained for 3m.
+    - macro: '{$LKH.CPU.TEMP.MAX.CRIT}'
+      value: '92'
+      description: High threshold (°C) for maximum CPU hwmon temperature sustained for 3m.
+    - macro: '{$LKH.NVME.TEMP.MAX.WARN}'
+      value: '65'
+      description: Warning threshold (°C) for maximum NVMe hwmon temperature sustained for 3m.
+    - macro: '{$LKH.NVME.TEMP.MAX.CRIT}'
+      value: '75'
+      description: High threshold (°C) for maximum NVMe hwmon temperature sustained for 3m.
+    - macro: '{$LKH.SOFTNET.DROPS.MAX.WARN}'
+      value: '0'
+      description: Warning threshold (pkt/s) for kernel softnet packet drops over 1m.
+    - macro: '{$LKH.INTERVAL.HW}'
+      value: 1m
+      description: Polling interval for hardware error counters (MCE, EDAC, PCIe AER, thermal events).
+    - macro: '{$LKH.EVENT.WINDOW}'
+      value: 1h
+      description: How long an alert on an error counter stays open after the last increase.
+    - macro: '{$LKH.NODATA.NATIVE}'
+      value: 10m
+      description: Window without data from the native /proc and /sys items before raising a WARNING trigger.
+    - macro: '{$LKH.GAPS.MIN.COUNT}'
+      value: '150'
+      description: Minimum number of fast samples expected in 5m (300 at a 1s interval). Lower it if {$LKH.INTERVAL.FAST} is longer.
+    - macro: '{$LKH.SWAP.USED.MAX}'
+      value: '80'
+      description: Average threshold (%) for used swap space over 10m.
+    - macro: '{$LKH.SWAP.THRASH.MIN}'
+      value: '500'
+      description: Average threshold (pages/s) that both swap-in and swap-out must exceed over 10m.
+    - macro: '{$LKH.PSI.MEM.MAX.AVG}'
+      value: '10'
+      description: Average threshold (% of time) during which all tasks were stalled on memory (PSI full avg300).
+    - macro: '{$LKH.PSI.MEM.MAX.HIGH}'
+      value: '40'
+      description: High threshold (% of time) during which all tasks were stalled on memory (PSI full avg300).
+    - macro: '{$LKH.NUMA.AVAIL.MIN.WARN}'
+      value: '2'
+      description: Warning threshold (%) for allocatable memory of a NUMA node over 10m. Accepts the node number as context.
+    - macro: '{$LKH.NUMA.AVAIL.MIN.HIGH}'
+      value: '1'
+      description: High threshold (%) for allocatable memory of a NUMA node over 2m. Accepts the node number as context.
+    - macro: '{$LKH.TASKS.BLOCKED.MAX}'
+      value: '10'
+      description: Average threshold for tasks permanently blocked in uninterruptible I/O wait over 10m.
+    - macro: '{$LKH.THROTTLE.MAX.WARN}'
+      value: '1000'
+      description: Warning threshold for CPU thermal event interrupts in 10m.
+    - macro: '{$LKH.CE.MAX.WARN}'
+      value: '10'
+      description: Warning threshold for corrected memory or machine check errors within {$LKH.EVENT.WINDOW}.
+    - macro: '{$LKH.AER.COR.MAX.WARN}'
+      value: '100'
+      description: Warning threshold for corrected PCIe errors of a root port within {$LKH.EVENT.WINDOW}. Accepts the port address as context.
+    - macro: '{$LKH.SENSOR.TEMP.MAX}'
+      value: '90'
+      description: Average threshold (°C) for sensors other than CPU and NVMe over 10m. Accepts the sensor ID as context.
+    - macro: '{$LKH.SENSOR.TEMP.MAX:regex:"^(spd5118|jc42)_"}'
+      value: '85'
+      description: Average threshold (°C) for memory module sensors, whose usual operating limit is 85°C.
+    - macro: '{$LKH.NVME.NODATA}'
+      value: 10m
+      description: Window without a reading of a discovered NVMe sensor before raising an AVERAGE trigger.
+    - macro: '{$LKH.RESTARTS.NODATA}'
+      value: 1h
+      description: Window without the restart counter before reporting that the collector is too old (INFO).
+    - macro: '{$LKH.RETRANS.MAX.WARN}'
+      value: '5'
+      description: Warning threshold (% of sent segments) for TCP retransmissions over 15m.
+    - macro: '{$LKH.RETRANS.MIN.SEGS}'
+      value: '50'
+      description: Minimum sent segments/s for the TCP retransmission ratio to be meaningful.
+    - macro: '{$LKH.UDP.RCVBUF.MAX.WARN}'
+      value: '10'
+      description: Warning threshold (errors/s) for UDP receive buffer overflows over 10m.
+    - macro: '{$LKH.SOFTNET.SQUEEZE.MAX.WARN}'
+      value: '10'
+      description: Warning threshold (/s) for softnet time squeeze events over 10m.
+    - macro: '{$LKH.CONNTRACK.MAX.WARN}'
+      value: '75'
+      description: Warning threshold (%) for the connection tracking table over 5m.
+    - macro: '{$LKH.CONNTRACK.MAX.HIGH}'
+      value: '90'
+      description: High threshold (%) for the connection tracking table over 2m.
+    - macro: '{$LKH.ENTROPY.MIN.WARN}'
+      value: '100'
+      description: Warning threshold (bits) for available kernel entropy over 5m.
+    - macro: '{$LKH.UNITS.FAILED.MAX}'
+      value: '5'
+      description: High threshold for the number of failed systemd units over 5m.
+    - macro: '{$LKH.UNITS.DROP.MAX}'
+      value: '10'
+      description: Warning threshold (%) for the drop of active systemd units over 30m, compared with the previous day.
+    - macro: '{$LKH.RESTARTS.MAX.AVG}'
+      value: '5'
+      description: Average threshold for automatic service restarts in 15m.
+    - macro: '{$LKH.RESTARTS.MAX.HIGH}'
+      value: '60'
+      description: High threshold for automatic service restarts in 1h.
+    dashboards:
+    - uuid: d736f77b660b48c5b40a67c5e880ad88
+      name: Linux kernel and hardware telemetry overview
+      pages:
+      - name: Overview
+        widgets:
+        - type: graph
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+              name: 'Linux kernel: TCP segments/s'
+          - type: STRING
+            name: reference
+            value: LKHAA
+        - type: graph
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+              name: 'Linux kernel: VM major page faults and swap/s'
+          - type: STRING
+            name: reference
+            value: LKHAB
+        - type: graph
+          y: '5'
+          width: '72'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+              name: 'Linux hardware: CPU and NVMe max temperatures'
+          - type: STRING
+            name: reference
+            value: LKHAC
+  graphs:
+  - uuid: 4a44d0730b014b81bcbabd1510d984ed
+    name: 'Linux kernel: TCP segments/s'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+        key: linux.tcp.in_segs.rate
+    - sortorder: '1'
+      color: 2774A4
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+        key: linux.tcp.out_segs.rate
+    - sortorder: '2'
+      color: F63100
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+        key: linux.tcp.retrans_segs.rate
+  - uuid: 7234b6763f234aa68dde6ac94471092b
+    name: 'Linux kernel: VM major page faults and swap/s'
+    graph_items:
+    - color: A54F10
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+        key: linux.vm.pgmajfault.rate
+    - sortorder: '1'
+      color: 2774A4
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+        key: linux.vm.pswpin.rate
+    - sortorder: '2'
+      color: F63100
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+        key: linux.vm.pswpout.rate
+  - uuid: b199212ef3e9442e9ef2b5bfde9b32ee
+    name: 'Linux hardware: CPU and NVMe max temperatures'
+    graph_items:
+    - color: F63100
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+        key: linux.hwmon.cpu_max_c
+    - sortorder: '1'
+      color: 6C59DC
+      item:
+        host: Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts
+        key: linux.hwmon.nvme_max_c
+  triggers:
+  - uuid: 0b80d8435f474f25bb6004d4a05888c7
+    expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_count],5m)*100>last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_max])*{$LKH.CONNTRACK.MAX.WARN}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_count],5m)*100<last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_max])*{$LKH.CONNTRACK.MAX.WARN}*0.9
+    name: 'Network: Connection tracking table is filling up (>{$LKH.CONNTRACK.MAX.WARN}% for 5m)'
+    opdata: 'Entries: {ITEM.LASTVALUE1}, limit: {ITEM.LASTVALUE2}'
+    priority: WARNING
+    description: New connections will be refused when the table is full. See who opens them with 'conntrack -L', and raise net.netfilter.nf_conntrack_max if the traffic is legitimate.
+    dependencies:
+    - name: 'Network: Connection tracking table is almost full (>{$LKH.CONNTRACK.MAX.HIGH}% for 2m)'
+      expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_count],2m)*100>last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_max])*{$LKH.CONNTRACK.MAX.HIGH}
+      recovery_expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_count],2m)*100<last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_max])*{$LKH.CONNTRACK.MAX.HIGH}*0.9
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: 3a37fd37e7e04aa9ae84f28e762cab44
+    expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_count],2m)*100>last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_max])*{$LKH.CONNTRACK.MAX.HIGH}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_count],2m)*100<last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_max])*{$LKH.CONNTRACK.MAX.HIGH}*0.9
+    name: 'Network: Connection tracking table is almost full (>{$LKH.CONNTRACK.MAX.HIGH}% for 2m)'
+    opdata: 'Entries: {ITEM.LASTVALUE1}, limit: {ITEM.LASTVALUE2}'
+    priority: HIGH
+    description: 'The kernel is about to drop new connections (''nf_conntrack: table full, dropping packet''). Raise net.netfilter.nf_conntrack_max now, then look for the source of the connections with ''conntrack -L''.'
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: e1984c9288d7413980010728fbda11da
+    expression: avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.vm.pswpin.rate,10m)>{$LKH.SWAP.THRASH.MIN} and avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.vm.pswpout.rate,10m)>{$LKH.SWAP.THRASH.MIN}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.vm.pswpin.rate,10m)<{$LKH.SWAP.THRASH.MIN}*0.5 or avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.vm.pswpout.rate,10m)<{$LKH.SWAP.THRASH.MIN}*0.5
+    name: 'Memory: Continuous swapping in both directions (>{$LKH.SWAP.THRASH.MIN} pages/s for 10m)'
+    opdata: 'In: {ITEM.LASTVALUE1}, out: {ITEM.LASTVALUE2}'
+    priority: AVERAGE
+    description: 'Pages are written to swap and read back at the same time: active programs no longer fit in memory and everything slows down. Find the growing process (''ps aux --sort=-rss''), stop or limit it, or add memory.'
+    dependencies:
+    - name: 'Linux kernel telemetry: No fast telemetry data'
+      expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: b22ce6aeaa7a40daa3d92a47d110287c
+    expression: avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.tcp.out_segs.rate,15m)>{$LKH.RETRANS.MIN.SEGS} and avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.tcp.retrans_segs.rate,15m)*100>avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.tcp.out_segs.rate,15m)*{$LKH.RETRANS.MAX.WARN}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.tcp.retrans_segs.rate,15m)*100<avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.tcp.out_segs.rate,15m)*{$LKH.RETRANS.MAX.WARN}*0.6 or avg(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.tcp.out_segs.rate,15m)<{$LKH.RETRANS.MIN.SEGS}*0.5
+    name: 'TCP: Too many retransmissions (>{$LKH.RETRANS.MAX.WARN}% of sent segments for 15m)'
+    opdata: 'Sent: {ITEM.LASTVALUE1}, retransmitted: {ITEM.LASTVALUE2}'
+    priority: WARNING
+    description: Packets are being lost between this host and its peers. Check the cable, the link speed and duplex, the error counters of the network card ('ip -s link') and of the switch port, and look for a saturated link ('ss -ti').
+    dependencies:
+    - name: 'Linux kernel telemetry: No fast telemetry data'
+      expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+    tags:
+    - tag: scope
+      value: performance

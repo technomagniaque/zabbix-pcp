@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Tests of compare_versions.py: every planted defect must be reported.
+
+    python3 -B zabbix-templates-more-alerts/tools/test_compare_versions.py
+
+SPDX-License-Identifier: MIT
+"""
+from __future__ import annotations
+
+import copy
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import compare_versions as cv  # noqa: E402
+
+U = "860e9764224a4784959beb4381d62e{:02x}"
+
+
+def trigger(host: str, name: str, uuid: str, limit: str = "5") -> dict:
+    return {"uuid": uuid, "name": name, "expression": f"last(/{host}/k.load)>{limit}", "priority": "WARNING",
+            "opdata": "Now: {ITEM.LASTVALUE1}", "description": "Too high. Do this.",
+            "tags": [{"tag": "scope", "value": "performance"}]}
+
+
+def doc(host: str, first_uuid: int) -> dict:
+    return {"zabbix_export": {"version": "7.0", "templates": [{
+        "uuid": U.format(first_uuid), "template": host, "name": host,
+        "macros": [{"macro": "{$X.INTERVAL}", "value": "1s", "description": "d"}],
+        "items": [
+            {"uuid": U.format(first_uuid + 1), "name": "Load", "key": "k.load", "delay": "{$X.INTERVAL}",
+             "triggers": [trigger(host, "Load is high", U.format(first_uuid + 2))]},
+            {"uuid": U.format(first_uuid + 3), "name": "Mem", "key": "k.mem", "delay": "30s"}],
+        "discovery_rules": [{"uuid": U.format(first_uuid + 4), "name": "Disks", "key": "k.disks", "delay": "1h",
+                             "item_prototypes": [{"uuid": U.format(first_uuid + 5), "name": "D",
+                                                  "key": "k.disk[{#D}]", "delay": "1m"}]}],
+    }], "graphs": [{"uuid": U.format(first_uuid + 6), "name": "G",
+                    "graph_items": [{"color": "1A7C11", "item": {"host": host, "key": "k.load"}}]}]}}
+
+
+NEW_ROW = ("| Load is very high | HIGH | 9 | why | which outage |\n")
+
+
+class CompareTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.base = doc("Demo", 0x10)
+        self.ext = doc("Demo extended alerts", 0x40)
+        self.tpl = self.ext["zabbix_export"]["templates"][0]
+        self.items = self.tpl["items"]
+
+    def compare(self, declared: dict | None = None) -> list[str]:
+        return cv.compare(self.base, self.ext, declared or {})
+
+    def one(self, needle: str, declared: dict | None = None) -> None:
+        errors = self.compare(declared)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn(needle, errors[0])
+
+    # --- identical versions
+    def test_same_content_under_another_name_and_uuid_passes(self) -> None:
+        self.assertEqual(self.compare(), [])
+
+    # --- items and keys
+    def test_changed_key_is_reported(self) -> None:
+        self.items[1]["key"] = "k.memory"
+        errors = self.compare()
+        self.assertTrue(any("k.mem" in e and "missing" in e for e in errors), errors)
+        self.assertTrue(any("k.memory" in e and "added" in e for e in errors), errors)
+
+    def test_changed_item_field_is_reported(self) -> None:
+        self.items[1]["delay"] = "10s"
+        self.one("item:k.mem")
+
+    def test_changed_preprocessing_is_reported(self) -> None:
+        self.items[1]["preprocessing"] = [{"type": "CHANGE_PER_SECOND"}]
+        self.one("preprocessing")
+
+    def test_missing_item_is_reported(self) -> None:
+        del self.items[1]
+        self.one("missing")
+
+    def test_added_item_needs_a_reason(self) -> None:
+        self.items.append({"uuid": U.format(0x60), "name": "Oom", "key": "k.oom", "delay": "30s"})
+        self.one("item:k.oom")
+        self.assertEqual(self.compare({"added": {"item:k.oom": "needed by the OOM alert"}}), [])
+
+    def test_empty_reason_is_not_a_reason(self) -> None:
+        self.items.append({"uuid": U.format(0x60), "name": "Oom", "key": "k.oom", "delay": "30s"})
+        self.one("item:k.oom", {"added": {"item:k.oom": " "}})
+
+    def test_changed_prototype_is_reported(self) -> None:
+        self.tpl["discovery_rules"][0]["item_prototypes"][0]["delay"] = "5m"
+        self.one("k.disk[{#D}]")
+
+    def test_changed_discovery_rule_is_reported(self) -> None:
+        self.tpl["discovery_rules"][0]["delay"] = "5m"
+        self.one("discovery:k.disks")
+
+    # --- the rest of the original version
+    def test_changed_trigger_is_reported_and_can_be_declared(self) -> None:
+        self.items[0]["triggers"][0]["priority"] = "HIGH"
+        self.one("trigger:Load is high")
+        self.assertEqual(self.compare({"changed": {"trigger:Load is high": "reason"}}), [])
+
+    def test_changed_macro_and_graph_are_reported(self) -> None:
+        self.tpl["macros"][0]["value"] = "5s"
+        self.ext["zabbix_export"]["graphs"][0]["graph_items"][0]["item"]["key"] = "k.mem"
+        errors = self.compare()
+        self.assertEqual(len(errors), 2, errors)
+
+    def test_stale_declaration_is_reported(self) -> None:
+        self.one("item:k.gone", {"added": {"item:k.gone": "no longer there"}})
+
+    # --- added triggers
+    def add_trigger(self, **change) -> list[str]:
+        t = trigger("Demo extended alerts", "Load is very high", U.format(0x61), "9")
+        t["priority"] = "HIGH"  # as in NEW_ROW
+        t.update(change)
+        self.items[0]["triggers"].append({k: v for k, v in t.items() if v is not None})
+        return cv.check_triggers(self.base, self.ext, NEW_ROW)
+
+    def test_documented_trigger_passes(self) -> None:
+        self.assertEqual(self.add_trigger(), [])
+        self.assertEqual(self.compare(), [])
+
+    def test_undocumented_trigger_is_reported(self) -> None:
+        self.add_trigger()
+        self.assertEqual(len(cv.check_triggers(self.base, self.ext, "nothing")), 1)
+
+    def test_wrong_severity_in_comparison_is_reported(self) -> None:
+        self.assertEqual(len(self.add_trigger(priority="AVERAGE")), 1)
+
+    def test_row_of_a_removed_trigger_is_reported(self) -> None:
+        self.assertEqual(len(cv.check_triggers(self.base, self.ext, NEW_ROW)), 1)
+
+    def test_trigger_without_opdata_or_scope_is_reported(self) -> None:
+        self.assertEqual(len(self.add_trigger(opdata=None, tags=[])), 2)
+
+    # --- UUID
+    def test_shared_uuid_is_reported(self) -> None:
+        self.assertEqual(cv.check_uuids(self.base, self.ext), [])
+        self.items[0]["uuid"] = self.base["zabbix_export"]["templates"][0]["items"][0]["uuid"]
+        self.assertEqual(len(cv.check_uuids(self.base, self.ext)), 1)
+
+    def test_inputs_are_not_modified(self) -> None:
+        before = copy.deepcopy((self.base, self.ext))
+        self.compare()
+        self.assertEqual(before, (self.base, self.ext))
+
+
+if __name__ == "__main__":
+    unittest.main()
