@@ -27,6 +27,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_test as lt  # noqa: E402
 
 lt.COLLECTED = (*lt.COLLECTED, "INTERNAL")  # the test copy must not poll anything by itself
+# Each run imports new objects: when the type of an existing step changes, Zabbix keeps its old error handler in the database,
+# so an earlier import could hide a dropped one.
+STAMP, _uid = str(int(time.time())), lt.extend.uid
+lt.extend.uid = lambda seed: _uid(f"{STAMP}/{seed}")
 HANDLERS = {"ORIGINAL_ERROR": "0", "DISCARD_VALUE": "1", "CUSTOM_VALUE": "2", "CUSTOM_ERROR": "3"}
 
 
@@ -46,8 +50,11 @@ def dropped_handlers(api: lt.Api, tpl: dict, templateid: str) -> list[str]:
 
 def check(api: lt.Api, path: Path, sc) -> list[str]:
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    name = doc["zabbix_export"]["templates"][0]["template"]
+    doc = lt.extend._rename(doc, name, f"{name} {STAMP}")
     tpl = doc["zabbix_export"]["templates"][0]
-    errors = dropped_handlers(api, tpl, api.load(path.read_text(encoding="utf-8"), tpl["template"]))
+    tpl["name"] = tpl["template"]
+    errors = dropped_handlers(api, tpl, api.load(lt.extend.render(doc), tpl["template"]))
     values = getattr(sc, "UNREADABLE", [])
     if not values:
         return errors
