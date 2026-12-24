@@ -7,3 +7,4 @@
 - `files/zabbix-server-extra-exporter` 1.1.0: PostgreSQL health, TimescaleDB jobs, service restarts, backup jobs (17 alerts). The fields of
   version 1.0.0 are unchanged.
 - The "No data from collector" alert reads an item that keeps its history, so Zabbix 8.0 can evaluate it.
+- Estimates: those of the caches close as soon as the cache is enlarged, those of the disk within hours after space was freed.

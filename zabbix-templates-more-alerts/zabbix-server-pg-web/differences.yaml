@@ -4,7 +4,7 @@ added:
   'item:zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT},queue,10m]': the late items are not part of the general statistics
   'item:zbxpg.server.clock': a jump of this clock shows how long nothing was stored
   'item:zbxpg.server.boottime': counts the starts of the server
-  'item:zbxpg.server.uptime': tells a restart, and leaves out the first hours of the trend cache
+  'item:zbxpg.server.uptime': tells a restart
   'item:zbxpg.server.cache.config': the server stops when this cache is full
   'item:zbxpg.server.cache.trend': the server stops when this cache is full
   'item:zbxpg.server.cache.index': the server accepts no value when this cache is full
@@ -28,7 +28,7 @@ added:
   'item:zbxpg.health.conns_pct': the standard version counts the connections of one database and compares them with a fixed number
   'item:zbxpg.health.lock_wait_s': a blocked query can block the Zabbix server
   'item:zbxpg.health.idle_xact_s': a forgotten transaction prevents the cleaning of the database
-  'item:zbxpg.health.xact_s': same, for a query that never ends
+  'item:zbxpg.health.xact_s': same, for a query that never ends. Idle sessions are left out, so that one does not hide the other
   'item:zbxpg.health.xid_pct': PostgreSQL refuses writes when the identifiers run out
   'item:zbxpg.tsdb.jobs_failed': the standard version counts chunks, not failed jobs
   'item:zbxpg.tsdb.jobs_failed_names': names of the jobs in the notification

@@ -722,23 +722,6 @@ zabbix_export:
       tags:
       - tag: component
         value: zabbix
-      triggers:
-      - uuid: 48782b27775b457bb81c4492fc842035
-        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<10m
-        name: 'Zabbix server: Has been restarted'
-        opdata: 'Uptime: {ITEM.LASTVALUE1}'
-        priority: WARNING
-        description: The Zabbix server started less than 10 minutes ago. If nobody restarted it, read /var/log/zabbix/zabbix_server.log and 'journalctl -u zabbix-server'.
-        manual_close: 'YES'
-        dependencies:
-        - name: 'Zabbix server: Nothing was stored for more than {$ZBXPG.LOST.MAX}'
-          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock)-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,#2)>{$ZBXPG.LOST.MAX}
-          recovery_expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,1h)>=50
-        - name: 'Zabbix server: Restarts again and again (>={$ZBXPG.RESTARTS.MAX} in 1h)'
-          expression: changecount(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.boottime,1h)>={$ZBXPG.RESTARTS.MAX}
-        tags:
-        - tag: scope
-          value: notice
     - uuid: bb66c4e169b74062878783a49dde6c49
       name: 'Zabbix server: Configuration cache, used'
       type: DEPENDENT
@@ -771,9 +754,9 @@ zabbix_export:
         - tag: scope
           value: capacity
       - uuid: a9767cb5fcb44407940b39e537cee77f
-        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config)<={$ZBXPG.CACHE.MAX.HIGH} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config)>=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d)*0.9 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
         recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3
+        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config)<max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d)*0.9
         name: 'Zabbix server: Configuration cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
         opdata: 'Used: {ITEM.LASTVALUE1}'
         priority: HIGH
@@ -786,9 +769,9 @@ zabbix_export:
         - tag: scope
           value: capacity
       - uuid: b354a0302efa42bda7c60cf63066ff64
-        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>={$ZBXPG.CACHE.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG}
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config)<={$ZBXPG.CACHE.MAX.HIGH} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config)>=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d)*0.9 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG} and (timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>={$ZBXPG.CACHE.FULL.TIME.HIGH})
         recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.AVG}*1.3
+        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.AVG}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config)<max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d)*0.9
         name: 'Zabbix server: Configuration cache full in less than {$ZBXPG.CACHE.FULL.TIME.AVG} at the current pace'
         opdata: 'Used: {ITEM.LASTVALUE1}'
         priority: AVERAGE
@@ -798,8 +781,8 @@ zabbix_export:
           expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,3m)>{$ZBXPG.CACHE.MAX.HIGH}
           recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
         - name: 'Zabbix server: Configuration cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
-          expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
-          recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3
+          expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config)<={$ZBXPG.CACHE.MAX.HIGH} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config)>=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d)*0.9 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
+          recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config)<max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d)*0.9
         tags:
         - tag: scope
           value: capacity
@@ -831,6 +814,39 @@ zabbix_export:
         opdata: 'Used: {ITEM.LASTVALUE1}'
         priority: HIGH
         description: 'When this cache is full, the Zabbix server stops. Raise TrendCacheSize in zabbix_server.conf now, then restart zabbix-server (about one minute without monitoring). Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause.'
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: fcd47674e4b44edf850efbb42060b4fb
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend)<={$ZBXPG.CACHE.MAX.HIGH} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend)>=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d)*0.9 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend)<max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d)*0.9
+        name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'At the pace of the last 24 hours, this cache is full within a day. When this cache is full, the Zabbix server stops. Raise TrendCacheSize in zabbix_server.conf and restart zabbix-server today. Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause.'
+        dependencies:
+        - name: 'Zabbix server: Trend cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)>{$ZBXPG.CACHE.MAX.HIGH}
+          recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: 7c72def286f14f6f9bcf91a968fc66e6
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend)<={$ZBXPG.CACHE.MAX.HIGH} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend)>=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d)*0.9 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG} and (timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>={$ZBXPG.CACHE.FULL.TIME.HIGH})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.AVG}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend)<max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d)*0.9
+        name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.AVG} at the current pace'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'At the pace of the last 24 hours, this cache is full within days. When this cache is full, the Zabbix server stops. Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause. Otherwise raise TrendCacheSize in zabbix_server.conf.'
+        dependencies:
+        - name: 'Zabbix server: Trend cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)>{$ZBXPG.CACHE.MAX.HIGH}
+          recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
+        - name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
+          expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend)<={$ZBXPG.CACHE.MAX.HIGH} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend)>=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d)*0.9 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
+          recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend)<max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d)*0.9
         tags:
         - tag: scope
           value: capacity
@@ -945,6 +961,19 @@ zabbix_export:
       tags:
       - tag: component
         value: zabbix
+      triggers:
+      - uuid: f87fa930fa4a4b30b767c2ff3b04bab2
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,1h:now-1d)>0 and count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,15m)>=10 and avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,15m)*100<avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,1d:now-1h)*{$ZBXPG.VALUES.MIN.PCT}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,15m)*100>avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,1d:now-1h)*{$ZBXPG.VALUES.MIN.PCT}*1.5
+        name: 'Zabbix server: Receives far fewer values than usual (<{$ZBXPG.VALUES.MIN.PCT}% of the previous day)'
+        opdata: 'Values/s: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Most of the collection stopped while the server itself runs: agents or proxies unreachable, network cut, pollers stuck. Look at the hosts whose availability icon is red and at Reports > Queue. If hosts were removed on purpose, close the alert by hand.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
     - uuid: 3d1b05e618bf48908adf07d042570a88
       name: 'Zabbix server: Items late by more than 10 minutes'
       type: INTERNAL
@@ -1193,40 +1222,6 @@ zabbix_export:
       tags:
       - tag: component
         value: storage
-      triggers:
-      - uuid: b818dabe07024098b884cef89954da2b
-        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.HIGH}
-        recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.HIGH}*1.3
-        name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.HIGH} at the current pace'
-        opdata: 'Free: {ITEM.LASTVALUE1}'
-        priority: HIGH
-        description: 'At the pace of the last 7 days, PostgreSQL will soon be unable to write and Zabbix will stop. Free space now: backups kept on the same disk, logs, or shorter history in Administration > Housekeeping.'
-        dependencies:
-        - name: 'PostgreSQL: Disk of the database is almost full (<{$ZBXPG.DISK.MIN.HIGH}%)'
-          expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)<{$ZBXPG.DISK.MIN.HIGH}
-          recovery_expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)>{$ZBXPG.DISK.MIN.HIGH}*1.25
-        tags:
-        - tag: scope
-          value: capacity
-      - uuid: 2d3d1bc8769043809dbbf3bcf5551dcb
-        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>={$ZBXPG.DISK.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.AVG}
-        recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.AVG}*1.3
-        name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.AVG} at the current pace'
-        opdata: 'Free: {ITEM.LASTVALUE1}'
-        priority: AVERAGE
-        description: At the pace of the last 7 days, the disk will be full within weeks. Check that TimescaleDB compression works, move the backups to another disk, shorten the history or extend the disk.
-        dependencies:
-        - name: 'PostgreSQL: Disk of the database is almost full (<{$ZBXPG.DISK.MIN.HIGH}%)'
-          expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)<{$ZBXPG.DISK.MIN.HIGH}
-          recovery_expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)>{$ZBXPG.DISK.MIN.HIGH}*1.25
-        - name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.HIGH} at the current pace'
-          expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.HIGH}
-          recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.HIGH}*1.3
-        tags:
-        - tag: scope
-          value: capacity
     - uuid: 88c38f8682b0475fa2e48e904a175abc
       name: 'Zabbix web interface: Login page works'
       key: web.page.regexp["{$ZBXPG.WEB.URL}",,,"{$ZBXPG.WEB.PATTERN}"]
@@ -1434,9 +1429,6 @@ zabbix_export:
         priority: WARNING
         description: PostgreSQL was started less than 15 minutes ago. If nobody restarted it, read its log, 'journalctl -u postgresql' and 'journalctl -k' (process killed for lack of memory).
         manual_close: 'YES'
-        dependencies:
-        - name: 'PostgreSQL: A server process was killed or crashed'
-          expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.crash_time,#1)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.crash_time)>0 and now()-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.crash_time)<1h
         tags:
         - tag: scope
           value: notice
@@ -1540,14 +1532,14 @@ zabbix_export:
         - tag: scope
           value: performance
     - uuid: 1b7806855aef4b24bb55c5e3793726a5
-      name: 'PostgreSQL: Oldest transaction'
+      name: 'PostgreSQL: Oldest working transaction'
       type: DEPENDENT
       key: zbxpg.health.xact_s
       delay: '0'
       history: '{$ZBXPG.HISTORY.SLOW}'
       trends: '{$ZBXPG.TRENDS}'
       units: s
-      description: Age of the oldest transaction of the monitored database that prevents the cleaning of old rows.
+      description: Age of the oldest transaction of the monitored database that works and prevents the cleaning of old rows. Idle transactions have their own item.
       preprocessing:
       - type: JSONPATH
         parameters:
@@ -1561,6 +1553,16 @@ zabbix_export:
       tags:
       - tag: component
         value: database
+      triggers:
+      - uuid: 5b4789246a4d42ac939e6a348a771ea8
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xact_s)>{$ZBXPG.PG.XACT.MAX}
+        name: 'PostgreSQL: A transaction has been running for more than {$ZBXPG.PG.XACT.MAX}'
+        opdata: 'Age: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: A very long query or backup prevents the cleaning of old rows. See 'SELECT pid, application_name, xact_start, query FROM pg_stat_activity ORDER BY xact_start;'. If it is a backup that takes longer and longer, raise {$ZBXPG.PG.XACT.MAX}.
+        tags:
+        - tag: scope
+          value: performance
     - uuid: f9a6c2c3f38246b8afcc3568c2c00a61
       name: 'PostgreSQL: Transaction identifiers used'
       type: DEPENDENT
@@ -1723,9 +1725,6 @@ zabbix_export:
         opdata: 'Late by: {ITEM.LASTVALUE1}'
         priority: AVERAGE
         description: Chunks that should be compressed are not, so the database takes several times more space. Check the compression jobs in timescaledb_information.job_stats and job_errors. After a pause of several days (server stopped), it closes by itself at the next daily run.
-        dependencies:
-        - name: 'TimescaleDB: Background jobs do not run (late by more than {$ZBXPG.TSDB.LATE.MAX})'
-          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.tsdb.jobs_late_s)>{$ZBXPG.TSDB.LATE.MAX}
         tags:
         - tag: scope
           value: capacity
@@ -2049,14 +2048,11 @@ zabbix_export:
           value: '{#ZBXPG.JOB}'
       trigger_prototypes:
       - uuid: 2c41f4f7ab4f4f78b453724608e6f477
-        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.last_success["{#ZBXPG.JOB}"],#1)>0 and now()-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.last_success["{#ZBXPG.JOB}"])>{#ZBXPG.JOB.MAX_AGE} and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.result["{#ZBXPG.JOB}"]))>0
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.last_success["{#ZBXPG.JOB}"],#1)>0 and now()-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.last_success["{#ZBXPG.JOB}"])>{#ZBXPG.JOB.MAX_AGE} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.result["{#ZBXPG.JOB}"])="success"
         name: Job {#ZBXPG.JOB} has not succeeded for too long
         opdata: 'Last success: {ITEM.LASTVALUE1}'
         priority: HIGH
         description: The last good backup or archive is older than the limit set in JOBS. Check that its timer is enabled ('systemctl list-timers --all'), read 'journalctl -u {#ZBXPG.JOB}', then start it with 'systemctl start {#ZBXPG.JOB}'.
-        dependencies:
-        - name: Job {#ZBXPG.JOB} failed
-          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.result["{#ZBXPG.JOB}"])<>"success"
         tags:
         - tag: scope
           value: availability
@@ -2339,51 +2335,57 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: fcd47674e4b44edf850efbb42060b4fb
-    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>1d and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
+  - uuid: 48782b27775b457bb81c4492fc842035
+    expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<10m and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock)-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,#2)<={$ZBXPG.LOST.MAX} and changecount(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.boottime,1h)<{$ZBXPG.RESTARTS.MAX}
     recovery_mode: RECOVERY_EXPRESSION
-    recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<1d
-    name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
-    opdata: 'Used: {ITEM.LASTVALUE1}'
-    priority: HIGH
-    description: 'At the pace of the last 24 hours, this cache is full within a day. When this cache is full, the Zabbix server stops. Raise TrendCacheSize in zabbix_server.conf and restart zabbix-server today. Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause.'
-    dependencies:
-    - name: 'Zabbix server: Trend cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
-      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)>{$ZBXPG.CACHE.MAX.HIGH}
-      recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
-    tags:
-    - tag: scope
-      value: capacity
-  - uuid: 7c72def286f14f6f9bcf91a968fc66e6
-    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>1d and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>={$ZBXPG.CACHE.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG}
-    recovery_mode: RECOVERY_EXPRESSION
-    recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.AVG}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<1d
-    name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.AVG} at the current pace'
-    opdata: 'Used: {ITEM.LASTVALUE1}'
-    priority: AVERAGE
-    description: 'At the pace of the last 24 hours, this cache is full within days. When this cache is full, the Zabbix server stops. Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause. Otherwise raise TrendCacheSize in zabbix_server.conf.'
-    dependencies:
-    - name: 'Zabbix server: Trend cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
-      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)>{$ZBXPG.CACHE.MAX.HIGH}
-      recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
-    - name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
-      expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>1d and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
-      recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<1d
-    tags:
-    - tag: scope
-      value: capacity
-  - uuid: f87fa930fa4a4b30b767c2ff3b04bab2
-    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>30m and avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,15m)*100<avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,1d:now-1h)*{$ZBXPG.VALUES.MIN.PCT}
-    recovery_mode: RECOVERY_EXPRESSION
-    recovery_expression: avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,15m)*100>avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,1d:now-1h)*{$ZBXPG.VALUES.MIN.PCT}*1.5
-    name: 'Zabbix server: Receives far fewer values than usual (<{$ZBXPG.VALUES.MIN.PCT}% of the previous day)'
-    opdata: 'Values/s: {ITEM.LASTVALUE1}'
-    priority: AVERAGE
-    description: 'Most of the collection stopped while the server itself runs: agents or proxies unreachable, network cut, pollers stuck. Look at the hosts whose availability icon is red and at Reports > Queue. If hosts were removed on purpose, close the alert by hand.'
+    recovery_expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>=10m
+    name: 'Zabbix server: Has been restarted'
+    opdata: 'Uptime: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The Zabbix server started less than 10 minutes ago. If nobody restarted it, read /var/log/zabbix/zabbix_server.log and 'journalctl -u zabbix-server'.
     manual_close: 'YES'
+    dependencies:
+    - name: 'Zabbix server: Nothing was stored for more than {$ZBXPG.LOST.MAX}'
+      expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock)-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,#2)>{$ZBXPG.LOST.MAX}
+      recovery_expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,1h)>=50
+    - name: 'Zabbix server: Restarts again and again (>={$ZBXPG.RESTARTS.MAX} in 1h)'
+      expression: changecount(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.boottime,1h)>={$ZBXPG.RESTARTS.MAX}
     tags:
     - tag: scope
-      value: availability
+      value: notice
+  - uuid: b818dabe07024098b884cef89954da2b
+    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree])>={$ZBXPG.DISK.MIN.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)<{$ZBXPG.DISK.FULL.TIME.HIGH}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.HIGH}*1.3 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)>{$ZBXPG.DISK.FULL.TIME.HIGH}*1.3
+    name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.HIGH} at the current pace'
+    opdata: 'Free: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'At the pace of the last 7 days, confirmed by the last 2 days, PostgreSQL will soon be unable to write and Zabbix will stop. Free space now: backups kept on the same disk, logs, or shorter history in Administration > Housekeeping.'
+    dependencies:
+    - name: 'PostgreSQL: Disk of the database is almost full (<{$ZBXPG.DISK.MIN.HIGH}%)'
+      expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)<{$ZBXPG.DISK.MIN.HIGH}
+      recovery_expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)>{$ZBXPG.DISK.MIN.HIGH}*1.25
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: 2d3d1bc8769043809dbbf3bcf5551dcb
+    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree])>={$ZBXPG.DISK.MIN.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.AVG} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)<{$ZBXPG.DISK.FULL.TIME.AVG} and (timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>={$ZBXPG.DISK.FULL.TIME.HIGH} or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)>={$ZBXPG.DISK.FULL.TIME.HIGH})
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.AVG}*1.3 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)>{$ZBXPG.DISK.FULL.TIME.AVG}*1.3
+    name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.AVG} at the current pace'
+    opdata: 'Free: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: At the pace of the last 7 days, confirmed by the last 2 days, the disk will be full within weeks. Check that TimescaleDB compression works, move the backups to another disk, shorten the history or extend the disk.
+    dependencies:
+    - name: 'PostgreSQL: Disk of the database is almost full (<{$ZBXPG.DISK.MIN.HIGH}%)'
+      expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)<{$ZBXPG.DISK.MIN.HIGH}
+      recovery_expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)>{$ZBXPG.DISK.MIN.HIGH}*1.25
+    - name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.HIGH} at the current pace'
+      expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree])>={$ZBXPG.DISK.MIN.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)<{$ZBXPG.DISK.FULL.TIME.HIGH}
+      recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.HIGH}*1.3 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],2d,0)>{$ZBXPG.DISK.FULL.TIME.HIGH}*1.3
+    tags:
+    - tag: scope
+      value: capacity
   - uuid: eca138f981194643b7cfb01641cf8b91
     expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.ok,5m)=0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=1
     recovery_mode: RECOVERY_EXPRESSION
@@ -2396,18 +2398,6 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: 5b4789246a4d42ac939e6a348a771ea8
-    expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xact_s)>{$ZBXPG.PG.XACT.MAX} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.idle_xact_s)<={$ZBXPG.PG.IDLE_XACT.MAX}
-    name: 'PostgreSQL: A transaction has been running for more than {$ZBXPG.PG.XACT.MAX}'
-    opdata: 'Age: {ITEM.LASTVALUE1}'
-    priority: WARNING
-    description: A very long query or backup prevents the cleaning of old rows. See 'SELECT pid, application_name, xact_start, query FROM pg_stat_activity ORDER BY xact_start;'. If it is a backup that takes longer and longer, raise {$ZBXPG.PG.XACT.MAX}.
-    dependencies:
-    - name: 'PostgreSQL: A transaction was left open for more than {$ZBXPG.PG.IDLE_XACT.MAX}'
-      expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.idle_xact_s)>{$ZBXPG.PG.IDLE_XACT.MAX}
-    tags:
-    - tag: scope
-      value: performance
   graphs:
   - uuid: 2c33161c0e7e44a3a492fe40376a9a3c
     name: 'PostgreSQL: Transactions/s'
