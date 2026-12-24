@@ -51,7 +51,8 @@ Sans le nouveau collecteur, une alerte *Information* dit ce qui n'est pas survei
 ## Prérequis
 
 - Serveur Zabbix 7.0 ou plus récent ; agent Zabbix ou agent 2 sur l'hôte. Le certificat demande l'agent 2.
-- `StatsAllowedIP=127.0.0.1` dans `zabbix_server.conf` (fichier d'origine).
+- `StatsAllowedIP=127.0.0.1` dans `zabbix_server.conf`. Il est dans le fichier des paquets, **pas** dans les images de conteneur officielles : y
+  mettre `ZBX_STATSALLOWEDIP=127.0.0.1`. Sinon l'état interne est refusé (« Permission denied ») et une alerte le dit.
 - Clés `vfs.file.contents`, `vfs.file.time`, `vfs.fs.size`, `web.page.regexp` et `web.certificate.get` autorisées par l'agent.
 - Pour le collecteur : Python 3.9 ou plus récent avec `psycopg` ou `psycopg2`, systemd, PostgreSQL 13 ou plus récent, et le rôle `pg_monitor`.
 

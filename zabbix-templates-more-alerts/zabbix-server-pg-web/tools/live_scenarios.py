@@ -20,6 +20,7 @@ MAX_PROBLEMS = {"Zabbix server extra exporter: No data from collector": 2, "Zabb
                 "Zabbix server: Has been restarted": 2}  # once alone, once at the start of the restart loop
 HOUR, DAY, GB = 3600, 86400, 1 << 30
 DISK = 300 * GB
+LIVE_BOOT = time.time() - DAY
 seq = 0
 
 
@@ -36,12 +37,12 @@ def stats(c: float, boot: float, values: float, config: float = 20, trend: float
 
 
 def exporter(c: float, health: dict | None = None, tsdb: dict | None = None, restarts: int = 0, result: str = "success",
-             success: float | None = None, deadlocks: int = 0, extended: bool = True) -> str:
+             success: float | None = None, deadlocks: int = 0, extended: bool = True, pg_ok: int = 1) -> str:
     global seq
     seq += 1
     doc = {"schema": 1, "exporter_version": "1.1.0", "seq": seq, "ts": int(c), "db_name": "zabbix",
            "pg": dict.fromkeys(("xact_commit", "xact_rollback", "tup_inserted", "tup_fetched", "tup_updated", "tup_deleted", "blks_read"), 0)
-           | {"ok": 1, "error": "", "response_time": 0.01, "conns_total": 40, "conns_active": 1, "blks_hit": 100, "deadlocks": deadlocks},
+           | {"ok": pg_ok, "error": "", "response_time": 0.01, "conns_total": 40, "conns_active": 1, "blks_hit": 100, "deadlocks": deadlocks},
            "pg_slow": {"ok": 1, "error": "", "ts": int(c), "db_size_b": 60 * GB, "tsdb_available": 1, "tsdb_chunks_total": 9, "tsdb_chunks_compressed": 8},
            "tcp": {"http": {"ports": "80,443", "conns": 1}}, "services": {"nginx": {"active": 1, "state": "active", "critical": 1}}}
     if extended:
@@ -58,7 +59,9 @@ def others(c: float, free: float = 0.6, web: str = 'name="password"', cert_days:
             (g.CERT, json.dumps({"x509": {"not_after": {"timestamp": int(c + cert_days * DAY)}}, "result": {"value": "valid"}}))]
 
 
-DISCOVERY = {g.MASTER: exporter(time.time())}
+# This value is newer than the timeline: "discard unchanged" would drop every later value equal to it. "pg.ok" never changes
+# in the timeline and an alert reads it, so it starts at 0 here.
+DISCOVERY = {g.MASTER: exporter(time.time(), pg_ok=0)}
 
 
 def timeline(now: int) -> list[tuple]:
@@ -81,7 +84,8 @@ def timeline(now: int) -> list[tuple]:
             return a <= m < b
 
         boot = {75: c, 160: c, 163: c, 166: c}.get(m, boot)
-        values += (10 if during(120, 146) else 500) * 60
+        # One hour separates the first value from the last hourly one.
+        values += 500 * HOUR if not m else (10 if during(120, 146) else 500) * 60
         v.append((c, g.STATS, stats(
             c, boot, values, history=60 if during(60, 70) else 0.1, mode=1 if during(60, 75) else 0, items=23000 if during(100, 110) else 20000,
             unsupported=200 if during(100, 110) else 5, preproc=90000 if during(60, 75) else 0, syncer=97 if during(60, 80) else 5)))
@@ -101,12 +105,12 @@ def timeline(now: int) -> list[tuple]:
             health["xact_s"] = 8000
         if during(90, 96):
             health["xid_pct"] = 50 if m < 93 else 80
-        if during(150, 157):
+        if during(150, 175):
             health |= {"ok": 0, "error": "canceling statement due to statement timeout"}
         tsdb: dict = {}
         if during(110, 125):
             tsdb = {"jobs_failed": 1, "jobs_failed_names": "policy_compression history"}
-        if during(130, 135):
+        if during(30, 35):  # far from the next one: it hides it, and values pushed at once are not evaluated in the exact order of their times
             tsdb["jobs_late_s"] = 4000
         if during(140, 145):
             tsdb |= {"compress_lag_s": 200000, "retention_lag_s": 300000}
@@ -119,7 +123,7 @@ def live(second: int) -> list[tuple]:
     """Each source goes silent in turn, then comes back."""
     now, out = time.time(), []
     if not 90 <= second < 150:
-        out.append((g.STATS, stats(now, now - DAY, 9e9 + 500 * second)))
+        out.append((g.STATS, stats(now, LIVE_BOOT, 9e9 + 500 * second)))
     if not 170 <= second < 330:
         out.append((g.MASTER, exporter(now, {"postmaster_start": int(now - DAY)}, restarts=6, deadlocks=1, extended=not 20 <= second < 70)))
     return out + others(now)

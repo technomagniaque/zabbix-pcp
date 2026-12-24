@@ -169,7 +169,7 @@ def build(filename: str) -> dict:
     items.append({
         "uuid": x.uid("item/stats"), "name": "Zabbix server: Get internal statistics", "type": "INTERNAL", "key": STATS, "delay": MINUTE,
         "history": "0", "trends": "0", "value_type": "TEXT",
-        "description": "Caches, processes and counters of the Zabbix server (request zabbix.stats). StatsAllowedIP in zabbix_server.conf must allow the server that monitors this host; 127.0.0.1 is allowed in the default file.",
+        "description": "Caches, processes and counters of the Zabbix server (request zabbix.stats). StatsAllowedIP in zabbix_server.conf must allow the server that monitors this host; 127.0.0.1 is allowed in the file of the packages, not in the official container images.",
         "preprocessing": [js(JS_STATS)], "tags": [{"tag": "component", "value": "raw"}]})
 
     def stat(key, expr, name, description, *steps, component="zabbix", beat=HEARTBEAT, **kw):
@@ -207,7 +207,9 @@ def build(filename: str) -> dict:
         made: list[dict] = []
         for level, prio in (("HIGH", "HIGH"), ("AVG", "AVERAGE")):
             m = f"{{$ZBXPG.{macro}.{level}}}"
-            made.append(x.trigger(f"{subject} full in less than {m} at the current pace", f"{enough}{guard} and {left}>=0 and {left}<{m}", prio, texts[level],
+            # A dependency is not enough when both levels are reached by the same value: they exclude each other.
+            floor = f"{{$ZBXPG.{macro}.HIGH}}" if made else "0"
+            made.append(x.trigger(f"{subject} full in less than {m} at the current pace", f"{enough}{guard} and {left}>={floor} and {left}<{m}", prio, texts[level],
                                   opdata=opdata, scope=scope, recovery=f"{left}<0 or {left}>{m}*1.3{release}", depends=(*depends, *made)))
         return made
 
@@ -314,13 +316,12 @@ def build(filename: str) -> dict:
         opdata="Expires: {ITEM.LASTVALUE1}", scope="notice")
     items.append(item(CERT, "Zabbix web interface: Certificate expiry", "End of validity of the certificate of {$ZBXPG.CERT.HOST}. Zabbix agent 2 only; no value while the macro is empty.", "web",
                       {"type": "CHECK_NOT_SUPPORTED", "parameters": ["-1"], "error_handler": "DISCARD_VALUE"}, path("$.x509.not_after.timestamp"), delay="1h", unit="unixtime", triggers=[soon, x.trigger(
-                          "Web certificate expires in less than {$ZBXPG.CERT.DAYS.WARN}", f"count({cert},#1)>0 and last({cert})-now()<{{$ZBXPG.CERT.DAYS.WARN}}", "WARNING",
+                          "Web certificate expires in less than {$ZBXPG.CERT.DAYS.WARN}", f"count({cert},#1)>0 and last({cert})-now()<{{$ZBXPG.CERT.DAYS.WARN}} and last({cert})-now()>={{$ZBXPG.CERT.DAYS.HIGH}}", "WARNING",
                           "An automatic renewal normally happens earlier than this. Check its timer and log (certbot, acme.sh) or renew the certificate by hand.",
                           opdata="Expires: {ITEM.LASTVALUE1}", scope="notice", depends=(soon,))]))
 
     # ------------------------------------------------ PostgreSQL and TimescaleDB: extended exporter
     no_data, stale = x.trigger_named("Zabbix server extra exporter: No data from collector"), x.trigger_named("Zabbix server extra exporter: Output file is stale")
-    pg_err = x.trigger_named("PostgreSQL collector connection failed")
 
     def h(key: str) -> str:
         return r(f"zbxpg.health.{key}")
@@ -334,10 +335,10 @@ def build(filename: str) -> dict:
         "The exporter does not send the extended fields, so crashes, locks, long transactions, TimescaleDB jobs and backups are not watched. Install files/zabbix-server-extra-exporter of the extended alerts version, or close this alert by hand.",
         opdata="Last status: {ITEM.LASTVALUE1}", scope="notice", manual_close=True, depends=(no_data, stale)), component="health")
     health("error", "PostgreSQL: Health query error", "Error of the health query, empty when it works.", component="health", kind="CHAR")
-    multi.append(x.trigger(
-        "PostgreSQL: Health query fails", f"max({ok},5m)=0 and length(last({h('error')}))>=0", "WARNING",
+    multi.append(named(x.trigger(
+        "PostgreSQL: Health query fails", f"max({ok},5m)=0 and last({r('zbxpg.pg.ok')})=1", "WARNING",
         "The exporter reaches PostgreSQL but cannot read its state, so the alerts on crashes, locks, transactions and TimescaleDB jobs are blind. A missing permission is repaired with 'GRANT pg_monitor TO zabbix;'. A timeout means that the database is very slow.",
-        opdata="Error: {ITEM.LASTVALUE2}", recovery=f"last({ok})=1", depends=(no_data, stale, pg_err)))
+        opdata="Status: {ITEM.LASTVALUE1}", recovery=f"last({ok})=1"), "zbxpg.health.error"))
     start, crash = h("postmaster_start"), h("crash_time")
     crashed = x.trigger(
         "PostgreSQL: A server process was killed or crashed", f"count({crash},#1)>0 and last({crash})>0 and now()-last({crash})<1h", "HIGH",
@@ -374,7 +375,7 @@ def build(filename: str) -> dict:
         "When they are exhausted, PostgreSQL refuses all writes. Find the database with 'SELECT datname, age(datfrozenxid) FROM pg_database ORDER BY 2 DESC;', end old transactions, prepared transactions and unused replication slots, then run 'vacuumdb --all --freeze'.",
         opdata="Used: {ITEM.LASTVALUE1}", scope="capacity")
     health("xid_pct", "PostgreSQL: Transaction identifiers used", "Age of the oldest unfrozen transaction or multixact identifier, compared with the limit of 2^31.", wrap, x.trigger(
-        "PostgreSQL: Old transaction identifiers are not cleaned (>{$ZBXPG.PG.XID.PCT.AVG}%)", f"last({xid})>{{$ZBXPG.PG.XID.PCT.AVG}}", "AVERAGE",
+        "PostgreSQL: Old transaction identifiers are not cleaned (>{$ZBXPG.PG.XID.PCT.AVG}%)", f"last({xid})>{{$ZBXPG.PG.XID.PCT.AVG}} and last({xid})<={{$ZBXPG.PG.XID.PCT.HIGH}}", "AVERAGE",
         "Autovacuum should have cleaned them long ago (at about 10% with default settings). Something prevents it: a very old transaction, a prepared transaction, an unused replication slot, or autovacuum turned off. Repair this before writes are refused.",
         opdata="Used: {ITEM.LASTVALUE1}", scope="capacity", depends=(wrap,)), unit="%", kind="FLOAT")
     dead = r("zbxpg.pg.deadlocks.rate")

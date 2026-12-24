@@ -618,7 +618,7 @@ zabbix_export:
       history: '0'
       trends: '0'
       value_type: TEXT
-      description: Caches, processes and counters of the Zabbix server (request zabbix.stats). StatsAllowedIP in zabbix_server.conf must allow the server that monitors this host; 127.0.0.1 is allowed in the default file.
+      description: Caches, processes and counters of the Zabbix server (request zabbix.stats). StatsAllowedIP in zabbix_server.conf must allow the server that monitors this host; 127.0.0.1 is allowed in the file of the packages, not in the official container images.
       preprocessing:
       - type: JAVASCRIPT
         parameters:
@@ -786,7 +786,7 @@ zabbix_export:
         - tag: scope
           value: capacity
       - uuid: b354a0302efa42bda7c60cf63066ff64
-        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG}
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>={$ZBXPG.CACHE.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG}
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.AVG}*1.3
         name: 'Zabbix server: Configuration cache full in less than {$ZBXPG.CACHE.FULL.TIME.AVG} at the current pace'
@@ -1210,7 +1210,7 @@ zabbix_export:
         - tag: scope
           value: capacity
       - uuid: 2d3d1bc8769043809dbbf3bcf5551dcb
-        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.AVG}
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>={$ZBXPG.DISK.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.AVG}
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.AVG}*1.3
         name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.AVG} at the current pace'
@@ -1301,7 +1301,7 @@ zabbix_export:
         - tag: scope
           value: notice
       - uuid: 71153efa196843f88af04e47f186b525
-        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}],#1)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}])-now()<{$ZBXPG.CERT.DAYS.WARN}
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}],#1)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}])-now()<{$ZBXPG.CERT.DAYS.WARN} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}])-now()>={$ZBXPG.CERT.DAYS.HIGH}
         name: Web certificate expires in less than {$ZBXPG.CERT.DAYS.WARN}
         opdata: 'Expires: {ITEM.LASTVALUE1}'
         priority: WARNING
@@ -1595,7 +1595,7 @@ zabbix_export:
         - tag: scope
           value: capacity
       - uuid: 7436fa77c64148e9a07c81ffa8152661
-        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xid_pct)>{$ZBXPG.PG.XID.PCT.AVG}
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xid_pct)>{$ZBXPG.PG.XID.PCT.AVG} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xid_pct)<={$ZBXPG.PG.XID.PCT.HIGH}
         name: 'PostgreSQL: Old transaction identifiers are not cleaned (>{$ZBXPG.PG.XID.PCT.AVG}%)'
         opdata: 'Used: {ITEM.LASTVALUE1}'
         priority: AVERAGE
@@ -2355,7 +2355,7 @@ zabbix_export:
     - tag: scope
       value: capacity
   - uuid: 7c72def286f14f6f9bcf91a968fc66e6
-    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>1d and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG}
+    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>1d and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>={$ZBXPG.CACHE.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG}
     recovery_mode: RECOVERY_EXPRESSION
     recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.AVG}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<1d
     name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.AVG} at the current pace'
@@ -2385,20 +2385,14 @@ zabbix_export:
     - tag: scope
       value: availability
   - uuid: eca138f981194643b7cfb01641cf8b91
-    expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.ok,5m)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.error))>=0
+    expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.ok,5m)=0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=1
     recovery_mode: RECOVERY_EXPRESSION
     recovery_expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.ok)=1
     name: 'PostgreSQL: Health query fails'
-    opdata: 'Error: {ITEM.LASTVALUE2}'
+    event_name: 'PostgreSQL: Health query fails: {?last(/{HOST.HOST}/zbxpg.health.error)}'
+    opdata: 'Status: {ITEM.LASTVALUE1}'
     priority: WARNING
     description: The exporter reaches PostgreSQL but cannot read its state, so the alerts on crashes, locks, transactions and TimescaleDB jobs are blind. A missing permission is repaired with 'GRANT pg_monitor TO zabbix;'. A timeout means that the database is very slow.
-    dependencies:
-    - name: 'Zabbix server extra exporter: No data from collector'
-      expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
-    - name: 'Zabbix server extra exporter: Output file is stale'
-      expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
-    - name: PostgreSQL collector connection failed
-      expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.error))>=0
     tags:
     - tag: scope
       value: availability

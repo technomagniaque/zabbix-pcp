@@ -51,7 +51,8 @@ Without the new exporter, an *Information* alert says what is not watched.
 ## Requirements
 
 - Zabbix server 7.0 or later; Zabbix agent or agent 2 on the host. The certificate needs agent 2.
-- `StatsAllowedIP=127.0.0.1` in `zabbix_server.conf` (default file).
+- `StatsAllowedIP=127.0.0.1` in `zabbix_server.conf`. It is in the file of the packages, **not** in the official container images: there, set
+  `ZBX_STATSALLOWEDIP=127.0.0.1`. Otherwise the statistics items are not supported ("Permission denied") and an alert says so.
 - Agent keys `vfs.file.contents`, `vfs.file.time`, `vfs.fs.size`, `web.page.regexp` and `web.certificate.get` allowed.
 - For the exporter: Python 3.9 or later with `psycopg` or `psycopg2`, systemd, PostgreSQL 13 or later, and the role `pg_monitor`.
 
