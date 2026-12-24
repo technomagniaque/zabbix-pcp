@@ -100,7 +100,7 @@ def timeline(now: int) -> list[tuple]:
         if during(60, 65):
             health |= {"conns_pct": 95, "lock_wait_s": 400}
         if during(70, 73):
-            health |= {"idle_xact_s": 2000, "xact_s": 9000}
+            health["idle_xact_s"] = 2000
         if during(80, 83):
             health["xact_s"] = 8000
         if during(90, 96):
@@ -110,7 +110,7 @@ def timeline(now: int) -> list[tuple]:
         tsdb: dict = {}
         if during(110, 125):
             tsdb = {"jobs_failed": 1, "jobs_failed_names": "policy_compression history"}
-        if during(30, 35):  # far from the next one: it hides it, and values pushed at once are not evaluated in the exact order of their times
+        if during(130, 135):
             tsdb["jobs_late_s"] = 4000
         if during(140, 145):
             tsdb |= {"compress_lag_s": 200000, "retention_lag_s": 300000}

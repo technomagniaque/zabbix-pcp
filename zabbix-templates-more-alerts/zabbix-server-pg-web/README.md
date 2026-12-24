@@ -132,7 +132,8 @@ The macros of the standard version are unchanged. Added ones:
 Good to know:
 
 - Keep `{$ZBXPG.NODATA.HEALTH}` at least twice as long as `{$ZBXPG.HEARTBEAT}`, and `{$ZBXPG.HISTORY.SLOW}` longer than 7 days.
-- The estimates start after one day of data. A large template import or a large copy can shorten them for one day (caches) or 7 days (disk).
+- The estimates start after one day of data. They close by themselves after the cache is enlarged or space is freed: see
+  [COMPARISON.md](COMPARISON.md#when-the-estimates-close). A large template import can raise the one of the caches for up to a day.
 - `{$ZBXPG.LOST.MAX}` is longer than a normal reboot or a short maintenance.
 - After a reboot, systemd no longer knows the last backup. Zabbix keeps the value it had; on a new installation, the age of a backup is
   watched from the first run on.
@@ -147,10 +148,11 @@ bash tools/run_checks.sh --versions "7.0 7.4 8.0"   # import checks, needs php-c
 ```
 
 To fire every added alert on a disposable server, see the [guide](../README.md#for-maintainers), with `tools/run_live.py` instead of
-`tools/live_test.py`:
+`tools/live_test.py`. `tools/live_forecast.py` checks when the estimates open and close:
 
 ```bash
 ../tools/disposable-zabbix.sh run python3 -u -B tools/run_live.py .
+../tools/disposable-zabbix.sh run python3 -u -B tools/live_forecast.py
 ```
 
 ## License

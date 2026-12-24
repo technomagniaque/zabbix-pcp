@@ -195,22 +195,29 @@ def build(filename: str) -> dict:
         "The Zabbix server stops by itself and systemd starts it again. Read the last lines before each stop in /var/log/zabbix/zabbix_server.log: 'out of memory' names the cache to raise in zabbix_server.conf. A server that stops before it can store anything does not show here, but in \"Nothing was stored\" once it is back.",
         opdata="Started: {ITEM.LASTVALUE1}")
     stat("boottime", "boottime", "Zabbix server: Start time", "Time at which the Zabbix server was started.", unit="unixtime", triggers=[loop])
-    stat("uptime", "uptime", "Zabbix server: Uptime", "Time since the Zabbix server was started.", beat=None, unit="uptime", triggers=[x.trigger(
-        "Zabbix server: Has been restarted", f"last({up})<10m", "WARNING",
+    stat("uptime", "uptime", "Zabbix server: Uptime", "Time since the Zabbix server was started.", beat=None, unit="uptime")
+    multi.append(x.trigger(
+        "Zabbix server: Has been restarted",
+        f"last({up})<10m and last({clock})-last({clock},#2)<={{$ZBXPG.LOST.MAX}} and changecount({boot},1h)<{{$ZBXPG.RESTARTS.MAX}}", "WARNING",
         "The Zabbix server started less than 10 minutes ago. If nobody restarted it, read /var/log/zabbix/zabbix_server.log and 'journalctl -u zabbix-server'.",
-        opdata="Uptime: {ITEM.LASTVALUE1}", scope="notice", manual_close=True, depends=(lost, loop))])
+        opdata="Uptime: {ITEM.LASTVALUE1}", scope="notice", manual_close=True, recovery=f"last({up})>=10m", depends=(lost, loop)))
 
     # --- caches. The server stops when the configuration or trend cache is full.
-    def forecast(subject, key, window, limit, macro, texts, guard="", release="", scope="capacity", depends=(), opdata=""):
-        """Two levels of the estimated time before a value reaches a limit; a day of data is needed first."""
-        left, enough = f"timeleft({key},{window},{limit})", f"count({key},1h:now-1d)>0"
+    def forecast(subject, windows, key, limit, macro, texts, below, guard="", release="", depends=(), opdata=""):
+        """Two levels of the estimated time before a value reaches a limit; a day of data is needed first.
+
+        Every estimate ("windows") must agree to open; one of them above the threshold is enough to close. The two levels, and the
+        alert on the level itself ("below" is false when it is due), exclude each other: a dependency does not always hold back an
+        alert that becomes true at the same time.
+        """
+        estimates = [f"timeleft({key},{w},{limit})" for w in windows]
         made: list[dict] = []
         for level, prio in (("HIGH", "HIGH"), ("AVG", "AVERAGE")):
             m = f"{{$ZBXPG.{macro}.{level}}}"
-            # A dependency is not enough when both levels are reached by the same value: they exclude each other.
-            floor = f"{{$ZBXPG.{macro}.HIGH}}" if made else "0"
-            made.append(x.trigger(f"{subject} full in less than {m} at the current pace", f"{enough}{guard} and {left}>={floor} and {left}<{m}", prio, texts[level],
-                                  opdata=opdata, scope=scope, recovery=f"{left}<0 or {left}>{m}*1.3{release}", depends=(*depends, *made)))
+            near = " and ".join(f"{e}>=0 and {e}<{m}" for e in estimates)
+            above = " and (" + " or ".join(f"{e}>={{$ZBXPG.{macro}.HIGH}}" for e in estimates) + ")" if made else ""
+            made.append(x.trigger(f"{subject} full in less than {m} at the current pace", f"count({key},1h:now-1d)>0 and {below}{guard} and {near}{above}", prio, texts[level],
+                                  opdata=opdata, scope="capacity", recovery=" or ".join(f"{e}>{m}*1.3" for e in estimates) + release, depends=(*depends, *made)))
         return made
 
     def cache(key, field, label, parameter, stops, what, ahead):
@@ -221,13 +228,13 @@ def build(filename: str) -> dict:
             opdata="Used: {ITEM.LASTVALUE1}", scope="capacity", recovery=f"max({k},3m)<{{$ZBXPG.CACHE.MAX.HIGH}}*0.9")
         text = {"HIGH": f"At the pace of the last 24 hours, this cache is full within a day. {stops} Raise {parameter} in zabbix_server.conf and restart zabbix-server today. {what}",
                 "AVG": f"At the pace of the last 24 hours, this cache is full within days. {stops} {what} Otherwise raise {parameter} in zabbix_server.conf."}
-        after = forecast(f"Zabbix server: {label} cache", k, "1d", 100, "CACHE.FULL.TIME", text, depends=(full,), opdata="Used: {ITEM.LASTVALUE1}",
-                         guard=f" and last({up})>1d" if key == "trend" else "", release=f" or last({up})<1d" if key == "trend" else "") if ahead else []
-        target = [full] if key == "trend" else [full, *after]
-        if key == "trend":
-            multi.extend(after)
+        # The line fitted over 24 hours keeps going up for hours after the cache was enlarged: a drop closes the alert at once. A shorter
+        # line would close it as well, but also during every quiet night, with the cache still nearly full.
+        dropped = f"last({k})<max({k},1d)*0.9"
+        after = forecast(f"Zabbix server: {label} cache", ("1d",), k, 100, "CACHE.FULL.TIME", text, f"last({k})<={{$ZBXPG.CACHE.MAX.HIGH}}", depends=(full,), opdata="Used: {ITEM.LASTVALUE1}",
+                         guard=f" and last({k})>=max({k},1d)*0.9", release=f" or {dropped}") if ahead else []
         stat(f"cache.{key}", f"{field}.pused", f"Zabbix server: {label} cache, used", f"Used part of the cache set by {parameter}.", unit="%", kind="FLOAT",
-             beat=None, triggers=target)
+             beat=None, triggers=[full, *after])
 
     grown = "Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause."
     cache("config", "rcache", "Configuration", "CacheSize", "When this cache is full, the Zabbix server stops and cannot start again: nothing is monitored any more.", grown, True)
@@ -247,12 +254,11 @@ def build(filename: str) -> dict:
 
     # --- work
     rate = s("values.rate")
-    stat("values.rate", "wcache.values.all", "Zabbix server: Values processed/s", "Values received and processed per second, all hosts.", {"type": "CHANGE_PER_SECOND"}, kind="FLOAT", beat=None)
-    multi.append(x.trigger(
+    stat("values.rate", "wcache.values.all", "Zabbix server: Values processed/s", "Values received and processed per second, all hosts.", {"type": "CHANGE_PER_SECOND"}, kind="FLOAT", beat=None, triggers=[x.trigger(
         "Zabbix server: Receives far fewer values than usual (<{$ZBXPG.VALUES.MIN.PCT}% of the previous day)",
-        f"count({rate},1h:now-1d)>0 and last({up})>30m and avg({rate},15m)*100<avg({rate},1d:now-1h)*{{$ZBXPG.VALUES.MIN.PCT}}", "AVERAGE",
+        f"count({rate},1h:now-1d)>0 and count({rate},15m)>=10 and avg({rate},15m)*100<avg({rate},1d:now-1h)*{{$ZBXPG.VALUES.MIN.PCT}}", "AVERAGE",
         "Most of the collection stopped while the server itself runs: agents or proxies unreachable, network cut, pollers stuck. Look at the hosts whose availability icon is red and at Reports > Queue. If hosts were removed on purpose, close the alert by hand.",
-        opdata="Values/s: {ITEM.LASTVALUE1}", manual_close=True, recovery=f"avg({rate},15m)*100>avg({rate},1d:now-1h)*{{$ZBXPG.VALUES.MIN.PCT}}*1.5"))
+        opdata="Values/s: {ITEM.LASTVALUE1}", manual_close=True, recovery=f"avg({rate},15m)*100>avg({rate},1d:now-1h)*{{$ZBXPG.VALUES.MIN.PCT}}*1.5")])
     items.append(item(QUEUE, "Zabbix server: Items late by more than 10 minutes", "Number of items that wait to be collected for more than 10 minutes.", "zabbix",
                       js(JS_QUEUE), HEARTBEAT, itype="INTERNAL", triggers=[x.trigger(
                           "Zabbix server: Many items are late (>{$ZBXPG.QUEUE.MAX} for 10m)", f"min({r(QUEUE)},10m)>{{$ZBXPG.QUEUE.MAX}}", "AVERAGE",
@@ -293,11 +299,13 @@ def build(filename: str) -> dict:
         "PostgreSQL stops when it can no longer write, and Zabbix with it. Free space now: old backups or logs on the same disk ('du -xh / | sort -h | tail'), or extend the disk. Never delete files inside the data directory by hand.",
         opdata="Free: {ITEM.LASTVALUE1}", scope="capacity", recovery=f"min({pfree},3m)>{{$ZBXPG.DISK.MIN.HIGH}}*1.25")
     items.append(item(PFREE, "PostgreSQL: Disk of the database, free space in percent", "Free part of the file system that holds {$ZBXPG.DATA.PATH}.", "storage", unit="%", kind="FLOAT", triggers=[low]))
-    items.append(item(FREE, "PostgreSQL: Disk of the database, free space", "Free space on the file system that holds {$ZBXPG.DATA.PATH}.", "storage", unit="B", triggers=forecast(
-        "PostgreSQL: Disk of the database", free, "7d", 0, "DISK.FULL.TIME", {
-            "HIGH": "At the pace of the last 7 days, PostgreSQL will soon be unable to write and Zabbix will stop. Free space now: backups kept on the same disk, logs, or shorter history in Administration > Housekeeping.",
-            "AVG": "At the pace of the last 7 days, the disk will be full within weeks. Check that TimescaleDB compression works, move the backups to another disk, shorten the history or extend the disk."},
-        depends=(low,), opdata="Free: {ITEM.LASTVALUE1}")))
+    items.append(item(FREE, "PostgreSQL: Disk of the database, free space", "Free space on the file system that holds {$ZBXPG.DATA.PATH}.", "storage", unit="B"))
+    # Two days follow freed space within hours, and still smooth out a nightly backup.
+    multi.extend(forecast(
+        "PostgreSQL: Disk of the database", ("7d", "2d"), free, 0, "DISK.FULL.TIME", {
+            "HIGH": "At the pace of the last 7 days, confirmed by the last 2 days, PostgreSQL will soon be unable to write and Zabbix will stop. Free space now: backups kept on the same disk, logs, or shorter history in Administration > Housekeeping.",
+            "AVG": "At the pace of the last 7 days, confirmed by the last 2 days, the disk will be full within weeks. Check that TimescaleDB compression works, move the backups to another disk, shorten the history or extend the disk."},
+        f"last({pfree})>={{$ZBXPG.DISK.MIN.HIGH}}", depends=(low,), opdata="Free: {ITEM.LASTVALUE1}"))
     web = r(WEB)
     down = x.trigger(
         "Zabbix web interface does not answer", f"max({web},5m)=0 and max({web},7d)=1", "HIGH",
@@ -348,7 +356,7 @@ def build(filename: str) -> dict:
     health("postmaster_start", "PostgreSQL: Start time", "Time at which PostgreSQL was started.", x.trigger(
         "PostgreSQL: Has been restarted", f"count({start},#1)>0 and now()-last({start})<15m", "WARNING",
         "PostgreSQL was started less than 15 minutes ago. If nobody restarted it, read its log, 'journalctl -u postgresql' and 'journalctl -k' (process killed for lack of memory).",
-        opdata="Started: {ITEM.LASTVALUE1}", scope="notice", manual_close=True, depends=(crashed,)), unit="unixtime")
+        opdata="Started: {ITEM.LASTVALUE1}", scope="notice", manual_close=True), unit="unixtime")
     conns = h("conns_pct")
     health("conns_pct", "PostgreSQL: Connections in use", "Connections to all databases, compared with max_connections less the reserved ones.", x.trigger(
         "PostgreSQL: Connections are almost exhausted (>{$ZBXPG.PG.CONNS.PCT.HIGH}% for 2m)", f"min({conns},2m)>{{$ZBXPG.PG.CONNS.PCT.HIGH}}", "HIGH",
@@ -364,11 +372,10 @@ def build(filename: str) -> dict:
         "A session holds a lock that others need; if it blocks the Zabbix server, values pile up in its cache. Find the culprit with 'SELECT pid, pg_blocking_pids(pid), query FROM pg_stat_activity WHERE wait_event_type = 'Lock';' and end it with pg_terminate_backend(pid).",
         opdata="Waiting for: {ITEM.LASTVALUE1}", scope="performance"), unit="s")
     health("idle_xact_s", "PostgreSQL: Longest idle transaction", "Time for which a session of the monitored database has kept a transaction open without working, when it prevents the cleaning of old rows.", forgotten, unit="s")
-    health("xact_s", "PostgreSQL: Oldest transaction", "Age of the oldest transaction of the monitored database that prevents the cleaning of old rows.", unit="s")
-    multi.append(x.trigger(
-        "PostgreSQL: A transaction has been running for more than {$ZBXPG.PG.XACT.MAX}", f"last({xact})>{{$ZBXPG.PG.XACT.MAX}} and last({idle})<={{$ZBXPG.PG.IDLE_XACT.MAX}}", "WARNING",
+    health("xact_s", "PostgreSQL: Oldest working transaction", "Age of the oldest transaction of the monitored database that works and prevents the cleaning of old rows. Idle transactions have their own item.", x.trigger(
+        "PostgreSQL: A transaction has been running for more than {$ZBXPG.PG.XACT.MAX}", f"last({xact})>{{$ZBXPG.PG.XACT.MAX}}", "WARNING",
         "A very long query or backup prevents the cleaning of old rows. See 'SELECT pid, application_name, xact_start, query FROM pg_stat_activity ORDER BY xact_start;'. If it is a backup that takes longer and longer, raise {$ZBXPG.PG.XACT.MAX}.",
-        opdata="Age: {ITEM.LASTVALUE1}", scope="performance", depends=(forgotten,)))
+        opdata="Age: {ITEM.LASTVALUE1}", scope="performance"), unit="s")
     xid = h("xid_pct")
     wrap = x.trigger(
         "PostgreSQL: Transaction identifiers are running out (>{$ZBXPG.PG.XID.PCT.HIGH}%)", f"last({xid})>{{$ZBXPG.PG.XID.PCT.HIGH}}", "HIGH",
@@ -403,7 +410,7 @@ def build(filename: str) -> dict:
     tsdb("compress_lag_s", "TimescaleDB: Compression lag", "Age beyond the compression threshold of the oldest chunk that is not compressed. Up to one or two days is normal: jobs run once a day.", x.trigger(
         "TimescaleDB: Old data is not compressed (late by more than {$ZBXPG.TSDB.COMPRESS.LAG.MAX})", f"last({t('compress_lag_s')})>{{$ZBXPG.TSDB.COMPRESS.LAG.MAX}}", "AVERAGE",
         "Chunks that should be compressed are not, so the database takes several times more space. Check the compression jobs in timescaledb_information.job_stats and job_errors. After a pause of several days (server stopped), it closes by itself at the next daily run.",
-        opdata="Late by: {ITEM.LASTVALUE1}", scope="capacity", depends=(late,)), unit="s")
+        opdata="Late by: {ITEM.LASTVALUE1}", scope="capacity"), unit="s")
     tsdb("retention_lag_s", "TimescaleDB: History kept too long", "Age of the oldest history chunk beyond the period set in Administration > Housekeeping. No value when this period is not global.", x.trigger(
         "TimescaleDB: Old history is not deleted (late by more than {$ZBXPG.TSDB.RETENTION.LAG.MAX})", f"last({t('retention_lag_s')})>{{$ZBXPG.TSDB.RETENTION.LAG.MAX}}", "WARNING",
         "The housekeeper of Zabbix no longer drops old history, so the disk fills up. Look for 'housekeeper' in /var/log/zabbix/zabbix_server.log and check HousekeepingFrequency and Administration > Housekeeping.",
@@ -437,9 +444,9 @@ def build(filename: str) -> dict:
             item(good, f"Job {job}: Last success", "End of the last successful run. systemd forgets it at a reboot; Zabbix keeps the previous value until the next run.", "backup",
                  path(f"$.jobs['{job}'].last_success", True), HOURLY, master=MASTER, unit="unixtime", proto=True, tags=jt)],
         "trigger_prototypes": [x.trigger(
-            f"Job {job} has not succeeded for too long", f'count({r(good)},#1)>0 and now()-last({r(good)})>{age} and length(last({r(res)}))>0', "HIGH",
+            f"Job {job} has not succeeded for too long", f'count({r(good)},#1)>0 and now()-last({r(good)})>{age} and last({r(res)})="success"', "HIGH",
             f"The last good backup or archive is older than the limit set in JOBS. Check that its timer is enabled ('systemctl list-timers --all'), read 'journalctl -u {job}', then start it with 'systemctl start {job}'.",
-            opdata="Last success: {ITEM.LASTVALUE1}", depends=(failed,))],
+            opdata="Last success: {ITEM.LASTVALUE1}")],
         "master_item": {"key": MASTER}, "preprocessing": [js(JS_JOBS), HOURLY]})
 
     x.export["triggers"] = x.export.get("triggers", []) + multi

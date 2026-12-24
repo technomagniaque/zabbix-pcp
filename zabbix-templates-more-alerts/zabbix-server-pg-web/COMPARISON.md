@@ -27,7 +27,7 @@ They use the internal statistics of Zabbix, native agent keys or items of the st
 | Zabbix server: Configuration cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace | HIGH | 1d, over the last 24h | Time to act before the stop | Same: replayed on the recorded values, raised **18 hours before** the stop |
 | Zabbix server: Configuration cache full in less than {$ZBXPG.CACHE.FULL.TIME.AVG} at the current pace | AVERAGE | 7d, over the last 24h | Same, earlier | Same: raised **23 hours before** the stop, when the cache was only 54% full |
 | Zabbix server: Trend cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%) | HIGH | 85% for 3m | The server stops when it is full; its default size is only 4 MB | Next failure of the same kind |
-| Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace | HIGH | 1d, over the last 24h | Same, earlier. Silent during the first day after a start, while this cache fills up normally | Same |
+| Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace | HIGH | 1d, over the last 24h | Same, earlier. The normal filling after a restart does not raise it | Same |
 | Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.AVG} at the current pace | AVERAGE | 7d, over the last 24h | Same, earlier | Same: from 7% to 34% in two days |
 | Zabbix server: History index cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%) | HIGH | 85% for 3m | No value is accepted any more. Highest value measured: 3% | Very slow database |
 | Zabbix server: Values wait to be written to the database (>{$ZBXPG.CACHE.HISTORY.MAX.HIGH}% for 5m) | HIGH | 50% for 5m | The database does not keep up. Highest value measured: 7% | Slow disk, blocked database |
@@ -43,8 +43,8 @@ They use the internal statistics of Zabbix, native agent keys or items of the st
 | Zabbix server: Many items stopped working (>{$ZBXPG.UNSUPPORTED.RISE.MAX} in 1h) | WARNING | 100 in 1h | The alerts based on them are blind. 5 measured in normal operation | Agent plugin that fails after an update |
 | Zabbix server: Value cache is too small (low memory mode) | WARNING | 10m | The whole server slows down | — |
 | PostgreSQL: Disk of the database is almost full (<{$ZBXPG.DISK.MIN.HIGH}%) | HIGH | 5% for 3m | PostgreSQL stops, and Zabbix with it | Disk full |
-| PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.HIGH} at the current pace | HIGH | 7d, over the last 7 days | Time to act | Same |
-| PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.AVG} at the current pace | AVERAGE | 30d, over the last 7 days | Time to move backups or extend the disk | **Seen in production**: about 7 GB more every day, nearly half of it being backups on the same disk |
+| PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.HIGH} at the current pace | HIGH | 7d, over the last 7 days and the last 2 days | Time to act | Same |
+| PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.AVG} at the current pace | AVERAGE | 30d, over the last 7 days and the last 2 days | Time to move backups or extend the disk | **Seen in production**: about 7 GB more every day, nearly half of it being backups on the same disk |
 | Zabbix web interface does not answer | HIGH | 5m, if seen within 7d | The form only appears when the web server, PHP and the database answer | php-fpm stopped while nginx runs |
 | Zabbix web interface is not monitored (no login page at {$ZBXPG.WEB.URL}) | INFO | 10m | States what is not watched | — |
 | Web certificate expires in less than {$ZBXPG.CERT.DAYS.HIGH} | HIGH | 7d | Browsers and API clients refuse the site | Automatic renewal that stopped working |
@@ -74,6 +74,21 @@ They need `files/zabbix-server-extra-exporter` 1.1.0, and the role `pg_monitor` 
 | Job {#ZBXPG.JOB} failed | HIGH | immediately | There may be no usable copy | Backup disk full |
 | Job {#ZBXPG.JOB} has not succeeded for too long | HIGH | limit of each job, set in `JOBS` | A timer that was turned off reports no failure | Backup forgotten after a reinstallation |
 | Zabbix server extra exporter: PostgreSQL health is not monitored (old exporter) | INFO | 10m | States what is not watched. This one is raised when the exporter is **not** installed | — |
+
+## When the estimates close
+
+| Estimate | Closes | Checked by `tools/live_forecast.py` |
+|---|---|---|
+| Caches | At once when the cache falls 10% below its highest value of the last 24 hours (it was enlarged), or within a day when the growth stops | It stays open during a quiet night while the cache is still nearly full |
+| Disk | About 2 hours after space was freed, less than 2 days after the growth stops | The line over 2 days must agree with the one over 7 days |
+
+## One failure, sometimes several alerts
+
+Levels of the same measurement exclude each other. These alerts say different things, and are not hidden by one another:
+
+- After a restart loop: "Nothing was stored", "Restarts again and again" and "Service zabbix-server keeps restarting" (all *High*).
+- TimescaleDB jobs that do not run: "Background jobs do not run", then "Old data is not compressed" two days later.
+- PostgreSQL that crashes, then is restarted by hand: one alert for each.
 
 ## Changed alerts
 
