@@ -1,0 +1,27 @@
+# Fast PCP metrics profile (1s) for Docker containers via docker PMDA and zabbix-agent2-plugin-pcp
+# Deploy to: /etc/zabbix/pcp-profiles/docker-fast.metrics
+pmcd.agent.status:raw
+docker.control.timing
+docker.name
+docker.pid
+docker.running
+docker.paused
+docker.restarting
+docker.cpu_stats.cpu_usage.total_usage:rate
+docker.cpu_stats.cpu_usage.usage_in_kernelmode:rate
+docker.cpu_stats.cpu_usage.usage_in_usermode:rate
+docker.cpu_stats.system_cpu_usage:rate
+docker.cpu_stats.throttling_data.periods:rate
+docker.cpu_stats.throttling_data.throttled_periods:rate
+docker.cpu_stats.throttling_data.throttled_time:rate
+docker.memory_stats.usage
+docker.memory_stats.limit
+docker.memory_stats.max_usage
+docker.memory_stats.failcnt
+docker.memory_stats.stats.rss
+docker.memory_stats.stats.cache
+docker.memory_stats.stats.swap
+docker.memory_stats.stats.pgfault:rate
+docker.memory_stats.stats.pgmajfault:rate
+docker.memory_stats.stats.pgpgin:rate
+docker.memory_stats.stats.pgpgout:rate
