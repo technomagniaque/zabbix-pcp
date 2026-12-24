@@ -1,0 +1,29 @@
+# Reasons for every difference with ../../zabbix-templates/linux-kernel-hw/ (read by ../tools/compare_versions.py).
+added:
+  'item:vfs.file.regexp[/proc/vmstat,"^oom_kill ([0-9]+)",,,,\1]': the standard version does not count processes killed for lack of memory
+  'item:vfs.file.contents[/proc/meminfo]': the standard version measures swap traffic but not how full the swap is
+  'item:vfs.file.regexp[/proc/pressure/memory,"^full .*avg300=([0-9.]+)",,,,\1]': only direct measure of a host stalled on memory
+  'item:vfs.file.regexp[/proc/stat,"^procs_blocked ([0-9]+)",,,,\1]': needed to see storage or a network file system that no longer answers
+  'item:vfs.file.contents[/proc/sys/kernel/hung_task_detect_count]': kernel count of hung tasks
+  'item:vfs.file.contents[/proc/sys/kernel/tainted]': kernel record of an oops, a lockup or a bad memory page
+  'item:vfs.file.regexp[/proc/interrupts,"^ *MCE:.*"]': uncorrected hardware errors
+  'item:vfs.file.regexp[/proc/interrupts,"^ *THR:.*"]': corrected hardware errors
+  'item:vfs.file.regexp[/proc/interrupts,"^ *TRM:.*"]': CPU slowed down by heat
+  'item:vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_count]': connection tracking table, use
+  'item:vfs.file.contents[/proc/sys/net/netfilter/nf_conntrack_max]': connection tracking table, limit
+  'item:linux.systemd.restarts': a service that restarts in a loop is never in the failed state, so failed units do not show it
+  'discovery:vfs.dir.get[/sys/devices/system,"^node[0-9]+$",,dir,,1,,,,,"^(cpu|memory|edac)$"]': one NUMA node can be full while the host has free memory
+  'prototype:vfs.file.contents["/sys/devices/system/node/node{#NODE}/meminfo"]': allocatable memory of each NUMA node
+  'discovery:vfs.dir.get[/sys/devices/system,"^mc[0-9]+$",,dir,,2,,,,,"^(cpu|memory|node)$"]': ECC memory controllers
+  'prototype:vfs.file.contents["/sys/devices/system/edac/mc/{#MC}/ue_count"]': memory errors that ECC could not correct
+  'prototype:vfs.file.contents["/sys/devices/system/edac/mc/{#MC}/ce_count"]': memory errors corrected by ECC
+  'discovery:vfs.dir.get[/sys/devices,"^aer_rootport_total_err_fatal$",,file,,,,,,,"^(system|virtual|platform|LNXSYSTM.*|pnp.*|breakpoint|software|tracepoint)$"]': PCIe root ports with error reporting
+  'prototype:vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_fatal"]': PCIe link failures
+  'prototype:vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_nonfatal"]': PCIe transfers lost
+  'prototype:vfs.file.contents["{#AER.PATH}/aer_rootport_total_err_cor"]': PCIe errors corrected by the link
+changed:
+  'trigger:Linux kernel telemetry: No fast telemetry data': nodata() reads a numeric item that keeps its history; on the master item (history 0) Zabbix 8.0 cannot evaluate it and the alert never fires
+  'trigger:Linux kernel telemetry: No slow telemetry data': same reason
+  'trigger:Systemd: Failed units detected': depends on the new "Many failed units" alert, so that one failure raises one alert
+  'discovery:linux.telemetry[temp.discovery]': overrides decide which discovered sensors get the new temperature and NVMe alerts
+removed: {}
