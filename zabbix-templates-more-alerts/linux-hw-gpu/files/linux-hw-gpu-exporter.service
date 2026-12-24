@@ -1,0 +1,25 @@
+[Unit]
+Description=Persistent Linux hardware, AMD GPU, CPU, NVMe and RDMA exporter for Zabbix
+After=multi-user.target
+
+[Service]
+Type=simple
+# The user of the Zabbix agent already exists, so it is used as is. Without this line systemd makes up a user that the
+# D-Bus daemon refuses: systemctl then fails and failed units are never counted.
+User=zabbix
+DynamicUser=yes
+RuntimeDirectory=linux-hw-gpu-exporter
+RuntimeDirectoryMode=0755
+ExecStart=/usr/bin/python3 -u /usr/local/sbin/linux-hw-gpu-exporter -c /etc/linux-hw-gpu-exporter.conf
+Restart=always
+RestartSec=2
+
+# Hardening: read-only sysfs/procfs + RuntimeDirectory only
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

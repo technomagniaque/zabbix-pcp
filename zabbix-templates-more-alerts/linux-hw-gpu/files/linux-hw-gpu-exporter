@@ -1,0 +1,585 @@
+#!/usr/bin/env python3
+"""Persistent Linux hardware, AMD GPU, CPU, NVMe, NIC and RDMA collector for Zabbix.
+
+Reads sysfs, hwmon and procfs directly in pure Python at 1s intervals (0 forks/s)
+and checks slow sensors, systemd unit counts and optional libvirt VMs every 30s.
+Atomically writes a JSON file read natively by Zabbix agent / agent 2 via
+vfs.file.contents and vfs.file.time.
+
+1.1.0 (extended alerts version) adds, every 30s and without any fork: slowdowns by heat or power, highest clock,
+PCIe link of the slot, driver resets and memory errors of AMD GPUs, speed of the network interfaces, rate and error
+counters of the RDMA ports.
+
+SPDX-License-Identifier: MIT
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+VERSION = "1.1.0"
+DEFAULT_CONFIG = "/etc/linux-hw-gpu-exporter.conf"
+DEFAULTS = {
+    "OUTPUT": "/run/linux-hw-gpu-exporter/state.json",
+    "INTERVAL_FAST": "1",
+    "INTERVAL_SLOW": "30",
+    "CHECK_SYSTEMD": "1",
+    "CHECK_LIBVIRT": "1",
+}
+
+_running = True
+
+
+def _stop_handler(_signum: int, _frame: object) -> None:
+    global _running
+    _running = False
+
+
+def load_config(path: str) -> dict[str, str]:
+    cfg = dict(DEFAULTS)
+    p = Path(path)
+    if p.is_file():
+        for raw in p.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k in cfg:
+                cfg[k] = v
+    for k in list(cfg):
+        ek = "LHW_" + k
+        if ek in os.environ:
+            cfg[k] = os.environ[ek]
+    return cfg
+
+
+def read_text(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8", errors="ignore").strip()
+    except OSError:
+        return None
+
+
+def read_int(path: Path) -> int | None:
+    s = read_text(path)
+    if s is None:
+        return None
+    try:
+        return int(s)
+    except ValueError:
+        return None
+
+
+def find_hwmon_by_name(hwmon_root: Path = Path("/sys/class/hwmon")) -> list[tuple[str, Path]]:
+    out: list[tuple[str, Path]] = []
+    if not hwmon_root.is_dir():
+        return out
+    for d in sorted(hwmon_root.iterdir()):
+        nm = read_text(d / "name")
+        if nm:
+            out.append((nm, d))
+    return out
+
+
+def poll_amd_gpus_fast(drm_root: Path = Path("/sys/class/drm")) -> dict[str, dict]:
+    gpus: dict[str, dict] = {}
+    if not drm_root.is_dir():
+        return gpus
+    for card in sorted(drm_root.glob("card[0-9]*")):
+        if "-" in card.name:
+            continue
+        dev = card / "device"
+        busy = read_int(dev / "gpu_busy_percent")
+        if busy is None:
+            continue
+        hw_dirs = sorted((dev / "hwmon").glob("hwmon*")) if (dev / "hwmon").is_dir() else []
+        hw = hw_dirs[0] if hw_dirs else None
+        entry: dict[str, object] = {
+            "busy_pct": busy,
+            "vram_used": read_int(dev / "mem_info_vram_used") or 0,
+            "vram_total": read_int(dev / "mem_info_vram_total") or 0,
+            "gtt_used": read_int(dev / "mem_info_gtt_used") or 0,
+            "gtt_total": read_int(dev / "mem_info_gtt_total") or 0,
+        }
+        if hw is not None:
+            sclk = read_int(hw / "freq1_input")
+            mclk = read_int(hw / "freq2_input")
+            vdd = read_int(hw / "in0_input")
+            pwr_uw = read_int(hw / "power1_average")
+            if pwr_uw is None:
+                pwr_uw = read_int(hw / "power1_input")
+            if sclk is not None:
+                entry["sclk_hz"] = sclk
+            if mclk is not None:
+                entry["mclk_hz"] = mclk
+            if vdd is not None:
+                entry["vdd_mv"] = vdd
+            if pwr_uw is not None:
+                entry["power_w"] = round(pwr_uw / 1_000_000.0, 3)
+        gpus[card.name] = entry
+    return gpus
+
+
+def poll_amd_gpus_slow(drm_root: Path = Path("/sys/class/drm")) -> dict[str, dict]:
+    slow: dict[str, dict] = {}
+    if not drm_root.is_dir():
+        return slow
+    for card in sorted(drm_root.glob("card[0-9]*")):
+        if "-" in card.name:
+            continue
+        dev = card / "device"
+        if not (dev / "gpu_busy_percent").is_file():
+            continue
+        hw_dirs = sorted((dev / "hwmon").glob("hwmon*")) if (dev / "hwmon").is_dir() else []
+        if not hw_dirs:
+            continue
+        hw = hw_dirs[0]
+        entry: dict[str, object] = {}
+        t1 = read_int(hw / "temp1_input")
+        t2 = read_int(hw / "temp2_input")
+        t3 = read_int(hw / "temp3_input")
+        fan = read_int(hw / "fan1_input")
+        if t1 is not None:
+            entry["temp_edge_c"] = round(t1 / 1000.0, 1)
+        if t2 is not None:
+            entry["temp_junction_c"] = round(t2 / 1000.0, 1)
+        if t3 is not None:
+            entry["temp_mem_c"] = round(t3 / 1000.0, 1)
+        if fan is not None:
+            entry["fan_rpm"] = fan
+        entry.update(gpu_throttle(dev / "gpu_metrics"))
+        clocks = re.findall(r"^\d+:\s*(\d+)\s*mhz", read_text(dev / "pp_dpm_sclk") or "", re.I | re.M)
+        if clocks:
+            entry["sclk_max_hz"] = max(int(c) for c in clocks) * 1_000_000
+        entry.update(pcie_link(dev))
+        entry.update(gpu_memory_errors(dev / "ras"))
+        dumped = gpu_crash_dump(dev)
+        if dumped is not None:
+            entry["crash_dump"] = dumped
+        slow[card.name] = entry
+    return slow
+
+
+# Offset of indep_throttle_status in struct gpu_metrics_v<format>_<content> (kernel, kgd_pp_interface.h). The other formats
+# have no reason that is the same for every chip.
+THROTTLE_OFFSETS = {(1, 3): 112, (2, 2): 120, (2, 3): 120, (2, 4): 120}
+# SMU_THROTTLER_*_BIT (kernel, amdgpu_smu.h)
+THROTTLE_HEAT = sum(1 << b for b in range(32, 48))
+THROTTLE_POWER = sum(1 << b for b in (*range(0, 8), *range(16, 23)))
+
+
+def gpu_throttle(path: Path) -> dict[str, int]:
+    """Why the card slows itself down, from the binary table gpu_metrics. Empty when the card does not tell."""
+    try:
+        raw = path.read_bytes()
+        size, fmt, content = struct.unpack_from("<HBB", raw)
+        offset = THROTTLE_OFFSETS.get((fmt, content))
+        if offset is None or offset + 8 > min(size, len(raw)):
+            return {}
+        status = struct.unpack_from("<Q", raw, offset)[0]
+    except (OSError, struct.error):
+        return {}
+    if status == 0xFFFFFFFFFFFFFFFF:  # the driver fills what it does not know with ones
+        return {}
+    return {"throttle_heat": int(bool(status & THROTTLE_HEAT)), "throttle_power": int(bool(status & THROTTLE_POWER))}
+
+
+def pcie_link(dev: Path) -> dict[str, float]:
+    """Link of the slot. Recent AMD cards contain a PCIe switch: the link of the GPU itself is then internal, always at full speed."""
+    try:
+        node = dev.resolve(strict=True)
+    except OSError:
+        return {}
+    while read_text(node.parent / "vendor") == "0x1002" and (read_text(node.parent / "class") or "").startswith("0x0604"):
+        node = node.parent
+    out: dict[str, float] = {}
+    width = read_int(node / "current_link_width")
+    speed = re.match(r"([\d.]+) GT/s", read_text(node / "current_link_speed") or "")
+    if width and width < 255:
+        out["pcie_width"] = width
+    if speed:
+        out["pcie_speed_gts"] = float(speed.group(1))
+    return out
+
+
+def gpu_memory_errors(ras: Path) -> dict[str, int]:
+    """Totals of the *_err_count files ("ue: 0", "ce: 0") of cards with ECC memory."""
+    files = sorted(ras.glob("*_err_count")) if ras.is_dir() else []
+    out: dict[str, int] = {}
+    for f in files:
+        for kind, n in re.findall(r"^(ue|ce):\s*(\d+)", read_text(f) or "", re.M):
+            out[f"ecc_{kind}"] = out.get(f"ecc_{kind}", 0) + int(n)
+    return out
+
+
+def gpu_crash_dump(dev: Path, root: Path = Path("/sys/class/devcoredump")) -> int | None:
+    """1 while the kernel keeps the crash dump that amdgpu writes when it resets the card (5 minutes), None if it cannot."""
+    if not root.is_dir():
+        return None
+    for dump in root.glob("devcd*"):
+        try:
+            if (dump / "failing_device").resolve(strict=True) == dev.resolve(strict=True):
+                return 1
+        except OSError:
+            continue  # the dump has just been removed
+    return 0
+
+
+def poll_cpu_freq(cpufreq_root: Path = Path("/sys/devices/system/cpu/cpufreq")) -> dict:
+    cores: dict[str, int] = {}
+    if cpufreq_root.is_dir():
+        for pol in sorted(cpufreq_root.glob("policy[0-9]*"), key=lambda p: int(p.name[6:])):
+            khz = read_int(pol / "scaling_cur_freq")
+            if khz is not None:
+                cores[pol.name[6:]] = khz * 1000
+    if not cores:
+        return {"avg_hz": 0, "min_hz": 0, "max_hz": 0, "cores": {}}
+    vals = list(cores.values())
+    return {
+        "avg_hz": int(sum(vals) / len(vals)),
+        "min_hz": min(vals),
+        "max_hz": max(vals),
+        "cores": cores,
+    }
+
+
+def poll_cpu_temp(hwmons: list[tuple[str, Path]]) -> dict:
+    out: dict[str, object] = {"cores": {}}
+    for nm, d in hwmons:
+        if nm in ("coretemp", "k10temp", "zenpower"):
+            pkg = read_int(d / "temp1_input")
+            if pkg is not None:
+                out["package_c"] = round(pkg / 1000.0, 1)
+            cores: dict[str, float] = {}
+            for tf in sorted(d.glob("temp[0-9]*_input"), key=lambda p: int(re.findall(r"\d+", p.name)[0])):
+                idx = int(re.findall(r"\d+", tf.name)[0])
+                if idx == 1:
+                    continue
+                v = read_int(tf)
+                if v is not None:
+                    cores[str(idx - 2)] = round(v / 1000.0, 1)
+            out["cores"] = cores
+            break
+    return out
+
+
+def poll_nvme(nvme_root: Path = Path("/sys/class/nvme")) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    if not nvme_root.is_dir():
+        return out
+    for dev in sorted(nvme_root.glob("nvme[0-9]*")):
+        entry: dict[str, object] = {"model": read_text(dev / "model") or dev.name}
+        hw_dirs = sorted(dev.glob("hwmon*"))
+        if not hw_dirs and (dev / "device" / "hwmon").is_dir():
+            hw_dirs = sorted((dev / "device" / "hwmon").glob("hwmon*"))
+        if hw_dirs:
+            hw = hw_dirs[0]
+            t1 = read_int(hw / "temp1_input")
+            t2 = read_int(hw / "temp2_input")
+            alarm = read_int(hw / "temp1_alarm")
+            if t1 is not None:
+                entry["temp_composite_c"] = round(t1 / 1000.0, 1)
+            if t2 is not None:
+                entry["temp_sensor1_c"] = round(t2 / 1000.0, 1)
+            entry["temp_alarm"] = 1 if (alarm and alarm > 0) else 0
+        out[dev.name] = entry
+    return out
+
+
+def poll_other_thermal(hwmons: list[tuple[str, Path]]) -> dict[str, dict]:
+    skip = {"amdgpu", "coretemp", "k10temp", "zenpower", "nvme"}
+    out: dict[str, dict] = {}
+    for nm, d in hwmons:
+        if nm in skip:
+            continue
+        for tf in sorted(d.glob("temp[0-9]*_input")):
+            v = read_int(tf)
+            if v is None:
+                continue
+            idx = re.findall(r"\d+", tf.name)[0]
+            lbl = read_text(d / f"temp{idx}_label") or f"{nm}:temp{idx}"
+            key = re.sub(r"[^A-Za-z0-9_.:-]", "_", f"{nm}_{idx}")
+            out[key] = {"name": nm, "label": lbl, "temp_c": round(v / 1000.0, 1)}
+    return out
+
+
+def poll_nics(net_root: Path = Path("/sys/class/net")) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    if not net_root.is_dir():
+        return out
+    for iface in sorted(net_root.iterdir()):
+        # Physical NICs only (have a backing /device symlink)
+        if not (iface / "device").exists():
+            continue
+        stats = iface / "statistics"
+        if not stats.is_dir():
+            continue
+        out[iface.name] = {
+            "operstate": read_text(iface / "operstate") or "unknown",
+            "tx_dropped": read_int(stats / "tx_dropped") or 0,
+            "rx_errors": read_int(stats / "rx_errors") or 0,
+            "tx_errors": read_int(stats / "tx_errors") or 0,
+        }
+    return out
+
+
+def poll_nic_speeds(net_root: Path = Path("/sys/class/net")) -> dict[str, dict]:
+    """Negotiated speed of the physical interfaces that are up (reading it when they are down fails)."""
+    out: dict[str, dict] = {}
+    if net_root.is_dir():
+        for iface in sorted(net_root.iterdir()):
+            speed = read_int(iface / "speed") if (iface / "device").exists() else None
+            if speed is not None and speed > 0:
+                out[iface.name] = {"speed_bps": speed * 1_000_000}
+    return out
+
+
+# Errors of the link itself. Losses caused by congestion or by a remote host are left out.
+RDMA_ERRORS = ("symbol_error", "link_error_recovery", "link_downed", "port_rcv_errors", "local_link_integrity_errors",
+               "excessive_buffer_overrun_errors")
+
+
+def poll_rdma(ib_root: Path = Path("/sys/class/infiniband")) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    if not ib_root.is_dir():
+        return out
+    for dev in sorted(ib_root.iterdir()):
+        ports_dir = dev / "ports"
+        if not ports_dir.is_dir():
+            continue
+        for port in sorted(ports_dir.iterdir()):
+            st = read_text(port / "state")
+            if st is None:
+                continue
+            entry: dict[str, object] = {"active": 1 if "ACTIVE" in st else 0, "state": st}
+            rate = re.match(r"([\d.]+) Gb/sec", read_text(port / "rate") or "")
+            if rate and entry["active"]:
+                entry["rate_bps"] = int(float(rate.group(1)) * 1_000_000_000)
+            errors = [n for n in (read_int(port / "counters" / c) for c in RDMA_ERRORS) if n is not None]
+            if errors:
+                entry["errors"] = sum(errors)
+            out[f"{dev.name}:{port.name}"] = entry
+    return out
+
+
+def poll_vmstat(path: Path = Path("/proc/vmstat")) -> dict[str, int]:
+    want = {"pswpin": 0, "pswpout": 0, "pgfault": 0, "pgmajfault": 0}
+    txt = read_text(path)
+    if txt:
+        for line in txt.splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[0] in want:
+                try:
+                    want[parts[0]] = int(parts[1])
+                except ValueError:
+                    pass
+    return want
+
+
+def poll_net_snmp(path: Path = Path("/proc/net/snmp")) -> dict[str, int]:
+    out = {
+        "tcp_curr_estab": 0, "tcp_in_segs": 0, "tcp_out_segs": 0, "tcp_retrans_segs": 0,
+        "udp_in_dgrams": 0, "udp_out_dgrams": 0, "udp_rcvbuf_errs": 0,
+    }
+    txt = read_text(path)
+    if not txt:
+        return out
+    lines = txt.splitlines()
+    for i in range(0, len(lines) - 1, 2):
+        hdr = lines[i].split()
+        val = lines[i + 1].split()
+        if not hdr or len(hdr) != len(val):
+            continue
+        proto = hdr[0]
+        m = dict(zip(hdr[1:], val[1:]))
+        if proto == "Tcp:":
+            out["tcp_curr_estab"] = int(m.get("CurrEstab", 0))
+            out["tcp_in_segs"] = int(m.get("InSegs", 0))
+            out["tcp_out_segs"] = int(m.get("OutSegs", 0))
+            out["tcp_retrans_segs"] = int(m.get("RetransSegs", 0))
+        elif proto == "Udp:":
+            out["udp_in_dgrams"] = int(m.get("InDatagrams", 0))
+            out["udp_out_dgrams"] = int(m.get("OutDatagrams", 0))
+            out["udp_rcvbuf_errs"] = int(m.get("RcvbufErrors", 0))
+    return out
+
+
+def poll_kernel() -> dict[str, int]:
+    ent = read_int(Path("/proc/sys/kernel/random/entropy_avail")) or 0
+    fnr_txt = read_text(Path("/proc/sys/fs/file-nr")) or "0"
+    try:
+        fnr = int(fnr_txt.split()[0])
+    except (IndexError, ValueError):
+        fnr = 0
+    return {"entropy_avail": ent, "file_nr_alloc": fnr}
+
+
+def poll_system_slow(check_systemd: bool, check_libvirt: bool) -> dict[str, int]:
+    out: dict[str, int] = {"systemd_active": 0, "systemd_failed": 0, "libvirt_available": 0, "libvirt_running": 0}
+    if check_systemd and shutil.which("systemctl"):
+        try:
+            r = subprocess.run(
+                ["systemctl", "list-units", "--all", "--no-legend", "--plain", "--no-pager"],
+                capture_output=True, text=True, timeout=5, check=False,
+            )
+            if r.returncode:
+                # The counters stay at 0, which the template reports: a running system always has active units.
+                print(f"systemctl: {r.stderr.strip()}", file=sys.stderr, flush=True)
+            act = fail = 0
+            for line in r.stdout.splitlines():
+                parts = line.split()
+                if len(parts) >= 3:
+                    if parts[2] == "active":
+                        act += 1
+                    elif parts[2] == "failed":
+                        fail += 1
+            out["systemd_active"] = act
+            out["systemd_failed"] = fail
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if check_libvirt and shutil.which("virsh"):
+        out["libvirt_available"] = 1
+        try:
+            r = subprocess.run(["virsh", "list", "--name"], capture_output=True, text=True, timeout=5, check=False)
+            out["libvirt_running"] = sum(1 for ln in r.stdout.splitlines() if ln.strip())
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return out
+
+
+def atomic_write_json(path: Path, doc: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.parent / f".{path.name}.tmp.{os.getpid()}"
+    tmp.write_text(json.dumps(doc, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+class Exporter:
+    def __init__(self, cfg: dict[str, str]) -> None:
+        self.output = Path(cfg["OUTPUT"])
+        self.interval_fast = max(0.5, float(cfg["INTERVAL_FAST"]))
+        self.interval_slow = max(5.0, float(cfg["INTERVAL_SLOW"]))
+        self.check_systemd = cfg["CHECK_SYSTEMD"] == "1"
+        self.check_libvirt = cfg["CHECK_LIBVIRT"] == "1"
+        self.seq = 0
+        self.last_slow_mono = -1e9
+        self.slow_cache: dict[str, object] = {
+            "gpus_slow": {}, "cpu_temp": {"cores": {}}, "nvme": {}, "thermal": {}, "nics_slow": {}, "rdma": {},
+            "system": {"systemd_active": 0, "systemd_failed": 0, "libvirt_available": 0, "libvirt_running": 0},
+        }
+
+    def poll_once(self, force_slow: bool = False) -> dict:
+        t0 = time.monotonic()
+        now_mono = t0
+        if force_slow or (now_mono - self.last_slow_mono >= self.interval_slow):
+            hwmons = find_hwmon_by_name()
+            self.slow_cache = {
+                "gpus_slow": poll_amd_gpus_slow(),
+                "cpu_temp": poll_cpu_temp(hwmons),
+                "nvme": poll_nvme(),
+                "thermal": poll_other_thermal(hwmons),
+                "nics_slow": poll_nic_speeds(),
+                "rdma": poll_rdma(),
+                "system": poll_system_slow(self.check_systemd, self.check_libvirt),
+            }
+            self.last_slow_mono = now_mono
+
+        gpus = poll_amd_gpus_fast()
+        for card, sdata in self.slow_cache["gpus_slow"].items():  # type: ignore[union-attr]
+            if card in gpus:
+                gpus[card].update(sdata)
+        nics = poll_nics()
+        for name, sdata in self.slow_cache["nics_slow"].items():  # type: ignore[union-attr]
+            if name in nics:
+                nics[name].update(sdata)
+
+        self.seq += 1
+        elapsed_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        return {
+            "schema": 1,
+            "exporter_version": VERSION,
+            "seq": self.seq,
+            "ts": int(time.time()),
+            "poll_fast_ms": elapsed_ms,
+            "gpus": gpus,
+            "cpu_freq": poll_cpu_freq(),
+            "cpu_temp": self.slow_cache["cpu_temp"],
+            "nvme": self.slow_cache["nvme"],
+            "thermal": self.slow_cache["thermal"],
+            "nics": nics,
+            "rdma": self.slow_cache["rdma"],
+            "vm": poll_vmstat(),
+            "net_snmp": poll_net_snmp(),
+            "kernel": poll_kernel(),
+            "system": self.slow_cache["system"],
+        }
+
+    def run(self) -> int:
+        signal.signal(signal.SIGTERM, _stop_handler)
+        signal.signal(signal.SIGINT, _stop_handler)
+        next_tick = time.monotonic()
+        while _running:
+            doc = self.poll_once()
+            try:
+                atomic_write_json(self.output, doc)
+            except OSError as exc:
+                print(f"write error: {exc}", file=sys.stderr, flush=True)
+            now = time.monotonic()
+            next_tick += self.interval_fast
+            if next_tick < now:
+                next_tick = now + self.interval_fast
+            sleep_s = next_tick - now
+            while _running and sleep_s > 0:
+                time.sleep(min(sleep_s, 0.25))
+                sleep_s = next_tick - time.monotonic()
+        return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("-c", "--config", default=DEFAULT_CONFIG)
+    ap.add_argument("--once", action="store_true", help="poll once, write output JSON and exit")
+    ap.add_argument("--check", action="store_true", help="poll once and print JSON summary")
+    args = ap.parse_args()
+
+    cfg = load_config(args.config)
+    exp = Exporter(cfg)
+    if args.check:
+        doc = exp.poll_once(force_slow=True)
+        print(json.dumps({
+            "version": doc["exporter_version"],
+            "poll_fast_ms": doc["poll_fast_ms"],
+            "gpus": sorted(doc["gpus"]),
+            "cpu_freq_cores": len(doc["cpu_freq"]["cores"]),
+            "cpu_temp_cores": len(doc["cpu_temp"]["cores"]),
+            "nvme": sorted(doc["nvme"]),
+            "thermal": sorted(doc["thermal"]),
+            "nics": sorted(doc["nics"]),
+            "rdma": sorted(doc["rdma"]),
+            "system": doc["system"],
+        }, indent=2, sort_keys=True))
+        print("RESULT: OK")
+        return 0
+    if args.once:
+        doc = exp.poll_once(force_slow=True)
+        atomic_write_json(exp.output, doc)
+        return 0
+    return exp.run()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
