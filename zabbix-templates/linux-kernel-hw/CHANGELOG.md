@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.0-3 (2026-12-24)
+
+- Corrected: "No fast telemetry data" and "No slow telemetry data" never fired. `nodata()` read the raw document, which keeps no history, and Zabbix 8.0 cannot evaluate it. It now reads `linux.fs.file_nr_alloc` and `linux.systemd.failed_units`.
+- Item keys and UUIDs are unchanged: the history is kept when the template is imported over the previous version.
+
 ## 7.0-2 (2026-12-14)
 
 - Added active-checks variant `template_linux_kernel_hw_zabbix_agent_active.yaml` (visible name `Linux Kernel and Hardware Telemetry by Zabbix agent (active)`, technical `template` `Linux Kernel and Hardware Telemetry by Zabbix agent active` per Zabbix `ZBX_PREG_INTERNAL_NAMES`).

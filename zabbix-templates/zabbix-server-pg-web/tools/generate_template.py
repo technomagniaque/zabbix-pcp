@@ -28,7 +28,7 @@ OUTPUT = ROOT / "template_zabbix_server_pg_web_zabbix_agent.yaml"
 
 NS = uuid.UUID("7f3c91a4-5e2b-4c8d-9a10-2b4d6e8f1a3c")
 EXPORT_VERSION = "7.0"
-TEMPLATE_VERSION = "7.0-1"
+TEMPLATE_VERSION = "7.0-2"
 AUTHOR = "technomagniaque"
 REPO_URL = "https://github.com/technomagniaque/zabbix-template-zabbix-server-pg-web"
 T = "Zabbix Server PostgreSQL and Web by Zabbix agent"
@@ -63,11 +63,19 @@ def jsonpath(expr: str, discard_on_fail: bool = False) -> dict:
     return step
 
 
-def js(code: str, discard_on_fail: bool = False) -> dict:
-    step: dict = {"type": "JAVASCRIPT", "parameters": [code.strip()]}
-    if discard_on_fail:
-        step["error_handler"] = "DISCARD_VALUE"
-    return step
+def js(code: str) -> dict:
+    return {"type": "JAVASCRIPT", "parameters": [code.strip()]}
+
+
+def js_or_discard(code: str) -> list[dict]:
+    """JavaScript whose errors discard the value, as two steps.
+
+    Zabbix has no "custom on fail" for a JavaScript step: it drops ``error_handler`` at import without a word, and a script
+    that throws makes the item unsupported. The script therefore returns a marker, and the next step discards it.
+    """
+    body = "\n".join(f"    {line}" if line else line for line in code.strip().split("\n"))
+    return [{"type": "JAVASCRIPT", "parameters": [f"try {{\n{body}\n}} catch (error) {{\n    return 'no value: ' + error;\n}}"]},
+            {"type": "NOT_MATCHES_REGEX", "parameters": ["^no value: "], "error_handler": "DISCARD_VALUE"}]
 
 
 def heartbeat(period: str) -> dict:
@@ -183,9 +191,10 @@ def build_template() -> dict:
         "tags": tags(("component", "health")),
     }
 
+    # nodata() needs an item that keeps its history: on a master item (history 0), Zabbix 8.0 never evaluates it.
     tr_nodata = {
         "uuid": uid("trigger/nodata"),
-        "expression": f"nodata({ref(MASTER_KEY)},{{$ZBXPG.NODATA.TIME}})=1",
+        "expression": f"nodata({ref('zbxpg.exporter.seq')},{{$ZBXPG.NODATA.TIME}})=1",
         "name": "Zabbix server extra exporter: No data from collector",
         "priority": "HIGH",
         "description": "Zabbix agent has not returned the exporter JSON file within {$ZBXPG.NODATA.TIME}. Check zabbix-agent2 and file permissions.",
@@ -201,7 +210,6 @@ def build_template() -> dict:
         "dependencies": [dep(tr_nodata)],
         "tags": tags(("scope", "availability")),
     }
-    i_master["triggers"] = [tr_nodata]
     i_mtime["triggers"] = [tr_stale]
     base_deps = [dep(tr_nodata), dep(tr_stale)]
 
@@ -245,7 +253,7 @@ def build_template() -> dict:
     i_seq = dep_item(
         "seq", "zbxpg.exporter.seq", "Zabbix server extra exporter: Sequence",
         "Monotonic counter incremented at each collector tick.",
-        [jsonpath("$.seq")], "health", fast=True, triggers=[tr_seq_stalled],
+        [jsonpath("$.seq")], "health", fast=True, triggers=[tr_seq_stalled, tr_nodata],
     )
     i_ver = dep_item(
         "version", "zbxpg.exporter.version", "Zabbix server extra exporter: Version",
@@ -373,7 +381,7 @@ def build_template() -> dict:
     i_hit_ratio = dep_item(
         "pg_cache_hit_ratio", "zbxpg.pg.cache.hit_ratio", "PostgreSQL: Buffer cache hit ratio",
         "Cumulative buffer cache hit ratio (%) computed from blks_hit / (blks_hit + blks_read).",
-        [js(JS_CACHE_HIT, True), heartbeat("{$ZBXPG.HEARTBEAT}")],
+        [*js_or_discard(JS_CACHE_HIT), heartbeat("{$ZBXPG.HEARTBEAT}")],
         "database", fast=False, vt="FLOAT", units="%", triggers=[tr_cache_hit],
     )
     i_dlocks = dep_item(

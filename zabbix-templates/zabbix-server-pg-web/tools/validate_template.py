@@ -113,13 +113,11 @@ def apply_steps(steps: list[dict], value: str, lld: dict | None = None):
                     return None
                 raise
         elif t == "JAVASCRIPT":
-            try:
-                res = run_js(p[0], value)
-                value = res if isinstance(res, str) else json.dumps(res)
-            except Exception:  # noqa: BLE001
-                if s.get("error_handler") == "DISCARD_VALUE":
-                    return None
-                raise
+            res = run_js(p[0], value)
+            value = res if isinstance(res, str) else json.dumps(res)
+        elif t == "NOT_MATCHES_REGEX":
+            if re.search(p[0], value):
+                return None  # DISCARD_VALUE
         elif t in ("DISCARD_UNCHANGED_HEARTBEAT", "CHANGE_PER_SECOND"):
             pass
         else:

@@ -15,10 +15,10 @@ zabbix_export:
       Author: technomagniaque
       Source: https://github.com/technomagniaque/zabbix-template-zabbix-server-pg-web
       License: MIT
-      Template version: 7.0-1
+      Template version: 7.0-2
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Applications
     items:
@@ -33,15 +33,6 @@ zabbix_export:
       tags:
       - tag: component
         value: raw
-      triggers:
-      - uuid: 0fc4e948ff5449409ef4d9d98c93cee0
-        expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent/vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"],{$ZBXPG.NODATA.TIME})=1
-        name: 'Zabbix server extra exporter: No data from collector'
-        priority: HIGH
-        description: Zabbix agent has not returned the exporter JSON file within {$ZBXPG.NODATA.TIME}. Check zabbix-agent2 and file permissions.
-        tags:
-        - tag: scope
-          value: availability
     - uuid: 646f9c3947e2405bbdc519449d67ea33
       name: 'Zabbix server extra exporter: Output file mtime'
       key: vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify]
@@ -62,7 +53,7 @@ zabbix_export:
         description: The exporter JSON file has not been updated for more than {$ZBXPG.FILE.MAX_AGE} seconds. Check zabbix-server-extra-exporter.service.
         dependencies:
         - name: 'Zabbix server extra exporter: No data from collector'
-          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent/vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"],{$ZBXPG.NODATA.TIME})=1
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
         tags:
         - tag: scope
           value: availability
@@ -93,10 +84,18 @@ zabbix_export:
         dependencies:
         - &id001
           name: 'Zabbix server extra exporter: No data from collector'
-          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent/vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"],{$ZBXPG.NODATA.TIME})=1
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
         - &id002
           name: 'Zabbix server extra exporter: Output file is stale'
           expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 0fc4e948ff5449409ef4d9d98c93cee0
+        expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+        name: 'Zabbix server extra exporter: No data from collector'
+        priority: HIGH
+        description: Zabbix agent has not returned the exporter JSON file within {$ZBXPG.NODATA.TIME}. Check zabbix-agent2 and file permissions.
         tags:
         - tag: scope
           value: availability
@@ -175,12 +174,19 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - |-
-          var d = JSON.parse(value);
-          if (!d.pg || d.pg.ok !== 1) throw 'pg unavailable';
-          var hit = Number(d.pg.blks_hit || 0);
-          var read = Number(d.pg.blks_read || 0);
-          var tot = hit + read;
-          return tot > 0 ? (Math.round(10000 * hit / tot) / 100) : 100;
+          try {
+              var d = JSON.parse(value);
+              if (!d.pg || d.pg.ok !== 1) throw 'pg unavailable';
+              var hit = Number(d.pg.blks_hit || 0);
+              var read = Number(d.pg.blks_read || 0);
+              var tot = hit + read;
+              return tot > 0 ? (Math.round(10000 * hit / tot) / 100) : 100;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
