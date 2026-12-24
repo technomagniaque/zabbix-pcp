@@ -1,0 +1,2464 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: f8d6b736163c457e91d44c1eefd85228
+    name: Templates/Applications
+  templates:
+  - uuid: e74d8de788e141ad95e11b2bf7230772
+    template: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+    name: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+    description: |
+      Extended alerts version of "Zabbix Server PostgreSQL and Web by Zabbix agent": same items and same keys, more alerts.
+      Link this version OR the standard one to a host, never both (duplicate keys).
+
+      A Zabbix server that is stopped cannot report its own failure: watch it from outside as well (second Zabbix server or a small script, see README.md).
+
+      Added alerts: Zabbix caches almost full and estimated date, nothing stored, restart loop, late items, saturated processes, unusual number of items; disk of the database; web interface and certificate; PostgreSQL crash, connections, locks, long transactions, wraparound; TimescaleDB jobs, compression and retention; failed or old backup.
+      The PostgreSQL, TimescaleDB, restart counter and backup alerts need files/zabbix-server-extra-exporter of this version. The others need nothing more than the standard version.
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: a80a2c41f47a4fe787b1658a2974c1dc
+      name: 'Zabbix server extra exporter: Get raw JSON'
+      key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      delay: '{$ZBXPG.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Reads the atomic JSON state written by zabbix-server-extra-exporter via vfs.file.contents (0 forks/s).
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 030f8ec05d1042569d004d080470828c
+      name: 'Zabbix server extra exporter: Output file mtime'
+      key: vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify]
+      delay: '{$ZBXPG.INTERVAL.SLOW}'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: unixtime
+      description: Last modification timestamp of the exporter JSON file; used to detect a stopped or frozen collector.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 8ddbd08f03104da9acf36e06beddd638
+        expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        name: 'Zabbix server extra exporter: Output file is stale'
+        opdata: 'Last mtime: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The exporter JSON file has not been updated for more than {$ZBXPG.FILE.MAX_AGE} seconds. Check zabbix-server-extra-exporter.service.
+        dependencies:
+        - name: 'Zabbix server extra exporter: No data from collector'
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 7b6dbffbcc624eba98dfe4a4d1055dfb
+      name: 'Zabbix server extra exporter: Sequence'
+      type: DEPENDENT
+      key: zbxpg.exporter.seq
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Monotonic counter incremented at each collector tick.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.seq
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 6bdf33c00cd54013be91ab48cc72f9b2
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+        name: 'Zabbix server extra exporter: Collector sequence stalled'
+        opdata: 'Seq: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The exporter sequence number did not increment over {$ZBXPG.NODATA.TIME}: the collector loop is frozen.'
+        dependencies:
+        - name: 'Zabbix server extra exporter: No data from collector'
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+        - name: 'Zabbix server extra exporter: Output file is stale'
+          expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 928aae208ee54ab2b715ae8dc57a973f
+        expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+        name: 'Zabbix server extra exporter: No data from collector'
+        priority: HIGH
+        description: Zabbix agent has not returned the exporter JSON file within {$ZBXPG.NODATA.TIME}. Check zabbix-agent2 and file permissions.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 3883a2002f3f4d2386352e24a4b01fc6
+      name: 'Zabbix server extra exporter: Version'
+      type: DEPENDENT
+      key: zbxpg.exporter.version
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '0'
+      description: Version of the running zabbix-server-extra-exporter daemon.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.exporter_version
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.LLD.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: inventory
+      value_type: CHAR
+    - uuid: a54b3bb4cda34e5bba68761dafabdeaa
+      name: 'PostgreSQL: Buffer cache hits/s'
+      type: DEPENDENT
+      key: zbxpg.pg.blks.hit.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of shared buffer cache hits per second from pg_stat_database.blks_hit.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.blks_hit
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: blocks/s
+    - uuid: 25509e75961e46bbb346c00c702f7312
+      name: 'PostgreSQL: Disk blocks read/s'
+      type: DEPENDENT
+      key: zbxpg.pg.blks.read.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of disk blocks read per second from pg_stat_database.blks_read.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.blks_read
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: blocks/s
+    - uuid: 2ef3e987343147ff8e6525e9c6a3f858
+      name: 'PostgreSQL: Buffer cache hit ratio'
+      type: DEPENDENT
+      key: zbxpg.pg.cache.hit_ratio
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Cumulative buffer cache hit ratio (%) computed from blks_hit / (blks_hit + blks_read).
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          if (!d.pg || d.pg.ok !== 1) throw 'pg unavailable';
+          var hit = Number(d.pg.blks_hit || 0);
+          var read = Number(d.pg.blks_read || 0);
+          var tot = hit + read;
+          return tot > 0 ? (Math.round(10000 * hit / tot) / 100) : 100;
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: '%'
+      triggers:
+      - uuid: 25eb7826010b4c768642d0153cdb22e8
+        expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.cache.hit_ratio,15m)<{$ZBXPG.PG.CACHE_HIT.MIN.WARN}
+        name: 'PostgreSQL: Buffer cache hit ratio low (under {$ZBXPG.PG.CACHE_HIT.MIN.WARN}% for 15m)'
+        opdata: 'Hit ratio: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Cumulative PostgreSQL buffer cache hit ratio is below {$ZBXPG.PG.CACHE_HIT.MIN.WARN}%. Consider increasing shared_buffers.
+        dependencies:
+        - name: 'Zabbix server extra exporter: No data from collector'
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+        - name: 'Zabbix server extra exporter: Output file is stale'
+          expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        - name: 'Zabbix server extra exporter: Collector sequence stalled'
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+        - name: PostgreSQL collector connection failed
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.error))>=0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: c12863b828a04d858b8cb4ae679f1c35
+      name: 'PostgreSQL: Active queries'
+      type: DEPENDENT
+      key: zbxpg.pg.conns.active
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Number of backends currently executing a query (state = 'active').
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.conns_active
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+    - uuid: d55d3e4c747c409a945f5c2b51d527fd
+      name: 'PostgreSQL: Total connections'
+      type: DEPENDENT
+      key: zbxpg.pg.conns.total
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Total backend connections in pg_stat_activity for the monitored database.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.conns_total
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: 77dfde4ca12c479082cd39678c55676d
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.conns.total,5m)>{$ZBXPG.PG.CONNS.MAX.WARN}
+        name: 'PostgreSQL: Total connections high (over {$ZBXPG.PG.CONNS.MAX.WARN} for 5m)'
+        opdata: 'Connections: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Total PostgreSQL connections to the monitored database stayed above {$ZBXPG.PG.CONNS.MAX.WARN} for 5 minutes.
+        dependencies:
+        - name: 'Zabbix server extra exporter: No data from collector'
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+        - name: 'Zabbix server extra exporter: Output file is stale'
+          expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        - name: 'Zabbix server extra exporter: Collector sequence stalled'
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+        - name: PostgreSQL collector connection failed
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.error))>=0
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 9c7c6658488047a18a0b9901939ad781
+      name: 'PostgreSQL: Database size'
+      type: DEPENDENT
+      key: zbxpg.pg.db_size
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: On-disk size of the monitored database from pg_database_size().
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.db_size_b
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+      units: B
+    - uuid: 0b4dbde209844d8185a6ac77ecf8c42d
+      name: 'PostgreSQL: Deadlocks/s'
+      type: DEPENDENT
+      key: zbxpg.pg.deadlocks.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of detected deadlocks per second from pg_stat_database.deadlocks.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.deadlocks
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      triggers:
+      - uuid: 1efc3b1ea8b84f99a161e5a428049ad7
+        expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.deadlocks.rate,10m)>0
+        name: 'PostgreSQL: Deadlock detected'
+        opdata: 'Deadlocks/s: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Two sessions waited for each other and PostgreSQL cancelled one of them, so some work was lost or done again. The PostgreSQL log shows both queries. Zabbix alone rarely causes one: look for a script that writes to its database.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: d55c388de9104df1910eb36b2c07101b
+      name: 'PostgreSQL: Collector last error'
+      type: DEPENDENT
+      key: zbxpg.pg.error
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '0'
+      description: Last PostgreSQL error reported by the collector (empty when healthy).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.error
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      value_type: CHAR
+    - uuid: 87fb4709b8d84457bc8ea12a9f2fb385
+      name: 'PostgreSQL: Collector query status'
+      type: DEPENDENT
+      key: zbxpg.pg.ok
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: 1 when the fast PostgreSQL poll succeeded, 0 on database error.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.ok
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: ZBXPG collector status
+    - uuid: fe3808432066454382b3f322e6544e85
+      name: 'PostgreSQL: Collector query time'
+      type: DEPENDENT
+      key: zbxpg.pg.response_time
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Execution duration of the fast PostgreSQL stats query.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.response_time
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: performance
+      value_type: FLOAT
+      units: s
+    - uuid: 551a67f4f9f549278d3b671145efdc26
+      name: 'PostgreSQL: Tuples deleted/s'
+      type: DEPENDENT
+      key: zbxpg.pg.tup.deleted.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rows deleted per second from pg_stat_database.tup_deleted.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.tup_deleted
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: rows/s
+    - uuid: 8ab8e30b31694ff5991c7c6b2317c5d0
+      name: 'PostgreSQL: Tuples fetched/s'
+      type: DEPENDENT
+      key: zbxpg.pg.tup.fetched.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rows fetched per second from pg_stat_database.tup_fetched.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.tup_fetched
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: rows/s
+    - uuid: 9b5d2bf88a344b6b92a6a81be1d1156e
+      name: 'PostgreSQL: Tuples inserted/s'
+      type: DEPENDENT
+      key: zbxpg.pg.tup.inserted.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rows inserted per second from pg_stat_database.tup_inserted.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.tup_inserted
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: rows/s
+    - uuid: 843183afb8e74524880f8c863041aa63
+      name: 'PostgreSQL: Tuples updated/s'
+      type: DEPENDENT
+      key: zbxpg.pg.tup.updated.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rows updated per second from pg_stat_database.tup_updated.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.tup_updated
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: rows/s
+    - uuid: f6b642df87d44702a21a8e0c366b7e9c
+      name: 'PostgreSQL: Transactions committed/s'
+      type: DEPENDENT
+      key: zbxpg.pg.xact.commit.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of committed transactions per second from pg_stat_database.xact_commit.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.xact_commit
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: tx/s
+    - uuid: e89b8978a9244a74b6c308f181449c0f
+      name: 'PostgreSQL: Transactions rolled back/s'
+      type: DEPENDENT
+      key: zbxpg.pg.xact.rollback.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.FAST}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Rate of rolled-back transactions per second from pg_stat_database.xact_rollback.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg.xact_rollback
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      value_type: FLOAT
+      units: tx/s
+    - uuid: c260a085ea7e4883b0034bb5849d4db8
+      name: 'PostgreSQL: Slow stats query status'
+      type: DEPENDENT
+      key: zbxpg.pg_slow.ok
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: 1 when the 30s database size / TimescaleDB poll succeeded, 0 on error.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.ok
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: ZBXPG collector status
+      triggers:
+      - uuid: ae74ac65802547eaa734723c7422675e
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg_slow.ok)=0
+        name: PostgreSQL slow stats query failed
+        priority: WARNING
+        description: The periodic (30s) database size / TimescaleDB query failed. Check permissions on timescaledb_information.chunks.
+        dependencies:
+        - name: 'Zabbix server extra exporter: No data from collector'
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+        - name: 'Zabbix server extra exporter: Output file is stale'
+          expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        - name: PostgreSQL collector connection failed
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.error))>=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 832160b05b75495c99f541b5757875ea
+      name: 'TimescaleDB: Extension installed'
+      type: DEPENDENT
+      key: zbxpg.tsdb.available
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: 1 if the timescaledb extension is installed in the monitored database, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.tsdb_available
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.LLD.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: inventory
+      valuemap:
+        name: ZBXPG collector status
+    - uuid: ed5880f378714f9f90fdf9c2fc4f42cb
+      name: 'TimescaleDB: Compressed chunks'
+      type: DEPENDENT
+      key: zbxpg.tsdb.chunks.compressed
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Number of compressed TimescaleDB hypertable chunks (discarded when TimescaleDB is absent).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.tsdb_chunks_compressed
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+    - uuid: 54b07c7d0dce40b89ad493ec29f9ab7f
+      name: 'TimescaleDB: Total chunks'
+      type: DEPENDENT
+      key: zbxpg.tsdb.chunks.total
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Total number of TimescaleDB hypertable chunks (discarded when TimescaleDB is absent).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pg_slow.tsdb_chunks_total
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+    - uuid: 1a8ec9c15e7344e4842624cd201a92d5
+      name: 'Zabbix server: Get internal statistics'
+      type: INTERNAL
+      key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      delay: '{$ZBXPG.INTERVAL.SERVER}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Caches, processes and counters of the Zabbix server (request zabbix.stats). StatsAllowedIP in zabbix_server.conf must allow the server that monitors this host; 127.0.0.1 is allowed in the file of the packages, not in the official container images.
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var a = JSON.parse(value);
+          if (a.response !== 'success') {
+              throw a.info || 'no statistics';
+          }
+          return value;
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 9d8578e6d9e04d6c8e35374ab248d4a1
+      name: 'Zabbix server: Time of the last statistics'
+      type: DEPENDENT
+      key: zbxpg.server.clock
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: unixtime
+      description: Clock of the Zabbix server when it answered. A jump shows how long nothing was stored.
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value).data;
+          return d.boottime + d.uptime;
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 1280edec15f6483794fb9b2bec20dcd6
+        expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,{$ZBXPG.NODATA.SERVER})=1
+        name: 'Zabbix server: No internal statistics for {$ZBXPG.NODATA.SERVER}'
+        opdata: 'Last answer: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The Zabbix server at {$ZBXPG.SERVER.HOST} does not answer. If another Zabbix server raised this alert, that server is down: read ''journalctl -u zabbix-server'' and /var/log/zabbix/zabbix_server.log. If it was raised by the server itself, the server runs but refuses the request: add 127.0.0.1 to StatsAllowedIP in zabbix_server.conf; until then its caches are not watched.'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: b2ec644154b64d90b0e646bf10b36e0a
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock)-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,#2)>{$ZBXPG.LOST.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,1h)>=50
+        name: 'Zabbix server: Nothing was stored for more than {$ZBXPG.LOST.MAX}'
+        opdata: 'Back at: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'Zabbix was stopped, or stored nothing, and has just come back: no host was monitored in the meantime and no alert could be sent. Look for the cause in /var/log/zabbix/zabbix_server.log (''out of memory'' means that a cache is too small), ''journalctl -u zabbix-server -u postgresql'' and ''journalctl -k'' (process killed for lack of memory). Closes after about one hour without another interruption.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 3ae7a6fe320f435eae042bd6583d820f
+      name: 'Zabbix server: Start time'
+      type: DEPENDENT
+      key: zbxpg.server.boottime
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: unixtime
+      description: Time at which the Zabbix server was started.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.boottime
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 24880661212d4e2da0a5ba11b59fa9e0
+        expression: changecount(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.boottime,1h)>={$ZBXPG.RESTARTS.MAX}
+        name: 'Zabbix server: Restarts again and again (>={$ZBXPG.RESTARTS.MAX} in 1h)'
+        opdata: 'Started: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The Zabbix server stops by itself and systemd starts it again. Read the last lines before each stop in /var/log/zabbix/zabbix_server.log: ''out of memory'' names the cache to raise in zabbix_server.conf. A server that stops before it can store anything does not show here, but in "Nothing was stored" once it is back.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: b8fb300fc5bc42b5a3b4388c536bb91c
+      name: 'Zabbix server: Uptime'
+      type: DEPENDENT
+      key: zbxpg.server.uptime
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: uptime
+      description: Time since the Zabbix server was started.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.uptime
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 48782b27775b457bb81c4492fc842035
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<10m
+        name: 'Zabbix server: Has been restarted'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The Zabbix server started less than 10 minutes ago. If nobody restarted it, read /var/log/zabbix/zabbix_server.log and 'journalctl -u zabbix-server'.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'Zabbix server: Nothing was stored for more than {$ZBXPG.LOST.MAX}'
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock)-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,#2)>{$ZBXPG.LOST.MAX}
+          recovery_expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.clock,1h)>=50
+        - name: 'Zabbix server: Restarts again and again (>={$ZBXPG.RESTARTS.MAX} in 1h)'
+          expression: changecount(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.boottime,1h)>={$ZBXPG.RESTARTS.MAX}
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: bb66c4e169b74062878783a49dde6c49
+      name: 'Zabbix server: Configuration cache, used'
+      type: DEPENDENT
+      key: zbxpg.server.cache.config
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Used part of the cache set by CacheSize.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.rcache.pused
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: fbed0086533b47929fc7689a55074561
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,3m)>{$ZBXPG.CACHE.MAX.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
+        name: 'Zabbix server: Configuration cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'When this cache is full, the Zabbix server stops and cannot start again: nothing is monitored any more. Raise CacheSize in zabbix_server.conf now, then restart zabbix-server (about one minute without monitoring). Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause.'
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: a9767cb5fcb44407940b39e537cee77f
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3
+        name: 'Zabbix server: Configuration cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'At the pace of the last 24 hours, this cache is full within a day. When this cache is full, the Zabbix server stops and cannot start again: nothing is monitored any more. Raise CacheSize in zabbix_server.conf and restart zabbix-server today. Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause.'
+        dependencies:
+        - name: 'Zabbix server: Configuration cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,3m)>{$ZBXPG.CACHE.MAX.HIGH}
+          recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: b354a0302efa42bda7c60cf63066ff64
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>={$ZBXPG.CACHE.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.AVG}*1.3
+        name: 'Zabbix server: Configuration cache full in less than {$ZBXPG.CACHE.FULL.TIME.AVG} at the current pace'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'At the pace of the last 24 hours, this cache is full within days. When this cache is full, the Zabbix server stops and cannot start again: nothing is monitored any more. Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause. Otherwise raise CacheSize in zabbix_server.conf.'
+        dependencies:
+        - name: 'Zabbix server: Configuration cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,3m)>{$ZBXPG.CACHE.MAX.HIGH}
+          recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
+        - name: 'Zabbix server: Configuration cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
+          expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
+          recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.config,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 6f4543063dca42808fe9aa3f79b5f9c9
+      name: 'Zabbix server: Trend cache, used'
+      type: DEPENDENT
+      key: zbxpg.server.cache.trend
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Used part of the cache set by TrendCacheSize.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.wcache.trend.pused
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 943919762eb1418db5318f13ff912e96
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)>{$ZBXPG.CACHE.MAX.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
+        name: 'Zabbix server: Trend cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'When this cache is full, the Zabbix server stops. Raise TrendCacheSize in zabbix_server.conf now, then restart zabbix-server (about one minute without monitoring). Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause.'
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 31200fcdeae34fc8a5658e3ec1bf9ff0
+      name: 'Zabbix server: History index cache, used'
+      type: DEPENDENT
+      key: zbxpg.server.cache.index
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Used part of the cache set by HistoryIndexCacheSize.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.wcache.index.pused
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 051344b227994bdf9e992693ed6c3c9b
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.index,3m)>{$ZBXPG.CACHE.MAX.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.index,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
+        name: 'Zabbix server: History index cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: When this cache is full, the Zabbix server can no longer accept values. Raise HistoryIndexCacheSize in zabbix_server.conf now, then restart zabbix-server (about one minute without monitoring). It grows with the number of items and when the database is slow.
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 4c9d2ca73ce44318b840e481167d273f
+      name: 'Zabbix server: History write cache, used'
+      type: DEPENDENT
+      key: zbxpg.server.cache.history
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: 'Used part of the cache set by HistoryCacheSize: values that wait to be written to the database.'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.wcache.history.pused
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: e7e2bf43198e4d068cf127f8a30d5f43
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.history,5m)>{$ZBXPG.CACHE.HISTORY.MAX.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.history,5m)<{$ZBXPG.CACHE.HISTORY.MAX.HIGH}*0.5
+        name: 'Zabbix server: Values wait to be written to the database (>{$ZBXPG.CACHE.HISTORY.MAX.HIGH}% for 5m)'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The database does not keep up. When this cache is full, collection stops. Look for a slow disk ('iostat -x 5'), blocked queries (pg_stat_activity) or a running backup, and for 'slow query' in /var/log/zabbix/zabbix_server.log. Raising HistoryCacheSize only gains time.
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 3cf459ceec084181bcd0dc3ac844adb4
+      name: 'Zabbix server: Value cache mode'
+      type: DEPENDENT
+      key: zbxpg.server.vcache.mode
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: 0 in normal operation, 1 when the value cache is too small (low memory mode).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.vcache.cache.mode
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 326e834b8f4540b99a3083069c3abf98
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.vcache.mode,10m)=1
+        name: 'Zabbix server: Value cache is too small (low memory mode)'
+        opdata: 'Mode: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Triggers and graphs read the database instead of memory, so the whole server slows down. Raise ValueCacheSize in zabbix_server.conf and restart zabbix-server.
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 9d2a3e79cba8474da621c148f7a4c682
+      name: 'Zabbix server: Values processed/s'
+      type: DEPENDENT
+      key: zbxpg.server.values.rate
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      value_type: FLOAT
+      description: Values received and processed per second, all hosts.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.wcache.values.all
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+    - uuid: 3d1b05e618bf48908adf07d042570a88
+      name: 'Zabbix server: Items late by more than 10 minutes'
+      type: INTERNAL
+      key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT},queue,10m]
+      delay: '{$ZBXPG.INTERVAL.SERVER}'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Number of items that wait to be collected for more than 10 minutes.
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var a = value.charAt(0) === '{' ? JSON.parse(value).queue : value;
+          if (a === undefined || isNaN(a)) {
+              throw 'no queue in the answer';
+          }
+          return a;
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 3a4de959d08a4137bb6dce069cd50874
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT},queue,10m],10m)>{$ZBXPG.QUEUE.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT},queue,10m],10m)<{$ZBXPG.QUEUE.MAX}*0.8
+        name: 'Zabbix server: Many items are late (>{$ZBXPG.QUEUE.MAX} for 10m)'
+        opdata: 'Late items: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Values no longer arrive on time, so alerts are late or missing. Reports > Queue tells which type of item or which proxy is late: raise the matching Start...Pollers parameter, or repair the host that does not answer.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: ede07b6894104a498412f3dbfbb7eeed
+      name: 'Zabbix server: Values waiting for preprocessing'
+      type: DEPENDENT
+      key: zbxpg.server.preproc.queue
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Values that wait for a preprocessing worker.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.preprocessing_queue
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 89fde8c9bf1e4c18a596ff6a77bd3fbd
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.preproc.queue,10m)>{$ZBXPG.PREPROC.QUEUE.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.preproc.queue,10m)<{$ZBXPG.PREPROC.QUEUE.MAX}*0.5
+        name: 'Zabbix server: Preprocessing does not keep up (>{$ZBXPG.PREPROC.QUEUE.MAX} values for 10m)'
+        opdata: 'Waiting: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: Values pile up in memory before they are stored; the server may end up killed for lack of memory. Raise StartPreprocessors, and look for a heavy JavaScript step or a master item with very many dependent items.
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 8c1642429e0646689ad7530afbab926c
+      name: 'Zabbix server: Busiest processes'
+      type: DEPENDENT
+      key: zbxpg.server.busy
+      delay: '0'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Busiest type of process and names of the saturated ones, computed from the internal statistics.
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var p = JSON.parse(value).data.process || {}, ignore = new RegExp('{$ZBXPG.BUSY.IGNORE}'), out = {max: 0, names: ''}, names = [];
+          Object.keys(p).sort().forEach(function (n) {
+              var busy = p[n].busy ? Number(p[n].busy.avg) : 0;
+              if (ignore.test(n)) {
+                  return;
+              }
+              out.max = Math.max(out.max, busy);
+              if (busy > Number('{$ZBXPG.BUSY.MAX}')) {
+                  names.push(n);
+              }
+          });
+          out.names = names.join(', ') || 'none';
+          return JSON.stringify(out);
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 68509f080a1f4de59be1277c8136d7ff
+      name: 'Zabbix server: Busiest type of process'
+      type: DEPENDENT
+      key: zbxpg.server.busy.max
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Highest average load among the types of Zabbix processes, except {$ZBXPG.BUSY.IGNORE}.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.max
+      master_item:
+        key: zbxpg.server.busy
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 4de3d65d72bc4c8098908e72926a9336
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.busy.max,15m)>{$ZBXPG.BUSY.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.busy.max,5m)<{$ZBXPG.BUSY.MAX}*0.8
+        name: 'Zabbix server: Processes are saturated (>{$ZBXPG.BUSY.MAX}% for 15m)'
+        event_name: 'Zabbix server: Processes are saturated (>{$ZBXPG.BUSY.MAX}% for 15m): {?last(/{HOST.HOST}/zbxpg.server.busy.names)}'
+        opdata: 'Load: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'A type of Zabbix process works without a pause, so what it does is late. Raise its Start... parameter in zabbix_server.conf; for ''history syncer'', the database is too slow: more processes rarely help.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: ce37c04f90d147b7a8e1044b2997754c
+      name: 'Zabbix server: Saturated processes'
+      type: DEPENDENT
+      key: zbxpg.server.busy.names
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '0'
+      value_type: CHAR
+      description: Types of Zabbix processes above {$ZBXPG.BUSY.MAX}% load, or "none".
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.names
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: zbxpg.server.busy
+      tags:
+      - tag: component
+        value: zabbix
+    - uuid: 295603ea27484334985b24996147ad38
+      name: 'Zabbix server: Monitored items'
+      type: DEPENDENT
+      key: zbxpg.server.items
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Number of enabled items on monitored hosts.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.items
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 632c30cae92b476e9622feca5608c005
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.items)-min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.items,1d)>{$ZBXPG.ITEMS.GROWTH.MIN} and (last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.items)-min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.items,1d))*100>min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.items,1d)*{$ZBXPG.ITEMS.GROWTH.MAX}
+        name: 'Zabbix server: Unusual increase of the number of items (>{$ZBXPG.ITEMS.GROWTH.MAX}% in 24h)'
+        opdata: 'Items: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: A discovery rule probably adds short-lived objects (containers, network interfaces, sessions). They fill the configuration cache and the disk. Find the host with the most items under Data collection > Hosts, then filter the rule or shorten its 'Delete lost resources' period. After a host or template was added on purpose, close the alert by hand.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 70c180a48a694cfd86bb15368dfe431d
+      name: 'Zabbix server: Items not supported'
+      type: DEPENDENT
+      key: zbxpg.server.items.unsupported
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Number of enabled items that return an error.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.data.items_unsupported
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]
+      tags:
+      - tag: component
+        value: zabbix
+      triggers:
+      - uuid: 28247143847943d2be0c47aa7d92eae7
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.items.unsupported)-min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.items.unsupported,1h)>{$ZBXPG.UNSUPPORTED.RISE.MAX}
+        name: 'Zabbix server: Many items stopped working (>{$ZBXPG.UNSUPPORTED.RISE.MAX} in 1h)'
+        opdata: 'Not supported: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Many items became not supported at the same time: an agent plugin, a collector, a permission or a template changed. Filter Data collection > Items by state ''Not supported'' and read the errors. The alerts based on these items are blind.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 0d79323bd58747a183bd515a10ad62e4
+      name: 'PostgreSQL: Disk of the database, free space in percent'
+      key: vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree]
+      delay: '{$ZBXPG.INTERVAL.SERVER}'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Free part of the file system that holds {$ZBXPG.DATA.PATH}.
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: e2f404bfd57d47bcbcec37535f86d7ef
+        expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)<{$ZBXPG.DISK.MIN.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)>{$ZBXPG.DISK.MIN.HIGH}*1.25
+        name: 'PostgreSQL: Disk of the database is almost full (<{$ZBXPG.DISK.MIN.HIGH}%)'
+        opdata: 'Free: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'PostgreSQL stops when it can no longer write, and Zabbix with it. Free space now: old backups or logs on the same disk (''du -xh / | sort -h | tail''), or extend the disk. Never delete files inside the data directory by hand.'
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: aa20638eac0f4857918a1356399c6c9c
+      name: 'PostgreSQL: Disk of the database, free space'
+      key: vfs.fs.size["{$ZBXPG.DATA.PATH}",free]
+      delay: '{$ZBXPG.INTERVAL.SERVER}'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: B
+      description: Free space on the file system that holds {$ZBXPG.DATA.PATH}.
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: b818dabe07024098b884cef89954da2b
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.HIGH}*1.3
+        name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.HIGH} at the current pace'
+        opdata: 'Free: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'At the pace of the last 7 days, PostgreSQL will soon be unable to write and Zabbix will stop. Free space now: backups kept on the same disk, logs, or shorter history in Administration > Housekeeping.'
+        dependencies:
+        - name: 'PostgreSQL: Disk of the database is almost full (<{$ZBXPG.DISK.MIN.HIGH}%)'
+          expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)<{$ZBXPG.DISK.MIN.HIGH}
+          recovery_expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)>{$ZBXPG.DISK.MIN.HIGH}*1.25
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: 2d3d1bc8769043809dbbf3bcf5551dcb
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>={$ZBXPG.DISK.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.AVG}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.AVG}*1.3
+        name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.AVG} at the current pace'
+        opdata: 'Free: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: At the pace of the last 7 days, the disk will be full within weeks. Check that TimescaleDB compression works, move the backups to another disk, shorten the history or extend the disk.
+        dependencies:
+        - name: 'PostgreSQL: Disk of the database is almost full (<{$ZBXPG.DISK.MIN.HIGH}%)'
+          expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)<{$ZBXPG.DISK.MIN.HIGH}
+          recovery_expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree],3m)>{$ZBXPG.DISK.MIN.HIGH}*1.25
+        - name: 'PostgreSQL: Disk of the database full in less than {$ZBXPG.DISK.FULL.TIME.HIGH} at the current pace'
+          expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],1h:now-1d)>0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<{$ZBXPG.DISK.FULL.TIME.HIGH}
+          recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.fs.size["{$ZBXPG.DATA.PATH}",free],7d,0)>{$ZBXPG.DISK.FULL.TIME.HIGH}*1.3
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 88c38f8682b0475fa2e48e904a175abc
+      name: 'Zabbix web interface: Login page works'
+      key: web.page.regexp["{$ZBXPG.WEB.URL}",,,"{$ZBXPG.WEB.PATTERN}"]
+      delay: '{$ZBXPG.INTERVAL.SERVER}'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: 1 when the login page contains {$ZBXPG.WEB.PATTERN}, 0 otherwise. The form is only shown when the web server, PHP and the database answer.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: '0'
+      - type: JAVASCRIPT
+        parameters:
+        - 'return value === '''' || value === ''0'' ? 0 : 1;'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: web
+      triggers:
+      - uuid: 589c58568e924d9bb78f7ab8bee11085
+        expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.page.regexp["{$ZBXPG.WEB.URL}",,,"{$ZBXPG.WEB.PATTERN}"],5m)=0 and max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.page.regexp["{$ZBXPG.WEB.URL}",,,"{$ZBXPG.WEB.PATTERN}"],7d)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.page.regexp["{$ZBXPG.WEB.URL}",,,"{$ZBXPG.WEB.PATTERN}"])=1
+        name: Zabbix web interface does not answer
+        opdata: 'Answers: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The login page {$ZBXPG.WEB.URL} no longer shows its form: nobody can look at the alerts. Check nginx or Apache, php-fpm (''systemctl status nginx php-fpm'') and their logs. A web server that answers without the form means that PHP or its database connection fails.'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: c0881ece24be418db4a2fb69f7198bbc
+        expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.page.regexp["{$ZBXPG.WEB.URL}",,,"{$ZBXPG.WEB.PATTERN}"],10m)=0 and max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.page.regexp["{$ZBXPG.WEB.URL}",,,"{$ZBXPG.WEB.PATTERN}"],7d)=0
+        name: Zabbix web interface is not monitored (no login page at {$ZBXPG.WEB.URL})
+        opdata: 'Answers: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The login page was never seen at this address. Set {$ZBXPG.WEB.URL} on the host (for example http://127.0.0.1/zabbix/), and {$ZBXPG.WEB.PATTERN} if the page was changed. If the web interface runs on another host, disable this item.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 5eb3c9d5d0964aa1919101a5e787784d
+      name: 'Zabbix web interface: Certificate expiry'
+      key: web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}]
+      delay: 1h
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: unixtime
+      description: End of validity of the certificate of {$ZBXPG.CERT.HOST}. Zabbix agent 2 only; no value while the macro is empty.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: DISCARD_VALUE
+      - type: JSONPATH
+        parameters:
+        - $.x509.not_after.timestamp
+      tags:
+      - tag: component
+        value: web
+      triggers:
+      - uuid: 50f5b17241824218b19dc58917acc123
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}],#1)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}])-now()<{$ZBXPG.CERT.DAYS.HIGH}
+        name: Web certificate expires in less than {$ZBXPG.CERT.DAYS.HIGH}
+        opdata: 'Expires: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Browsers and API clients will refuse the site {$ZBXPG.CERT.HOST}, or already do. Renew the certificate now, reload the web server, and find out why the automatic renewal did not work.
+        tags:
+        - tag: scope
+          value: notice
+      - uuid: 71153efa196843f88af04e47f186b525
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}],#1)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}])-now()<{$ZBXPG.CERT.DAYS.WARN} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}])-now()>={$ZBXPG.CERT.DAYS.HIGH}
+        name: Web certificate expires in less than {$ZBXPG.CERT.DAYS.WARN}
+        opdata: 'Expires: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: An automatic renewal normally happens earlier than this. Check its timer and log (certbot, acme.sh) or renew the certificate by hand.
+        dependencies:
+        - name: Web certificate expires in less than {$ZBXPG.CERT.DAYS.HIGH}
+          expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}],#1)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}])-now()<{$ZBXPG.CERT.DAYS.HIGH}
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 923753637d62478baa493b59f9d203d0
+      name: 'PostgreSQL: Health query status'
+      type: DEPENDENT
+      key: zbxpg.health.ok
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: 1 when the health query of the exporter succeeded, 0 on error.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health.ok
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 264f2cb5484340b2bc5f9f1ab1bc7017
+        expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.ok,{$ZBXPG.NODATA.HEALTH})=1
+        name: 'Zabbix server extra exporter: PostgreSQL health is not monitored (old exporter)'
+        opdata: 'Last status: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The exporter does not send the extended fields, so crashes, locks, long transactions, TimescaleDB jobs and backups are not watched. Install files/zabbix-server-extra-exporter of the extended alerts version, or close this alert by hand.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'Zabbix server extra exporter: No data from collector'
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+        - name: 'Zabbix server extra exporter: Output file is stale'
+          expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: ee0844f715ab40b5bb2d364963f7f15b
+      name: 'PostgreSQL: Health query error'
+      type: DEPENDENT
+      key: zbxpg.health.error
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '0'
+      value_type: CHAR
+      description: Error of the health query, empty when it works.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health.error
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+    - uuid: 54a817e3dfbf440eaf19b632d2cafa40
+      name: 'PostgreSQL: Last crash recovery'
+      type: DEPENDENT
+      key: zbxpg.health.crash_time
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: unixtime
+      description: Time at which PostgreSQL started its processes again after one of them was killed or crashed, 0 when this did not happen since it was started.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health.crash_time
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: 7b9949223af2437b89ba76045895979a
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.crash_time,#1)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.crash_time)>0 and now()-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.crash_time)<1h
+        name: 'PostgreSQL: A server process was killed or crashed'
+        opdata: 'Crash: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'PostgreSQL closed every connection and recovered by itself. The usual cause is the kernel that kills a process for lack of memory: look for ''Out of memory'' in ''journalctl -k'', and for ''was terminated by signal'' in the PostgreSQL log. Give the host more memory, or lower shared_buffers and work_mem, before it happens again.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 5c1a8ddf105848f78f1e55c81f3776ac
+      name: 'PostgreSQL: Start time'
+      type: DEPENDENT
+      key: zbxpg.health.postmaster_start
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: unixtime
+      description: Time at which PostgreSQL was started.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health.postmaster_start
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: efa2f46881684a86945f6831820fe431
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.postmaster_start,#1)>0 and now()-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.postmaster_start)<15m
+        name: 'PostgreSQL: Has been restarted'
+        opdata: 'Started: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: PostgreSQL was started less than 15 minutes ago. If nobody restarted it, read its log, 'journalctl -u postgresql' and 'journalctl -k' (process killed for lack of memory).
+        manual_close: 'YES'
+        dependencies:
+        - name: 'PostgreSQL: A server process was killed or crashed'
+          expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.crash_time,#1)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.crash_time)>0 and now()-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.crash_time)<1h
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 86a627ae4f6c4f01af20f2bf8780170e
+      name: 'PostgreSQL: Connections in use'
+      type: DEPENDENT
+      key: zbxpg.health.conns_pct
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Connections to all databases, compared with max_connections less the reserved ones.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health.conns_pct
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: d8e5bfa91ff2464891ccd7d82336a7dd
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.conns_pct,2m)>{$ZBXPG.PG.CONNS.PCT.HIGH}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.conns_pct,2m)<{$ZBXPG.PG.CONNS.PCT.HIGH}*0.9
+        name: 'PostgreSQL: Connections are almost exhausted (>{$ZBXPG.PG.CONNS.PCT.HIGH}% for 2m)'
+        opdata: 'In use: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Zabbix and its web interface will soon be refused by PostgreSQL. See who uses the connections with 'SELECT datname, usename, application_name, count(*) FROM pg_stat_activity GROUP BY 1,2,3 ORDER BY 4 DESC;', stop what does not close them, or raise max_connections (restart needed).
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 5da599a95c534531a952aa1cd0adf54a
+      name: 'PostgreSQL: Longest wait for a lock'
+      type: DEPENDENT
+      key: zbxpg.health.lock_wait_s
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: s
+      description: Time for which a query has been waiting for a lock held by another one.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health.lock_wait_s
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: e46e3a1aa036461580564e209d164a3b
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.lock_wait_s)>{$ZBXPG.PG.LOCK.MAX}
+        name: 'PostgreSQL: A query has been blocked for more than {$ZBXPG.PG.LOCK.MAX}'
+        opdata: 'Waiting for: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: A session holds a lock that others need; if it blocks the Zabbix server, values pile up in its cache. Find the culprit with 'SELECT pid, pg_blocking_pids(pid), query FROM pg_stat_activity WHERE wait_event_type = 'Lock';' and end it with pg_terminate_backend(pid).
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 03ec506d87f64bc8ac7256705511d754
+      name: 'PostgreSQL: Longest idle transaction'
+      type: DEPENDENT
+      key: zbxpg.health.idle_xact_s
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: s
+      description: Time for which a session of the monitored database has kept a transaction open without working, when it prevents the cleaning of old rows.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health.idle_xact_s
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: 382fd8d0a2f44c2cb271bfad76f12331
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.idle_xact_s)>{$ZBXPG.PG.IDLE_XACT.MAX}
+        name: 'PostgreSQL: A transaction was left open for more than {$ZBXPG.PG.IDLE_XACT.MAX}'
+        opdata: 'Idle for: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: A session opened a transaction and does nothing. Until it ends, deleted rows are not cleaned and the database grows. Find it with 'SELECT pid, usename, application_name, state_change FROM pg_stat_activity WHERE state LIKE 'idle in transaction%';' and end it with pg_terminate_backend(pid).
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 1b7806855aef4b24bb55c5e3793726a5
+      name: 'PostgreSQL: Oldest transaction'
+      type: DEPENDENT
+      key: zbxpg.health.xact_s
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: s
+      description: Age of the oldest transaction of the monitored database that prevents the cleaning of old rows.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health.xact_s
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+    - uuid: f9a6c2c3f38246b8afcc3568c2c00a61
+      name: 'PostgreSQL: Transaction identifiers used'
+      type: DEPENDENT
+      key: zbxpg.health.xid_pct
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Age of the oldest unfrozen transaction or multixact identifier, compared with the limit of 2^31.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.health.xid_pct
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: database
+      triggers:
+      - uuid: 4495b985e7ed46bb945a797911251b0f
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xid_pct)>{$ZBXPG.PG.XID.PCT.HIGH}
+        name: 'PostgreSQL: Transaction identifiers are running out (>{$ZBXPG.PG.XID.PCT.HIGH}%)'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: When they are exhausted, PostgreSQL refuses all writes. Find the database with 'SELECT datname, age(datfrozenxid) FROM pg_database ORDER BY 2 DESC;', end old transactions, prepared transactions and unused replication slots, then run 'vacuumdb --all --freeze'.
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: 7436fa77c64148e9a07c81ffa8152661
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xid_pct)>{$ZBXPG.PG.XID.PCT.AVG} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xid_pct)<={$ZBXPG.PG.XID.PCT.HIGH}
+        name: 'PostgreSQL: Old transaction identifiers are not cleaned (>{$ZBXPG.PG.XID.PCT.AVG}%)'
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Autovacuum should have cleaned them long ago (at about 10% with default settings). Something prevents it: a very old transaction, a prepared transaction, an unused replication slot, or autovacuum turned off. Repair this before writes are refused.'
+        dependencies:
+        - name: 'PostgreSQL: Transaction identifiers are running out (>{$ZBXPG.PG.XID.PCT.HIGH}%)'
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xid_pct)>{$ZBXPG.PG.XID.PCT.HIGH}
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: fb7a7f5ff4054baa816c8e5871334d7e
+      name: 'TimescaleDB: Jobs whose last run failed'
+      type: DEPENDENT
+      key: zbxpg.tsdb.jobs_failed
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      description: Number of background jobs (compression, retention, continuous aggregates) whose last run failed.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tsdb.jobs_failed
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: c78af402923d4e62ab2e13092b44d66f
+        expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.tsdb.jobs_failed,10m)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.tsdb.jobs_failed)=0
+        name: 'TimescaleDB: A background job fails'
+        event_name: 'TimescaleDB: A background job fails: {?last(/{HOST.HOST}/zbxpg.tsdb.jobs_failed_names)}'
+        opdata: 'Failed jobs: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: Compression, retention or a continuous aggregate no longer works, so the database grows. Read the error with 'SELECT * FROM timescaledb_information.job_errors ORDER BY start_time DESC LIMIT 5;', repair the cause, then 'CALL run_job(job_id);'.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: b391195e51504575a01d287cf69e7fde
+      name: 'TimescaleDB: Names of the failed jobs'
+      type: DEPENDENT
+      key: zbxpg.tsdb.jobs_failed_names
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '0'
+      value_type: CHAR
+      description: Procedure and hypertable of the jobs whose last run failed.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tsdb.jobs_failed_names
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+    - uuid: de1c8528c324457bbb317d123bd4b2f0
+      name: 'TimescaleDB: Delay of the latest job'
+      type: DEPENDENT
+      key: zbxpg.tsdb.jobs_late_s
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: s
+      description: Time since a scheduled job should have started; 0 when none is late.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tsdb.jobs_late_s
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: dcdffa7f55aa4888a92f733c56671e97
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.tsdb.jobs_late_s)>{$ZBXPG.TSDB.LATE.MAX}
+        name: 'TimescaleDB: Background jobs do not run (late by more than {$ZBXPG.TSDB.LATE.MAX})'
+        opdata: 'Late by: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'A job should have started and did not: the scheduler of TimescaleDB is stopped, or no worker is free. Check timescaledb.max_background_workers and max_worker_processes, the PostgreSQL log, then ''SELECT _timescaledb_functions.start_background_workers();''.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: e1987163b3244ce49b3f5d37779e749c
+      name: 'TimescaleDB: Compression lag'
+      type: DEPENDENT
+      key: zbxpg.tsdb.compress_lag_s
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: s
+      description: 'Age beyond the compression threshold of the oldest chunk that is not compressed. Up to one or two days is normal: jobs run once a day.'
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tsdb.compress_lag_s
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: d4cef2ed71fb4196b21aff1d50db8c58
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.tsdb.compress_lag_s)>{$ZBXPG.TSDB.COMPRESS.LAG.MAX}
+        name: 'TimescaleDB: Old data is not compressed (late by more than {$ZBXPG.TSDB.COMPRESS.LAG.MAX})'
+        opdata: 'Late by: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: Chunks that should be compressed are not, so the database takes several times more space. Check the compression jobs in timescaledb_information.job_stats and job_errors. After a pause of several days (server stopped), it closes by itself at the next daily run.
+        dependencies:
+        - name: 'TimescaleDB: Background jobs do not run (late by more than {$ZBXPG.TSDB.LATE.MAX})'
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.tsdb.jobs_late_s)>{$ZBXPG.TSDB.LATE.MAX}
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 27099db2064e41ef98d8b0388c719f5b
+      name: 'TimescaleDB: History kept too long'
+      type: DEPENDENT
+      key: zbxpg.tsdb.retention_lag_s
+      delay: '0'
+      history: '{$ZBXPG.HISTORY.SLOW}'
+      trends: '{$ZBXPG.TRENDS}'
+      units: s
+      description: Age of the oldest history chunk beyond the period set in Administration > Housekeeping. No value when this period is not global.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.tsdb.retention_lag_s
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: 45c2f6a1dc014523a6e6f9015bf41fa7
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.tsdb.retention_lag_s)>{$ZBXPG.TSDB.RETENTION.LAG.MAX}
+        name: 'TimescaleDB: Old history is not deleted (late by more than {$ZBXPG.TSDB.RETENTION.LAG.MAX})'
+        opdata: 'Late by: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The housekeeper of Zabbix no longer drops old history, so the disk fills up. Look for 'housekeeper' in /var/log/zabbix/zabbix_server.log and check HousekeepingFrequency and Administration > Housekeeping.
+        tags:
+        - tag: scope
+          value: capacity
+    discovery_rules:
+    - uuid: 73749385ca664428a5c6fd3877240ea8
+      name: Systemd services discovery
+      type: DEPENDENT
+      key: zbxpg.service.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#ZBXPG.SVC}'
+          value: '{$ZBXPG.SVC.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#ZBXPG.SVC}'
+          value: '{$ZBXPG.SVC.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers systemd units configured in zabbix-server-extra-exporter.conf.
+      item_prototypes:
+      - uuid: 2a4c7d32ad21465baa737c64bb373edb
+        name: 'Service {#ZBXPG.SVC}: Active'
+        type: DEPENDENT
+        key: zbxpg.svc.active["{#ZBXPG.SVC}"]
+        delay: '0'
+        history: '{$ZBXPG.HISTORY.SLOW}'
+        trends: '{$ZBXPG.TRENDS}'
+        description: 1 if systemd reports this unit as active, 0 otherwise.
+        valuemap:
+          name: ZBXPG service state
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.services['{#ZBXPG.SVC}'].active
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$ZBXPG.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: health
+        - tag: service
+          value: '{#ZBXPG.SVC}'
+      - uuid: 6ffe8d8abd054730b18a39b7fa8aa535
+        name: 'Service {#ZBXPG.SVC}: Systemd state'
+        type: DEPENDENT
+        key: zbxpg.svc.state["{#ZBXPG.SVC}"]
+        delay: '0'
+        history: '{$ZBXPG.HISTORY.SLOW}'
+        trends: '0'
+        value_type: CHAR
+        description: Raw systemd is-active state string (active, inactive, failed, etc.).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.services['{#ZBXPG.SVC}'].state
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$ZBXPG.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: health
+        - tag: service
+          value: '{#ZBXPG.SVC}'
+      - uuid: 6ddf9a97046e498a98d3842dc0ce5ddd
+        name: 'Service {#ZBXPG.SVC}: Automatic restarts'
+        type: DEPENDENT
+        key: zbxpg.svc.restarts["{#ZBXPG.SVC}"]
+        delay: '0'
+        history: '{$ZBXPG.HISTORY.SLOW}'
+        trends: '{$ZBXPG.TRENDS}'
+        description: Number of times systemd started this unit again by itself (NRestarts). Needs the extended exporter.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.services['{#ZBXPG.SVC}'].restarts
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$ZBXPG.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: health
+        - tag: service
+          value: '{#ZBXPG.SVC}'
+        trigger_prototypes:
+        - uuid: bd1b91f527114fc89c3dff4be9ab0467
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.svc.restarts["{#ZBXPG.SVC}"])-min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.svc.restarts["{#ZBXPG.SVC}"],1h)>={$ZBXPG.SVC.RESTARTS.MAX}
+          name: Service {#ZBXPG.SVC} keeps restarting (>={$ZBXPG.SVC.RESTARTS.MAX} in 1h)
+          opdata: 'Restarts since the last manual start: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: The service stops and systemd starts it again, so it may look active each time it is checked. Read 'journalctl -u {#ZBXPG.SVC}' and repair the cause of the stop. For zabbix-server and postgresql, this alert can only be raised once they run again.
+          tags:
+          - tag: scope
+            value: availability
+      trigger_prototypes:
+      - uuid: 35720b7436e34510a379de7137484972
+        expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.svc.active["{#ZBXPG.SVC}"])=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.svc.state["{#ZBXPG.SVC}"]))>=0
+        name: Service {#ZBXPG.SVC} is down
+        opdata: 'State: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: The monitored systemd unit is no longer active. Critical units (marked with '!' in exporter config) are elevated to HIGH via LLD override.
+        dependencies:
+        - name: 'Zabbix server extra exporter: No data from collector'
+          expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+        - name: 'Zabbix server extra exporter: Output file is stale'
+          expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+        - name: 'Zabbix server extra exporter: Collector sequence stalled'
+          expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+        tags:
+        - tag: scope
+          value: availability
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var svcs = d.services || {};
+          var out = [];
+          Object.keys(svcs).sort().forEach(function (name) {
+            var s = svcs[name] || {};
+            out.push({
+              '{#ZBXPG.SVC}': name,
+              '{#ZBXPG.SVC.CRITICAL}': String(s.critical ? 1 : 0)
+            });
+          });
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.LLD.HEARTBEAT}'
+      overrides:
+      - name: Critical service severity
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#ZBXPG.SVC.CRITICAL}'
+            value: ^1$
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: REGEXP
+          value: ^Service .+ is down$
+          severity: HIGH
+    - uuid: 4fc2d3461bcb418e9f50c66df6901865
+      name: TCP port groups discovery
+      type: DEPENDENT
+      key: zbxpg.tcp.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#ZBXPG.TCP}'
+          value: '{$ZBXPG.TCP.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#ZBXPG.TCP}'
+          value: '{$ZBXPG.TCP.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers TCP port groups configured in zabbix-server-extra-exporter.conf.
+      item_prototypes:
+      - uuid: 196a8826e0794c7294412e4111984b9a
+        name: 'TCP [{#ZBXPG.TCP}] ({#ZBXPG.TCP.PORTS}): Active connections'
+        type: DEPENDENT
+        key: zbxpg.tcp.conns["{#ZBXPG.TCP}"]
+        delay: '0'
+        history: '{$ZBXPG.HISTORY.FAST}'
+        trends: '{$ZBXPG.TRENDS}'
+        description: Count of ESTABLISHED TCP sockets (IPv4 + IPv6) on local ports {#ZBXPG.TCP.PORTS} read from /proc/net/tcp*.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.tcp['{#ZBXPG.TCP}'].conns
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: tcp-group
+          value: '{#ZBXPG.TCP}'
+      graph_prototypes:
+      - uuid: 96d6257505d74a4e9b3428ab8a310ace
+        name: 'TCP [{#ZBXPG.TCP}]: Active connections'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+            key: zbxpg.tcp.conns["{#ZBXPG.TCP}"]
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var tcp = d.tcp || {};
+          var out = [];
+          Object.keys(tcp).sort().forEach(function (lbl) {
+            var g = tcp[lbl] || {};
+            out.push({
+              '{#ZBXPG.TCP}': lbl,
+              '{#ZBXPG.TCP.PORTS}': String(g.ports || '')
+            });
+          });
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.LLD.HEARTBEAT}'
+    - uuid: 680bd1b5fb0244139e48c0f4be0745e9
+      name: Backup and archive jobs discovery
+      type: DEPENDENT
+      key: zbxpg.job.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers the units listed in JOBS of zabbix-server-extra-exporter.conf. Needs the extended exporter.
+      item_prototypes:
+      - uuid: b2ecec8b8ecd47e0a028d10246ea2cde
+        name: 'Job {#ZBXPG.JOB}: Result'
+        type: DEPENDENT
+        key: zbxpg.job.result["{#ZBXPG.JOB}"]
+        delay: '0'
+        history: '{$ZBXPG.HISTORY.SLOW}'
+        trends: '0'
+        value_type: CHAR
+        description: Result of the last run given by systemd (success, exit-code, timeout...). No value during a run.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.jobs['{#ZBXPG.JOB}'].result
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$ZBXPG.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: backup
+        - tag: job
+          value: '{#ZBXPG.JOB}'
+        trigger_prototypes:
+        - uuid: 91a3b368cc1d487f9438219f4ac72bc7
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.result["{#ZBXPG.JOB}"])<>"success"
+          name: Job {#ZBXPG.JOB} failed
+          opdata: 'Result: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: The last run of this backup or archive did not end well, so there may be no usable copy. Read 'journalctl -u {#ZBXPG.JOB}', repair the cause (disk full, password, network share), then start it again with 'systemctl start {#ZBXPG.JOB}'. "unit not-found" means a wrong name in JOBS.
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 2018941b07104eeeb723637163c8c2d3
+        name: 'Job {#ZBXPG.JOB}: Last success'
+        type: DEPENDENT
+        key: zbxpg.job.last_success["{#ZBXPG.JOB}"]
+        delay: '0'
+        history: '{$ZBXPG.HISTORY.SLOW}'
+        trends: '{$ZBXPG.TRENDS}'
+        units: unixtime
+        description: End of the last successful run. systemd forgets it at a reboot; Zabbix keeps the previous value until the next run.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.jobs['{#ZBXPG.JOB}'].last_success
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$ZBXPG.LLD.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: backup
+        - tag: job
+          value: '{#ZBXPG.JOB}'
+      trigger_prototypes:
+      - uuid: 2c41f4f7ab4f4f78b453724608e6f477
+        expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.last_success["{#ZBXPG.JOB}"],#1)>0 and now()-last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.last_success["{#ZBXPG.JOB}"])>{#ZBXPG.JOB.MAX_AGE} and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.result["{#ZBXPG.JOB}"]))>0
+        name: Job {#ZBXPG.JOB} has not succeeded for too long
+        opdata: 'Last success: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The last good backup or archive is older than the limit set in JOBS. Check that its timer is enabled ('systemctl list-timers --all'), read 'journalctl -u {#ZBXPG.JOB}', then start it with 'systemctl start {#ZBXPG.JOB}'.
+        dependencies:
+        - name: Job {#ZBXPG.JOB} failed
+          expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.job.result["{#ZBXPG.JOB}"])<>"success"
+        tags:
+        - tag: scope
+          value: availability
+      master_item:
+        key: vfs.file.contents["{$ZBXPG.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var jobs = JSON.parse(value).jobs || {};
+          return JSON.stringify(Object.keys(jobs).sort().map(function (n) {
+              return {'{#ZBXPG.JOB}': n, '{#ZBXPG.JOB.MAX_AGE}': String(jobs[n].max_age)};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ZBXPG.LLD.HEARTBEAT}'
+    tags:
+    - tag: class
+      value: software
+    - tag: target
+      value: postgresql
+    - tag: target
+      value: zabbix-server
+    macros:
+    - macro: '{$ZBXPG.EXPORTER.FILE}'
+      value: /run/zabbix/zabbix-server-extra.json
+      description: Path to the atomic JSON file written by zabbix-server-extra-exporter.
+    - macro: '{$ZBXPG.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast metrics (PostgreSQL counters and TCP sockets).
+    - macro: '{$ZBXPG.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for file freshness checks.
+    - macro: '{$ZBXPG.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for fast (1s) items.
+    - macro: '{$ZBXPG.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for slow (30s) and state items.
+    - macro: '{$ZBXPG.TRENDS}'
+      value: 1095d
+      description: Trends retention period (default 3 years).
+    - macro: '{$ZBXPG.HEARTBEAT}'
+      value: 1m
+      description: Discard-unchanged heartbeat for slow or low-churn items.
+    - macro: '{$ZBXPG.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discard-unchanged heartbeat for discovery rules.
+    - macro: '{$ZBXPG.FILE.MAX_AGE}'
+      value: '15'
+      description: Maximum age (seconds) of the exporter JSON file before raising a stale-file trigger.
+    - macro: '{$ZBXPG.NODATA.TIME}'
+      value: 30s
+      description: Period without new exporter sequence increments before raising a stalled-collector trigger.
+    - macro: '{$ZBXPG.PG.CONNS.MAX.WARN}'
+      value: '80'
+      description: Warning threshold for total PostgreSQL connections to the monitored database.
+    - macro: '{$ZBXPG.PG.CACHE_HIT.MIN.WARN}'
+      value: '90'
+      description: Warning threshold (%) for PostgreSQL buffer cache hit ratio.
+    - macro: '{$ZBXPG.SVC.FILTER.MATCHES}'
+      value: .*
+      description: Regex of systemd service names to include in discovery.
+    - macro: '{$ZBXPG.SVC.FILTER.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: Regex of systemd service names to exclude from discovery.
+    - macro: '{$ZBXPG.TCP.FILTER.MATCHES}'
+      value: .*
+      description: Regex of TCP port group labels to include in discovery.
+    - macro: '{$ZBXPG.TCP.FILTER.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: Regex of TCP port group labels to exclude from discovery.
+    - macro: '{$ZBXPG.INTERVAL.SERVER}'
+      value: 1m
+      description: Polling interval of the internal statistics of Zabbix, the web page and the free disk space.
+    - macro: '{$ZBXPG.SERVER.HOST}'
+      value: 127.0.0.1
+      description: Address of the Zabbix server, seen from the server that monitors this host. StatsAllowedIP must allow the latter.
+    - macro: '{$ZBXPG.SERVER.PORT}'
+      value: '10051'
+      description: Port of the Zabbix server.
+    - macro: '{$ZBXPG.NODATA.SERVER}'
+      value: 5m
+      description: Window without internal statistics of Zabbix before raising a HIGH trigger.
+    - macro: '{$ZBXPG.NODATA.HEALTH}'
+      value: 10m
+      description: Window without the extended fields of the exporter before saying so.
+    - macro: '{$ZBXPG.CACHE.MAX.HIGH}'
+      value: '85'
+      description: High threshold (%) for the configuration, trend and history index caches.
+    - macro: '{$ZBXPG.CACHE.FULL.TIME.HIGH}'
+      value: 1d
+      description: High threshold for the estimated time before the configuration or trend cache is full.
+    - macro: '{$ZBXPG.CACHE.FULL.TIME.AVG}'
+      value: 7d
+      description: Average threshold for the estimated time before the configuration or trend cache is full.
+    - macro: '{$ZBXPG.CACHE.HISTORY.MAX.HIGH}'
+      value: '50'
+      description: High threshold (%) for the history write cache over 5m.
+    - macro: '{$ZBXPG.LOST.MAX}'
+      value: 15m
+      description: High threshold for the time during which Zabbix stored nothing.
+    - macro: '{$ZBXPG.RESTARTS.MAX}'
+      value: '3'
+      description: High threshold for the starts of the Zabbix server within 1h.
+    - macro: '{$ZBXPG.VALUES.MIN.PCT}'
+      value: '20'
+      description: Average threshold (%) for the values processed over 15m, compared with the previous day.
+    - macro: '{$ZBXPG.QUEUE.MAX}'
+      value: '100'
+      description: Average threshold for the items late by more than 10 minutes.
+    - macro: '{$ZBXPG.PREPROC.QUEUE.MAX}'
+      value: '50000'
+      description: Average threshold for the values waiting for preprocessing over 10m.
+    - macro: '{$ZBXPG.BUSY.MAX}'
+      value: '90'
+      description: Average threshold (%) for the busiest type of Zabbix process over 15m.
+    - macro: '{$ZBXPG.BUSY.IGNORE}'
+      value: ^housekeeper$
+      description: Regex of the Zabbix process types that may stay busy for a long time.
+    - macro: '{$ZBXPG.ITEMS.GROWTH.MAX}'
+      value: '10'
+      description: Warning threshold (%) for the increase of the number of monitored items within 24h.
+    - macro: '{$ZBXPG.ITEMS.GROWTH.MIN}'
+      value: '1000'
+      description: Smallest increase of the number of monitored items that is reported.
+    - macro: '{$ZBXPG.UNSUPPORTED.RISE.MAX}'
+      value: '100'
+      description: Warning threshold for the items that became not supported within 1h.
+    - macro: '{$ZBXPG.DATA.PATH}'
+      value: /var/lib
+      description: Any path on the file system of the database that the agent can reach. /var/lib suits hosts where PostgreSQL has no file system of its own.
+    - macro: '{$ZBXPG.DISK.MIN.HIGH}'
+      value: '5'
+      description: High threshold (%) for the free space on the file system of the database.
+    - macro: '{$ZBXPG.DISK.FULL.TIME.HIGH}'
+      value: 7d
+      description: High threshold for the estimated time before the file system of the database is full.
+    - macro: '{$ZBXPG.DISK.FULL.TIME.AVG}'
+      value: 30d
+      description: Average threshold for the estimated time before the file system of the database is full.
+    - macro: '{$ZBXPG.WEB.URL}'
+      value: http://127.0.0.1/
+      description: Login page of the Zabbix web interface, seen from the agent.
+    - macro: '{$ZBXPG.WEB.PATTERN}'
+      value: name=.password.
+      description: Regex that the login page contains only when PHP and the database answer.
+    - macro: '{$ZBXPG.CERT.HOST}'
+      value: ''
+      description: 'Name of the HTTPS site whose certificate is checked (Zabbix agent 2 only). Empty: not checked.'
+    - macro: '{$ZBXPG.CERT.PORT}'
+      value: '443'
+      description: Port of the HTTPS site.
+    - macro: '{$ZBXPG.CERT.DAYS.WARN}'
+      value: 21d
+      description: Warning threshold for the time before the certificate expires.
+    - macro: '{$ZBXPG.CERT.DAYS.HIGH}'
+      value: 7d
+      description: High threshold for the time before the certificate expires.
+    - macro: '{$ZBXPG.PG.CONNS.PCT.HIGH}'
+      value: '90'
+      description: High threshold (%) for the connections in use, all databases, compared with those that ordinary users may open.
+    - macro: '{$ZBXPG.PG.LOCK.MAX}'
+      value: 5m
+      description: Average threshold for the longest wait for a lock.
+    - macro: '{$ZBXPG.PG.XACT.MAX}'
+      value: 2h
+      description: Warning threshold for the oldest transaction. Must be longer than a backup with pg_dump.
+    - macro: '{$ZBXPG.PG.IDLE_XACT.MAX}'
+      value: 30m
+      description: Average threshold for a transaction left open by a session that does nothing.
+    - macro: '{$ZBXPG.PG.XID.PCT.AVG}'
+      value: '40'
+      description: Average threshold (%) for the transaction identifiers used before wraparound.
+    - macro: '{$ZBXPG.PG.XID.PCT.HIGH}'
+      value: '75'
+      description: High threshold (%) for the transaction identifiers used before wraparound.
+    - macro: '{$ZBXPG.TSDB.LATE.MAX}'
+      value: 1h
+      description: Average threshold for the delay of a TimescaleDB background job.
+    - macro: '{$ZBXPG.TSDB.COMPRESS.LAG.MAX}'
+      value: 2d
+      description: Average threshold for the delay of compression.
+    - macro: '{$ZBXPG.TSDB.RETENTION.LAG.MAX}'
+      value: 3d
+      description: Warning threshold for history kept longer than the housekeeping settings of Zabbix.
+    - macro: '{$ZBXPG.SVC.RESTARTS.MAX}'
+      value: '5'
+      description: High threshold for the automatic restarts of a service within 1h.
+    dashboards:
+    - uuid: 6b2b70fc6cfc4301902d4758e9aa5682
+      name: PostgreSQL and Web overview
+      pages:
+      - name: Overview
+        widgets:
+        - type: graph
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+              name: 'PostgreSQL: Transactions/s'
+          - type: STRING
+            name: reference
+            value: PGWAA
+        - type: graph
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+              name: 'PostgreSQL: Tuple activity/s'
+          - type: STRING
+            name: reference
+            value: PGWAB
+        - type: graph
+          y: '5'
+          width: '36'
+          height: '5'
+          fields:
+          - type: GRAPH
+            name: graphid
+            value:
+              host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+              name: 'PostgreSQL: Connections'
+          - type: STRING
+            name: reference
+            value: PGWAC
+        - type: graphprototype
+          x: '36'
+          y: '5'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+              name: 'TCP [{#ZBXPG.TCP}]: Active connections'
+          - type: STRING
+            name: reference
+            value: PGWAD
+    valuemaps:
+    - uuid: e7e30356d2bc4c29a2ecbaeb4589aaf8
+      name: ZBXPG collector status
+      mappings:
+      - value: '0'
+        newvalue: Error
+      - value: '1'
+        newvalue: OK
+    - uuid: a8cfd80e3af940928b35ae31b74e432e
+      name: ZBXPG service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Active
+  triggers:
+  - uuid: 917c2768efbb4fd195243d0dacdedc6a
+    expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=0 and length(last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.error))>=0
+    name: PostgreSQL collector connection failed
+    opdata: 'Error: {ITEM.LASTVALUE2}'
+    priority: HIGH
+    description: The persistent exporter cannot query PostgreSQL. Dependent database metrics are suspended until connectivity recovers.
+    dependencies:
+    - name: 'Zabbix server extra exporter: No data from collector'
+      expression: nodata(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=1
+    - name: 'Zabbix server extra exporter: Output file is stale'
+      expression: fuzzytime(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/vfs.file.time["{$ZBXPG.EXPORTER.FILE}",modify],{$ZBXPG.FILE.MAX_AGE})=0
+    - name: 'Zabbix server extra exporter: Collector sequence stalled'
+      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})=max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.exporter.seq,{$ZBXPG.NODATA.TIME})
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: fcd47674e4b44edf850efbb42060b4fb
+    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>1d and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<1d
+    name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
+    opdata: 'Used: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'At the pace of the last 24 hours, this cache is full within a day. When this cache is full, the Zabbix server stops. Raise TrendCacheSize in zabbix_server.conf and restart zabbix-server today. Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause.'
+    dependencies:
+    - name: 'Zabbix server: Trend cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
+      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)>{$ZBXPG.CACHE.MAX.HIGH}
+      recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: 7c72def286f14f6f9bcf91a968fc66e6
+    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>1d and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>={$ZBXPG.CACHE.FULL.TIME.HIGH} and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.AVG}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.AVG}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<1d
+    name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.AVG} at the current pace'
+    opdata: 'Used: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'At the pace of the last 24 hours, this cache is full within days. When this cache is full, the Zabbix server stops. Then look for what adds items: a discovery rule that keeps short-lived objects (containers, interfaces) is the usual cause. Otherwise raise TrendCacheSize in zabbix_server.conf.'
+    dependencies:
+    - name: 'Zabbix server: Trend cache is almost full (>{$ZBXPG.CACHE.MAX.HIGH}%)'
+      expression: min(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)>{$ZBXPG.CACHE.MAX.HIGH}
+      recovery_expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,3m)<{$ZBXPG.CACHE.MAX.HIGH}*0.9
+    - name: 'Zabbix server: Trend cache full in less than {$ZBXPG.CACHE.FULL.TIME.HIGH} at the current pace'
+      expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>1d and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>=0 and timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<{$ZBXPG.CACHE.FULL.TIME.HIGH}
+      recovery_expression: timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)<0 or timeleft(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.cache.trend,1d,100)>{$ZBXPG.CACHE.FULL.TIME.HIGH}*1.3 or last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)<1d
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: f87fa930fa4a4b30b767c2ff3b04bab2
+    expression: count(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,1h:now-1d)>0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.uptime)>30m and avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,15m)*100<avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,1d:now-1h)*{$ZBXPG.VALUES.MIN.PCT}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,15m)*100>avg(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.server.values.rate,1d:now-1h)*{$ZBXPG.VALUES.MIN.PCT}*1.5
+    name: 'Zabbix server: Receives far fewer values than usual (<{$ZBXPG.VALUES.MIN.PCT}% of the previous day)'
+    opdata: 'Values/s: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'Most of the collection stopped while the server itself runs: agents or proxies unreachable, network cut, pollers stuck. Look at the hosts whose availability icon is red and at Reports > Queue. If hosts were removed on purpose, close the alert by hand.'
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: eca138f981194643b7cfb01641cf8b91
+    expression: max(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.ok,5m)=0 and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.pg.ok)=1
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.ok)=1
+    name: 'PostgreSQL: Health query fails'
+    event_name: 'PostgreSQL: Health query fails: {?last(/{HOST.HOST}/zbxpg.health.error)}'
+    opdata: 'Status: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The exporter reaches PostgreSQL but cannot read its state, so the alerts on crashes, locks, transactions and TimescaleDB jobs are blind. A missing permission is repaired with 'GRANT pg_monitor TO zabbix;'. A timeout means that the database is very slow.
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 5b4789246a4d42ac939e6a348a771ea8
+    expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.xact_s)>{$ZBXPG.PG.XACT.MAX} and last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.idle_xact_s)<={$ZBXPG.PG.IDLE_XACT.MAX}
+    name: 'PostgreSQL: A transaction has been running for more than {$ZBXPG.PG.XACT.MAX}'
+    opdata: 'Age: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: A very long query or backup prevents the cleaning of old rows. See 'SELECT pid, application_name, xact_start, query FROM pg_stat_activity ORDER BY xact_start;'. If it is a backup that takes longer and longer, raise {$ZBXPG.PG.XACT.MAX}.
+    dependencies:
+    - name: 'PostgreSQL: A transaction was left open for more than {$ZBXPG.PG.IDLE_XACT.MAX}'
+      expression: last(/Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts/zbxpg.health.idle_xact_s)>{$ZBXPG.PG.IDLE_XACT.MAX}
+    tags:
+    - tag: scope
+      value: performance
+  graphs:
+  - uuid: 2c33161c0e7e44a3a492fe40376a9a3c
+    name: 'PostgreSQL: Transactions/s'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+        key: zbxpg.pg.xact.commit.rate
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+        key: zbxpg.pg.xact.rollback.rate
+  - uuid: 3ce204f1c1774833ac62d5f7ba908b3a
+    name: 'PostgreSQL: Tuple activity/s'
+    graph_items:
+    - color: 2774A4
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+        key: zbxpg.pg.tup.fetched.rate
+    - sortorder: '1'
+      color: 1A7C11
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+        key: zbxpg.pg.tup.inserted.rate
+    - sortorder: '2'
+      color: A54F10
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+        key: zbxpg.pg.tup.updated.rate
+    - sortorder: '3'
+      color: F63100
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+        key: zbxpg.pg.tup.deleted.rate
+  - uuid: 387f90dae053470eba2e561d426e674a
+    name: 'PostgreSQL: Connections'
+    graph_items:
+    - color: 2774A4
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+        key: zbxpg.pg.conns.total
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+        key: zbxpg.pg.conns.active
+  - uuid: 5267524c039b4e5f90b0edfb64d63c68
+    name: 'PostgreSQL / TimescaleDB: Database size'
+    graph_items:
+    - color: 6C59DC
+      item:
+        host: Zabbix Server PostgreSQL and Web by Zabbix agent extended alerts
+        key: zbxpg.pg.db_size
