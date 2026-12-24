@@ -376,8 +376,11 @@ def build(filename: str) -> dict:
         left, enough = f"timeleft({key},7d,0)", f"count({key},1h:now-1d)>0"
 
         def one(name, level, prio, text, depends=()):
-            return x.trigger(name, f"{enough}{guard} and {left}>=0 and {left}<{{$LZFS.FULL.TIME.{level}}}", prio, text + note,
-                             opdata="Space left: {ITEM.LASTVALUE1}", scope="capacity", recovery=f"{left}>{{$LZFS.FULL.TIME.{level}}}*1.3{release}", depends=depends)
+            # Both levels can be reached by the same value: a dependency is not enough, they exclude each other.
+            floor = "{$LZFS.FULL.TIME.HIGH}" if depends else "0"
+            # timeleft() is negative once space has been freed: without this case the alert would never close.
+            return x.trigger(name, f"{enough}{guard} and {left}>={floor} and {left}<{{$LZFS.FULL.TIME.{level}}}", prio, text + note,
+                             opdata="Space left: {ITEM.LASTVALUE1}", scope="capacity", recovery=f"{left}<0 or {left}>{{$LZFS.FULL.TIME.{level}}}*1.3{release}", depends=depends)
 
         top = one(name_high, "HIGH", "HIGH", "At the pace of the last 7 days, writes will soon fail. Find what grows ('zfs list -o space -s used', 'zfs get -r written'), stop it or free space now.")
         return [top, one(name_avg, "AVG", "AVERAGE", "At the pace of the last 7 days, the pool will be full within weeks. Delete old snapshots or data, or order disks now.", depends=(top,))]
