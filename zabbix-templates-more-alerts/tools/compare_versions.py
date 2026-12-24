@@ -62,6 +62,9 @@ def flatten(doc: dict) -> dict[str, dict]:
     out: dict[str, dict] = {}
 
     def add(oid: str, content: dict) -> None:
+        if oid.startswith("trigger:") and "dependencies" in content:
+            # The trigger a dependency points to is compared on its own.
+            content = content | {"dependencies": [d["name"] for d in content["dependencies"]]}
         if oid in out:
             raise ValueError(f"duplicate object {oid}")
         out[oid] = content

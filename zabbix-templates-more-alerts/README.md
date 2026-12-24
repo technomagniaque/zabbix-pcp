@@ -42,8 +42,10 @@ The history is kept because the item keys are the same.
 2. Open the host (*Data collection > Hosts*). In the *Templates* field, click **Unlink** next to the current version.
    Do **not** choose *Unlink and clear*: it deletes the items and their history.
 3. In the same form, add the other version, then click *Update*. The existing items are attached to it with their history.
-4. From extended to standard only: the added items, discovery rules and alerts stay on the host without a template.
-   Delete them by hand if you no longer want them.
+4. From extended to standard only: the added items, discovery rules and alerts stay on the host without a template. The macros
+   they use leave with the template, so these items become *not supported*. Delete them by hand.
+5. An alert whose expression was corrected in the extended version (listed in its `COMPARISON.md`) counts as a different alert:
+   the one of the previous version also stays on the host without a template. Delete it by hand.
 
 Macros set on the host keep their value. Many hosts can be changed at once with *Mass update > Link templates > Replace*,
 without the *Clear when unlinking* box.
@@ -72,6 +74,7 @@ To add a template:
    items that already exist; add an item only when an alert needs it.
 2. Write the reason for every added or changed object in `<name>/differences.yaml`. Added alerts are not declared there: they
    must have a row in `COMPARISON.md`.
+   `nodata()` must read an item that keeps its history: on a master item with `history: 0`, Zabbix 8.0 never evaluates it.
 3. Copy `COMPARISON.template.md` to `<name>/COMPARISON.md` and fill it in. The check reads the first two columns.
 4. Write `<name>/tools/live_scenarios.py`: every added alert must fire once and recover.
 

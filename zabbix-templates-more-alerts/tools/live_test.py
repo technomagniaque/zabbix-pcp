@@ -14,7 +14,7 @@
 Each template is imported twice: as is (real item types), and as a copy whose collecting items are
 trappers, so that ``history.push`` can feed them. Preprocessing, dependent items, discovery,
 overrides, dependencies and expressions are those of the published file.
-Then, for every trigger that the standard version does not have, the events must be exactly
+Then, for every trigger that the standard version does not have, or whose expression was corrected, the events must be exactly
 "problem, resolved", at least once. The test also checks that no item is unsupported, and that a
 host can move from the standard version to this one and back with the same item IDs (history kept).
 
@@ -117,6 +117,11 @@ def unsupported(api: Api, hostid: str) -> list[str]:
     return [f"{i['key_']}: {i['error']}" for i in items + rules]
 
 
+def changed_expressions(old: dict, new: dict) -> set[str]:
+    """Triggers of the standard version whose expression was corrected in the extended one."""
+    return {k.split(":", 1)[1] for k in old if k.startswith("trigger:") and k in new and old[k]["expression"] != new[k]["expression"]}
+
+
 def fire_all(api: Api, folder: Path, filename: str, sc) -> list[str]:
     base = yaml.safe_load((cv.STANDARD / folder.name / filename).read_text(encoding="utf-8"))
     doc = yaml.safe_load((folder / filename).read_text(encoding="utf-8"))
@@ -142,7 +147,8 @@ def fire_all(api: Api, folder: Path, filename: str, sc) -> list[str]:
                                    "selectTriggerDiscovery": ["parent_triggerid"], "selectItems": ["key_"]})
     prototypes = {t["triggerid"]: t["description"] for t in api(
         "triggerprototype.get", {"hostids": hostid, "output": ["description"]})}
-    wanted = cv.added_triggers(base, doc)
+    old, new = cv.flatten(base), cv.flatten(doc)
+    wanted = set(cv.added_triggers(base, doc)) | changed_expressions(old, new)
     seen: dict[str, int] = {}
     errors = [f"unsupported {e}" for e in unsupported(api, hostid)]
     for t in triggers:
@@ -152,18 +158,18 @@ def fire_all(api: Api, folder: Path, filename: str, sc) -> list[str]:
             errors.append(f"trigger in unknown state: {t['description']}: {t['error']}")
         if source not in wanted:
             continue
-        events = api("event.get", {"objectids": t["triggerid"], "source": 0, "object": 0, "output": ["clock", "value"],
-                                   "sortfield": ["clock", "eventid"], "sortorder": "ASC"})
+        events = api("event.get", {"objectids": t["triggerid"], "source": 0, "object": 0, "output": ["eventid", "clock", "value"],
+                                   "sortfield": "eventid", "sortorder": "ASC"})
         states = [e["value"] for e in events]
         seen[source] = max(seen.get(source, 0), len(states) // 2)
         if states and states != ["1", "0"] * (len(states) // 2):
             errors.append(f"{t['description']}: events {states}, expected problem then resolved")
         expected = getattr(sc, "MAX_PROBLEMS", {}).get(source, 1)
         if len(states) // 2 > expected:
-            errors.append(f"{t['description']}: {len(states) // 2} problems, expected {expected}")
+            errors.append(f"{t['description']}: {len(states) // 2} problems, expected {expected}: {[(e['clock'], e['value']) for e in events]}")
     errors += [f"never fired: {n}" for n in wanted if not seen.get(n)]
     fired = sum(1 for n in wanted if seen.get(n))
-    print(f"  {fired} of {len(wanted)} added alerts fired and recovered; {len(triggers)} triggers on the host")
+    print(f"  {fired} of {len(wanted)} added or corrected alerts fired and recovered; {len(triggers)} triggers on the host")
     return errors
 
 
@@ -174,6 +180,7 @@ def switch(api: Api, folder: Path, filename: str) -> list[str]:
     for p in paths:
         text = p.read_text(encoding="utf-8")
         ids.append(api.load(text, yaml.safe_load(text)["zabbix_export"]["templates"][0]["template"]))
+    corrected = changed_expressions(*(cv.flatten(yaml.safe_load(p.read_text(encoding="utf-8"))) for p in paths))
     hostid = api.host(f"switch-{int(time.time())}", [ids[0]])
     first, errors = None, []
 
@@ -191,7 +198,8 @@ def switch(api: Api, folder: Path, filename: str) -> list[str]:
         if lost:
             errors.append(f"{step}: item ID changed for {lost[:3]}")
         after = [t["description"] for t in api("trigger.get", {"hostids": hostid, "output": ["description"]})]
-        double = sorted({n for n in names if after.count(n) > 1})
+        # A corrected expression makes a different trigger: the old one stays on the host (see README).
+        double = sorted({n for n in names if after.count(n) > 1} - corrected)
         if double:
             errors.append(f"{step}: trigger present twice: {double[:3]}")
         orphans = api("item.get", {"hostids": hostid, "output": ["key_"], "filter": {"templateid": "0", "flags": 0}})

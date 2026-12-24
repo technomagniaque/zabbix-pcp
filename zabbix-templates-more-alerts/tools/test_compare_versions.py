@@ -109,6 +109,14 @@ class CompareTest(unittest.TestCase):
         errors = self.compare()
         self.assertEqual(len(errors), 2, errors)
 
+    def test_dependency_is_compared_by_name(self) -> None:
+        dep = {"name": "No data", "expression": "nodata(/Demo/k.load,1m)=1"}
+        self.base["zabbix_export"]["templates"][0]["items"][0]["triggers"][0]["dependencies"] = [dep]
+        self.items[0]["triggers"][0]["dependencies"] = [dict(dep, expression="nodata(/Demo extended alerts/k.mem,1m)=1")]
+        self.assertEqual(self.compare(), [])  # the trigger it points to is compared on its own
+        self.items[0]["triggers"][0]["dependencies"][0]["name"] = "Other"
+        self.one("dependencies")
+
     def test_stale_declaration_is_reported(self) -> None:
         self.one("item:k.gone", {"added": {"item:k.gone": "no longer there"}})
 

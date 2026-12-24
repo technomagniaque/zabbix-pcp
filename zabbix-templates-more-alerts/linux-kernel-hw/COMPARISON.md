@@ -3,7 +3,7 @@
 | | [Standard version](../../zabbix-templates/linux-kernel-hw/) | Extended alerts version (this folder) |
 |---|---|---|
 | Items and keys of the standard version | yes | **the same**, checked by `tools/run_checks.sh` |
-| Alerts of the standard version | yes | the same; "Failed units detected" waits behind "Many failed units" |
+| Alerts of the standard version | yes | the same, with three [corrections](#changed-alerts) |
 | Added alerts | — | 34 (25 on the host, 9 on discovered hardware) |
 | Added items | — | 12, plus 1 per NUMA node, 2 per ECC controller, 3 per PCIe root port |
 | Changes on the monitored host | — | none, except the collector script for the restart loop alerts |
@@ -80,6 +80,16 @@ without an alert on hosts that used the standard version; other alerts cover fai
 | Linux kernel telemetry: Fast data arrives with gaps for 10m | WARNING | under half of the samples | Short incidents are missed | Overloaded host or agent |
 | Linux kernel telemetry: Native kernel items have no data | WARNING | 10m | The memory and hardware alerts would be blind | Agent that denies `vfs.file.*` |
 | Linux kernel telemetry: Restart loops are not monitored (collector too old) | INFO | 1h | States what is not watched | — |
+
+## Changed alerts
+
+| Alert | Change | Why |
+|---|---|---|
+| Linux kernel telemetry: No fast telemetry data | `nodata()` reads `linux.fs.file_nr_alloc` instead of `linux.telemetry[fast]` | The master item keeps no history, so Zabbix 8.0 reports "item history is disabled" and **the alert never fires**. Seen in production |
+| Linux kernel telemetry: No slow telemetry data | `nodata()` reads `linux.systemd.failed_units` instead of `linux.telemetry[slow]` | Same |
+| Systemd: Failed units detected | Depends on "Many failed units" | One failure raises one alert |
+
+When a host moves from the standard version, its two old "No ... telemetry data" alerts stay on it: delete them by hand.
 
 ## What this template cannot see
 

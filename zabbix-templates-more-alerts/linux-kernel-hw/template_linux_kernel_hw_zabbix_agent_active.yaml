@@ -60,8 +60,16 @@ zabbix_export:
       - tag: component
         value: os
       triggers:
+      - uuid: 54fa020f0214438384e709b21d6bc883
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
+        name: 'Linux kernel telemetry: No fast telemetry data'
+        priority: HIGH
+        description: Zabbix agent has not returned linux.telemetry[fast] within {$LKH.NODATA.FAST}. Check zabbix-agent / zabbix-agent2, 20-linux-telemetry.conf and /usr/local/bin/linux-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
       - uuid: f80a723068cc43c2abc04df3e5f52b9c
-        expression: count(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,5m)<{$LKH.GAPS.MIN.COUNT} and count(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,5m:now-5m)<{$LKH.GAPS.MIN.COUNT}
+        expression: count(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,5m)<{$LKH.GAPS.MIN.COUNT} and count(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,5m:now-5m)<{$LKH.GAPS.MIN.COUNT} and count(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,5m:now-5m)>0
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: count(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,5m)>{$LKH.GAPS.MIN.COUNT}*1.2
         name: 'Linux kernel telemetry: Fast data arrives with gaps for 10m'
@@ -70,7 +78,7 @@ zabbix_export:
         description: Fewer than {$LKH.GAPS.MIN.COUNT} samples arrived in each of the last two 5-minute periods, so short incidents can be missed. The host or the Zabbix server is overloaded, or the network loses packets. Check the host's load, the agent log, and the Zabbix queue.
         dependencies:
         - name: 'Linux kernel telemetry: No fast telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
         tags:
         - tag: scope
           value: availability
@@ -106,7 +114,7 @@ zabbix_export:
         description: Maximum CPU hwmon temperature stayed above {$LKH.CPU.TEMP.MAX.WARN}°C for 3 minutes.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         - name: 'CPU: Hwmon temperature is critical (>{$LKH.CPU.TEMP.MAX.CRIT}°C for 3m)'
           expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.CRIT}
         tags:
@@ -120,7 +128,7 @@ zabbix_export:
         description: Maximum CPU hwmon temperature stayed above {$LKH.CPU.TEMP.MAX.CRIT}°C for 3 minutes. Check cooling, fans and airflow immediately.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: performance
@@ -156,7 +164,7 @@ zabbix_export:
         description: Maximum NVMe hwmon temperature stayed above {$LKH.NVME.TEMP.MAX.WARN}°C for 3 minutes.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         - name: 'NVMe: Hwmon temperature is critical (>{$LKH.NVME.TEMP.MAX.CRIT}°C for 3m)'
           expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.hwmon.nvme_max_c,3m)>{$LKH.NVME.TEMP.MAX.CRIT}
         tags:
@@ -170,7 +178,7 @@ zabbix_export:
         description: Maximum NVMe hwmon temperature stayed above {$LKH.NVME.TEMP.MAX.CRIT}°C for 3 minutes. Thermal throttling or drive degradation risk.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: performance
@@ -203,7 +211,7 @@ zabbix_export:
         description: Programs that need random numbers (TLS, SSH, key generation) may block. Kernels 5.18 and later always report 256; on older kernels install 'rng-tools' or add a virtio-rng device to the virtual machine.
         dependencies:
         - name: 'Linux kernel telemetry: No fast telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
         tags:
         - tag: scope
           value: performance
@@ -236,7 +244,7 @@ zabbix_export:
         description: Kernel softnet dropped incoming packets over the last minute. Check net.core.netdev_max_backlog, NAPI budget and NIC IRQ distribution.
         dependencies:
         - name: 'Linux kernel telemetry: No fast telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
         tags:
         - tag: scope
           value: performance
@@ -291,7 +299,7 @@ zabbix_export:
         description: The kernel often stops processing packets because its budget is used up; packet drops usually follow. Raise net.core.netdev_budget and net.core.netdev_budget_usecs, and spread the network card interrupts over more CPUs.
         dependencies:
         - name: 'Linux kernel telemetry: No fast telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
         - name: 'Softnet: Packet drops detected (>{$LKH.SOFTNET.DROPS.MAX.WARN} pkt/s)'
           expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.softnet.dropped.rate,1m)>{$LKH.SOFTNET.DROPS.MAX.WARN}
         tags:
@@ -327,7 +335,7 @@ zabbix_export:
         manual_close: 'YES'
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -360,10 +368,21 @@ zabbix_export:
         description: One or more systemd units are in the failed state. Inspect with 'systemctl --failed'.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         - name: 'Systemd: Many failed units (>={$LKH.UNITS.FAILED.MAX} for 5m)'
           expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,5m)>={$LKH.UNITS.FAILED.MAX}
           recovery_expression: max(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,5m)<{$LKH.UNITS.FAILED.MAX}
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 677f61c3178849be9853c8f901fd9255
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
+        name: 'Linux kernel telemetry: No slow telemetry data'
+        priority: WARNING
+        description: Zabbix agent has not returned linux.telemetry[slow] within {$LKH.NODATA.SLOW}. Check systemctl permissions and /usr/local/bin/linux-telemetry.sh slow.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
         tags:
         - tag: scope
           value: availability
@@ -377,7 +396,7 @@ zabbix_export:
         description: 'Several services failed together, which points to a common cause: full or read-only disk, missing mount, network or DNS failure, broken update. List them with ''systemctl --failed'' and start with the oldest one (''journalctl -b -p err'').'
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -467,15 +486,6 @@ zabbix_export:
       trends: '0'
       value_type: TEXT
       description: Collects fast Linux kernel telemetry as JSON via UserParameter linux.telemetry[fast] (/proc/vmstat, /proc/net/snmp, /proc/net/softnet_stat, entropy, file-nr, cpufreq).
-      triggers:
-      - uuid: 54fa020f0214438384e709b21d6bc883
-        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
-        name: 'Linux kernel telemetry: No fast telemetry data'
-        priority: HIGH
-        description: Zabbix agent has not returned linux.telemetry[fast] within {$LKH.NODATA.FAST}. Check zabbix-agent / zabbix-agent2, 20-linux-telemetry.conf and /usr/local/bin/linux-telemetry.sh.
-        tags:
-        - tag: scope
-          value: availability
       tags:
       - tag: component
         value: raw
@@ -488,18 +498,6 @@ zabbix_export:
       trends: '0'
       value_type: TEXT
       description: Collects slow Linux telemetry as JSON via UserParameter linux.telemetry[slow] (systemd active/failed unit counts and CPU/NVMe hwmon max temperatures).
-      triggers:
-      - uuid: 677f61c3178849be9853c8f901fd9255
-        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
-        name: 'Linux kernel telemetry: No slow telemetry data'
-        priority: WARNING
-        description: Zabbix agent has not returned linux.telemetry[slow] within {$LKH.NODATA.SLOW}. Check systemctl permissions and /usr/local/bin/linux-telemetry.sh slow.
-        dependencies:
-        - name: 'Linux kernel telemetry: No fast telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
-        tags:
-        - tag: scope
-          value: availability
       tags:
       - tag: component
         value: raw
@@ -574,7 +572,7 @@ zabbix_export:
         description: A program receives UDP datagrams faster than it reads them (DNS, syslog, sFlow, SNMP traps, media). Find it with 'ss -uamp' (column d), then raise net.core.rmem_max and its buffer, or give it more CPU.
         dependencies:
         - name: 'Linux kernel telemetry: No fast telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
         tags:
         - tag: scope
           value: performance
@@ -692,7 +690,7 @@ zabbix_export:
         description: The agent answers but the items that read /proc and /sys directly return nothing, so out-of-memory, hardware error and storage hang alerts are blind. Check the error of these items in Zabbix, AllowKey/DenyKey in the agent configuration, and that the kernel is 4.13 or later.
         dependencies:
         - name: 'Linux kernel telemetry: No fast telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
         tags:
         - tag: scope
           value: availability
@@ -1053,7 +1051,7 @@ zabbix_export:
           expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,1h))>={$LKH.RESTARTS.MAX.HIGH}
           recovery_expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,15m))=0
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -1070,7 +1068,7 @@ zabbix_export:
           value: availability
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
       - uuid: c858a031c2e44d84af8d18c2da224751
         expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,{$LKH.RESTARTS.NODATA})=1
         name: 'Linux kernel telemetry: Restart loops are not monitored (collector too old)'
@@ -1080,7 +1078,7 @@ zabbix_export:
         manual_close: 'YES'
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: notice
@@ -1127,7 +1125,7 @@ zabbix_export:
           description: This sensor (memory module, network card, GPU, chipset, controller) stayed above its limit for 10 minutes. Check the airflow around the part, the fans and the room temperature; a hot network card or memory module causes errors before it fails.
           dependencies:
           - name: 'Linux kernel telemetry: No slow telemetry data'
-            expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+            expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
           tags:
           - tag: scope
             value: performance
@@ -1140,7 +1138,7 @@ zabbix_export:
           manual_close: 'YES'
           dependencies:
           - name: 'Linux kernel telemetry: No slow telemetry data'
-            expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+            expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
           tags:
           - tag: scope
             value: availability
@@ -1665,7 +1663,7 @@ zabbix_export:
     description: 'Pages are written to swap and read back at the same time: active programs no longer fit in memory and everything slows down. Find the growing process (''ps aux --sort=-rss''), stop or limit it, or add memory.'
     dependencies:
     - name: 'Linux kernel telemetry: No fast telemetry data'
-      expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+      expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
     tags:
     - tag: scope
       value: performance
@@ -1679,7 +1677,7 @@ zabbix_export:
     description: Packets are being lost between this host and its peers. Check the cable, the link speed and duplex, the error counters of the network card ('ip -s link') and of the switch port, and look for a saturated link ('ss -ti').
     dependencies:
     - name: 'Linux kernel telemetry: No fast telemetry data'
-      expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+      expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
     tags:
     - tag: scope
       value: performance

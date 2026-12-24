@@ -10,8 +10,10 @@ import generate_template as g  # noqa: E402
 
 # Only the nodata windows are shortened, and the gap threshold follows the 10s step used here.
 MACROS = {"{$LKH.NODATA.NATIVE}": "1m", "{$LKH.NVME.NODATA}": "1m", "{$LKH.RESTARTS.NODATA}": "1m",
-          "{$LKH.NODATA.SLOW}": "30m", "{$LKH.GAPS.MIN.COUNT}": "15"}
-LIVE_SECONDS = 260
+          "{$LKH.NODATA.SLOW}": "30s", "{$LKH.GAPS.MIN.COUNT}": "15"}
+LIVE_SECONDS = 420
+# Also in problem state before the first value, then again when the collection stops at the end.
+MAX_PROBLEMS = {"Linux kernel telemetry: No fast telemetry data": 2, "Linux kernel telemetry: No slow telemetry data": 2}
 AER = "/sys/devices/pci0000:00/0000:00:01.0"
 SENSORS = {"coretemp_0_Core_0": 40, "spd5118_0_temp1": 45, "nvme_0_Composite": 42, "cxgb4_0_temp1": 77}
 
@@ -112,7 +114,15 @@ def timeline(now: int) -> list[tuple]:
 
 
 def live(second: int) -> list[tuple]:
-    """Silence of the native items, of the NVMe sensor and of the restart counter, then recovery."""
-    silent = second < 160
-    out = [(g.FAST_MASTER, fast({})), (g.SLOW_MASTER, slow(restarts=None if silent else 189, temps={"nvme_0_Composite": None} if silent else None))]
-    return out if silent else [*out, (g.OOM, 4)]
+    """Real time silences, each followed by data again.
+
+    0-160 native items, NVMe sensor and restart counter; 200-270 slow collector; 300-370 everything:
+    only "No fast telemetry data" may fire then, the others depend on it.
+    """
+    partial = second < 160
+    if 300 <= second < 370:
+        return []
+    out = [(g.FAST_MASTER, fast({}))]
+    if not 200 <= second < 270:
+        out.append((g.SLOW_MASTER, slow(restarts=None if partial else 189, temps={"nvme_0_Composite": None} if partial else None)))
+    return out if partial else [*out, (g.OOM, 4)]
