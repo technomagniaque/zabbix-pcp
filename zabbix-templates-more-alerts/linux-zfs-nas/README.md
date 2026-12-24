@@ -82,7 +82,17 @@ The macros of the standard version are unchanged. Added ones:
 Keep every `{$LZFS.NODATA.*}` window at least twice as long as `{$LZFS.HEARTBEAT}`, and `{$LZFS.NODATA.STATUS}` several times
 `{$LZFS.INTERVAL.STATUS}`. `{$LZFS.HISTORY.SLOW}` must be longer than `{$LZFS.SEEN.WINDOW}` and than the 7 days used by the estimates.
 
-The estimates start after one day of data. A large copy shortens them for up to 7 days.
+The estimated date of a full pool starts after one day of data. It uses the pace of the last 7 days **and** of the last 2 days, and an alert
+needs both:
+
+| What happens | Alert "full in less than..." |
+|---|---|
+| The pool fills up steadily | Opens when the estimate goes below 30 days, then 7 days |
+| Much space is freed at once | Closes within about 3 hours |
+| The pool fills up again | Opens again when both estimates are short |
+| The growth stops, nothing is freed | Closes within 2 days |
+| A little space is freed, the growth goes on | Stays open |
+| One large copy | May open, closes within 2 days |
 
 ## Validation
 
@@ -92,7 +102,8 @@ bash tools/run_checks.sh --versions "7.0 7.4 8.0"   # import checks, needs php-c
 ```
 
 The disk failures used by the tests are built from the source code of OpenZFS, not recorded on a broken pool: see `tools/samples/`.
-To fire every added alert on a disposable server, see the [guide](../README.md#for-maintainers).
+To fire every added alert on a disposable server, see the [guide](../README.md#for-maintainers). On the same server,
+`tools/live_forecast.py` plays the cases of the table above.
 
 ## License
 

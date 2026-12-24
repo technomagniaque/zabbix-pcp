@@ -29,8 +29,8 @@ They use native agent keys or items of the standard version.
 | NFS: RDMA listener is gone, clients cannot use NFS over RDMA | HIGH | 2m, if seen within 7d | RDMA is often added after the server starts, and that step can fail | Network card ready too late at boot |
 | SMB: The server is active but no longer listens on port {$LZFS.SMB.PORT} | HIGH | 2m | The service looks healthy, clients cannot connect | SMB server that failed to open its port |
 | NFS/RDMA: All clients have disconnected | WARNING | 10m, with a client within 1d | At least one client was always connected during the 13 days measured | Link or switch lost |
-| ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.HIGH} at the current pace | HIGH | 7d, over the last 7 days | Only while the usable space below is unknown | Runaway backup |
-| ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.AVG} at the current pace | AVERAGE | 30d, over the last 7 days | Same, earlier. On a real server the estimate went from more than 100 days to 31 in five days | **Seen in production**: pool at 96% that fills up faster and faster, behind an alert open at 90% for weeks |
+| ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.HIGH} at the current pace | HIGH | 7d, over the last 7 and 2 days | Only while the usable space below is unknown | Runaway backup |
+| ZFS pool: Raw free space exhausted in less than {$LZFS.FULL.TIME.AVG} at the current pace | AVERAGE | 30d, over the last 7 and 2 days | Same, earlier. On a real server the estimate went from more than 100 days to 31 in five days | **Seen in production**: pool at 96% that fills up faster and faster, behind an alert open at 90% for weeks |
 | ZFS pool: Unusual growth (>{$LZFS.POOL.GROWTH.MAX}% of the pool in 24h) | WARNING | 3% of the pool in 24h | The highest growth measured was 0.6% | Runaway log, files encrypted by malware |
 | ZFS pool: Free space is fragmented (>={$LZFS.POOL.FRAG.MAX.WARN}% for 1h) | WARNING | 50% for 1h | Writes become slow. 30 to 37% was measured on a pool 96% full | Pool full for too long |
 | ZFS ARC: Writes are delayed because memory is short | AVERAGE | 1, stays open 1h | Comes just before the kernel kills a process. The counter stays at 0 in normal use | Memory leak on the storage server |
@@ -47,15 +47,15 @@ the name of the devices in the event name, hence in the notification.
 | Alert | Severity | Threshold | Why | Outage it would have shown |
 |---|---|---|---|---|
 | ZFS pool: Files are damaged (permanent data errors) | HIGH | 1 | Data is lost and must be restored | Errors on a pool that has no redundancy left |
-| ZFS pool: The last scrub found errors it could not repair | HIGH | 1 | Same | Same |
+| ZFS pool: The last scrub found errors it could not repair | HIGH | 1 for 2m | Errors were found but no damaged file is listed (any more) | Same |
 | ZFS pool: Repeated device errors (>={$LZFS.ERRORS.MAX.HIGH} in {$LZFS.EVENT.WINDOW}) | HIGH | 10 in 1h | The disk is about to be dropped | Failing disk or cable |
 | ZFS pool: A device failed or is missing | AVERAGE | 1 | Names the device. A failed spare, log or cache leaves the pool ONLINE and shows nowhere else | Disk lost |
 | ZFS pool: New read or write errors on a device | AVERAGE | 1, stays open 1h | First sign of a failing disk | Same, earlier |
 | ZFS pool: New checksum errors on a device | AVERAGE | 1, stays open 1h | A disk, a cable or memory changes data silently | Same, earlier |
 | ZFS pool: A device answers very slowly (>{$LZFS.SLOW.IO.MAX.WARN} slow requests in {$LZFS.EVENT.WINDOW}) | WARNING | 10 requests over 30s in 1h | Often comes before a failure | Same, earlier |
 | ZFS pool: Usable space is almost exhausted (<{$LZFS.USABLE.MIN.HIGH}%) | HIGH | 2% | Raw free space ignores parity and reservations | **Seen in production**: 1,096 GB free according to `zpool list`, about 430 GB for the datasets |
-| ZFS pool: Full in less than {$LZFS.FULL.TIME.HIGH} at the current pace | HIGH | 7d, over the last 7 days | Time to act before writes fail | Runaway backup |
-| ZFS pool: Full in less than {$LZFS.FULL.TIME.AVG} at the current pace | AVERAGE | 30d, over the last 7 days | Time to order disks | Same as the raw estimate above |
+| ZFS pool: Full in less than {$LZFS.FULL.TIME.HIGH} at the current pace | HIGH | 7d, over the last 7 and 2 days | Time to act before writes fail | Runaway backup |
+| ZFS pool: Full in less than {$LZFS.FULL.TIME.AVG} at the current pace | AVERAGE | 30d, over the last 7 and 2 days | Time to order disks | Same as the raw estimate above |
 | ZFS pool: No complete scrub for more than {$LZFS.SCRUB.AGE.AVG}, or never | AVERAGE | 75d | Hidden errors prevent a rebuild when a disk fails | Monthly job lost |
 | ZFS pool: Last complete scrub is old (>{$LZFS.SCRUB.AGE.WARN}) | WARNING | 40d | One monthly scrub was missed (at most 35 days apart) | Same, earlier |
 | ZFS pool: Scrub paused or cancelled for {$LZFS.SCAN.PAUSED.MAX} | WARNING | 1d | The check did not finish | Scrub paused and forgotten |
@@ -76,6 +76,8 @@ When a host moves from the standard version, its two old "No ... data from agent
 
 - A failed disk raises "ZFS pool is not ONLINE" (*High*, standard version) and "A device failed or is missing" (*Average*, which names
   the disk). Notifications on *High* and above are sent once.
+- If that disk also returned errors, "Repeated device errors" (*High*) can open as well. A failed disk hides no error alert on purpose:
+  errors on another disk matter most when redundancy is already reduced.
 - A suspended pool raises the *Disaster* alert and usually "ZFS pool is not ONLINE".
 
 An alert of severity *Average* or higher never depends on another data source: if one collector stops, the other still warns.
