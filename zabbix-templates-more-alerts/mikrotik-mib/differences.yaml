@@ -1,0 +1,25 @@
+# Reasons for every difference with ../../zabbix-templates/mikrotik-mib/ (read by ../tools/compare_versions.py).
+added:
+  'item:mikrotik.ifwatch.get': one more SNMP walk per minute; the rates of the fast walk are whole numbers, so one error per second is stored as 0
+  'item:mikrotik.cpu.util.avg': the standard version only has the cores one by one
+  'prototype:mikrotik.net.if.watch.rx[{#SNMPINDEX}]': silent Internet access or tunnel, saturated link; one value per minute is cheap to read over a long time
+  'prototype:mikrotik.net.if.watch.tx[{#SNMPINDEX}]': saturated link
+  'prototype:mikrotik.net.if.watch.rx.errors[{#SNMPINDEX}]': few errors that never stop, invisible in the fast walk
+  'prototype:mikrotik.net.if.watch.tx.errors[{#SNMPINDEX}]': same
+  'prototype:mikrotik.net.if.watch.rx.discards[{#SNMPINDEX}]': same, for the packets thrown away
+  'prototype:mikrotik.net.if.watch.tx.discards[{#SNMPINDEX}]': same
+  'prototype:mikrotik.net.if.watch.broadcast[{#SNMPINDEX}]': broadcast storm; the standard version does not read this counter
+  'prototype:mikrotik.net.if.admin[{#SNMPINDEX}]': an interface disabled on purpose must not raise an alert
+  'prototype:mikrotik.net.if.status.changes[{#SNMPINDEX}]': counts the cuts of a whole day without reading 86400 values
+  'prototype:mikrotik.sfp.present[{#SNMPINDEX}]': a module removed from its cage
+changed:
+  'discovery:mikrotik.storage.discovery': a lost disk keeps its items for 7 days, otherwise the loss would switch off its own alert
+  'discovery:mikrotik.optical.discovery': same, for a module
+  'discovery:mikrotik.health.gauge.discovery': overrides keep each alert on the sensors of its own unit
+  'trigger:{HOST.NAME} has been restarted (uptime < 10m)': silent when the alert about repeated restarts applies
+  'trigger:CPU core #{#SNMPINDEX}: High utilization (>{$MIKROTIK.CPU.UTIL.WARN}% for 5m)': silent when all the cores are saturated
+  'trigger:High connection tracking table entries (>{$MIKROTIK.CT.WARN})': silent when the table is almost full
+  'trigger:Interface {#IFNAME}: Link down': silent when the alert of an important port or of the Internet access applies
+  'trigger:SFP [{#SFP.NAME}]: High temperature (>{$MIKROTIK.SFP.TEMP.WARN}°C)': silent when the temperature is critical
+  'trigger:IP pool [{#POOL.NAME}]: High utilization (>{$MIKROTIK.IPPOOL.UTIL.WARN}%)': silent when the pool is empty
+removed: {}
