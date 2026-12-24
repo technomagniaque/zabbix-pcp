@@ -6,6 +6,7 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -16,8 +17,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_template as g  # noqa: E402
 
 
+def discarded(code: str, value: str) -> bool:
+    """The published step returns the marker that the next step discards."""
+    step, check = g.extend.script(code)
+    out = run(step["parameters"][0], value)
+    return out is not None and re.search(check["parameters"][0], out) is not None
+
+
 def run(code: str, value: str) -> str | None:
-    """Result as text, or None when the script throws (value discarded)."""
+    """Result as text, or None when the script throws."""
     program = f"process.stdout.write(String((function (value) {{\n{code}\n}})(JSON.parse(process.argv[1]))));"
     r = subprocess.run(["node", "-e", program, json.dumps(value)], capture_output=True, text=True, timeout=20)
     return r.stdout if r.returncode == 0 else None
@@ -31,11 +39,12 @@ def entry(path: str) -> dict:
 class PreprocessingTest(unittest.TestCase):
     def test_interrupt_line(self) -> None:
         self.assertEqual(run(g.JS_SUM, " MCE:          0          3         12   Machine check exceptions"), "15")
-        self.assertIsNone(run(g.JS_SUM, ""))
+        self.assertTrue(discarded(g.JS_SUM, ""))
+        self.assertFalse(discarded(g.JS_SUM, " MCE:          0          3 "))
 
     def test_swap(self) -> None:
         self.assertEqual(run(g.JS_SWAP, "MemTotal: 9 kB\nSwapCached: 5 kB\nSwapTotal:       1000 kB\nSwapFree:         250 kB\n"), "75.00")
-        self.assertIsNone(run(g.JS_SWAP, "SwapTotal:       0 kB\nSwapFree:        0 kB\n"))
+        self.assertTrue(discarded(g.JS_SWAP, "SwapTotal:       0 kB\nSwapFree:        0 kB\n"))
 
     def test_numa_node(self) -> None:
         text = ("Node 0 MemTotal:       32951476 kB\nNode 0 MemFree:          131080 kB\nNode 0 Active(file):      79792 kB\n"

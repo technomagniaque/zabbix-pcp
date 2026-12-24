@@ -43,6 +43,38 @@ def _rename(node, old: str, new: str, in_groups: bool = False):
     return node
 
 
+DISCARD = "no value: "
+
+
+def script(code: str) -> list[dict]:
+    """JavaScript whose errors discard the value, as two steps.
+
+    Zabbix has no "custom on fail" for a JavaScript step: it drops ``error_handler`` at import without a word, and a script
+    that throws makes the item unsupported. The script therefore returns a marker, and the next step discards it.
+    """
+    body = "\n".join(f"    {line}" if line else line for line in code.strip().split("\n"))
+    return [{"type": "JAVASCRIPT", "parameters": [f"try {{\n{body}\n}} catch (error) {{\n    return '{DISCARD}' + error;\n}}"]},
+            {"type": "NOT_MATCHES_REGEX", "parameters": [f"^{DISCARD}"], "error_handler": "DISCARD_VALUE"}]
+
+
+def _fix_scripts(node) -> None:
+    """Give the JavaScript steps of the standard version the error handling they ask for."""
+    for v in node.values() if isinstance(node, dict) else node:
+        if isinstance(v, (dict, list)):
+            _fix_scripts(v)
+    if not isinstance(node, dict) or "preprocessing" not in node:
+        return
+    steps = []
+    for s in node["preprocessing"]:
+        if s["type"] != "JAVASCRIPT" or "error_handler" not in s:
+            steps.append(s)
+        elif s["error_handler"] == "DISCARD_VALUE":
+            steps += script(s["parameters"][0])
+        else:
+            raise ValueError(f"{node.get('key')}: {s['error_handler']} on a JavaScript step is not handled here")
+    node["preprocessing"] = steps
+
+
 class Extended:
     """A standard export copied under a new name, plus helpers to add objects to it."""
 
@@ -52,6 +84,7 @@ class Extended:
         visible = self.base["zabbix_export"]["templates"][0]["name"]
         self.host = f"{old} {SUFFIX}"
         self.doc = copy.deepcopy(_rename(self.base, old, self.host))
+        _fix_scripts(self.doc)
         self.export = self.doc["zabbix_export"]
         self.tpl = self.export["templates"][0]
         self.tpl["name"] = f"{visible} {SUFFIX}"

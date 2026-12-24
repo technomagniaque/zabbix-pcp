@@ -162,3 +162,17 @@ def timeline(now: int) -> list[tuple]:
 
 def live(second: int) -> list[tuple]:
     return []
+
+
+# For ../../tools/live_errors.py: a device that stops answering, then a server that stops answering.
+UNREADABLE = [(g.MASTER, document(time.time(), lost=(f"trust@{S2}", f"battery@{S1}"))), (g.MASTER, document(time.time() + 5, down=(S1, S3)))]
+
+
+def expected_when_lost():
+    """The UPS goes on battery, then its NUT server disappears before the delay of the alert is over."""
+    did = f"battery@{S1}"
+    on_battery = {did: {"ups.status": "OB DISCHRG", "battery.charge": "90"}}
+    steps = [(2, g.MASTER, document(time.time() + i, seq=1000 + 2 * i)) for i in range(20)]
+    steps += [(2, g.MASTER, document(time.time() + i, on_battery, seq=1000 + 2 * i)) for i in range(20, 35)]
+    steps += [(2, g.MASTER, document(time.time() + i, on_battery, seq=1000 + 2 * i, down=(S1,))) for i in range(35, 80)]
+    return {"{$NUT.ONBATTERY.HEARTBEAT}": "5s"}, steps, {f"NUT [{did}]: On battery for more than 1m"}

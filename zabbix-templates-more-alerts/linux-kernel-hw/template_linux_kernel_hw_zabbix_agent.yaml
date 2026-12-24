@@ -704,11 +704,18 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - |-
-          var total = value.match(/^SwapTotal:\s+(\d+)/m), free = value.match(/^SwapFree:\s+(\d+)/m);
-          if (!total || !free || total[1] === '0') {
-              throw 'no swap configured';
+          try {
+              var total = value.match(/^SwapTotal:\s+(\d+)/m), free = value.match(/^SwapFree:\s+(\d+)/m);
+              if (!total || !free || total[1] === '0') {
+                  throw 'no swap configured';
+              }
+              return (100 * (total[1] - free[1]) / total[1]).toFixed(2);
+          } catch (error) {
+              return 'no value: ' + error;
           }
-          return (100 * (total[1] - free[1]) / total[1]).toFixed(2);
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       tags:
       - tag: component
@@ -869,13 +876,20 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - |-
-          var m = value.match(/^\s*[A-Z]+:((?:\s+\d+)+)/);
-          if (!m) {
-              throw 'no such interrupt line';
+          try {
+              var m = value.match(/^\s*[A-Z]+:((?:\s+\d+)+)/);
+              if (!m) {
+                  throw 'no such interrupt line';
+              }
+              return m[1].trim().split(/\s+/).reduce(function (a, b) {
+                  return a + parseInt(b, 10);
+              }, 0);
+          } catch (error) {
+              return 'no value: ' + error;
           }
-          return m[1].trim().split(/\s+/).reduce(function (a, b) {
-              return a + parseInt(b, 10);
-          }, 0);
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
@@ -905,13 +919,20 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - |-
-          var m = value.match(/^\s*[A-Z]+:((?:\s+\d+)+)/);
-          if (!m) {
-              throw 'no such interrupt line';
+          try {
+              var m = value.match(/^\s*[A-Z]+:((?:\s+\d+)+)/);
+              if (!m) {
+                  throw 'no such interrupt line';
+              }
+              return m[1].trim().split(/\s+/).reduce(function (a, b) {
+                  return a + parseInt(b, 10);
+              }, 0);
+          } catch (error) {
+              return 'no value: ' + error;
           }
-          return m[1].trim().split(/\s+/).reduce(function (a, b) {
-              return a + parseInt(b, 10);
-          }, 0);
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
@@ -941,13 +962,20 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - |-
-          var m = value.match(/^\s*[A-Z]+:((?:\s+\d+)+)/);
-          if (!m) {
-              throw 'no such interrupt line';
+          try {
+              var m = value.match(/^\s*[A-Z]+:((?:\s+\d+)+)/);
+              if (!m) {
+                  throw 'no such interrupt line';
+              }
+              return m[1].trim().split(/\s+/).reduce(function (a, b) {
+                  return a + parseInt(b, 10);
+              }, 0);
+          } catch (error) {
+              return 'no value: ' + error;
           }
-          return m[1].trim().split(/\s+/).reduce(function (a, b) {
-              return a + parseInt(b, 10);
-          }, 0);
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:

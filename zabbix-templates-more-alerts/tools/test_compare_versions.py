@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare_versions as cv  # noqa: E402
+import extend  # noqa: E402
 
 U = "860e9764224a4784959beb4381d62e{:02x}"
 
@@ -60,6 +61,24 @@ class CompareTest(unittest.TestCase):
     # --- identical versions
     def test_same_content_under_another_name_and_uuid_passes(self) -> None:
         self.assertEqual(self.compare(), [])
+
+    # --- error handling that Zabbix ignores
+    def test_error_handler_on_javascript_is_refused(self) -> None:
+        for kind in ("JAVASCRIPT", "TRIM", "STR_REPLACE", "DISCARD_UNCHANGED_HEARTBEAT"):
+            self.items[1]["preprocessing"] = [{"type": "JSONPATH", "parameters": ["$.a"], "error_handler": "DISCARD_VALUE"},
+                                              {"type": kind, "parameters": ["x"], "error_handler": "DISCARD_VALUE"}]
+            errors = cv.check_error_handlers(self.ext)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn(f"k.mem: step 2: Zabbix ignores error_handler on {kind}", errors[0])
+
+    def test_error_handler_is_checked_in_prototypes(self) -> None:
+        self.tpl["discovery_rules"][0]["item_prototypes"][0]["preprocessing"] = [
+            {"type": "JAVASCRIPT", "parameters": ["return 1;"], "error_handler": "CUSTOM_VALUE", "error_handler_params": "0"}]
+        self.assertEqual(len(cv.check_error_handlers(self.ext)), 1)
+
+    def test_script_of_the_generators_passes(self) -> None:
+        self.items[1]["preprocessing"] = extend.script("return 1;")
+        self.assertEqual(cv.check_error_handlers(self.ext), [])
 
     # --- items and keys
     def test_changed_key_is_reported(self) -> None:

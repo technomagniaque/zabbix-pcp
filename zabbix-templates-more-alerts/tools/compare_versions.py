@@ -10,7 +10,8 @@ name in ``zabbix-templates/<name>/`` is the reference. The check fails when:
 * a declared difference no longer exists (stale reason);
 * an added trigger is not documented in ``<name>/COMPARISON.md`` with its severity, has no
   description, operational data or ``scope`` tag, or a documented trigger no longer exists;
-* the two versions share a UUID.
+* the two versions share a UUID;
+* a preprocessing step has an ``error_handler`` that Zabbix ignores (JavaScript, trims, replace, throttling).
 
 ``differences.yaml`` maps an object id (as printed by this tool) to a reason::
 
@@ -172,6 +173,32 @@ def check_uuids(base: dict, extended: dict) -> list[str]:
     return [f"UUID {u} is used by both versions" for u in sorted(set(_uuids(base)) & set(_uuids(extended)))]
 
 
+# Step types with "custom on fail": PREPROC_TYPES_WITH_ERR_HANDLING of CItemGeneral.php, the same in Zabbix 7.0, 7.4 and 8.0.
+# On any other type the import drops the setting without a word, and an error makes the item unsupported.
+WITH_ERROR_HANDLER = set("""MULTIPLIER REGEX BOOL_TO_DECIMAL OCTAL_TO_DECIMAL HEX_TO_DECIMAL SIMPLE_CHANGE CHANGE_PER_SECOND XMLPATH
+    JSONPATH IN_RANGE MATCHES_REGEX NOT_MATCHES_REGEX CHECK_JSON_ERROR CHECK_XML_ERROR CHECK_REGEX_ERROR PROMETHEUS_PATTERN
+    PROMETHEUS_TO_JSON CSV_TO_JSON CHECK_NOT_SUPPORTED XML_TO_JSON SNMP_WALK_VALUE SNMP_WALK_TO_JSON SNMP_GET_VALUE""".split())
+
+
+def check_error_handlers(doc: dict) -> list[str]:
+    errors = []
+
+    def walk(node, where: str) -> None:
+        if isinstance(node, list):
+            for v in node:
+                walk(v, where)
+        elif isinstance(node, dict):
+            where = str(node.get("key", where))
+            for n, s in enumerate(node.get("preprocessing") or [], 1):
+                if s["type"] not in WITH_ERROR_HANDLER and {"error_handler", "error_handler_params"} & set(s):
+                    errors.append(f"{where}: step {n}: Zabbix ignores error_handler on {s['type']}, use extend.script()")
+            for v in node.values():
+                walk(v, where)
+
+    walk(doc, "")
+    return errors
+
+
 def _load(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
@@ -194,7 +221,7 @@ def check_folder(folder: Path, standard: Path = STANDARD) -> tuple[list[str], in
     count = 0
     for name in sorted(ours):
         base, extended = _load(theirs[name]), _load(ours[name])
-        found = compare(base, extended, declared) + check_triggers(base, extended, text) + check_uuids(base, extended)
+        found = compare(base, extended, declared) + check_triggers(base, extended, text) + check_uuids(base, extended) + check_error_handlers(extended)
         errors += [f"{name}: {e}" for e in found]
         count += len(added_triggers(base, extended))
     return errors, count
