@@ -92,7 +92,7 @@ def build(filename: str) -> dict:
     # --- Collector
     switches, alive = r("kernel.all.pswitch"), r("vfs.inodes.count")
     no_fast, no_pmcd, no_slow = standard("PCP fast telemetry"), standard("PCP pmcd service"), standard("PCP pcp2zabbix@slow")
-    alert("", f"PCP slow telemetry (30s) stopped arriving (nothing for {m('NODATA.SLOW')})", f"nodata({alive},{m('NODATA.SLOW')})=1", "AVERAGE",
+    alert("", f"PCP slow telemetry (30s) stopped arriving (nothing for {m('NODATA.SLOW')})", f"nodata({alive},{m('NODATA.SLOW')})=1", "WARNING",
           "The slow metrics are not received, although their service is said to be active: memory, out of memory kills and SMART are no longer watched. Look at journalctl -u pcp2zabbix@slow, then restart this service.",
           f"Last value: {last1}", depends=(no_pmcd, no_slow))
 
@@ -103,10 +103,10 @@ def build(filename: str) -> dict:
     alert("", f"PCP fast telemetry has holes (<{low}% of the values for 15m)",
           " and ".join(f"{share(s)}<{low}" for s in shifts) + " and " + " and ".join(f"{share(s)}>0" for s in shifts[1:]), "AVERAGE",
           "Values are lost regularly, so graphs and alerts miss short events. pmcd serves one request at a time: a slow module blocks everybody. Find it with ps -eo time,rss,args | grep pmda, and look at the load of the host. systemctl restart pmcd often gives a normal speed back.",
-          f"Last value: {last1}", recovery=f"{share('')}>={low}+2", depends=(no_fast, no_pmcd))
+          f"Last value: {last1}", recovery=f"{share('')}>={low}+2", depends=(no_fast,))  # which itself waits for pmcd
     alert("", "PCP counters are frozen (no context switch for 5m)", f"max({switches},5m)=0 and count({switches},5m)*{m('INTERVAL.FAST')}/3>=50", "AVERAGE",
           "A running system always switches tasks. pmcd still answers, but its linux module gives the same values again and again: no alert of this template can be trusted. Run systemctl restart pmcd.",
-          f"Context switches: {last1}", depends=(no_fast, no_pmcd))
+          f"Context switches: {last1}", depends=(no_fast,))  # which itself waits for pmcd
     services = [r(f"exporter.{s}.active") for s in ("pmcd", "fast", "slow")]
     alert("", f"PCP collector services keep restarting (>={m('RESTARTS.MAX')} times in 1h)",
           f"({' + '.join(f'changecount({s},1h)' for s in services)})/2>={m('RESTARTS.MAX')}".replace(" + ", "+"), "AVERAGE",

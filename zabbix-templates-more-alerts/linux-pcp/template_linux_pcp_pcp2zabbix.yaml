@@ -159,8 +159,6 @@ zabbix_export:
         dependencies:
         - name: PCP fast telemetry (1s) stopped arriving
           expression: nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,{$PCP.NODATA.FAST})=1
-        - name: PCP pmcd service is down or publisher silent
-          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -173,8 +171,6 @@ zabbix_export:
         dependencies:
         - name: PCP fast telemetry (1s) stopped arriving
           expression: nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.kernel.all.pswitch,{$PCP.NODATA.FAST})=1
-        - name: PCP pmcd service is down or publisher silent
-          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active)=0 or nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,{$PCP.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: availability
@@ -668,7 +664,7 @@ zabbix_export:
         expression: nodata(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.vfs.inodes.count,{$PCP.NODATA.SLOW})=1
         name: PCP slow telemetry (30s) stopped arriving (nothing for {$PCP.NODATA.SLOW})
         opdata: 'Last value: {ITEM.LASTVALUE1}'
-        priority: AVERAGE
+        priority: WARNING
         description: 'The slow metrics are not received, although their service is said to be active: memory, out of memory kills and SMART are no longer watched. Look at journalctl -u pcp2zabbix@slow, then restart this service.'
         dependencies:
         - name: PCP pmcd service is down or publisher silent
