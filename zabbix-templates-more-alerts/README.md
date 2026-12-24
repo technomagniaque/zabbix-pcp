@@ -77,6 +77,9 @@ tools/disposable-zabbix.sh run python3 -B tools/live_errors.py <name>   # unread
 tools/disposable-zabbix.sh down
 ```
 
+Play the live tests of the extended templates **one at a time**: several of them send one document per second and expect the server to
+keep up. With six at once on one disposable server, `nut`, `dell-idrac6` and `linux-hw-gpu` reported false failures.
+
 With Docker instead of Podman, set `ENGINE=docker` for every command of `disposable-zabbix.sh`. The commands then run in a container of
 the image `zbx-live-tools`, which sees this repository only; its recipe is at the top of the script.
 
