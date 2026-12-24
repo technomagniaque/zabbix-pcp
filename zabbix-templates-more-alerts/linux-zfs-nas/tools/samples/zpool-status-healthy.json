@@ -1,0 +1,125 @@
+{
+ "output_version": {
+  "command": "zpool status",
+  "vers_major": 0,
+  "vers_minor": 1
+ },
+ "pools": {
+  "tank": {
+   "name": "tank",
+   "state": "ONLINE",
+   "pool_guid": 800,
+   "txg": 22622589,
+   "spa_version": 5000,
+   "zpl_version": 5,
+   "status": "Some supported and requested features are not enabled on the pool.\n\tThe pool can still be used, but some features are unavailable.\n",
+   "scan_stats": {
+    "function": "SCRUB",
+    "state": "FINISHED",
+    "start_time": 1797139441,
+    "end_time": 1797189988,
+    "to_examine": 30659996049408,
+    "examined": 30660038197248,
+    "skipped": 27346993152,
+    "processed": 0,
+    "errors": 0,
+    "bytes_per_scan": 0,
+    "pass_start": 1798063055,
+    "scrub_pause": 0,
+    "scrub_spent_paused": 0,
+    "issued_bytes_per_scan": 0,
+    "issued": 30632691204096
+   },
+   "vdevs": {
+    "tank": {
+     "name": "tank",
+     "vdev_type": "root",
+     "guid": 800,
+     "class": "normal",
+     "state": "ONLINE",
+     "alloc_space": 30971171930112,
+     "total_space": 32006096289792,
+     "def_space": 23254429335552,
+     "read_errors": 0,
+     "write_errors": 0,
+     "checksum_errors": 0,
+     "vdevs": {
+      "raidz1-0": {
+       "name": "raidz1-0",
+       "vdev_type": "raidz",
+       "guid": 900,
+       "class": "normal",
+       "state": "ONLINE",
+       "alloc_space": 30971171930112,
+       "total_space": 32006096289792,
+       "def_space": 23254429335552,
+       "rep_dev_size": 32006096289792,
+       "read_errors": 0,
+       "write_errors": 0,
+       "checksum_errors": 0,
+       "vdevs": {
+        "sda": {
+         "name": "sda",
+         "vdev_type": "disk",
+         "guid": 1000,
+         "path": "/dev/sda1",
+         "class": "normal",
+         "state": "ONLINE",
+         "rep_dev_size": 8001528791040,
+         "phys_space": 8001554481152,
+         "read_errors": 0,
+         "write_errors": 0,
+         "checksum_errors": 0,
+         "slow_ios": 0
+        },
+        "sdb": {
+         "name": "sdb",
+         "vdev_type": "disk",
+         "guid": 1001,
+         "path": "/dev/sdb1",
+         "class": "normal",
+         "state": "ONLINE",
+         "rep_dev_size": 8001528791040,
+         "phys_space": 8001554481152,
+         "read_errors": 0,
+         "write_errors": 0,
+         "checksum_errors": 0,
+         "slow_ios": 0
+        },
+        "sdc": {
+         "name": "sdc",
+         "vdev_type": "disk",
+         "guid": 1002,
+         "path": "/dev/sdc1",
+         "class": "normal",
+         "state": "ONLINE",
+         "rep_dev_size": 8001528791040,
+         "phys_space": 8001554481152,
+         "read_errors": 0,
+         "write_errors": 0,
+         "checksum_errors": 0,
+         "slow_ios": 0
+        },
+        "sdd": {
+         "name": "sdd",
+         "vdev_type": "disk",
+         "guid": 1003,
+         "path": "/dev/sdd1",
+         "class": "normal",
+         "state": "ONLINE",
+         "rep_dev_size": 8001528791040,
+         "phys_space": 8001554481152,
+         "read_errors": 0,
+         "write_errors": 0,
+         "checksum_errors": 0,
+         "slow_ios": 0
+        }
+       }
+      }
+     }
+    }
+   },
+   "error_count": 0
+  }
+ }
+}

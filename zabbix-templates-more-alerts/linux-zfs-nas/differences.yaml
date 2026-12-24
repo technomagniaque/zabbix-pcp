@@ -1,0 +1,31 @@
+# Reasons for every difference with ../../zabbix-templates/linux-zfs-nas/ (read by ../tools/compare_versions.py).
+added:
+  'item:vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_throttle_count +[0-9]+ +(-?[0-9]+)",,,,\1]': only direct sign that ZFS slows writes down for lack of memory
+  'item:vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^c +[0-9]+ +(-?[0-9]+)",,,,\1]': the size of the cache alone does not tell whether it was forced to shrink
+  'item:vfs.file.regexp[/proc/spl/kstat/zfs/arcstats,"^memory_available_bytes +[0-9]+ +(-?[0-9]+)",,,,\1]': tells a cache squeezed by other programs from a small cache after a boot
+  'item:proc.num[zed]': without zed, no hot spare is started and ZFS sends no e-mail
+  'item:vfs.file.contents[/proc/fs/nfsd/portlist]': an active NFS service may listen on no transport, or no longer on RDMA
+  'item:net.tcp.listen[{$LZFS.SMB.PORT}]': an active SMB service may listen on no port
+  'item:nas.nfs.rdma.clients': same value as nas.nfs.rdma.conns, stored on change so that one day can be compared without reading 86,400 values every second
+  'item:nas.zpool.status': the standard version only knows whether the pool is ONLINE, not which disk failed, nor errors, scrub and usable space
+  'item:zfs.status.devices': names of the devices in the notifications
+  'item:zfs.status.bad': failed or missing devices, including spares, logs and cache that leave the pool ONLINE
+  'item:zfs.status.io_errors': read and write errors of the devices
+  'item:zfs.status.cksum_errors': checksum errors of the devices
+  'item:zfs.status.slow_ios': requests slower than 30 seconds
+  'item:zfs.status.data_errors': data that ZFS could not repair
+  'item:zfs.status.scan': state of the scrub or resilver
+  'item:zfs.status.running_since': duration of the scrub or resilver in progress
+  'item:zfs.status.scan_end': age of the last complete scrub
+  'item:zfs.status.scan_errors': result of the last scrub
+  'item:zfs.status.usable_pct': raw free space ignores parity and reservations
+  'item:zfs.status.usable': same, and base of the estimated date of a full pool
+  'discovery:vfs.dir.get[/proc/spl/kstat/zfs,"^state$",,file,,1]': the standard version watches a single pool
+  'prototype:vfs.file.contents["/proc/spl/kstat/zfs/{#POOL}/state"]': state given by the kernel, which can still be read when zpool commands hang
+  'valuemap:LZFS pool state': labels of the pool state
+  'valuemap:LZFS scan state': labels of the scrub and resilver state
+  'valuemap:LZFS NFS transports': labels of the NFS listeners
+changed:
+  'trigger:ZFS NAS telemetry: No fast data from agent': nodata() reads a numeric item that keeps its history; on the master item (history 0) Zabbix 8.0 cannot evaluate it and the alert never fires
+  'trigger:ZFS NAS telemetry: No slow data from agent': same reason
+removed: {}
