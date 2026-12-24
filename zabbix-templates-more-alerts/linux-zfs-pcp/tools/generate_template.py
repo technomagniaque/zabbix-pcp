@@ -260,11 +260,11 @@ def build(filename: str) -> dict:
     ratio = item(DISK_RULE, RATIO, "PCP Disk (30s): Latency compared with the other disks ({#PCP.INST})", EXTRA, extend.script(JS_RATIO), "Latency divided by the median of the other disks of the same kind. 1 is normal in a pool. No value with less than two others at work.", "disk", **disk_tag)
     limit = m("DISK.RATIO.MAX", "{#PCP.INST}")
     slower = alert(DISK_RULE, f"PCP Disk: {{#PCP.INST}} is much slower than the others (>{limit} times for 10m)",
-                   f"count({ratio},10m)>=10 and min({ratio},10m)>{limit} and min({wait},10m)>{m('DISK.RATIO.AWAIT.MIN')}", "AVERAGE",
+                   f"count({ratio},10m)>=8 and min({ratio},10m)>{limit} and min({wait},10m)>{m('DISK.RATIO.AWAIT.MIN')}", "AVERAGE",
                    "In a pool, one slow disk slows down everything, often weeks before SMART or ZFS report an error. Look at dmesg, at smartctl -x (pending sectors, command timeouts) and at the cable, and prepare a replacement disk.",
-                   "Times slower: {ITEM.LASTVALUE1}, latency: {ITEM.LASTVALUE3}", scope="performance")
+                   "Times slower: {ITEM.LASTVALUE1}, latency: {ITEM.LASTVALUE3}", scope="performance", recovery=f"max({ratio},5m)<{limit}")
     limit = m("DISK.AWAIT.MAX.WARN", "{#PCP.INST}")
-    alert(DISK_RULE, f"PCP Disk: {{#PCP.INST}} answers slowly (>{limit}ms for 15m)", f"count({wait},15m)>=15 and min({wait},15m)>{limit}", "WARNING",
+    alert(DISK_RULE, f"PCP Disk: {{#PCP.INST}} answers slowly (>{limit}ms for 15m)", f"count({wait},15m)>=12 and min({wait},15m)>{limit}", "WARNING",
           "When all the disks are concerned, the pool has more work than it can do (copy, scrub, resilver) or the controller has a problem. Raise the limit if this is normal for this server.",
           f"Latency: {last1}", scope="performance", depends=(slower,))
 

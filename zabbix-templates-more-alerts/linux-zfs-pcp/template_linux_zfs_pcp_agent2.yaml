@@ -2616,14 +2616,15 @@ zabbix_export:
         units: ms
         trigger_prototypes:
         - uuid: c8a779c9935f4d5fa8f3a251f3818ab1
-          expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],15m)>=15 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],15m)>{$PCPZFS.DISK.AWAIT.MAX.WARN:"{#PCP.INST}"}
+          expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],15m)>=12 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],15m)>{$PCPZFS.DISK.AWAIT.MAX.WARN:"{#PCP.INST}"}
           name: 'PCP Disk: {#PCP.INST} answers slowly (>{$PCPZFS.DISK.AWAIT.MAX.WARN:"{#PCP.INST}"}ms for 15m)'
           opdata: 'Latency: {ITEM.LASTVALUE1}'
           priority: WARNING
           description: When all the disks are concerned, the pool has more work than it can do (copy, scrub, resilver) or the controller has a problem. Raise the limit if this is normal for this server.
           dependencies:
           - name: 'PCP Disk: {#PCP.INST} is much slower than the others (>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} times for 10m)'
-            expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>=10 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.AWAIT.MIN}
+            expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>=8 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.AWAIT.MIN}
+            recovery_expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],5m)<{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"}
           - name: 'PCP: Extra collector: no data received'
             expression: nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.extra.ok,{$PCPZFS.NODATA.SLOW})=1 and nodata(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.collector.pmcd.ok,{$PCPZFS.NODATA.FAST})=0
           tags:
@@ -2675,7 +2676,9 @@ zabbix_export:
           value: '{#PCP.INST}'
       trigger_prototypes:
       - uuid: 6f7377f24cf148ab823b0919f68555ee
-        expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>=10 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.AWAIT.MIN}
+        expression: count(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>=8 and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} and min(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ms[{#PCP.INST}],10m)>{$PCPZFS.DISK.RATIO.AWAIT.MIN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 extended alerts/pcp.disk.await_ratio[{#PCP.INST}],5m)<{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"}
         name: 'PCP Disk: {#PCP.INST} is much slower than the others (>{$PCPZFS.DISK.RATIO.MAX:"{#PCP.INST}"} times for 10m)'
         opdata: 'Times slower: {ITEM.LASTVALUE1}, latency: {ITEM.LASTVALUE3}'
         priority: AVERAGE
