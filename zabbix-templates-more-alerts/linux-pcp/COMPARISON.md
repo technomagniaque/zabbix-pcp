@@ -33,7 +33,7 @@ The thresholds were **not compared with the history of a real host**. They are m
 | Memory: The kernel holds too much memory (>{$PCP.SLAB.UNRECLAIMABLE.MAX}% of the RAM for 1h) | WARNING | 25% of the RAM for 1h, closes under 20% | No standard alert reads this value | Leak in a kernel module |
 | Memory: Page tables use too much memory (>{$PCP.PAGETABLES.MAX}% of the RAM for 30m) | WARNING | 10% of the RAM for 30m, closes under 8% | Same | Database without huge pages and with many connections |
 | Memory: Writes do not reach the disk (>{$PCP.WRITEBACK.MAX} waiting for 10m) | WARNING | never under 1 MB for 10m | Same | Disk or network share that hangs |
-| Memory: A lot of data is not on disk yet (>{$PCP.DIRTY.MAX} for 15m) | WARNING | never under 1 GB for 15m | Same | Disk slower than the program that writes; data lost at the next power cut |
+| Memory: A lot of data is not on disk yet (>{$PCP.DIRTY.MAX}% of the RAM for 15m) | WARNING | never under 15% of the RAM for 15m, closes under 12%. The kernel starts to write at 10% and blocks the programs at 20% by default | Same | Disk slower than the program that writes; data lost at the next power cut |
 | Zswap: The compressed pool is full (>{$PCP.ZSWAP.LIMIT.MAX} times/s for 10m) | WARNING | 0.1/s for 10m | Same | Host that starts to use its swap disk |
 | Zswap: Pages cannot be stored (>{$PCP.ZSWAP.REJECT.MAX}/s for 10m) | WARNING | 1/s for 10m | Same | No swap device, or swap full |
 
@@ -62,8 +62,8 @@ The thresholds were **not compared with the history of a real host**. They are m
 | NVMe {#PCP.NVME}: Media errors are increasing (new ones within {$PCP.NVME.EVENT.WINDOW}) | HIGH | 1 new error in 1 day | The standard alert opens once at the first error, then never says that it gets worse | Drive that is failing |
 | NVMe {#PCP.NVME}: The rated endurance is exceeded (>={$PCP.NVME.WEAR.MAX.CRIT}%) | HIGH | 100% | Only one level in the standard version, at 90% | Drive worn out |
 | NVMe {#PCP.NVME}: The drive no longer gives any value (for {$PCP.NVME.NODATA}) | AVERAGE | 15m, value within the last day | The items kept their last values | Dead drive, or lost by the bus |
-| NVMe {#PCP.NVME}: Spare blocks are being used up (>={$PCP.NVME.SPARE.DROP.MAX} points in {$PCP.NVME.SPARE.WINDOW}) | WARNING | 3 points in 7 days | The standard alert waits for 15% left | Drive whose memory blocks fail |
-| NVMe {#PCP.NVME}: The drive wears out too fast (>={$PCP.NVME.WEAR.SPEED.MAX} points in {$PCP.NVME.WEAR.WINDOW}) | WARNING | 2 points in 7 days | Tells about it a year before the end instead of a few weeks | Database or swap that writes all the time |
+| NVMe {#PCP.NVME}: Spare blocks are being used up (>={$PCP.NVME.SPARE.DROP.MAX} points in {$PCP.NVME.SPARE.WINDOW}) | WARNING | 3 points in 7 days, from the trends | The standard alert waits for 15% left | Drive whose memory blocks fail |
+| NVMe {#PCP.NVME}: The drive wears out too fast (>={$PCP.NVME.WEAR.SPEED.MAX} points in {$PCP.NVME.WEAR.WINDOW}) | WARNING | 2 points in 7 days, from the trends | Tells about it a year before the end instead of a few weeks | Database or swap that writes all the time |
 | NVMe {#PCP.NVME}: Power was lost without warning (within {$PCP.NVME.EVENT.WINDOW}) | WARNING | 1 in 1 day | No standard alert reads this value | Host crash, power cut, drive that disconnects |
 
 ## Changed behaviour
@@ -74,6 +74,18 @@ The expressions of the standard alerts are unchanged. Four of them stay silent w
 - "NVMe SMART critical warning", while the drive no longer accepts writes;
 - "NVMe SMART media integrity errors", while the errors are increasing. It opens afterwards and stays open, as in the standard version;
 - "NVMe wear", once the rated endurance is exceeded.
+
+## Cost of the long windows
+
+Zabbix keeps the values read by a trigger in its value cache. Per item, with the default intervals:
+
+| Alerts | Window | Values in the cache |
+|---|---|---|
+| NVMe spare blocks and wear speed | 7 days | none: hourly trends, 168 rows read from the database at most once an hour |
+| New media errors, unsafe shutdowns | 1 day, every 30s | about 2900 for each drive and item |
+| Connections lost, transactions of each journal | 1h, every second | about 3600 to 4200 |
+| Data not written, connections not closed, holes in the data | 15 to 30m, every second | about 900 to 1800 |
+| Restarts, out of memory kills, kernel memory | 1h, every 30s | about 120 |
 
 ## Not covered
 

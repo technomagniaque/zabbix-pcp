@@ -43,7 +43,7 @@ The macros of the standard version are unchanged. Added ones:
 | `{$PCP.RECLAIM.SCAN.MIN}` | `1000` | Pages scanned per second under which the efficiency of memory reclaim is not judged. |
 | `{$PCP.RECLAIM.MIN}` | `30` | Average threshold for the share of the scanned pages that could be freed, in %. |
 | `{$PCP.WRITEBACK.MAX}` | `1M` | Warning threshold for the data being written that never falls under this size for 10 minutes. |
-| `{$PCP.DIRTY.MAX}` | `1G` | Warning threshold for the data not written to disk yet that never falls under this size for 15 minutes. |
+| `{$PCP.DIRTY.MAX}` | `15` | Warning threshold for the data not written to disk yet, in % of the RAM. The kernel starts to write at 10 and blocks the programs at 20 by default. |
 | `{$PCP.ZSWAP.LIMIT.MAX}` | `0.1` | Warning threshold for the times per second that the zswap pool is full, over 10 minutes. |
 | `{$PCP.ZSWAP.REJECT.MAX}` | `1` | Warning threshold for the pages per second that zswap could not store, over 10 minutes. |
 | `{$PCP.TCP.LISTENDROPS.BURST.MAX}` | `30` | Warning threshold for the number of TCP connections refused within 10 minutes. |
@@ -57,9 +57,9 @@ The macros of the standard version are unchanged. Added ones:
 | `{$PCP.NVME.NODATA}` | `15m` | Time without SMART values of an NVMe drive, seen within the last day, before the alert. Keep it above {$PCP.NODATA.SLOW}. |
 | `{$PCP.NVME.EVENT.WINDOW}` | `1d` | Period in which new media errors and unsafe shutdowns are looked for. |
 | `{$PCP.NVME.WEAR.MAX.CRIT}` | `100` | High threshold for the NVMe endurance used, in %. It can exceed 100. |
-| `{$PCP.NVME.WEAR.WINDOW}` | `7d` | Period in which the speed of NVMe wear is measured. |
+| `{$PCP.NVME.WEAR.WINDOW}` | `7d` | Period in which the speed of NVMe wear is measured, from the hourly trends. Full hours only. |
 | `{$PCP.NVME.WEAR.SPEED.MAX}` | `2` | Warning threshold for the endurance used within {$PCP.NVME.WEAR.WINDOW}, in points of %. |
-| `{$PCP.NVME.SPARE.WINDOW}` | `7d` | Period in which the loss of NVMe spare blocks is measured. |
+| `{$PCP.NVME.SPARE.WINDOW}` | `7d` | Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Full hours only. |
 | `{$PCP.NVME.SPARE.DROP.MAX}` | `3` | Warning threshold for the spare blocks lost within {$PCP.NVME.SPARE.WINDOW}, in points of %. |
 
 ## Tested

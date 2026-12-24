@@ -5,7 +5,7 @@ import json
 
 # One value a minute stands for the fast collector, and the long windows are shortened.
 MACROS = {"{$PCP.INTERVAL.FAST}": "60", "{$PCP.NODATA.FAST}": "40m", "{$PCP.NODATA.SLOW}": "40m", "{$PCP.NVME.NODATA}": "40m", "{$PCP.JBD2.NODATA}": "40m",
-          "{$PCP.NVME.EVENT.WINDOW}": "30m", "{$PCP.NVME.SPARE.WINDOW}": "30m", "{$PCP.NVME.WEAR.WINDOW}": "30m"}
+          "{$PCP.NVME.EVENT.WINDOW}": "30m", "{$PCP.NVME.SPARE.WINDOW}": "1h", "{$PCP.NVME.WEAR.WINDOW}": "1h"}
 LIVE_MACROS = {"{$PCP.NODATA.FAST}": "1m", "{$PCP.NODATA.SLOW}": "40s", "{$PCP.NVME.NODATA}": "1m", "{$PCP.JBD2.NODATA}": "1m"}
 LIVE_SECONDS = 420
 NODES, DRIVES, JOURNALS = ["node0", "node1"], ["nvme0n1", "nvme1n1"], ["dm-1-8", "sdb1-8"]
@@ -71,7 +71,7 @@ def timeline(now: int) -> list[tuple]:
         during(170, 250, slow, "linux.pcp.mem.slab_unreclaimable_bytes", RAM * 0.4)
         during(170, 250, slow, "linux.pcp.mem.slab_bytes", RAM * 0.43)
         during(170, 250, slow, "linux.pcp.mem.slab_pct", 43)
-        during(185, 205, fast, "linux.pcp.mem.dirty_bytes", 3 * GB)
+        during(185, 205, fast, "linux.pcp.mem.dirty_bytes", RAM * 0.4)
         during(210, 225, slow, "zswap.pool_limit_hit", 5)
         during(240, 255, slow, "zswap.reject_reclaim_fail", 10)
         during(250, 251, fast, "network.tcp.listendrops", 0.8)

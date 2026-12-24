@@ -265,22 +265,6 @@ zabbix_export:
         value: memory
       value_type: FLOAT
       units: B
-      triggers:
-      - uuid: 9fe9819856154c09a73d00a311956a33
-        expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.dirty_bytes,15m)>{$PCP.DIRTY.MAX}
-        recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.dirty_bytes,5m)<{$PCP.DIRTY.MAX}*0.8
-        name: 'Memory: A lot of data is not on disk yet (>{$PCP.DIRTY.MAX} for 15m)'
-        opdata: 'Not written: {ITEM.LASTVALUE1}'
-        priority: WARNING
-        description: A power cut or a crash now would lose this data, and stopping the host will take long. A program writes faster than the disk. Find it with iotop or pidstat -d 1. Lower vm.dirty_bytes and vm.dirty_background_bytes if this is usual.
-        dependencies:
-        - name: 'Memory: Writes do not reach the disk (>{$PCP.WRITEBACK.MAX} waiting for 10m)'
-          expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.writeback_bytes,10m)>{$PCP.WRITEBACK.MAX}
-          recovery_expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.writeback_bytes,5m)<{$PCP.WRITEBACK.MAX}*0.5
-        tags:
-        - tag: scope
-          value: performance
     - uuid: 996c8cb0040c4ffc8a7f63142c0264b8
       name: 'PCP (30s): Kernel PageTables'
       type: TRAP
@@ -840,7 +824,7 @@ zabbix_export:
           - tag: scope
             value: capacity
         - uuid: 07ddf7b9fb2f4e1ea1a5e9f24348fb3d
-          expression: max(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}],{$PCP.NVME.SPARE.WINDOW})-last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}])>={$PCP.NVME.SPARE.DROP.MAX}
+          expression: trendmax(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}],{$PCP.NVME.SPARE.WINDOW}:now/h)-last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}])>={$PCP.NVME.SPARE.DROP.MAX}
           name: 'NVMe {#PCP.NVME}: Spare blocks are being used up (>={$PCP.NVME.SPARE.DROP.MAX} points in {$PCP.NVME.SPARE.WINDOW})'
           opdata: 'Spare: {ITEM.LASTVALUE1}'
           priority: WARNING
@@ -995,7 +979,7 @@ zabbix_export:
           - tag: scope
             value: capacity
         - uuid: b4bddb63985942ec96c6df9c2c3c5c37
-          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}])-min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}],{$PCP.NVME.WEAR.WINDOW})>={$PCP.NVME.WEAR.SPEED.MAX}
+          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}])-trendmin(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}],{$PCP.NVME.WEAR.WINDOW}:now/h)>={$PCP.NVME.WEAR.SPEED.MAX}
           name: 'NVMe {#PCP.NVME}: The drive wears out too fast (>={$PCP.NVME.WEAR.SPEED.MAX} points in {$PCP.NVME.WEAR.WINDOW})'
           opdata: 'Used: {ITEM.LASTVALUE1}'
           priority: WARNING
@@ -1189,8 +1173,8 @@ zabbix_export:
       value: 1M
       description: Warning threshold for the data being written that never falls under this size for 10 minutes.
     - macro: '{$PCP.DIRTY.MAX}'
-      value: 1G
-      description: Warning threshold for the data not written to disk yet that never falls under this size for 15 minutes.
+      value: '15'
+      description: Warning threshold for the data not written to disk yet, in % of the RAM. The kernel starts to write at 10 and blocks the programs at 20 by default.
     - macro: '{$PCP.ZSWAP.LIMIT.MAX}'
       value: '0.1'
       description: Warning threshold for the times per second that the zswap pool is full, over 10 minutes.
@@ -1232,13 +1216,13 @@ zabbix_export:
       description: High threshold for the NVMe endurance used, in %. It can exceed 100.
     - macro: '{$PCP.NVME.WEAR.WINDOW}'
       value: 7d
-      description: Period in which the speed of NVMe wear is measured.
+      description: Period in which the speed of NVMe wear is measured, from the hourly trends. Full hours only.
     - macro: '{$PCP.NVME.WEAR.SPEED.MAX}'
       value: '2'
       description: Warning threshold for the endurance used within {$PCP.NVME.WEAR.WINDOW}, in points of %.
     - macro: '{$PCP.NVME.SPARE.WINDOW}'
       value: 7d
-      description: Period in which the loss of NVMe spare blocks is measured.
+      description: Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Full hours only.
     - macro: '{$PCP.NVME.SPARE.DROP.MAX}'
       value: '3'
       description: Warning threshold for the spare blocks lost within {$PCP.NVME.SPARE.WINDOW}, in points of %.
@@ -1303,6 +1287,21 @@ zabbix_export:
     opdata: 'Scanned: {ITEM.LASTVALUE1}, freed: {ITEM.LASTVALUE2}'
     priority: AVERAGE
     description: 'The kernel looks for memory and most pages are in use: the host is about to become very slow, then to kill processes. Find the largest programs with ps -eo rss,args --sort=-rss and stop or move one.'
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: 6009da26008b4f0faf96488042b81c69
+    expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.dirty_bytes,15m)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,15m)>{$PCP.DIRTY.MAX}*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,15m)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.dirty_bytes,5m)*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_pct,5m)<{$PCP.DIRTY.MAX}*0.8*avg(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.slab_bytes,5m)
+    name: 'Memory: A lot of data is not on disk yet (>{$PCP.DIRTY.MAX}% of the RAM for 15m)'
+    opdata: 'Not written: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: A power cut or a crash now would lose this data, and stopping the host will take long. A program writes faster than the disk. Find it with iotop or pidstat -d 1. Lower vm.dirty_bytes and vm.dirty_background_bytes if this is usual.
+    dependencies:
+    - name: 'Memory: Writes do not reach the disk (>{$PCP.WRITEBACK.MAX} waiting for 10m)'
+      expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.writeback_bytes,10m)>{$PCP.WRITEBACK.MAX}
+      recovery_expression: min(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.linux.pcp.mem.writeback_bytes,5m)<{$PCP.WRITEBACK.MAX}*0.5
     tags:
     - tag: scope
       value: performance

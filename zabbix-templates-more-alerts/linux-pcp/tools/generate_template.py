@@ -31,7 +31,7 @@ MACROS = [
     ("RECLAIM.SCAN.MIN", "1000", "Pages scanned per second under which the efficiency of memory reclaim is not judged."),
     ("RECLAIM.MIN", "30", "Average threshold for the share of the scanned pages that could be freed, in %."),
     ("WRITEBACK.MAX", "1M", "Warning threshold for the data being written that never falls under this size for 10 minutes."),
-    ("DIRTY.MAX", "1G", "Warning threshold for the data not written to disk yet that never falls under this size for 15 minutes."),
+    ("DIRTY.MAX", "15", "Warning threshold for the data not written to disk yet, in % of the RAM. The kernel starts to write at 10 and blocks the programs at 20 by default."),
     ("ZSWAP.LIMIT.MAX", "0.1", "Warning threshold for the times per second that the zswap pool is full, over 10 minutes."),
     ("ZSWAP.REJECT.MAX", "1", "Warning threshold for the pages per second that zswap could not store, over 10 minutes."),
     ("TCP.LISTENDROPS.BURST.MAX", "30", "Warning threshold for the number of TCP connections refused within 10 minutes."),
@@ -45,9 +45,9 @@ MACROS = [
     ("NVME.NODATA", "15m", "Time without SMART values of an NVMe drive, seen within the last day, before the alert. Keep it above {$PCP.NODATA.SLOW}."),
     ("NVME.EVENT.WINDOW", "1d", "Period in which new media errors and unsafe shutdowns are looked for."),
     ("NVME.WEAR.MAX.CRIT", "100", "High threshold for the NVMe endurance used, in %. It can exceed 100."),
-    ("NVME.WEAR.WINDOW", "7d", "Period in which the speed of NVMe wear is measured."),
+    ("NVME.WEAR.WINDOW", "7d", "Period in which the speed of NVMe wear is measured, from the hourly trends. Full hours only."),
     ("NVME.WEAR.SPEED.MAX", "2", "Warning threshold for the endurance used within {$PCP.NVME.WEAR.WINDOW}, in points of %."),
-    ("NVME.SPARE.WINDOW", "7d", "Period in which the loss of NVMe spare blocks is measured."),
+    ("NVME.SPARE.WINDOW", "7d", "Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Full hours only."),
     ("NVME.SPARE.DROP.MAX", "3", "Warning threshold for the spare blocks lost within {$PCP.NVME.SPARE.WINDOW}, in points of %."),
 ]
 
@@ -145,9 +145,9 @@ def build(filename: str) -> dict:
     stuck = alert("", f"Memory: Writes do not reach the disk (>{m('WRITEBACK.MAX')} waiting for 10m)", f"min({writeback},10m)>{m('WRITEBACK.MAX')}", "WARNING",
                   "Data being written never finishes: a disk or a network share hangs, or the disk has more work than it can do. Look at dmesg, at iostat -x 1 and at the network mounts (findmnt -t nfs4,cifs).",
                   f"Being written: {last1}", scope="performance", recovery=f"min({writeback},5m)<{m('WRITEBACK.MAX')}*0.5")
-    alert("", f"Memory: A lot of data is not on disk yet (>{m('DIRTY.MAX')} for 15m)", f"min({dirty},15m)>{m('DIRTY.MAX')}", "WARNING",
+    alert("", f"Memory: A lot of data is not on disk yet (>{m('DIRTY.MAX')}% of the RAM for 15m)", f"min({dirty},15m)*avg({percent},15m)>{m('DIRTY.MAX')}*avg({slab},15m)", "WARNING",
           "A power cut or a crash now would lose this data, and stopping the host will take long. A program writes faster than the disk. Find it with iotop or pidstat -d 1. Lower vm.dirty_bytes and vm.dirty_background_bytes if this is usual.",
-          f"Not written: {last1}", scope="performance", recovery=f"avg({dirty},5m)<{m('DIRTY.MAX')}*0.8", depends=(stuck,))
+          f"Not written: {last1}", scope="performance", recovery=memory("linux.pcp.mem.dirty_bytes", "5m", "DIRTY.MAX", "<", "*0.8"), depends=(stuck,))
     limit, failed, refused = r("zswap.pool_limit_hit"), r("zswap.reject_alloc_fail"), r("zswap.reject_reclaim_fail")
     full = alert("", f"Zswap: The compressed pool is full (>{m('ZSWAP.LIMIT.MAX')} times/s for 10m)", f"avg({limit},10m)>{m('ZSWAP.LIMIT.MAX')}", "WARNING",
                  "Pages now go to the swap disk, much slower. The host needs more memory than it has: find the largest programs. If memory is left, raise /sys/module/zswap/parameters/max_pool_percent.",
@@ -207,8 +207,9 @@ def build(filename: str) -> dict:
     alert(rule, f"NVMe {NVME}: Power was lost without warning (within {window})", f"last({unsafe})-min({unsafe},{window})>0", "WARNING",
           "The drive was not told to stop before it lost power: power cut, host crash, forced power off, or drive that disconnects by itself. If the host did not restart (uptime), suspect the drive, its slot or its power supply. Otherwise look for the reason of the crash and check the file systems.",
           f"Unsafe shutdowns: {last1}")
+    # Trends and not history: 7 days of values every 30s would fill the value cache of the server.
     alert(rule, f"NVMe {NVME}: Spare blocks are being used up (>={m('NVME.SPARE.DROP.MAX')} points in {m('NVME.SPARE.WINDOW')})",
-          f"max({spare},{m('NVME.SPARE.WINDOW')})-last({spare})>={m('NVME.SPARE.DROP.MAX')}", "WARNING",
+          f"trendmax({spare},{m('NVME.SPARE.WINDOW')}:now/h)-last({spare})>={m('NVME.SPARE.DROP.MAX')}", "WARNING",
           "The drive replaces memory blocks that fail, and more of them fail now. It is an early sign, long before the limit. Check the backups and plan a replacement.",
           f"Spare: {last1}", scope="capacity")
     silence("NVMe wear >=", alert(
@@ -216,7 +217,7 @@ def build(filename: str) -> dict:
         "The drive has written more than its maker guarantees. It can work for a long time or become read-only at any moment. Replace it now, while it can still be copied.",
         f"Used: {last1}", scope="capacity"))
     alert(rule, f"NVMe {NVME}: The drive wears out too fast (>={m('NVME.WEAR.SPEED.MAX')} points in {m('NVME.WEAR.WINDOW')})",
-          f"last({wear})-min({wear},{m('NVME.WEAR.WINDOW')})>={m('NVME.WEAR.SPEED.MAX')}", "WARNING",
+          f"last({wear})-trendmin({wear},{m('NVME.WEAR.WINDOW')}:now/h)>={m('NVME.WEAR.SPEED.MAX')}", "WARNING",
           "At this speed the endurance of a new drive is used up in about a year. Something writes a lot: database, logs, swap, or backup. Find it with iotop -ao, then reduce it or move it to another drive.",
           f"Used: {last1}", scope="capacity")
     alert(rule, f"NVMe {NVME}: The drive no longer gives any value (for {m('NVME.NODATA')})",
