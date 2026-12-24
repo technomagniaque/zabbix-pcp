@@ -10,7 +10,7 @@ zabbix_export:
     description: 'atop-style Linux performance telemetry via zabbix-agent2-plugin-pcp (0 forks/s): global and per-core CPU, load, memory/swap, PSI pressure, physical/NVMe and LVM/DM disks, NICs, process state counters, top 5 CPU/RAM process consumers, and RPC/NFS.'
     vendor:
       name: technomagniaque
-      version: 7.0-0
+      version: 7.0-1
     groups:
     - name: Templates/Operating systems
     items:
@@ -105,13 +105,10 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - 'var d = JSON.parse(value);
-
-          var idle = (d.metrics || {})[''kernel.cpu.util.idle''];
-
-          if (idle === undefined) throw ''missing cpu idle'';
-
-          return Math.round(Math.max(0, 100 - idle) * 100) / 100;'
+        - "try {\n    var d = JSON.parse(value);\n    var idle = (d.metrics || {})['kernel.cpu.util.idle'];\n    if (idle === undefined) throw 'missing cpu idle';\n    return Math.round(Math.max(0, 100 - idle) * 100) / 100;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       tags:
       - tag: component
@@ -145,17 +142,10 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - 'var d = JSON.parse(value);
-
-          var m = d.metrics || {};
-
-          var avail = m[''mem.util.available''];
-
-          var total = m[''mem.physmem''];
-
-          if (avail === undefined || !total || total <= 0) throw ''missing mem'';
-
-          return Math.round((avail / total) * 10000) / 100;'
+        - "try {\n    var d = JSON.parse(value);\n    var m = d.metrics || {};\n    var avail = m['mem.util.available'];\n    var total = m['mem.physmem'];\n    if (avail === undefined || !total || total <= 0) throw 'missing mem';\n    return Math.round((avail / total) * 10000) / 100;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       tags:
       - tag: component
@@ -277,7 +267,10 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var d = JSON.parse(value);\nvar m = (d.metrics || {})['proc.hog.cpu'] || {};\nvar rows = Object.keys(m).map(function (k) { return [k, Number(m[k])]; })\n  .filter(function (e) { return e[1] > 0; })\n  .sort(function (a, b) { return b[1] - a[1]; });\nif (!rows.length) return 'none';\nreturn rows.slice(0, 5).map(function (e, i) {\n  return (i + 1) + '. ' + e[1].toFixed(2) + '% ' + e[0];\n}).join('\\n');"
+        - "try {\n    var d = JSON.parse(value);\n    var m = (d.metrics || {})['proc.hog.cpu'] || {};\n    var rows = Object.keys(m).map(function (k) { return [k, Number(m[k])]; })\n      .filter(function (e) { return e[1] > 0; })\n      .sort(function (a, b) { return b[1] - a[1]; });\n    if (!rows.length) return 'none';\n    return rows.slice(0, 5).map(function (e, i) {\n      return (i + 1) + '. ' + e[1].toFixed(2) + '% ' + e[0];\n    }).join('\\n');\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       tags:
       - tag: component
@@ -297,7 +290,10 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var d = JSON.parse(value);\nvar m = (d.metrics || {})['proc.hog.mem'] || {};\nvar rows = Object.keys(m).map(function (k) { return [k, Number(m[k])]; })\n  .filter(function (e) { return e[1] > 0; })\n  .sort(function (a, b) { return b[1] - a[1]; });\nif (!rows.length) return 'none';\nreturn rows.slice(0, 5).map(function (e, i) {\n  return (i + 1) + '. ' + Math.round(e[1] / 1024) + ' MiB ' + e[0];\n}).join('\\n');"
+        - "try {\n    var d = JSON.parse(value);\n    var m = (d.metrics || {})['proc.hog.mem'] || {};\n    var rows = Object.keys(m).map(function (k) { return [k, Number(m[k])]; })\n      .filter(function (e) { return e[1] > 0; })\n      .sort(function (a, b) { return b[1] - a[1]; });\n    if (!rows.length) return 'none';\n    return rows.slice(0, 5).map(function (e, i) {\n      return (i + 1) + '. ' + Math.round(e[1] / 1024) + ' MiB ' + e[0];\n    }).join('\\n');\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       tags:
       - tag: component

@@ -2,6 +2,14 @@
 
 All notable changes to this template. Versions are `<Zabbix export version>-<revision>`.
 
+## 7.0-3 — 2026-12-24
+
+### Fixed
+- An unreadable value made the item *not supported* (`rmon.ether.errors.rate`; for example a walk without the counters of the port).
+  The template asked Zabbix to discard it with `error_handler` on a JavaScript step, but Zabbix ignores that without a word. The script now
+  returns a marker that a second step discards.
+- Item keys and UUIDs are unchanged: the history is kept when the template is imported over the previous version.
+
 ## 7.0-2 — 2026-12-06
 
 ### Changed
