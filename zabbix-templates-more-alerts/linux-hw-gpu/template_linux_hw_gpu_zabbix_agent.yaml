@@ -1,0 +1,2785 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 1bad1c746a854ac993b4a14b56ec6a3b
+    name: Templates/Operating systems
+  templates:
+  - uuid: 89d7fa80174a4e44839019e37283122c
+    template: Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts
+    name: Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts
+    description: |
+      Extended alerts version of "Linux Workstation Hardware and AMD GPU by Zabbix agent": same items and same keys, more alerts.
+      Link this version OR the standard one to a host, never both (duplicate keys).
+
+      Added alerts: graphics card or driver lost, driver resets, memory and hot spot temperatures, fan stopped while hot, slowdowns by heat or power, PCIe link slower than before, video memory full, memory errors, NVMe drive dead or missing, network and RDMA links lost, slower, unstable or in error, CPU stuck at a low frequency, collector in trouble.
+      A computer that is switched off or asleep raises nothing. For a server, set {$LHW.ALWAYS.ON} to 1.
+      Driver resets, slowdowns, PCIe link of the cards, interface speeds and RDMA errors need the collector of this version (files/, 1.1.0); the others work with the one of the standard version.
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: f140b0d5c902455cbb855b602965e5de
+      name: CPU frequency average
+      type: DEPENDENT
+      key: lhw.cpu.freq.avg
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Average CPU frequency across all cpufreq policies.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_freq.avg_hz
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: cpu
+      units: Hz
+    - uuid: 124e053995f145da8e582b9c18cc343f
+      name: CPU frequency maximum
+      type: DEPENDENT
+      key: lhw.cpu.freq.max
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Maximum CPU frequency across all cpufreq policies.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_freq.max_hz
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: cpu
+      units: Hz
+    - uuid: 39cb428771434bcaa1ba73455ce09659
+      name: CPU frequency minimum
+      type: DEPENDENT
+      key: lhw.cpu.freq.min
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Minimum CPU frequency across all cpufreq policies.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_freq.min_hz
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: cpu
+      units: Hz
+    - uuid: 08a635ea1845467294773feb1d5a53d6
+      name: CPU package temperature
+      type: DEPENDENT
+      key: lhw.cpu.temp.package
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: CPU package temperature from coretemp/k10temp hwmon.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cpu_temp.package_c
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: temperature
+      value_type: FLOAT
+      units: °C
+      triggers:
+      - uuid: 53728dddc1f04d629fd47d5724bad300
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.cpu.temp.package,1m)>{$LHW.CPU.TEMP.MAX.CRIT}
+        name: CPU package temperature is high (over {$LHW.CPU.TEMP.MAX.CRIT} °C)
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: CPU package temperature exceeded {$LHW.CPU.TEMP.MAX.CRIT} °C for 1 minute.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: fde41ea6898d4a63b4ca1ee6d802c108
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.cpu.temp.package,1m)>{$LHW.CPU.TEMP.MAX.WARN}
+        name: CPU package temperature is elevated (over {$LHW.CPU.TEMP.MAX.WARN} °C)
+        opdata: 'Temp: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: CPU package temperature exceeded {$LHW.CPU.TEMP.MAX.WARN} °C for 1 minute.
+        dependencies:
+        - name: CPU package temperature is high (over {$LHW.CPU.TEMP.MAX.CRIT} °C)
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.cpu.temp.package,1m)>{$LHW.CPU.TEMP.MAX.CRIT}
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: b0244ba0cc9a46f598f001901b2f3fe0
+      name: 'Linux hardware exporter: Poll duration'
+      type: DEPENDENT
+      key: lhw.exporter.poll_ms
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Time taken by the fast sysfs/procfs collection pass.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.poll_fast_ms
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: performance
+      value_type: FLOAT
+      units: ms
+    - uuid: d6847197f47043329b83bcc2de417988
+      name: 'Linux hardware exporter: Sequence'
+      type: DEPENDENT
+      key: lhw.exporter.seq
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Monotonic counter incremented every collector tick.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.seq
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 4b2c2dadf46d4291b3ffc85ca30e8e07
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        name: 'Linux hardware exporter: Collector sequence stalled'
+        opdata: 'Seq: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The hardware exporter sequence number did not increment over {$LHW.NODATA.TIME}.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 2a54b9559b1a46f1ad223b66f4d993d8
+      name: 'Linux hardware exporter: Version'
+      type: DEPENDENT
+      key: lhw.exporter.version
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '0'
+      description: Version of linux-hw-gpu-exporter.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.exporter_version
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: inventory
+      value_type: CHAR
+    - uuid: 1460bdbed44245679acbc7afee0773a3
+      name: Kernel entropy available
+      type: DEPENDENT
+      key: lhw.kernel.entropy_avail
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Available kernel entropy pool bits.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.kernel.entropy_avail
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: os
+      units: bits
+    - uuid: de24a18e7f2c40b5b92042d385beeb0c
+      name: Kernel open file descriptors
+      type: DEPENDENT
+      key: lhw.kernel.file_nr_alloc
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Allocated kernel file handles from /proc/sys/fs/file-nr.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.kernel.file_nr_alloc
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: os
+    - uuid: f7bc20a83e5e463595653634e173e0b7
+      name: Libvirt running VMs
+      type: DEPENDENT
+      key: lhw.libvirt.running
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: Number of running libvirt domains (0 when idle or virsh absent).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.system.libvirt_running
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: application
+    - uuid: c604a876d18a4e9f9f7983fdaeeb3b91
+      name: Systemd active units
+      type: DEPENDENT
+      key: lhw.systemd.active
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: Number of active systemd units.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.system.systemd_active
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: os
+    - uuid: 647a5bf9d13a4e32be876698f1dbde55
+      name: Systemd failed units
+      type: DEPENDENT
+      key: lhw.systemd.failed
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: Number of failed systemd units.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.system.systemd_failed
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: os
+      triggers:
+      - uuid: 5297815182974573bf947fcb5739443b
+        expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.systemd.failed)>0
+        name: Systemd has failed units
+        opdata: 'Failed units: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: One or more systemd units are in failed state. Run 'systemctl --failed'.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 4a16314289814d07817accd13d1e6b3a
+      name: TCP connections established
+      type: DEPENDENT
+      key: lhw.tcp.curr_estab
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Current ESTABLISHED TCP connections from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.tcp_curr_estab
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+    - uuid: b80eef1337c44e0bb101fbc0e369b1ed
+      name: TCP segments in/s
+      type: DEPENDENT
+      key: lhw.tcp.in_segs.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Incoming TCP segments/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.tcp_in_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: 868389c69241453f9a168485fc4b8585
+      name: TCP segments out/s
+      type: DEPENDENT
+      key: lhw.tcp.out_segs.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Outgoing TCP segments/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.tcp_out_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: 97502238e07444ed868a863b18a20d8e
+      name: TCP retransmitted segments/s
+      type: DEPENDENT
+      key: lhw.tcp.retrans.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Retransmitted TCP segments/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.tcp_retrans_segs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: segs/s
+    - uuid: 85fb2a87011543f3806ec445fd84d70c
+      name: UDP datagrams in/s
+      type: DEPENDENT
+      key: lhw.udp.in_dgrams.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Incoming UDP datagrams/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.udp_in_dgrams
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: dgrams/s
+    - uuid: c344e7996d434e91872d905fa9baab0f
+      name: UDP datagrams out/s
+      type: DEPENDENT
+      key: lhw.udp.out_dgrams.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Outgoing UDP datagrams/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.udp_out_dgrams
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: dgrams/s
+    - uuid: 9d0f79f853b443d095a7f61ad6ef7cc8
+      name: UDP receive buffer errors/s
+      type: DEPENDENT
+      key: lhw.udp.rcvbuf_errs.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: UDP receive buffer errors/s from /proc/net/snmp.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.net_snmp.udp_rcvbuf_errs
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: network
+      value_type: FLOAT
+      units: errs/s
+    - uuid: edc177fbd3cc4f8c978258d7b355d1aa
+      name: VM page faults/s
+      type: DEPENDENT
+      key: lhw.vm.pgfault.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Minor + major page faults per second from /proc/vmstat.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm.pgfault
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: faults/s
+    - uuid: d0bb8a040005400ebb0228300cb05b8e
+      name: VM major page faults/s
+      type: DEPENDENT
+      key: lhw.vm.pgmajfault.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Major page faults per second from /proc/vmstat.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm.pgmajfault
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: faults/s
+    - uuid: 74bb2f00e1694e03a48ec4dd8cdb837f
+      name: VM swap pages in/s
+      type: DEPENDENT
+      key: lhw.vm.pswpin.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Pages swapped in per second from /proc/vmstat.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm.pswpin
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: pages/s
+    - uuid: 2b5968da77f64c7bb8e80c0f809fdf6e
+      name: VM swap pages out/s
+      type: DEPENDENT
+      key: lhw.vm.pswpout.rate
+      delay: '0'
+      history: '{$LHW.HISTORY.FAST}'
+      trends: '{$LHW.TRENDS}'
+      description: Pages swapped out per second from /proc/vmstat.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.vm.pswpout
+      - type: CHANGE_PER_SECOND
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: memory
+      value_type: FLOAT
+      units: pages/s
+    - uuid: 9ebff622f186413b8e1d988c79a6ddfd
+      name: 'Linux hardware exporter: Get raw JSON'
+      key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      delay: '{$LHW.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Reads the atomic JSON state written by linux-hw-gpu-exporter via vfs.file.contents (0 forks/s).
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 57c6ccffd3c04317b0b13bc2cb756867
+      name: 'Linux hardware exporter: Output file mtime'
+      key: vfs.file.time["{$LHW.EXPORTER.FILE}",modify]
+      delay: '{$LHW.INTERVAL.SLOW}'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      units: unixtime
+      description: Last modification timestamp of the exporter JSON file; detects a stopped or frozen collector.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 55b0482c40454763bdde0236fbf7df47
+        expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        name: 'Linux hardware exporter: Output file is stale'
+        opdata: 'Last mtime: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The hardware exporter JSON file has not been updated for more than {$LHW.FILE.MAX_AGE} seconds.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 4db20507f5474753a10b1ae0aa87328e
+      name: 'Linux hardware exporter: Output file exists'
+      key: vfs.file.exists["{$LHW.EXPORTER.FILE}"]
+      delay: '{$LHW.INTERVAL.SLOW}'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: '1 while the collector runs. The agent answers this request even when the collector is stopped: this is how a stopped collector is told from a computer that is switched off.'
+      valuemap:
+        name: LHW yes no
+      tags:
+      - tag: component
+        value: health
+    - uuid: b8756a1a0d074e0ebb29035df69e4114
+      name: Number of AMD GPUs
+      type: DEPENDENT
+      key: lhw.gpu.count
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: Number of entries in the document of the collector. The alerts on a missing device read it, so that a device that only changed its name raises nothing.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.gpus
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              return Object.keys(JSON.parse(value)).length;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: 4f09b6d126184bc6a3e9ba68f41f157d
+      name: Number of RDMA ports
+      type: DEPENDENT
+      key: lhw.rdma.count
+      delay: '0'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: Number of entries in the document of the collector. The alerts on a missing device read it, so that a device that only changed its name raises nothing.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.rdma
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              return Object.keys(JSON.parse(value)).length;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      tags:
+      - tag: component
+        value: inventory
+    discovery_rules:
+    - uuid: 7195dce5271a4679b0fe3e357f61d07b
+      name: AMD GPU discovery
+      type: DEPENDENT
+      key: lhw.gpu.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers AMD DRM GPUs exposing sysfs gpu_busy_percent.
+      item_prototypes:
+      - uuid: 40263fc398254001ac897d5f230e9906
+        name: 'GPU [{#LHW.GPU}]: Utilization'
+        type: DEPENDENT
+        key: lhw.gpu.busy["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU busy percentage.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].busy_pct
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: '%'
+      - uuid: 6ba4a3d63f4d4dfa866fc9f91b6a131b
+        name: 'GPU [{#LHW.GPU}]: Fan speed'
+        type: DEPENDENT
+        key: lhw.gpu.fan.rpm["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU fan speed (RPM).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].fan_rpm
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: sensor
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: RPM
+      - uuid: 1fe36c72b657499f9690586e372d9bf3
+        name: 'GPU [{#LHW.GPU}]: MCLK frequency'
+        type: DEPENDENT
+        key: lhw.gpu.freq.mclk["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU memory clock frequency.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].mclk_hz
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: Hz
+      - uuid: 060a33f06f654291ace8c38eba8e0f90
+        name: 'GPU [{#LHW.GPU}]: SCLK frequency'
+        type: DEPENDENT
+        key: lhw.gpu.freq.sclk["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU core clock frequency.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].sclk_hz
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: Hz
+      - uuid: 34190f6517634d61829f954537a1dcf4
+        name: 'GPU [{#LHW.GPU}]: GTT total'
+        type: DEPENDENT
+        key: lhw.gpu.gtt.total["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU GTT memory total bytes.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].gtt_total
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.LLD.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: memory
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: B
+      - uuid: 919b206f5d974a0785ac462905311e71
+        name: 'GPU [{#LHW.GPU}]: GTT used'
+        type: DEPENDENT
+        key: lhw.gpu.gtt.used["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU GTT memory used bytes.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].gtt_used
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: memory
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: B
+      - uuid: 63d43e1e5b1e47338455147a0831e4ea
+        name: 'GPU [{#LHW.GPU}]: Power (PPT)'
+        type: DEPENDENT
+        key: lhw.gpu.power["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU board power draw (W).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].power_w
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: power
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: W
+      - uuid: 467cf1353e204dabbb1cac5cc81dbe86
+        name: 'GPU [{#LHW.GPU}]: Edge temperature'
+        type: DEPENDENT
+        key: lhw.gpu.temp.edge["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU edge temperature.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].temp_edge_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: °C
+      - uuid: a3b99dd383c241ce9a7c9a7d0763709c
+        name: 'GPU [{#LHW.GPU}]: Junction temperature'
+        type: DEPENDENT
+        key: lhw.gpu.temp.junction["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU junction/hotspot temperature.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].temp_junction_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: °C
+        trigger_prototypes:
+        - uuid: 6e770c4771804924b91ac5c8f338146c
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],1m)>{$LHW.GPU.TEMP.MAX.CRIT}
+          name: 'GPU [{#LHW.GPU}]: Junction temperature critical (over {$LHW.GPU.TEMP.MAX.CRIT} °C)'
+          opdata: 'Junction: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: AMD GPU junction temperature exceeded {$LHW.GPU.TEMP.MAX.CRIT} °C for 1 minute.
+          dependencies:
+          - name: 'Linux hardware exporter: No data from collector'
+            expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+          - name: 'Linux hardware exporter: Output file is stale'
+            expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+          - name: 'Linux hardware exporter: Collector sequence stalled'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+          tags:
+          - tag: scope
+            value: performance
+        - uuid: 9387c1260da249e1ba82564e3b4f2168
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],1m)>{$LHW.GPU.TEMP.MAX.WARN}
+          name: 'GPU [{#LHW.GPU}]: Junction temperature elevated (over {$LHW.GPU.TEMP.MAX.WARN} °C)'
+          opdata: 'Junction: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: AMD GPU junction temperature exceeded {$LHW.GPU.TEMP.MAX.WARN} °C for 1 minute.
+          dependencies:
+          - name: 'GPU [{#LHW.GPU}]: Junction temperature critical (over {$LHW.GPU.TEMP.MAX.CRIT} °C)'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],1m)>{$LHW.GPU.TEMP.MAX.CRIT}
+          - name: 'Linux hardware exporter: No data from collector'
+            expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+          - name: 'Linux hardware exporter: Output file is stale'
+            expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+          - name: 'Linux hardware exporter: Collector sequence stalled'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 305e51eebd9949d488d12f32d41b9a06
+        name: 'GPU [{#LHW.GPU}]: Memory temperature'
+        type: DEPENDENT
+        key: lhw.gpu.temp.mem["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU memory temperature.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].temp_mem_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        value_type: FLOAT
+        units: °C
+      - uuid: 59c38ef6b92540da970244c06208a4df
+        name: 'GPU [{#LHW.GPU}]: VDDGFX voltage'
+        type: DEPENDENT
+        key: lhw.gpu.vddgfx["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU core voltage (mV).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].vdd_mv
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: power
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: mV
+      - uuid: 3c410a9f827242df9ef23a6d0fa554d4
+        name: 'GPU [{#LHW.GPU}]: VRAM total'
+        type: DEPENDENT
+        key: lhw.gpu.vram.total["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU VRAM total bytes.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].vram_total
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.LLD.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: memory
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: B
+      - uuid: bba9f4997cf546b0be8b284f778b2320
+        name: 'GPU [{#LHW.GPU}]: VRAM used'
+        type: DEPENDENT
+        key: lhw.gpu.vram.used["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: AMD GPU VRAM used bytes.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].vram_used
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: memory
+        - tag: gpu
+          value: '{#LHW.GPU}'
+        units: B
+      - uuid: b6e35e2d67234675afd5e6ae0bb8bf1a
+        name: 'GPU [{#LHW.GPU}]: Power state'
+        key: vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"]
+        delay: '{$LHW.INTERVAL.SLOW}'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '0'
+        value_type: CHAR
+        description: active, suspended (hybrid laptops switch the card off when nobody uses it), or "gone" when the card is no longer on the bus.
+        preprocessing:
+        - type: CHECK_NOT_SUPPORTED
+          parameters:
+          - '0'
+          - (?i)no such (file|device)
+          error_handler: CUSTOM_VALUE
+          error_handler_params: gone
+        - type: TRIM
+          parameters:
+          - '\r\n '
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      - uuid: 14fd4b4ef3294a11812614cf7eda2730
+        name: 'GPU [{#LHW.GPU}]: Driver answers'
+        type: DEPENDENT
+        key: lhw.gpu.answers["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: 1 while the driver gives the load of the card.
+        valuemap:
+          name: LHW yes no
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].busy_pct
+          error_handler: CUSTOM_VALUE
+          error_handler_params: '-1'
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                return Number(value) < 0 ? 0 : 1;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      - uuid: 108d9fcbbaec494090654514ce4ceef6
+        name: 'GPU [{#LHW.GPU}]: Slowed down by heat'
+        type: DEPENDENT
+        key: lhw.gpu.throttle.heat["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: 1 while the card lowers its clocks because a part is too hot (gpu_metrics). Empty on cards that do not tell.
+        valuemap:
+          name: LHW yes no
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].throttle_heat
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      - uuid: eb02cac334b44e979987afb2f9ff4f2e
+        name: 'GPU [{#LHW.GPU}]: Limited by power'
+        type: DEPENDENT
+        key: lhw.gpu.throttle.power["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: 1 while the card is at its power or current limit (gpu_metrics). Normal at full load.
+        valuemap:
+          name: LHW yes no
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].throttle_power
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      - uuid: 08256b4f84b94c39999e9aabb027c4c8
+        name: 'GPU [{#LHW.GPU}]: Highest SCLK frequency'
+        type: DEPENDENT
+        key: lhw.gpu.freq.sclk.max["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        units: Hz
+        description: Highest clock in the table of the driver (pp_dpm_sclk).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].sclk_max_hz
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.LLD.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      - uuid: 107c6d98699146df9436c5016b5e263a
+        name: 'GPU [{#LHW.GPU}]: Crash dump of the driver'
+        type: DEPENDENT
+        key: lhw.gpu.crash_dump["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: 1 for 5 minutes after the driver has reset the card, while the kernel keeps its dump (/sys/class/devcoredump).
+        valuemap:
+          name: LHW yes no
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].crash_dump
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      - uuid: e6d705c61ab84d60b9fff720221d6999
+        name: 'GPU [{#LHW.GPU}]: PCIe lanes of the slot'
+        type: DEPENDENT
+        key: lhw.gpu.pcie.width["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: Number of PCIe lanes in use between the slot and the card.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].pcie_width
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      - uuid: fa01759a29bb451782e782dcbdaab15a
+        name: 'GPU [{#LHW.GPU}]: PCIe speed of the slot'
+        type: DEPENDENT
+        key: lhw.gpu.pcie.speed["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        value_type: FLOAT
+        units: GT/s
+        description: Speed of each lane. It drops when the card is idle, to save power.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].pcie_speed_gts
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      - uuid: 73e9767383b6401b9237859b0b37a8a1
+        name: 'GPU [{#LHW.GPU}]: Uncorrected memory errors'
+        type: DEPENDENT
+        key: lhw.gpu.ecc.ue["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: Total of the RAS counters since the start of the driver (cards with ECC memory only).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].ecc_ue
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      - uuid: 47f91023080245909e9bdd382e4b0dac
+        name: 'GPU [{#LHW.GPU}]: Corrected memory errors'
+        type: DEPENDENT
+        key: lhw.gpu.ecc.ce["{#LHW.GPU}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: Total of the RAS counters since the start of the driver (cards with ECC memory only).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.gpus['{#LHW.GPU}'].ecc_ce
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: device
+        - tag: gpu
+          value: '{#LHW.GPU}'
+      graph_prototypes:
+      - uuid: 53edf3f4cc5048f1acb3e34e69976553
+        name: 'GPU [{#LHW.GPU}]: Utilization and power'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts
+            key: lhw.gpu.busy["{#LHW.GPU}"]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts
+            key: lhw.gpu.power["{#LHW.GPU}"]
+      - uuid: 5b3787202aa84b3d853152d3f779b3ba
+        name: 'GPU [{#LHW.GPU}]: Temperatures'
+        graph_items:
+        - color: 2774A4
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts
+            key: lhw.gpu.temp.edge["{#LHW.GPU}"]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts
+            key: lhw.gpu.temp.junction["{#LHW.GPU}"]
+        - sortorder: '2'
+          color: A54F10
+          item:
+            host: Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts
+            key: lhw.gpu.temp.mem["{#LHW.GPU}"]
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var g = d.gpus || {};
+          return JSON.stringify(Object.keys(g).sort().map(function (c) {
+            return {'{#LHW.GPU}': c};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+      trigger_prototypes:
+      - uuid: 835e1a46095740dca0bfc7b4af30fac8
+        expression: count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"],3m,"ne","gone")=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"],3m)>=2 and last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count)<max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count,{$LHW.SEEN.TIME})
+        name: 'GPU [{#LHW.GPU}]: Card has disappeared'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The card is no longer on the PCIe bus. Read 'journalctl -k' for "fallen off the bus" or "device lost". Save your work, shut down completely, then check the power cables of the card, its slot and its temperature. If you removed it on purpose, the alert closes after {$LHW.SEEN.TIME}.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 889a0e0181cc4dc5890d730c9856a42f
+        expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.answers["{#LHW.GPU}"],5m)=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.answers["{#LHW.GPU}"],5m)>=4 and find(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"],,"regexp","^(gone|suspend.*)$")=0 and last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count)<max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.count,{$LHW.SEEN.TIME})
+        name: 'GPU [{#LHW.GPU}]: Driver no longer answers'
+        opdata: 'Answers: {ITEM.LASTVALUE1}, power state: {ITEM.LASTVALUE2}'
+        priority: AVERAGE
+        description: 'The card is still on the bus but amdgpu gives nothing: the driver is not loaded, or it stopped after an error. Read ''journalctl -k -g amdgpu''. After a kernel or firmware update, start the previous kernel. Otherwise restart the computer.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: eea3c64eefa44247b4bdc383bb1510b1
+        expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.crash_dump["{#LHW.GPU}"],1h)=1 and changecount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.crash_dump["{#LHW.GPU}"],1d,"inc")<{$LHW.GPU.RESETS.MAX}
+        name: 'GPU [{#LHW.GPU}]: Driver has reset the card'
+        opdata: 'Dump present: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The card stopped answering and the driver restarted it: the programs that used it have probably crashed. Read ''journalctl -k -g amdgpu'' to find the program and the kind of hang (ring timeout). Once may be a bug of a game or of Mesa. Closes after 1h.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 4086ed64bb594b2f9eb0ed3a2a973635
+        expression: changecount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.crash_dump["{#LHW.GPU}"],1d,"inc")>={$LHW.GPU.RESETS.MAX}
+        name: 'GPU [{#LHW.GPU}]: Card is unstable (>={$LHW.GPU.RESETS.MAX} resets in 24h)'
+        opdata: 'Dump present: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The driver keeps restarting the card. Remove any overclocking or undervolting, check its power cables and temperatures, then try another version of the kernel, linux-firmware or Mesa. If it goes on, the card or the power supply is failing.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 7d60bc943669486f8bfdc7869b4f1017
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.mem["{#LHW.GPU}"],1m)>{$LHW.GPU.MEM.MAX.CRIT:"{#LHW.GPU}"}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.mem["{#LHW.GPU}"],3m)<{$LHW.GPU.MEM.MAX.CRIT:"{#LHW.GPU}"}-5
+        name: 'GPU [{#LHW.GPU}]: Memory temperature critical'
+        opdata: 'Memory: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The video memory is close to the temperature where it makes errors and wears out. Stop what uses the card, then check its fans, the dust and the air flow of the case. On an old card, replace the thermal pads.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 6b51d9208dc647fda4e560904fe8cdd7
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.mem["{#LHW.GPU}"],1m)>{$LHW.GPU.MEM.MAX.WARN:"{#LHW.GPU}"} and min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.mem["{#LHW.GPU}"],1m)<={$LHW.GPU.MEM.MAX.CRIT:"{#LHW.GPU}"}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.mem["{#LHW.GPU}"],3m)<{$LHW.GPU.MEM.MAX.WARN:"{#LHW.GPU}"}-5 or min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.mem["{#LHW.GPU}"],1m)>{$LHW.GPU.MEM.MAX.CRIT:"{#LHW.GPU}"}
+        name: 'GPU [{#LHW.GPU}]: Memory temperature elevated'
+        opdata: 'Memory: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The video memory is hotter than it should be, often because of dust, worn thermal pads or a case without enough air. The hot spot alert does not see it.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 455500f42199430b88ac694216fb8c28
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.edge["{#LHW.GPU}"],1m)>{$LHW.GPU.EDGE.MAX.CRIT:"{#LHW.GPU}"} and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],10m)=0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.edge["{#LHW.GPU}"],3m)<{$LHW.GPU.EDGE.MAX.CRIT:"{#LHW.GPU}"}-5
+        name: 'GPU [{#LHW.GPU}]: Temperature critical'
+        opdata: 'Edge: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: This card has no hot spot sensor, so its edge temperature is judged instead. Stop what uses the card, then check its fans, the dust and the air flow of the case.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 2bbe5504c9f14199a1c8dd464c9d6538
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],10m)-max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.edge["{#LHW.GPU}"],10m)>{$LHW.GPU.HOTSPOT.GAP.MAX:"{#LHW.GPU}"} and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],10m)>=5
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],10m)-avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.edge["{#LHW.GPU}"],10m)<{$LHW.GPU.HOTSPOT.GAP.MAX:"{#LHW.GPU}"}-5
+        name: 'GPU [{#LHW.GPU}]: Hot spot is far above the rest of the chip'
+        opdata: 'Hot spot: {ITEM.LASTVALUE1}, edge: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'Part of the chip no longer touches the cooler well: dried thermal paste, or a cooler that is not flat or not tight. The card will slow down, then stop. Plan to clean it and to replace the paste.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: notice
+      - uuid: b997ccf40eb349039d584bde49100197
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.edge["{#LHW.GPU}"],3m)>{$LHW.GPU.FAN.EDGE.MIN:"{#LHW.GPU}"} and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.fan.rpm["{#LHW.GPU}"],3m,"gt",0)=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.fan.rpm["{#LHW.GPU}"],3m)>=2
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.fan.rpm["{#LHW.GPU}"],3m,"gt",0)>0 or max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.edge["{#LHW.GPU}"],3m)<{$LHW.GPU.FAN.EDGE.MIN:"{#LHW.GPU}"}-5
+        name: 'GPU [{#LHW.GPU}]: Fan is stopped although the card is hot'
+        opdata: 'Edge: {ITEM.LASTVALUE1}, fan: {ITEM.LASTVALUE2}'
+        priority: HIGH
+        description: At this temperature the fan must turn. Stop what uses the card now. Look for a cable in the blades, a failed fan, or a manual fan control (pwm1_enable, CoreCtrl, LACT) that was left at 0. If this card starts its fan later, raise {$LHW.GPU.FAN.EDGE.MIN} for it.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 2b99f28135f648c782d5d103000b8cb9
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.throttle.heat["{#LHW.GPU}"],5m)=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.throttle.heat["{#LHW.GPU}"],5m)>=4
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.throttle.heat["{#LHW.GPU}"],5m)=0
+        name: 'GPU [{#LHW.GPU}]: Slowed down by heat for 5m'
+        opdata: 'Slowed down: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The card lowers its clocks to protect itself: one of its temperatures (chip, memory, voltage regulator) has reached its limit. Clean the card and the filters, and improve the air flow of the case.'
+        dependencies:
+        - name: 'GPU [{#LHW.GPU}]: Junction temperature critical (over {$LHW.GPU.TEMP.MAX.CRIT} °C)'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.temp.junction["{#LHW.GPU}"],1m)>{$LHW.GPU.TEMP.MAX.CRIT}
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 1946d7ee2b9a47308496dda6207ce235
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.throttle.power["{#LHW.GPU}"],10m)=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.throttle.power["{#LHW.GPU}"],10m)>=8 and min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.busy["{#LHW.GPU}"],10m)>{$LHW.GPU.BUSY.MIN} and avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.freq.sclk["{#LHW.GPU}"],10m)*100<last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.freq.sclk.max["{#LHW.GPU}"])*{$LHW.GPU.CLOCK.PCT.MIN:"{#LHW.GPU}"} and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.throttle.heat["{#LHW.GPU}"],10m,"eq",1)=0
+        name: 'GPU [{#LHW.GPU}]: Power limit holds the card far below its clock'
+        opdata: 'Limited: {ITEM.LASTVALUE1}, load: {ITEM.LASTVALUE2}, clock: {ITEM.LASTVALUE3}'
+        priority: WARNING
+        description: 'The card is busy and always at its power limit, yet its clock stays very low: the limit was probably lowered (power1_cap, laptop profile, tool), or a power cable is missing. Compare power1_cap with power1_cap_default in its hwmon folder.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: c720d8ed98454cba8e6d7fe63b80c0fd
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.busy["{#LHW.GPU}"],10m)>{$LHW.GPU.BUSY.MIN} and max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.freq.sclk["{#LHW.GPU}"],10m)*100<trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.freq.sclk["{#LHW.GPU}"],30d:now/d)*{$LHW.GPU.CLOCK.PCT.MIN:"{#LHW.GPU}"} and trendcount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.freq.sclk["{#LHW.GPU}"],30d:now/d)>=24 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.busy["{#LHW.GPU}"],3m:now-7m)>0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.throttle.heat["{#LHW.GPU}"],10m,"eq",1)=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.throttle.power["{#LHW.GPU}"],10m,"eq",1)=0
+        name: 'GPU [{#LHW.GPU}]: Clock stays low although the card is busy'
+        opdata: 'Load: {ITEM.LASTVALUE1}, clock: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'The card works without a break but never goes near the clocks of the last 30 days, and tells no reason: it is stuck in a low power state, or half hung. Look at power_dpm_force_performance_level (it should be "auto") and at ''journalctl -k -g amdgpu''. A restart usually fixes it.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: af72bbdbbb7a483391c2a2c5ae093a1a
+        expression: (max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.pcie.width["{#LHW.GPU}"],1d)<trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.pcie.width["{#LHW.GPU}"],30d:now/d) or max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.pcie.speed["{#LHW.GPU}"],1d)<trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.pcie.speed["{#LHW.GPU}"],30d:now/d)) and trendcount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.pcie.speed["{#LHW.GPU}"],30d:now/d)>=24 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.pcie.speed["{#LHW.GPU}"],1d)>=240
+        name: 'GPU [{#LHW.GPU}]: PCIe link is slower than before'
+        opdata: 'Lanes: {ITEM.LASTVALUE1}, speed: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: In a whole day, the link never reached the number of lanes or the speed of the last 30 days. Shut down, put the card back firmly in its slot, clean the contacts, check the riser cable and the firmware settings. If you moved the card on purpose, the alert closes when the old values are 30 days old.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: c009a6531eb540c59501748583c769bc
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.vram.used["{#LHW.GPU}"],10m)*100>last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.vram.total["{#LHW.GPU}"])*{$LHW.GPU.VRAM.PCT.MAX:"{#LHW.GPU}"} and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.vram.used["{#LHW.GPU}"],3m:now-7m)>0 and min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.gtt.used["{#LHW.GPU}"],5m)*100<=last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.gtt.total["{#LHW.GPU}"])*{$LHW.GPU.GTT.PCT.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.vram.used["{#LHW.GPU}"],5m)*100<last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.vram.total["{#LHW.GPU}"])*({$LHW.GPU.VRAM.PCT.MAX:"{#LHW.GPU}"}-5) or min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.gtt.used["{#LHW.GPU}"],5m)*100>last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.gtt.total["{#LHW.GPU}"])*{$LHW.GPU.GTT.PCT.MAX}
+        name: 'GPU [{#LHW.GPU}]: Video memory is almost full for 10m'
+        opdata: 'Used: {ITEM.LASTVALUE1} of {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'What no longer fits goes to the system memory, many times slower: games and video stutter, computations crawl. Find the program with ''nvtop'' or ''amdgpu_top'', lower the textures or the size of the model, close unused windows.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: a107695d117c4e3a9412b73ce298f0e1
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.vram.used["{#LHW.GPU}"],5m)*100>last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.vram.total["{#LHW.GPU}"])*{$LHW.GPU.VRAM.PCT.MAX:"{#LHW.GPU}"} and min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.gtt.used["{#LHW.GPU}"],5m)*100>last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.gtt.total["{#LHW.GPU}"])*{$LHW.GPU.GTT.PCT.MAX}
+        name: 'GPU [{#LHW.GPU}]: Video memory and shared memory are almost full'
+        opdata: 'Used: {ITEM.LASTVALUE1} of {ITEM.LASTVALUE2}, shared: {ITEM.LASTVALUE3} of {ITEM.LASTVALUE4}'
+        priority: AVERAGE
+        description: 'The card has nowhere left to put its data: the next allocation fails, programs crash and the desktop can freeze. Close the biggest user of the card now (''nvtop'', ''amdgpu_top'').'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: 902fff71eff14000aae8dd34963a3733
+        expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.ecc.ue["{#LHW.GPU}"])-min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.ecc.ue["{#LHW.GPU}"],1h)>0
+        name: 'GPU [{#LHW.GPU}]: Uncorrected memory error'
+        opdata: 'Total: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The video memory returned wrong data that ECC could not repair: do not trust the results computed since. Read ''journalctl -k -g RAS''. If it happens again, replace the card. Closes after 1h.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 0ad4cdcdef3a4b4796c08651516156a5
+        expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.ecc.ce["{#LHW.GPU}"])-min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.gpu.ecc.ce["{#LHW.GPU}"],1h)>{$LHW.GPU.ECC.CE.MAX}
+        name: 'GPU [{#LHW.GPU}]: Repeated corrected memory errors (>{$LHW.GPU.ECC.CE.MAX} in 1h)'
+        opdata: 'Total: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'ECC repaired the errors, but their number grows: the video memory is wearing out or too hot. Check its temperature and plan a replacement.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: d662fbe80e62470f88b88d86b46fa08d
+      name: CPU cores discovery
+      type: DEPENDENT
+      key: lhw.cpu.core.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers CPU cores from cpufreq policies and coretemp/k10temp sensors.
+      item_prototypes:
+      - uuid: 31868a62f7734d988eb88c02aa4f7827
+        name: 'CPU Core {#LHW.CORE}: Frequency'
+        type: DEPENDENT
+        key: lhw.cpu.freq.core["{#LHW.CORE}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: Current scaling frequency of this CPU core.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.cpu_freq.cores['{#LHW.CORE}']
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: cpu
+        - tag: cpu-core
+          value: '{#LHW.CORE}'
+        units: Hz
+      - uuid: ac5b56be4660416dae5e325589376235
+        name: 'CPU Core {#LHW.CORE}: Temperature'
+        type: DEPENDENT
+        key: lhw.cpu.temp.core["{#LHW.CORE}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: Temperature of this CPU core.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.cpu_temp.cores['{#LHW.CORE}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: cpu-core
+          value: '{#LHW.CORE}'
+        value_type: FLOAT
+        units: °C
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var fc = (d.cpu_freq && d.cpu_freq.cores) || {};
+          var tc = (d.cpu_temp && d.cpu_temp.cores) || {};
+          var seen = {};
+          Object.keys(fc).forEach(function (k) { seen[k] = 1; });
+          Object.keys(tc).forEach(function (k) { seen[k] = 1; });
+          return JSON.stringify(Object.keys(seen).sort(function (a, b) { return Number(a) - Number(b); }).map(function (k) {
+            return {'{#LHW.CORE}': k};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+    - uuid: 2a8298ddc30740879d072cf18b45df8c
+      name: NVMe devices discovery
+      type: DEPENDENT
+      key: lhw.nvme.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers NVMe controllers and their hwmon temperature / alarm sensors.
+      item_prototypes:
+      - uuid: 44023f1976134121a6f0ce77c0da4b19
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Thermal alarm'
+        type: DEPENDENT
+        key: lhw.nvme.temp.alarm["{#LHW.NVME}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: NVMe hwmon thermal alarm flag (0=OK, 1=Alarm).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nvme['{#LHW.NVME}'].temp_alarm
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: health
+        - tag: nvme
+          value: '{#LHW.NVME}'
+        valuemap:
+          name: LHW alarm state
+        trigger_prototypes:
+        - uuid: 794c670e5e464843b20f4faef9c3cdff
+          expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nvme.temp.alarm["{#LHW.NVME}"])>0
+          name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Hardware thermal alarm active'
+          opdata: 'Alarm: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: The NVMe controller hwmon temp1_alarm flag is asserted.
+          dependencies:
+          - name: 'Linux hardware exporter: No data from collector'
+            expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+          - name: 'Linux hardware exporter: Output file is stale'
+            expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+          - name: 'Linux hardware exporter: Collector sequence stalled'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 920201912b8348a6998c0af646fad4cb
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Composite temperature'
+        type: DEPENDENT
+        key: lhw.nvme.temp.composite["{#LHW.NVME}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: NVMe composite temperature (hwmon temp1_input).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nvme['{#LHW.NVME}'].temp_composite_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: nvme
+          value: '{#LHW.NVME}'
+        value_type: FLOAT
+        units: °C
+        trigger_prototypes:
+        - uuid: 2819076fec5d4954807966ac69290475
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nvme.temp.composite["{#LHW.NVME}"],1m)>{$LHW.NVME.TEMP.MAX.CRIT}
+          name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Temperature critical'
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: NVMe composite temperature exceeded {$LHW.NVME.TEMP.MAX.CRIT} °C for 1 minute.
+          dependencies:
+          - name: 'Linux hardware exporter: No data from collector'
+            expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+          - name: 'Linux hardware exporter: Output file is stale'
+            expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+          - name: 'Linux hardware exporter: Collector sequence stalled'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+          tags:
+          - tag: scope
+            value: performance
+        - uuid: 5e4f0747dbb14baf8da4277e3681dc98
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nvme.temp.composite["{#LHW.NVME}"],1m)>{$LHW.NVME.TEMP.MAX.WARN}
+          name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Temperature elevated'
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: NVMe composite temperature exceeded {$LHW.NVME.TEMP.MAX.WARN} °C for 1 minute.
+          dependencies:
+          - name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Temperature critical'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nvme.temp.composite["{#LHW.NVME}"],1m)>{$LHW.NVME.TEMP.MAX.CRIT}
+          - name: 'Linux hardware exporter: No data from collector'
+            expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+          - name: 'Linux hardware exporter: Output file is stale'
+            expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+          - name: 'Linux hardware exporter: Collector sequence stalled'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 319970cb5fa64927a018f228978db782
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Sensor 1 temperature'
+        type: DEPENDENT
+        key: lhw.nvme.temp.sensor1["{#LHW.NVME}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: NVMe secondary sensor temperature (hwmon temp2_input).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nvme['{#LHW.NVME}'].temp_sensor1_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: nvme
+          value: '{#LHW.NVME}'
+        value_type: FLOAT
+        units: °C
+      - uuid: 89f8b95e081242c9ab09955af0816012
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Controller state'
+        key: vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/state"]
+        delay: '{$LHW.INTERVAL.SLOW}'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '0'
+        value_type: CHAR
+        description: live when all is well; dead after an error that the driver could not repair; "gone" when the drive is no longer there.
+        preprocessing:
+        - type: CHECK_NOT_SUPPORTED
+          parameters:
+          - '0'
+          - (?i)no such (file|device)
+          error_handler: CUSTOM_VALUE
+          error_handler_params: gone
+        - type: TRIM
+          parameters:
+          - '\r\n '
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: health
+        - tag: nvme
+          value: '{#LHW.NVME}'
+      - uuid: e5cff585462d435293c227d7934aa9bb
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): PCIe lanes'
+        key: vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_width"]
+        delay: '{$LHW.INTERVAL.SLOW}'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: Number of PCIe lanes in use.
+        preprocessing:
+        - type: CHECK_NOT_SUPPORTED
+          parameters:
+          - '-1'
+          error_handler: DISCARD_VALUE
+        - type: REGEX
+          parameters:
+          - ^(\d+)
+          - \1
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: health
+        - tag: nvme
+          value: '{#LHW.NVME}'
+      - uuid: 9bb408a8692d4059aa5f390f245f3751
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): PCIe speed'
+        key: vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_speed"]
+        delay: '{$LHW.INTERVAL.SLOW}'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        value_type: FLOAT
+        units: GT/s
+        description: Speed of each lane.
+        preprocessing:
+        - type: CHECK_NOT_SUPPORTED
+          parameters:
+          - '-1'
+          error_handler: DISCARD_VALUE
+        - type: REGEX
+          parameters:
+          - ^([0-9.]+) GT/s
+          - \1
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: health
+        - tag: nvme
+          value: '{#LHW.NVME}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var nv = d.nvme || {};
+          return JSON.stringify(Object.keys(nv).sort().map(function (k) {
+            return {'{#LHW.NVME}': k, '{#LHW.NVME.MODEL}': String((nv[k] && nv[k].model) || k)};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+      trigger_prototypes:
+      - uuid: d6edb5c45fbd42598c75702e10bd05b0
+        expression: count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/state"],3m,"regexp","^(gone|dead)$")=count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/state"],3m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/state"],3m)>=2
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): Drive is dead or has disappeared'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The drive no longer answers and its data cannot be reached. Read 'journalctl -k -g nvme'. Shut down completely (a restart is not enough), then start again. If it comes back, save its data now, check its temperature and firmware, and plan its replacement. If you removed it on purpose, the alert closes when the drive is deleted, after 7 days.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: f0edecd6126d4d61ae68672be642e254
+        expression: (max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_width"],1h)<trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_width"],30d:now/d) or max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_speed"],1h)<trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_speed"],30d:now/d)) and trendcount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_width"],30d:now/d)>=24 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_width"],1h)>=10
+        name: 'NVMe [{#LHW.NVME}] ({#LHW.NVME.MODEL}): PCIe link is slower than before'
+        opdata: 'Lanes: {ITEM.LASTVALUE1}, speed: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'The drive lost PCIe lanes or speed, compared with the last 30 days: bad contact, dirty connector, or a slot shared with another card. Shut down and put the drive back in its slot. If you moved it on purpose, the alert closes when the old values are 30 days old.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 3a6a6db9fa754c46b2aee0c7e52997bd
+      name: Extra hwmon thermal sensors discovery
+      type: DEPENDENT
+      key: lhw.thermal.discovery
+      delay: '0'
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers additional hwmon thermal sensors (e.g. NICs, PCIe adapters, board sensors).
+      item_prototypes:
+      - uuid: 3f414c6138df43639ca315cfeef0ae42
+        name: 'Thermal sensor [{#LHW.THERMAL.LABEL}]: Temperature'
+        type: DEPENDENT
+        key: lhw.thermal.temp["{#LHW.THERMAL}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: Temperature reported by hwmon sensor {#LHW.THERMAL.LABEL}.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.thermal['{#LHW.THERMAL}'].temp_c
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: temperature
+        - tag: sensor
+          value: '{#LHW.THERMAL}'
+        value_type: FLOAT
+        units: °C
+        trigger_prototypes:
+        - uuid: 2573ac7eb60441a3b87ea97fba14ea94
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.thermal.temp["{#LHW.THERMAL}"],1m)>{$LHW.THERMAL.MAX.CRIT}
+          name: 'Thermal sensor [{#LHW.THERMAL.LABEL}]: Temperature critical'
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: Hardware sensor temperature exceeded {$LHW.THERMAL.MAX.CRIT} °C for 1 minute.
+          dependencies:
+          - name: 'Linux hardware exporter: No data from collector'
+            expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+          - name: 'Linux hardware exporter: Output file is stale'
+            expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+          - name: 'Linux hardware exporter: Collector sequence stalled'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+          tags:
+          - tag: scope
+            value: performance
+        - uuid: 92b14a4614ff41cc9b2eea49bb5bc6d1
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.thermal.temp["{#LHW.THERMAL}"],1m)>{$LHW.THERMAL.MAX.WARN}
+          name: 'Thermal sensor [{#LHW.THERMAL.LABEL}]: Temperature elevated'
+          opdata: 'Temp: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Hardware sensor temperature exceeded {$LHW.THERMAL.MAX.WARN} °C for 1 minute.
+          dependencies:
+          - name: 'Thermal sensor [{#LHW.THERMAL.LABEL}]: Temperature critical'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.thermal.temp["{#LHW.THERMAL}"],1m)>{$LHW.THERMAL.MAX.CRIT}
+          - name: 'Linux hardware exporter: No data from collector'
+            expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+          - name: 'Linux hardware exporter: Output file is stale'
+            expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+          - name: 'Linux hardware exporter: Collector sequence stalled'
+            expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+          tags:
+          - tag: scope
+            value: performance
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var th = d.thermal || {};
+          return JSON.stringify(Object.keys(th).sort().map(function (k) {
+            var o = th[k] || {};
+            return {'{#LHW.THERMAL}': k, '{#LHW.THERMAL.LABEL}': String(o.label || k)};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+    - uuid: 7e69cb723f174cbf9fe4a38debb65454
+      name: Physical network interfaces discovery
+      type: DEPENDENT
+      key: lhw.nic.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LHW.NIC}'
+          value: '{$LHW.NIC.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#LHW.NIC}'
+          value: '{$LHW.NIC.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers physical NICs backed by a PCI/USB device in /sys/class/net.
+      item_prototypes:
+      - uuid: a531521f151e40caa7a7e6cdfb57564b
+        name: 'NIC [{#LHW.NIC}]: RX error frames/s'
+        type: DEPENDENT
+        key: lhw.nic.rx_errors.rate["{#LHW.NIC}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: Receive error frames/s read from /sys/class/net/<if>/statistics/rx_errors.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nics['{#LHW.NIC}'].rx_errors
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: nic
+          value: '{#LHW.NIC}'
+        value_type: FLOAT
+        units: frames/s
+      - uuid: bb1b8b426e2d49fcbceff5e668aee312
+        name: 'NIC [{#LHW.NIC}]: TX frames dropped/s'
+        type: DEPENDENT
+        key: lhw.nic.tx_dropped.rate["{#LHW.NIC}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: Transmit dropped frames/s read from /sys/class/net/<if>/statistics/tx_dropped.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nics['{#LHW.NIC}'].tx_dropped
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: nic
+          value: '{#LHW.NIC}'
+        value_type: FLOAT
+        units: frames/s
+      - uuid: fa121ae6894b4b238305c8da92c671fb
+        name: 'NIC [{#LHW.NIC}]: TX error frames/s'
+        type: DEPENDENT
+        key: lhw.nic.tx_errors.rate["{#LHW.NIC}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.FAST}'
+        trends: '{$LHW.TRENDS}'
+        description: Transmit error frames/s read from /sys/class/net/<if>/statistics/tx_errors.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nics['{#LHW.NIC}'].tx_errors
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: nic
+          value: '{#LHW.NIC}'
+        value_type: FLOAT
+        units: frames/s
+      - uuid: 0d264c9722fa489286d064eb741cfdb8
+        name: 'NIC [{#LHW.NIC}]: Link state'
+        type: DEPENDENT
+        key: lhw.nic.link["{#LHW.NIC}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        value_type: FLOAT
+        description: 'From operstate: 1 - up, 0 - down, -1 - the interface no longer exists.'
+        valuemap:
+          name: LHW interface state
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nics['{#LHW.NIC}'].operstate
+          error_handler: CUSTOM_VALUE
+          error_handler_params: gone
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                return value === 'gone' ? -1 : value === 'up' || value === 'unknown' ? 1 : 0;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: nic
+          value: '{#LHW.NIC}'
+      - uuid: a6147638914946b9a5f20fd6ad82e346
+        name: 'NIC [{#LHW.NIC}]: Negotiated speed'
+        type: DEPENDENT
+        key: lhw.nic.speed["{#LHW.NIC}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        units: bps
+        description: Speed negotiated with the switch, while the link is up.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.nics['{#LHW.NIC}'].speed_bps
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: nic
+          value: '{#LHW.NIC}'
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var nics = d.nics || {};
+          return JSON.stringify(Object.keys(nics).sort().map(function (k) {
+            return {'{#LHW.NIC}': k};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+      trigger_prototypes:
+      - uuid: 56dea415a03e484cadf8edd16bab4d9e
+        expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],5m)=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],5m)>=4 and (count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],1h:now-5m,"eq",1)>0 or trendcount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],7d:now/d)>0 and trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],7d:now/d)=1)
+        name: 'NIC [{#LHW.NIC}]: Link is lost'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'This interface was connected within the last 7 days and its link is now down: cable, transceiver, port of the switch, or a switch without power. If you unplugged it on purpose, the alert closes after 7 days; to forget the interface, use {$LHW.NIC.FILTER.NOT_MATCHES}.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: ccc6454990a24040962b2ffd54618e37
+        expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],5m)=-1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],5m)>=4
+        name: 'NIC [{#LHW.NIC}]: Interface has disappeared'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The kernel no longer has this interface: card lost from the bus, driver that failed after an update, or an interface that changed its name. Read ''journalctl -k'' and ''ip link''. After a change of name, the alert closes when the old one is deleted, after 7 days.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 4196b738e118420c963500347e45bbbd
+        expression: changecount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.link["{#LHW.NIC}"],1h)>={$LHW.NIC.LINK.CHANGES.MAX:"{#LHW.NIC}"}
+        name: 'NIC [{#LHW.NIC}]: Link keeps going down and up'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Each cut stops the traffic for a few seconds. Change the cable or the transceiver, try another port of the switch, and look for energy saving (EEE) or a driver that restarts ('journalctl -k').
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 96c81919a864470eb554e3bd67b2f7fe
+        expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.speed["{#LHW.NIC}"],10m)<trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.speed["{#LHW.NIC}"],30d:now/d) and trendcount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.speed["{#LHW.NIC}"],30d:now/d)>=24 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.speed["{#LHW.NIC}"],10m)>=5
+        name: 'NIC [{#LHW.NIC}]: Link speed is lower than before'
+        opdata: 'Speed: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The interface negotiated a lower speed than its best one of the last 30 days, for example 100 Mb/s instead of 1 Gb/s: most often one damaged pair in the cable, or a dirty connector. If you changed the switch on purpose, the alert closes when the old values are 30 days old.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 1c5266f7e7ef4a2c828dc96e668401bf
+        expression: avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.rx_errors.rate["{#LHW.NIC}"],10m)+avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.tx_errors.rate["{#LHW.NIC}"],10m)>{$LHW.NIC.ERRORS.MAX:"{#LHW.NIC}"} and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.rx_errors.rate["{#LHW.NIC}"],3m:now-7m)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.rx_errors.rate["{#LHW.NIC}"],10m)+avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.tx_errors.rate["{#LHW.NIC}"],10m)<{$LHW.NIC.ERRORS.MAX:"{#LHW.NIC}"}/2
+        name: 'NIC [{#LHW.NIC}]: Frames in error'
+        opdata: 'Received: {ITEM.LASTVALUE1}, sent: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: A healthy link has no error at all. Clean or change the cable or the transceiver, then try another port of the switch. 'ethtool -S' tells the kind of error.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 0254eccda741460785cd56468f977941
+        expression: avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.tx_dropped.rate["{#LHW.NIC}"],10m)>{$LHW.NIC.DROPS.MAX:"{#LHW.NIC}"} and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.tx_dropped.rate["{#LHW.NIC}"],3m:now-7m)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.nic.tx_dropped.rate["{#LHW.NIC}"],10m)<{$LHW.NIC.DROPS.MAX:"{#LHW.NIC}"}/2
+        name: 'NIC [{#LHW.NIC}]: Frames are dropped before being sent'
+        opdata: 'Dropped: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The interface cannot send as fast as it is asked to, so data is lost and sent again. Look for a link slower than the traffic, a driver in trouble, or transmit queues that are too short ('ethtool -g').
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: performance
+      overrides:
+      - name: Removable interface
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#LHW.NIC}'
+            value: '{$LHW.NIC.REMOVABLE.MATCHES}'
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: REGEXP
+          value: (Link is lost|Interface has disappeared)$
+          discover: NO_DISCOVER
+    - uuid: 8256d68b0fab42ec91bd2127c0996536
+      name: RDMA ports discovery
+      type: DEPENDENT
+      key: lhw.rdma.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LHW.RDMA}'
+          value: '{$LHW.RDMA.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#LHW.RDMA}'
+          value: '{$LHW.RDMA.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      lifetime: 7d
+      enabled_lifetime_type: DISABLE_NEVER
+      description: Discovers RDMA/InfiniBand ports from /sys/class/infiniband.
+      item_prototypes:
+      - uuid: 597e754e0ebe49d19793505bbb4290b5
+        name: 'RDMA port [{#LHW.RDMA}]: Link active'
+        type: DEPENDENT
+        key: lhw.rdma.active["{#LHW.RDMA}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: 1 when port state contains ACTIVE, 0 otherwise.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.rdma['{#LHW.RDMA}'].active
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: rdma-port
+          value: '{#LHW.RDMA}'
+        valuemap:
+          name: LHW link state
+      - uuid: cff6647fc10c4d84af15e5ebc513f749
+        name: 'RDMA port [{#LHW.RDMA}]: Raw state'
+        type: DEPENDENT
+        key: lhw.rdma.state["{#LHW.RDMA}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '0'
+        description: Raw state string from /sys/class/infiniband/<dev>/ports/<n>/state.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.rdma['{#LHW.RDMA}'].state
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: rdma-port
+          value: '{#LHW.RDMA}'
+        value_type: CHAR
+      - uuid: 972ec330ac374a5a927a8fd44fbfadb3
+        name: 'RDMA port [{#LHW.RDMA}]: Port exists'
+        type: DEPENDENT
+        key: lhw.rdma.present["{#LHW.RDMA}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: 0 when the port is no longer in the document of the collector.
+        valuemap:
+          name: LHW presence
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.rdma['{#LHW.RDMA}'].active
+          error_handler: CUSTOM_VALUE
+          error_handler_params: '-1'
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                return Number(value) < 0 ? 0 : 1;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: rdma-port
+          value: '{#LHW.RDMA}'
+      - uuid: 1fed0497f69f4629b22413185a4292c8
+        name: 'RDMA port [{#LHW.RDMA}]: Speed'
+        type: DEPENDENT
+        key: lhw.rdma.rate["{#LHW.RDMA}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        units: bps
+        description: Speed of the active port.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.rdma['{#LHW.RDMA}'].rate_bps
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: rdma-port
+          value: '{#LHW.RDMA}'
+      - uuid: 3dcd5ec1ab4943ca93f868d9a8c0f468
+        name: 'RDMA port [{#LHW.RDMA}]: Link errors'
+        type: DEPENDENT
+        key: lhw.rdma.errors["{#LHW.RDMA}"]
+        delay: '0'
+        history: '{$LHW.HISTORY.SLOW}'
+        trends: '{$LHW.TRENDS}'
+        description: Sum of symbol errors, link recoveries, link losses, receive errors, integrity errors and buffer overruns. Empty for drivers without these counters (most iWARP cards).
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.rdma['{#LHW.RDMA}'].errors
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$LHW.HEARTBEAT}'
+        master_item:
+          key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+        tags:
+        - tag: component
+          value: network
+        - tag: rdma-port
+          value: '{#LHW.RDMA}'
+      trigger_prototypes:
+      - uuid: 7815b3177bea439bbab2a752d3198202
+        expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.active["{#LHW.RDMA}"])=0 and length(last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.state["{#LHW.RDMA}"]))>=0
+        name: 'RDMA port [{#LHW.RDMA}]: Link is down'
+        opdata: 'State: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: The RDMA/InfiniBand port is not ACTIVE. Exclude unused ports via {$LHW.RDMA.FILTER.NOT_MATCHES}.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 6899d01fd0704352b958641da659365c
+        expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.present["{#LHW.RDMA}"],5m)=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.present["{#LHW.RDMA}"],5m)>=4 and last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.count)<max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.count,{$LHW.SEEN.TIME})
+        name: 'RDMA port [{#LHW.RDMA}]: Port has disappeared'
+        opdata: 'Port exists: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The RDMA device no longer exists: NFS over RDMA, iSER or SMB Direct on this port have stopped or gone back to TCP. The RDMA driver was not loaded (after a kernel update, for example), or the card is lost. Read ''rdma link'' and ''journalctl -k''. If you removed it on purpose, the alert closes after {$LHW.SEEN.TIME}.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 076c613a3a994c18837b7fd8ca6fb749
+        expression: changecount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.active["{#LHW.RDMA}"],1h,"dec")>={$LHW.RDMA.DROPS.MAX}
+        name: 'RDMA port [{#LHW.RDMA}]: Link keeps going down (>={$LHW.RDMA.DROPS.MAX} times in 1h)'
+        opdata: 'Active: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Every cut breaks the RDMA connections, which freezes the mounts that use them. Check the cable or the transceiver, the port of the switch and its flow control settings.
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 12f061fa7ebf465293fbed698bc5e769
+        expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.rate["{#LHW.RDMA}"],10m)<trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.rate["{#LHW.RDMA}"],30d:now/d) and trendcount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.rate["{#LHW.RDMA}"],30d:now/d)>=24 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.rate["{#LHW.RDMA}"],10m)>=5
+        name: 'RDMA port [{#LHW.RDMA}]: Speed is lower than before'
+        opdata: 'Speed: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The port runs slower than its best speed of the last 30 days: damaged cable, wrong transceiver or fewer lanes. Check ''rdma link'', ''ibstat'' or ''ethtool'', and the port of the switch.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 72213f42fb724fdc8b42ad370f94db27
+        expression: last(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.errors["{#LHW.RDMA}"])-min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.rdma.errors["{#LHW.RDMA}"],1h)>{$LHW.RDMA.ERRORS.MAX:"{#LHW.RDMA}"}
+        name: 'RDMA port [{#LHW.RDMA}]: Link errors'
+        opdata: 'Total: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The physical link makes errors, which RDMA supports very badly: throughput collapses long before the link goes down. Clean or change the cable or the transceiver. Closes after 1h without new errors.'
+        dependencies:
+        - name: 'Linux hardware exporter: No data from collector'
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+        - name: 'Linux hardware exporter: Output file is stale'
+          expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+        - name: 'Linux hardware exporter: Collector sequence stalled'
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+        tags:
+        - tag: scope
+          value: availability
+      master_item:
+        key: vfs.file.contents["{$LHW.EXPORTER.FILE}"]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var rdma = d.rdma || {};
+          return JSON.stringify(Object.keys(rdma).sort().map(function (k) {
+            return {'{#LHW.RDMA}': k};
+          }));
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$LHW.LLD.HEARTBEAT}'
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux
+    - tag: target
+      value: amd-gpu
+    macros:
+    - macro: '{$LHW.EXPORTER.FILE}'
+      value: /run/linux-hw-gpu-exporter/state.json
+      description: Path to the atomic JSON file written by linux-hw-gpu-exporter.
+    - macro: '{$LHW.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast hardware, GPU, CPU frequency, VM and NIC metrics.
+    - macro: '{$LHW.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for exporter file freshness checks.
+    - macro: '{$LHW.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for fast (1s) items.
+    - macro: '{$LHW.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for slow (30s) sensor and state items.
+    - macro: '{$LHW.TRENDS}'
+      value: 1095d
+      description: Trends retention period (default 3 years).
+    - macro: '{$LHW.HEARTBEAT}'
+      value: 1m
+      description: Discard-unchanged heartbeat for slow sensor and state items.
+    - macro: '{$LHW.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discard-unchanged heartbeat for discovery rules.
+    - macro: '{$LHW.FILE.MAX_AGE}'
+      value: '15'
+      description: Maximum age (seconds) of the exporter JSON file before raising a stale-file alert.
+    - macro: '{$LHW.NODATA.TIME}'
+      value: 30s
+      description: Window without new exporter data or sequence increments before alerting.
+    - macro: '{$LHW.CPU.TEMP.MAX.WARN}'
+      value: '80'
+      description: Warning threshold (°C) for CPU package temperature.
+    - macro: '{$LHW.CPU.TEMP.MAX.CRIT}'
+      value: '92'
+      description: High threshold (°C) for CPU package temperature.
+    - macro: '{$LHW.GPU.TEMP.MAX.WARN}'
+      value: '85'
+      description: Warning threshold (°C) for AMD GPU junction temperature.
+    - macro: '{$LHW.GPU.TEMP.MAX.CRIT}'
+      value: '98'
+      description: High threshold (°C) for AMD GPU junction temperature.
+    - macro: '{$LHW.NVME.TEMP.MAX.WARN}'
+      value: '65'
+      description: Warning threshold (°C) for NVMe composite temperature.
+    - macro: '{$LHW.NVME.TEMP.MAX.CRIT}'
+      value: '75'
+      description: High threshold (°C) for NVMe composite temperature.
+    - macro: '{$LHW.THERMAL.MAX.WARN}'
+      value: '85'
+      description: Warning threshold (°C) for extra hwmon thermal sensors (NIC/chipset).
+    - macro: '{$LHW.THERMAL.MAX.CRIT}'
+      value: '95'
+      description: High threshold (°C) for extra hwmon thermal sensors.
+    - macro: '{$LHW.NIC.FILTER.MATCHES}'
+      value: .*
+      description: Regex of physical NIC names to include in discovery.
+    - macro: '{$LHW.NIC.FILTER.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: Regex of physical NIC names to exclude.
+    - macro: '{$LHW.RDMA.FILTER.MATCHES}'
+      value: .*
+      description: Regex of RDMA/InfiniBand device:port names to include.
+    - macro: '{$LHW.RDMA.FILTER.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: Regex of RDMA/InfiniBand device:port names to exclude (e.g. unplugged ports).
+    - macro: '{$LHW.ALWAYS.ON}'
+      value: '0'
+      description: '0 - computer that is switched off or sleeps: its silence raises nothing. 1 - server: its silence raises a High alert.'
+    - macro: '{$LHW.SILENT.TIME}'
+      value: 5m
+      description: Time without any answer of the agent before the alert, when {$LHW.ALWAYS.ON} is 1.
+    - macro: '{$LHW.COLLECTOR.TIME}'
+      value: 2m
+      description: Time without data from the collector while the agent answers. At least 4 times {$LHW.INTERVAL.SLOW}.
+    - macro: '{$LHW.RESTARTS.MAX}'
+      value: '5'
+      description: Average threshold for the number of collector restarts within 1h. Each start of the computer counts for one.
+    - macro: '{$LHW.POLL.MAX.WARN}'
+      value: '500'
+      description: Warning threshold (ms) for the average time that one reading of the sensors takes.
+    - macro: '{$LHW.CPU.FREQ.PCT.MIN}'
+      value: '50'
+      description: 'Warning threshold: highest frequency of any core within 30m, in % of the highest one of the last 30 days.'
+    - macro: '{$LHW.SEEN.TIME}'
+      value: 7d
+      description: A graphics card or an RDMA device is expected if it was seen within this period.
+    - macro: '{$LHW.GPU.MEM.MAX.WARN}'
+      value: '95'
+      description: Warning threshold (°C) for the temperature of the video memory. Card context allowed.
+    - macro: '{$LHW.GPU.MEM.MAX.CRIT}'
+      value: '105'
+      description: High threshold (°C) for the temperature of the video memory. Card context allowed.
+    - macro: '{$LHW.GPU.EDGE.MAX.CRIT}'
+      value: '95'
+      description: High threshold (°C) for the edge temperature of cards without a hot spot (junction) sensor. Card context allowed.
+    - macro: '{$LHW.GPU.HOTSPOT.GAP.MAX}'
+      value: '40'
+      description: Warning threshold (°C) for the difference between the hot spot and the edge of the chip. Card context allowed.
+    - macro: '{$LHW.GPU.FAN.EDGE.MIN}'
+      value: '70'
+      description: Edge temperature (°C) above which the fan must turn. Many cards stop it on purpose below 50-60 °C. Card context allowed.
+    - macro: '{$LHW.GPU.BUSY.MIN}'
+      value: '90'
+      description: The clock of the card is judged only when it is busier than this (%).
+    - macro: '{$LHW.GPU.CLOCK.PCT.MIN}'
+      value: '40'
+      description: 'Warning threshold: clock of a busy card, in % of its highest clock. Card context allowed.'
+    - macro: '{$LHW.GPU.VRAM.PCT.MAX}'
+      value: '95'
+      description: Warning threshold (%) for the use of the video memory. Card context allowed.
+    - macro: '{$LHW.GPU.GTT.PCT.MAX}'
+      value: '90'
+      description: Average threshold (%) for the use of the system memory lent to the card, when the video memory is full too.
+    - macro: '{$LHW.GPU.RESETS.MAX}'
+      value: '3'
+      description: High threshold for the number of driver resets within 24h.
+    - macro: '{$LHW.GPU.ECC.CE.MAX}'
+      value: '10'
+      description: Warning threshold for the number of corrected memory errors of a card within 1h.
+    - macro: '{$LHW.NIC.REMOVABLE.MATCHES}'
+      value: ^(enx|usb|wwx|enp.*u[0-9])
+      description: 'Interfaces that come and go (USB, docks, phones): no alert when they disappear or lose their link.'
+    - macro: '{$LHW.NIC.LINK.CHANGES.MAX}'
+      value: '6'
+      description: Warning threshold for the number of times a link goes down or up within 1h. Interface context allowed.
+    - macro: '{$LHW.NIC.ERRORS.MAX}'
+      value: '0.1'
+      description: Warning threshold for the frames in error per second, received and sent, over 10m. Interface context allowed.
+    - macro: '{$LHW.NIC.DROPS.MAX}'
+      value: '1'
+      description: Warning threshold for the frames per second dropped before being sent, over 10m. Interface context allowed.
+    - macro: '{$LHW.RDMA.DROPS.MAX}'
+      value: '3'
+      description: Warning threshold for the number of times an RDMA port leaves the active state within 1h.
+    - macro: '{$LHW.RDMA.ERRORS.MAX}'
+      value: '10'
+      description: Warning threshold for the link errors of an RDMA port within 1h. Port context allowed.
+    valuemaps:
+    - uuid: 1cd2bb5775e24203aa9157b5a3ca7c8a
+      name: LHW alarm state
+      mappings:
+      - value: '0'
+        newvalue: OK
+      - value: '1'
+        newvalue: Alarm
+    - uuid: 6e8b165c40ad4c4db80895754d0e53d1
+      name: LHW link state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Active
+    - uuid: 27a5c3126e984e93b3274bcd4a10b9b8
+      name: LHW presence
+      mappings:
+      - value: '0'
+        newvalue: Missing
+      - value: '1'
+        newvalue: Present
+    - uuid: 41c71cc67b2e49d288643d04dbc116be
+      name: LHW interface state
+      mappings:
+      - value: '-1'
+        newvalue: Gone
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
+    - uuid: 84dacfca92344e729272288a436eb355
+      name: LHW yes no
+      mappings:
+      - value: '0'
+        newvalue: 'No'
+      - value: '1'
+        newvalue: 'Yes'
+  triggers:
+  - uuid: 9a85c5415c30488b9d5d509b64f9d7ef
+    expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+    name: 'Linux hardware exporter: No data from collector'
+    priority: HIGH
+    description: |-
+      The computer answers but its collector sends nothing: no hardware alert can be raised any more. Read 'systemctl status linux-hw-gpu-exporter' and its journal. File present: 0 means that the service is stopped, or that {$LHW.EXPORTER.FILE} is not the right path.
+      A computer that is switched off or asleep does not raise this alert.
+    tags:
+    - tag: scope
+      value: availability
+    opdata: 'File present: {ITEM.LASTVALUE2}'
+  - uuid: d17e1f52cff6437f9930069a74ea4ce9
+    expression: '{$LHW.ALWAYS.ON}=1 and nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.SILENT.TIME})=1'
+    name: Host does not answer for {$LHW.SILENT.TIME}
+    opdata: 'File present at the last answer: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'You declared this host as always on ({$LHW.ALWAYS.ON} = 1) and its agent no longer answers: power, crash, network or agent. Try to ping it, then look at its console. Set the macro to 0 for a computer that is switched off or sleeps.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: c11429855e4849958bf18b4baecfe9c1
+    expression: changecount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,1h,"dec")>={$LHW.RESTARTS.MAX}
+    name: 'Linux hardware exporter: Collector keeps restarting (>={$LHW.RESTARTS.MAX} times in 1h)'
+    opdata: 'Sequence: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: The collector stops and systemd starts it again, so hardware data has holes and an alert can be missed. Read 'journalctl -u linux-hw-gpu-exporter'. The same alert is raised if the computer itself restarts in a loop.
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: ca356ed18ce14a74bb989b7c38876acc
+    expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.poll_ms,5m)>{$LHW.POLL.MAX.WARN} and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.poll_ms,1m:now-4m)>0
+    name: 'Linux hardware exporter: Reading the sensors is slow (>{$LHW.POLL.MAX.WARN} ms for 5m)'
+    opdata: 'Duration: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: One reading normally takes a few milliseconds. A sensor or a driver that answers slowly is often the first sign of a graphics card or an NVMe drive that is about to hang. Read 'journalctl -k', and look for a computer that lacks CPU or memory.
+    dependencies:
+    - name: 'Linux hardware exporter: No data from collector'
+      expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+    - name: 'Linux hardware exporter: Output file is stale'
+      expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+    - name: 'Linux hardware exporter: Collector sequence stalled'
+      expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: 39cfc2a7e34542db9a45fc80123fa202
+    expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.systemd.active,10m)=0 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.systemd.active,10m)>=5
+    name: 'Linux hardware exporter: Failed units are not monitored'
+    opdata: 'Active units: {ITEM.LASTVALUE1}'
+    priority: INFO
+    description: 'The collector counts no active systemd unit, which is impossible on a running system: ''systemctl'' fails in its service, so "Systemd has failed units" can never be raised. Install the collector of this version, which runs as the user of the agent. If you disabled this on purpose (CHECK_SYSTEMD=0), disable this alert.'
+    dependencies:
+    - name: 'Linux hardware exporter: No data from collector'
+      expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+    - name: 'Linux hardware exporter: Output file is stale'
+      expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+    - name: 'Linux hardware exporter: Collector sequence stalled'
+      expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+    tags:
+    - tag: scope
+      value: notice
+  - uuid: f6334b19d90e4057999ed292ea2852e8
+    expression: find(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.version,,"regexp","^1[.]0([.]|$)")=1
+    name: 'Linux hardware exporter: Collector is too old for some alerts'
+    opdata: 'Version: {ITEM.LASTVALUE1}'
+    priority: INFO
+    description: 'This collector does not send driver resets, slowdowns, PCIe link and memory errors of the graphics cards, nor the speed of the interfaces and the errors of the RDMA ports: the alerts that need them stay silent. Install the collector of this version (files/install.sh).'
+    tags:
+    - tag: scope
+      value: notice
+  - uuid: 2c75211b436149a2a65b507ca281b2d6
+    expression: max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.cpu.freq.max,30m)*100<trendmax(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.cpu.freq.max,30d:now/d)*{$LHW.CPU.FREQ.PCT.MIN} and trendcount(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.cpu.freq.max,30d:now/d)>=24 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.cpu.freq.max,5m:now-25m)>0
+    name: CPU is stuck at a low frequency (<{$LHW.CPU.FREQ.PCT.MIN}% of its best for 30m)
+    opdata: 'Highest core: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'No core went above half of the usual frequency: everything is slow although nothing looks broken. Common causes: a power supply or a voltage regulator that calls for help (PROCHOT), a cooler that came loose, a power-saving profile, a changed firmware setting. Compare with ''cpupower frequency-info'' and the temperatures.'
+    dependencies:
+    - name: 'Linux hardware exporter: No data from collector'
+      expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+    - name: 'Linux hardware exporter: Output file is stale'
+      expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
+    - name: 'Linux hardware exporter: Collector sequence stalled'
+      expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent extended alerts/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
+    tags:
+    - tag: scope
+      value: performance

@@ -1,0 +1,31 @@
+# Reasons for every difference with ../../zabbix-templates/linux-hw-gpu/ (read by ../tools/compare_versions.py).
+added:
+  'item:vfs.file.exists["{$LHW.EXPORTER.FILE}"]': tells a stopped collector from a computer that is switched off or asleep
+  'item:lhw.gpu.count': a card that only changed its number (card0, card1) must not look like a missing card
+  'item:lhw.rdma.count': an RDMA device that was only renamed must not look like a missing one
+  'prototype:vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"]': card on the bus, asleep or gone; read by the agent, without the collector
+  'prototype:lhw.gpu.answers["{#LHW.GPU}"]': the standard version discards the missing values, so a lost driver leaves the last ones in place
+  'prototype:lhw.gpu.throttle.heat["{#LHW.GPU}"]': only sign that a card lowers its clocks because of heat
+  'prototype:lhw.gpu.throttle.power["{#LHW.GPU}"]': same, for the power limit
+  'prototype:lhw.gpu.freq.sclk.max["{#LHW.GPU}"]': reference for the clock of a card held back by its power limit
+  'prototype:lhw.gpu.crash_dump["{#LHW.GPU}"]': only trace of a driver reset that an unprivileged collector can read
+  'prototype:lhw.gpu.pcie.width["{#LHW.GPU}"]': lanes lost by a bad contact
+  'prototype:lhw.gpu.pcie.speed["{#LHW.GPU}"]': speed lost by a bad contact
+  'prototype:lhw.gpu.ecc.ue["{#LHW.GPU}"]': memory errors that ECC could not repair
+  'prototype:lhw.gpu.ecc.ce["{#LHW.GPU}"]': memory errors repaired by ECC
+  'prototype:vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/state"]': the kernel says when a drive is dead or gone; read by the agent, without the collector
+  'prototype:vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_width"]': lanes lost by a bad contact
+  'prototype:vfs.file.contents["/sys/class/nvme/{#LHW.NVME}/device/current_link_speed"]': speed lost by a bad contact
+  'prototype:lhw.nic.link["{#LHW.NIC}"]': the collector sends the link state, but the standard version does not store it
+  'prototype:lhw.nic.speed["{#LHW.NIC}"]': a damaged cable lowers the negotiated speed without any error
+  'prototype:lhw.rdma.present["{#LHW.RDMA}"]': the standard version discards the missing values, so a lost port stays "active"
+  'prototype:lhw.rdma.rate["{#LHW.RDMA}"]': speed of the port
+  'prototype:lhw.rdma.errors["{#LHW.RDMA}"]': errors of the physical link
+  'valuemap:LHW presence': shown for lhw.rdma.present
+  'valuemap:LHW interface state': shown for lhw.nic.link
+  'valuemap:LHW yes no': shown for the added yes or no items
+changed:
+  'trigger:Linux hardware exporter: No data from collector': the standard one reads an item without history, so Zabbix cannot evaluate it and it never fires; this one also stays silent when the computer is off
+  'trigger:Linux hardware exporter: Collector sequence stalled': the standard one fires at every start of the computer, because the first value alone is both the minimum and the maximum
+  'discovery:lhw.nic.discovery': an override keeps the alerts on a lost link and a lost interface away from removable interfaces
+removed: {}
