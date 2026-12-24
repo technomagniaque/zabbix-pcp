@@ -11,7 +11,8 @@ name in ``zabbix-templates/<name>/`` is the reference. The check fails when:
 * an added trigger is not documented in ``<name>/COMPARISON.md`` with its severity, has no
   description, operational data or ``scope`` tag, or a documented trigger no longer exists;
 * the two versions share a UUID;
-* a preprocessing step has an ``error_handler`` that Zabbix ignores (JavaScript, trims, replace, throttling).
+* a preprocessing step has an ``error_handler`` that Zabbix ignores (JavaScript, trims, replace, throttling);
+* the period of a trend function, with the default macros, uses a larger unit than its shift: Zabbix never evaluates it.
 
 ``differences.yaml`` maps an object id (as printed by this tool) to a reason::
 
@@ -26,6 +27,7 @@ Requires PyYAML. SPDX-License-Identifier: MIT
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -199,6 +201,47 @@ def check_error_handlers(doc: dict) -> list[str]:
     return errors
 
 
+# Zabbix imports trendmin(/host/key,7d:now/h) but never evaluates it ("time units in time shift must be greater or equal to period
+# time unit"): the trigger stays in the unknown state, and a test that shortens the macro does not see it.
+TREND_UNITS = "hdwMy"
+_MACRO = r'\{\$(?:"[^"]*"|[^}"])*\}'
+_TREND = re.compile(r'\btrend[a-z]+\(/[^/]+/[^\[,()]+(?:\[(?:"(?:\\.|[^"\\])*"|[^\]"])*\])?,((?:' + _MACRO + r'|[^,)])+)')
+_WINDOW = re.compile(rf"\d+([{TREND_UNITS}]):now/([{TREND_UNITS}])(?:[+-].*)?")
+
+
+def check_trend_windows(doc: dict) -> list[str]:
+    """The period of a trend function, with the default value of its macros, must not use a larger unit than its shift."""
+    errors = []
+    defaults = {m["macro"]: str(m.get("value", "")) for m in doc["zabbix_export"]["templates"][0].get("macros", [])}
+
+    def default(macro: re.Match) -> str:
+        text = macro.group()
+        return defaults.get(text, defaults.get(re.sub(r":.*", "}", text, flags=re.S), text))
+
+    def walk(node, where: str) -> None:
+        if isinstance(node, list):
+            for v in node:
+                walk(v, where)
+        elif isinstance(node, dict):
+            where = str(node.get("name", where))
+            for v in node.values():
+                walk(v, where)
+        elif isinstance(node, str) and re.search(r"\btrend[a-z]+\(/", node):
+            windows = _TREND.findall(node)
+            if len(windows) != len(re.findall(r"\btrend[a-z]+\(/", node)):
+                errors.append(f"{where}: cannot read a trend function")
+            for window in windows:
+                value = re.sub(_MACRO, default, window)
+                found = _WINDOW.fullmatch(value.strip())
+                if not found:
+                    errors.append(f"{where}: cannot read the trend window {window} ({value})")
+                elif TREND_UNITS.index(found[1]) > TREND_UNITS.index(found[2]):
+                    errors.append(f"{where}: {window} ({value}) is never evaluated by Zabbix, write the period in {found[2]}")
+
+    walk(doc, "")
+    return errors
+
+
 def _load(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
@@ -221,7 +264,8 @@ def check_folder(folder: Path, standard: Path = STANDARD) -> tuple[list[str], in
     count = 0
     for name in sorted(ours):
         base, extended = _load(theirs[name]), _load(ours[name])
-        found = compare(base, extended, declared) + check_triggers(base, extended, text) + check_uuids(base, extended) + check_error_handlers(extended)
+        found = compare(base, extended, declared) + check_triggers(base, extended, text) + check_uuids(base, extended)
+        found += check_error_handlers(extended) + check_trend_windows(extended)
         errors += [f"{name}: {e}" for e in found]
         count += len(added_triggers(base, extended))
     return errors, count
