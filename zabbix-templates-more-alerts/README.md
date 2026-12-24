@@ -33,6 +33,7 @@ Each folder has a `COMPARISON.md` that lists every added alert with its severity
 
 | Template | Added alerts | Comparison |
 |---|---|---|
+| [`dell-idrac6/`](dell-idrac6/) — Dell iDRAC6 by SNMP | 34 | [COMPARISON.md](dell-idrac6/COMPARISON.md) |
 | [`linux-kernel-hw/`](linux-kernel-hw/) — Linux Kernel and Hardware Telemetry by Zabbix agent (passive and active) | 34 | [COMPARISON.md](linux-kernel-hw/COMPARISON.md) |
 | [`linux-zfs-nas/`](linux-zfs-nas/) — Linux ZFS Storage and File Services by Zabbix agent | 32 | [COMPARISON.md](linux-zfs-nas/COMPARISON.md) |
 | [`nut/`](nut/) — NUT UPS by Zabbix agent | 28 | [COMPARISON.md](nut/COMPARISON.md) |
