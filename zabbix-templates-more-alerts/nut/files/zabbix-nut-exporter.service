@@ -1,0 +1,45 @@
+# zabbix-nut-exporter - persistent NUT (upsd) poller for the "NUT UPS by Zabbix agent" template.
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=NUT exporter for the Zabbix agent (persistent upsd connections)
+Documentation=https://github.com/technomagniaque/zabbix-template-nut-ups
+After=network-online.target nut-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zabbix
+Group=zabbix
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/zabbix-nut-exporter run
+Restart=always
+RestartSec=2
+# /run/zabbix-nut-exporter/nut.json (read by the agent) and /var/lib/zabbix-nut-exporter/targets.json
+# (written by the agent UserParameter); both owned by the zabbix user.
+RuntimeDirectory=zabbix-nut-exporter
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+StateDirectory=zabbix-nut-exporter
+StateDirectoryMode=0750
+UMask=0027
+# Sandboxing: network client only, no privilege, read-only system.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

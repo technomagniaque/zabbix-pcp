@@ -1,0 +1,470 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 technomagniaque
+"""zabbix-nut-exporter - keeps persistent connections to NUT servers (upsd) and
+publishes every device and variable they serve in one JSON file read by the
+Zabbix agent (vfs.file.contents), so no process is spawned per poll.
+
+This is the exporter of the standard template plus one value, "upsd.clients": the number of clients
+(upsmon) logged in to each device. Everything else is unchanged, so both templates accept its file.
+
+Commands
+  run                       daemon (systemd service zabbix-nut-exporter)
+  once                      poll every server once and print the JSON document
+  config SERVERS [USER] [PASSWORD]
+                            called by the Zabbix agent (UserParameter
+                            nut.exporter.config[...]) with the template macros:
+                            stores the server list and credentials for the daemon
+                            and prints "OK: ..." or "ERROR: ..."
+  version                   print the version
+
+SERVERS is a comma or space separated list of host[:port] (IPv6: [addr]:port);
+the default port is 3493. Reading devices and variables needs no credentials in
+NUT; USER/PASSWORD are only sent when given (use an account without actions or
+instcmds). Only the Python standard library is used (Python >= 3.7).
+
+Configuration file (optional, key = value): /etc/zabbix-nut-exporter.conf
+  servers = 127.0.0.1        fallback list when the agent has not sent one
+  username =                 fallback credentials
+  password =
+  interval = 1               seconds between two polls of each server
+  timeout = 3                socket timeout in seconds
+  retries = 3                consecutive failures before a server is reported down
+  output = /run/zabbix-nut-exporter/nut.json
+  targets = /var/lib/zabbix-nut-exporter/targets.json
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import socket
+import sys
+import tempfile
+import threading
+import time
+
+VERSION = "1.1.0"
+DEFAULT_PORT = 3493
+CONFIG_FILE = os.environ.get("ZABBIX_NUT_EXPORTER_CONF", "/etc/zabbix-nut-exporter.conf")
+DEFAULTS = {
+    "servers": "127.0.0.1",
+    "username": "",
+    "password": "",
+    "interval": "1",
+    "timeout": "3",
+    "retries": "3",
+    "output": "/run/zabbix-nut-exporter/nut.json",
+    "targets": "/var/lib/zabbix-nut-exporter/targets.json",
+}
+HOST_RE = re.compile(r"^[A-Za-z0-9._-]{1,253}$")
+# NUT network protocol words that must not appear in a credential (they would break the line).
+BAD_CRED_RE = re.compile(r"[\s\"\\]")
+
+
+# ---------------------------------------------------------------------------
+# configuration
+# ---------------------------------------------------------------------------
+def load_config(path: str = CONFIG_FILE) -> dict:
+    cfg = dict(DEFAULTS)
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip().lower()
+                if k in cfg:
+                    cfg[k] = v.strip()
+    except FileNotFoundError:
+        pass
+    return cfg
+
+
+def parse_servers(text: str) -> list[tuple[str, int]]:
+    """'a, b:3494 [::1]:3493' -> [('a', 3493), ('b', 3494), ('::1', 3493)]."""
+    out: list[tuple[str, int]] = []
+    for tok in re.split(r"[\s,;+]+", text.strip()):
+        if not tok:
+            continue
+        m = re.match(r"^\[([0-9A-Fa-f:.]+)\](?::(\d+))?$", tok)
+        if m:
+            host, port = m.group(1), m.group(2)
+        elif tok.count(":") == 1:
+            host, port = tok.split(":")
+        elif tok.count(":") > 1:
+            host, port = tok, None          # bare IPv6 address, default port
+        else:
+            host, port = tok, None
+        if not (HOST_RE.match(host) or re.match(r"^[0-9A-Fa-f:.]+$", host)):
+            raise ValueError(f"invalid host {host!r}")
+        p = int(port) if port else DEFAULT_PORT
+        if not 0 < p < 65536:
+            raise ValueError(f"invalid port {port!r}")
+        if (host, p) not in out:
+            out.append((host, p))
+    return out
+
+
+def server_id(host: str, port: int) -> str:
+    """Same notation as upsc: 'host', 'host:port', '[v6]:port'."""
+    if port == DEFAULT_PORT:
+        return host
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
+def atomic_write(path: str, data: str, mode: int) -> None:
+    d = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=d)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+# ---------------------------------------------------------------------------
+# NUT network protocol (docs/net-protocol.txt of the NUT project)
+# ---------------------------------------------------------------------------
+class NutError(Exception):
+    pass
+
+
+def split_words(line: str) -> list[str]:
+    """Split a NUT protocol line: words, "quoted strings" with \\" and \\\\ escapes."""
+    words, cur, i, n, quoted, in_word = [], [], 0, len(line), False, False
+    while i < n:
+        c = line[i]
+        if quoted:
+            if c == "\\" and i + 1 < n:
+                cur.append(line[i + 1])
+                i += 2
+                continue
+            if c == '"':
+                quoted = False
+            else:
+                cur.append(c)
+        elif c == '"':
+            quoted, in_word = True, True
+        elif c == " ":
+            if in_word:
+                words.append("".join(cur))
+                cur, in_word = [], False
+        else:
+            cur.append(c)
+            in_word = True
+        i += 1
+    if in_word:
+        words.append("".join(cur))
+    return words
+
+
+class Connection:
+    def __init__(self, host: str, port: int, timeout: float, username: str = "", password: str = ""):
+        self.host, self.port, self.timeout = host, port, timeout
+        self.username, self.password = username, password
+        self.sock: socket.socket | None = None
+        self.rfile = None
+        self.version = ""
+        self.protocol = ""
+
+    def close(self) -> None:
+        if self.sock is not None:
+            try:
+                self.sock.sendall(b"LOGOUT\n")
+            except OSError:
+                pass
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+        self.sock, self.rfile = None, None
+
+    def _send(self, cmd: str) -> None:
+        assert self.sock is not None
+        self.sock.sendall(cmd.encode("utf-8") + b"\n")
+
+    def _line(self) -> str:
+        assert self.rfile is not None
+        raw = self.rfile.readline(65536)
+        if not raw:
+            raise NutError("connection closed by the server")
+        return raw.decode("utf-8", "replace").rstrip("\r\n")
+
+    def command(self, cmd: str) -> str:
+        self._send(cmd)
+        line = self._line()
+        if line.startswith("ERR "):
+            raise NutError(line)
+        return line
+
+    def connect(self) -> None:
+        self.close()
+        self.sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        self.rfile = self.sock.makefile("rb")
+        try:
+            self.version = self.command("VER")
+        except NutError:
+            self.version = ""
+        try:
+            self.protocol = self.command("NETVER")
+        except NutError:
+            self.protocol = ""
+        if self.username:
+            self.command(f"USERNAME {self.username}")
+        if self.password:
+            self.command(f"PASSWORD {self.password}")
+
+    def list(self, what: str) -> list[list[str]]:
+        """LIST <what> -> list of word lists between BEGIN LIST and END LIST."""
+        self._send(f"LIST {what}")
+        first = self._line()
+        if first.startswith("ERR "):
+            raise NutError(first)
+        if first != f"BEGIN LIST {what}":
+            raise NutError(f"unexpected answer {first!r}")
+        rows = []
+        while True:
+            line = self._line()
+            if line == f"END LIST {what}":
+                return rows
+            if line.startswith("ERR "):
+                raise NutError(line)
+            rows.append(split_words(line))
+
+    def clients(self, name: str) -> str | None:
+        """GET NUMLOGINS: clients logged in to a device; None when the server cannot tell."""
+        try:
+            words = split_words(self.command(f"GET NUMLOGINS {name}"))
+        except NutError as e:
+            if "ERR " not in str(e):    # connection lost, not a refusal
+                raise
+            return None
+        return words[2] if len(words) == 3 and words[0] == "NUMLOGINS" and words[2].isdigit() else None
+
+
+# ---------------------------------------------------------------------------
+# per-server poller
+# ---------------------------------------------------------------------------
+class Poller(threading.Thread):
+    def __init__(self, host: str, port: int, opts: dict, stop: threading.Event):
+        super().__init__(daemon=True, name=f"nut-{host}:{port}")
+        self.sid = server_id(host, port)
+        self.host, self.port, self.opts, self.stop_evt = host, port, opts, stop
+        self.lock = threading.Lock()
+        self.failures = 0
+        self.state = {"address": host, "port": port, "connected": 0, "error": "not polled yet",
+                      "version": "", "protocol": "", "response_time": None, "devices": 0,
+                      "last_success": None}
+        self.devices: dict[str, dict] = {}
+        self.conn = Connection(host, port, float(opts["timeout"]), opts["username"], opts["password"])
+
+    def poll_once(self) -> None:
+        start = time.monotonic()
+        try:
+            if self.conn.sock is None:
+                self.conn.connect()
+            ups = self.conn.list("UPS")
+            devices: dict[str, dict] = {}
+            for row in ups:
+                if len(row) < 2 or row[0] != "UPS":
+                    continue
+                name = row[1]
+                dev = {"name": name, "server": self.sid, "description": row[2] if len(row) > 2 else "",
+                       "available": 1, "server_connected": 1, "error": "", "vars": {}}
+                try:
+                    for v in self.conn.list(f"VAR {name}"):
+                        if len(v) >= 4 and v[0] == "VAR":
+                            dev["vars"][v[2]] = v[3]
+                except NutError as e:   # ERR DATA-STALE, ERR DRIVER-NOT-CONNECTED...
+                    msg = str(e)
+                    if "ERR " not in msg:
+                        raise
+                    dev["available"], dev["error"] = 0, msg[4:] if msg.startswith("ERR ") else msg
+                if dev["available"]:
+                    clients = self.conn.clients(name)
+                    if clients is not None:
+                        dev["vars"]["upsd.clients"] = clients
+                did = f"{name}@{self.sid}"
+                prev = self.devices.get(did, {})
+                if dev["available"]:
+                    dev["known_vars"] = sorted(dev["vars"])
+                    dev["type"] = dev["vars"].get("device.type", "ups")
+                else:   # keep what was known, so that the Zabbix discovery does not drop the items
+                    dev["known_vars"] = prev.get("known_vars", [])
+                    dev["type"] = prev.get("type", "")
+                devices[did] = dev
+            elapsed = time.monotonic() - start
+            with self.lock:
+                self.failures = 0
+                self.devices = devices
+                self.state.update(connected=1, error="", version=self.conn.version,
+                                  protocol=self.conn.protocol, response_time=round(elapsed, 6),
+                                  devices=len(devices), last_success=round(time.time(), 3))
+        except (OSError, NutError, ValueError) as e:
+            self.conn.close()
+            with self.lock:
+                self.failures += 1
+                if self.failures >= int(self.opts["retries"]):
+                    self.state.update(connected=0, error=str(e) or e.__class__.__name__, response_time=None)
+                    for dev in self.devices.values():   # keep the known devices, flag them
+                        dev.update(available=0, server_connected=0, error="NUT server unreachable", vars={})
+
+    def run(self) -> None:
+        interval = max(0.2, float(self.opts["interval"]))
+        while not self.stop_evt.is_set():
+            t0 = time.monotonic()
+            self.poll_once()
+            delay = interval - (time.monotonic() - t0)
+            if self.failures > int(self.opts["retries"]):
+                delay = max(delay, min(30.0, 2.0 ** min(self.failures - int(self.opts["retries"]), 5)))
+            self.stop_evt.wait(max(0.0, delay))
+        self.conn.close()
+
+    def snapshot(self) -> tuple[dict, dict]:
+        with self.lock:
+            return dict(self.state), json.loads(json.dumps(self.devices))
+
+
+# ---------------------------------------------------------------------------
+# daemon
+# ---------------------------------------------------------------------------
+def effective_targets(cfg: dict) -> tuple[list[tuple[str, int]], str, str]:
+    try:
+        with open(cfg["targets"], encoding="utf-8") as f:
+            t = json.load(f)
+        if t.get("servers"):
+            return parse_servers(t["servers"]), t.get("username", ""), t.get("password", "")
+    except (OSError, ValueError):
+        pass
+    return parse_servers(cfg["servers"]), cfg["username"], cfg["password"]
+
+
+def document(pollers: list[Poller], seq: int, cfg: dict) -> dict:
+    servers, devices = {}, {}
+    for p in pollers:
+        st, dv = p.snapshot()
+        servers[p.sid] = st
+        devices.update(dv)
+    return {"exporter": {"name": "zabbix-nut-exporter", "version": VERSION, "seq": seq,
+                         "interval": float(cfg["interval"]), "timestamp": round(time.time(), 3)},
+            "servers": servers, "devices": devices}
+
+
+def run(cfg: dict) -> int:
+    stop = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    signal.signal(signal.SIGINT, lambda *_: stop.set())
+    pollers: list[Poller] = []
+    key = None
+    seq = 0
+    interval = max(0.2, float(cfg["interval"]))
+    targets_mtime = None
+    while not stop.is_set():
+        try:
+            m = os.stat(cfg["targets"]).st_mtime
+        except OSError:
+            m = None
+        if key is None or m != targets_mtime:
+            targets_mtime = m
+            try:
+                servers, user, pwd = effective_targets(cfg)
+            except ValueError as e:
+                print(f"invalid server list: {e}", file=sys.stderr)
+                servers, user, pwd = [], "", ""
+            new_key = (tuple(servers), user, pwd)
+            if new_key != key:
+                for p in pollers:
+                    p.stop_evt.set()
+                opts = dict(cfg, username=user, password=pwd)
+                pollers = [Poller(h, port, opts, threading.Event()) for h, port in servers]
+                for p in pollers:
+                    p.start()
+                key = new_key
+                print(f"polling {', '.join(p.sid for p in pollers) or 'nothing'}", file=sys.stderr, flush=True)
+        seq += 1
+        try:
+            atomic_write(cfg["output"], json.dumps(document(pollers, seq, cfg), separators=(",", ":"),
+                                                   ensure_ascii=False) + "\n", 0o640)
+        except OSError as e:
+            print(f"cannot write {cfg['output']}: {e}", file=sys.stderr, flush=True)
+        stop.wait(interval)
+    for p in pollers:
+        p.stop_evt.set()
+    for p in pollers:
+        p.join(timeout=5)
+    return 0
+
+
+def once(cfg: dict) -> int:
+    servers, user, pwd = effective_targets(cfg)
+    opts = dict(cfg, username=user, password=pwd, retries="1")
+    pollers = [Poller(h, port, opts, threading.Event()) for h, port in servers]
+    for p in pollers:
+        p.poll_once()
+        p.conn.close()
+    print(json.dumps(document(pollers, 1, cfg), indent=2, ensure_ascii=False))
+    return 0 if all(p.state["connected"] for p in pollers) else 1
+
+
+def config(cfg: dict, argv: list[str]) -> int:
+    servers = argv[0].strip() if argv else ""
+    user = argv[1] if len(argv) > 1 else ""
+    pwd = argv[2] if len(argv) > 2 else ""
+    try:
+        if BAD_CRED_RE.search(user) or BAD_CRED_RE.search(pwd):
+            raise ValueError("username/password must not contain spaces, quotes or backslashes")
+        if not servers:
+            if os.path.exists(cfg["targets"]):
+                os.replace(cfg["targets"], cfg["targets"] + ".disabled")
+            lst = parse_servers(cfg["servers"])
+            print(f"OK: {len(lst)} server(s) from {CONFIG_FILE}: {', '.join(server_id(*s) for s in lst)}")
+            return 0
+        lst = parse_servers(servers)
+        if not lst:
+            raise ValueError("empty server list")
+        data = json.dumps({"servers": ",".join(server_id(*s) for s in lst), "username": user,
+                           "password": pwd}, sort_keys=True) + "\n"
+        try:
+            with open(cfg["targets"], encoding="utf-8") as f:
+                current = f.read()
+        except OSError:
+            current = None
+        if current != data:
+            atomic_write(cfg["targets"], data, 0o600)
+        print(f"OK: {len(lst)} server(s): {', '.join(server_id(*s) for s in lst)}"
+              f"{' (authenticated)' if user else ''}")
+        return 0
+    except (OSError, ValueError) as e:
+        print(f"ERROR: {e}")
+        return 0     # the agent stores the text; the template raises a trigger on it
+
+
+def main(argv: list[str]) -> int:
+    cmd = argv[1] if len(argv) > 1 else "run"
+    cfg = load_config()
+    if cmd == "run":
+        return run(cfg)
+    if cmd == "once":
+        return once(cfg)
+    if cmd == "config":
+        return config(cfg, argv[2:])
+    if cmd in ("version", "--version"):
+        print(VERSION)
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
