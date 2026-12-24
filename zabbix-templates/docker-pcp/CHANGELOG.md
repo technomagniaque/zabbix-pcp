@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.0-2 - 2026-12-24
+
+- Corrected: `docker.cpu_stats.host_pct[{#PCP.INST}]` stored `0` every second for a removed container. It now stores nothing when the CPU metrics are absent.
+- Corrected: the items of a removed container stayed enabled for 7 days, which can fill the configuration cache of a server whose hosts start many short-lived containers. They are now disabled at once (`enabled_lifetime_type: DISABLE_IMMEDIATELY`) and still deleted, with their history, after `{$DOCKER.LLD.LIFETIME}` (`7d`, unchanged).
+- New macro `{$DOCKER.NAME.NOT_MATCHES}` (default `^$`: ignores nothing) to ignore containers by name. The discovery now reads the names in the fast document instead of a separate request: `{$DOCKER.LLD.INTERVAL}` is gone, and `docker.name` must stay in `docker-fast.metrics`.
+- "Container metrics disappeared" no longer fires for a removed container, since its items are disabled.
+- Item keys and UUIDs are unchanged: the history is kept when the template is imported over the previous version.
+
 ## 1.1.0 - 2026-12-14
 
 - Added active-checks variant `template_docker_pcp_agent2_active.yaml` (visible name `Docker containers by PCP docker PMDA and Zabbix agent 2 (active)`, technical `template` `Docker containers by PCP docker PMDA and Zabbix agent 2 active`).

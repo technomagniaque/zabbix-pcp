@@ -2,6 +2,14 @@
 
 All notable changes to `NUT UPS by Zabbix agent` are documented in this file.
 
+## [7.0-2] - 2026-12-24
+
+### Fixed
+- An unreadable value made the item *not supported* (`nut.exporter.devices`, `nut.exporter.servers`, `nut.ups.alarm`, `nut.ups.power_source`, `nut.ups.realpower`, `nut.server.response_time` and `nut.experimental.sel.percent_used`; for example a UPS or a NUT server that stops answering).
+  The template asked Zabbix to discard it with `error_handler` on a JavaScript step, but Zabbix ignores that without a word. The script now
+  returns a marker that a second step discards.
+- Item keys and UUIDs are unchanged: the history is kept when the template is imported over the previous version.
+
 ## [7.0-1] - 2026-11-19
 
 ### Added

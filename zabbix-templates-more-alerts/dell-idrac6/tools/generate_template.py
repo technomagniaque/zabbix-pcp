@@ -152,14 +152,10 @@ def build(filename: str) -> dict:
         x.item(key).setdefault("triggers", []).append(t)
         return t
 
-    # --- Restart: sysUpTime follows the clock of the iDRAC6, which jumps when it is set after the start.
+    # --- Restart
     loop = f'(count({uptime},1d)>=2 and changecount({uptime},1d,"dec")>={{$IDRAC6.RESTART.COUNT.MAX}})'
     restarted = x.trigger_named(P + "Controller has been restarted")
-    x.item(SYSUPTIME)["triggers"].remove(restarted)
-    if not x.item(SYSUPTIME)["triggers"]:
-        del x.item(SYSUPTIME)["triggers"]
     restarted["expression"] = f"last({uptime})<10m and {loop}=0"
-    x.item(UPTIME)["triggers"] = [restarted]
     single(UPTIME, P + "Controller keeps restarting (>={$IDRAC6.RESTART.COUNT.MAX} times in 24h)", loop, "AVERAGE",
            "The iDRAC6 restarts again and again, so hardware faults and remote control are lost in between. Check its network cable and its firmware, then unplug the server for a minute if nothing helps: the iDRAC6 keeps running on standby power.",
            opdata="Uptime: {ITEM.LASTVALUE1}")

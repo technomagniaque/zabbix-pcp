@@ -25,7 +25,5 @@ added:
   'valuemap:LZFS pool state': labels of the pool state
   'valuemap:LZFS scan state': labels of the scrub and resilver state
   'valuemap:LZFS NFS transports': labels of the NFS listeners
-changed:
-  'trigger:ZFS NAS telemetry: No fast data from agent': nodata() reads a numeric item that keeps its history; on the master item (history 0) Zabbix 8.0 cannot evaluate it and the alert never fires
-  'trigger:ZFS NAS telemetry: No slow data from agent': same reason
+changed: {}
 removed: {}

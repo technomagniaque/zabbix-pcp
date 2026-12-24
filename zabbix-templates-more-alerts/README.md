@@ -78,6 +78,24 @@ tools/disposable-zabbix.sh run python3 -B tools/live_errors.py <name>   # unread
 tools/disposable-zabbix.sh down
 ```
 
+Play the live tests of the extended templates **one at a time**: several of them send one document per second and expect the server to
+keep up. With six at once on one disposable server, `nut`, `dell-idrac6` and `linux-hw-gpu` reported false failures.
+
+With Docker instead of Podman, set `ENGINE=docker` for every command of `disposable-zabbix.sh`. The commands then run in a container of
+the image `zbx-live-tools`, which sees this repository only; its recipe is at the top of the script.
+
+`tools/live_standard.py` plays the **standard** templates in the same way. Each scenario reproduces a defect that was corrected:
+
+```bash
+export ENGINE=docker
+tools/disposable-zabbix.sh run python3 -u -B tools/live_standard.py              # all scenarios, or name some: docker idrac
+tools/disposable-zabbix.sh run python3 -u -B tools/live_standard.py --standard DIR docker     # same on another copy: must fail on the old one
+tools/disposable-zabbix.sh run python3 -u -B tools/live_standard.py --previous DIR reimport   # old then new version: same item IDs, history kept
+```
+
+`DIR` is a copy of `zabbix-templates/` inside this repository, for example
+`mkdir -p .cache/old && git archive <commit> zabbix-templates | tar x -C .cache/old` from the root.
+
 To add a template:
 
 1. Create `<name>/tools/generate_template.py` with the helpers of `tools/extend.py` (see `linux-kernel-hw/`). Prefer alerts on

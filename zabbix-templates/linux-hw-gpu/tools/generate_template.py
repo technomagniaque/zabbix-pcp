@@ -26,13 +26,15 @@ OUTPUT = ROOT / "template_linux_hw_gpu_zabbix_agent.yaml"
 
 NS = uuid.UUID("a4b82e10-7c3d-4f19-8b2a-91d4e6f03c5a")
 EXPORT_VERSION = "7.0"
-TEMPLATE_VERSION = "7.0-1"
+TEMPLATE_VERSION = "7.0-2"
 AUTHOR = "technomagniaque"
 REPO_URL = "https://github.com/technomagniaque/zabbix-template-linux-hw-gpu"
 T = "Linux Workstation Hardware and AMD GPU by Zabbix agent"
 GROUP = "Templates/Operating systems"
 MASTER_KEY = 'vfs.file.contents["{$LHW.EXPORTER.FILE}"]'
 MTIME_KEY = 'vfs.file.time["{$LHW.EXPORTER.FILE}",modify]'
+EXISTS_KEY = 'vfs.file.exists["{$LHW.EXPORTER.FILE}"]'
+SEQ_KEY = "lhw.exporter.seq"
 
 
 def uid(seed: str) -> str:
@@ -96,7 +98,9 @@ MACROS = [
     ("{$LHW.FILE.MAX_AGE}", "15",
      "Maximum age (seconds) of the exporter JSON file before raising a stale-file alert."),
     ("{$LHW.NODATA.TIME}", "30s",
-     "Window without new exporter data or sequence increments before alerting."),
+     "Shortest time without sequence increments before alerting, counted from 1m after the start of the collector."),
+    ("{$LHW.COLLECTOR.TIME}", "2m",
+     "Time without data from the collector while the agent answers. At least 4 times {$LHW.INTERVAL.SLOW}."),
     ("{$LHW.CPU.TEMP.MAX.WARN}", "80", "Warning threshold (°C) for CPU package temperature."),
     ("{$LHW.CPU.TEMP.MAX.CRIT}", "92", "High threshold (°C) for CPU package temperature."),
     ("{$LHW.GPU.TEMP.MAX.WARN}", "85", "Warning threshold (°C) for AMD GPU junction temperature."),
@@ -175,6 +179,9 @@ def build_template() -> dict:
         "trends": "0",
         "value_type": "TEXT",
         "description": "Reads the atomic JSON state written by linux-hw-gpu-exporter via vfs.file.contents (0 forks/s).",
+        # The file is missing while the collector is stopped, and for a moment at every start. Without this step the error spreads
+        # to about 100 items, and those that this computer does not feed (discarded values) stay in error for good.
+        "preprocessing": [{"type": "CHECK_NOT_SUPPORTED", "parameters": ["0", "(?i)no such file"], "error_handler": "DISCARD_VALUE"}],
         "tags": tags(("component", "raw")),
     }
     i_mtime = {
@@ -189,12 +196,30 @@ def build_template() -> dict:
         "tags": tags(("component", "health")),
     }
 
+    i_exists = {
+        "uuid": uid("item/exists"),
+        "name": "Linux hardware exporter: Output file exists",
+        "key": EXISTS_KEY,
+        "delay": "{$LHW.INTERVAL.SLOW}",
+        "history": "{$LHW.HISTORY.SLOW}",
+        "trends": "{$LHW.TRENDS}",
+        "description": "1 when the file of the collector exists. The agent answers this even when the collector is stopped, which tells it "
+                       "from a computer that is switched off or asleep.",
+        "valuemap": {"name": "LHW yes no"},
+        "tags": tags(("component", "health")),
+    }
+
+    # nodata() needs an item that keeps its history: on the master item (history 0) Zabbix 8.0 never evaluates it.
     tr_nodata = {
         "uuid": uid("trigger/nodata"),
-        "expression": f"nodata({ref(MASTER_KEY)},{{$LHW.NODATA.TIME}})=1",
+        "expression": f"nodata({ref(SEQ_KEY)},{{$LHW.COLLECTOR.TIME}})=1 and count({ref(EXISTS_KEY)},{{$LHW.COLLECTOR.TIME}})>=3",
         "name": "Linux hardware exporter: No data from collector",
+        "opdata": "File present: {ITEM.LASTVALUE2}",
         "priority": "HIGH",
-        "description": "Zabbix agent has not returned the hardware exporter JSON within {$LHW.NODATA.TIME}.",
+        "description": "The agent answers but the collector has sent nothing for {$LHW.COLLECTOR.TIME}: no hardware alert can be raised any more. "
+                       "Read 'systemctl status linux-hw-gpu-exporter' and its journal. File present: 0 means that the service is stopped, "
+                       "or that {$LHW.EXPORTER.FILE} is not the right path.\n"
+                       "A computer that is switched off or asleep does not raise this alert.",
         "tags": tags(("scope", "availability")),
     }
     tr_stale = {
@@ -207,7 +232,6 @@ def build_template() -> dict:
         "dependencies": [dep(tr_nodata)],
         "tags": tags(("scope", "availability")),
     }
-    i_master["triggers"] = [tr_nodata]
     i_mtime["triggers"] = [tr_stale]
     base_deps = [dep(tr_nodata), dep(tr_stale)]
 
@@ -235,13 +259,14 @@ def build_template() -> dict:
             it["triggers"] = triggers
         return it
 
+    # The first value alone is both the minimum and the maximum: without count(), the alert opens at every start of the computer.
     tr_seq = {
         "uuid": uid("trigger/seq_stalled"),
-        "expression": f"min({ref('lhw.exporter.seq')},{{$LHW.NODATA.TIME}})=max({ref('lhw.exporter.seq')},{{$LHW.NODATA.TIME}})",
+        "expression": f"min({ref(SEQ_KEY)},2m)=max({ref(SEQ_KEY)},2m) and count({ref(SEQ_KEY)},{{$LHW.NODATA.TIME}}:now-1m)>0",
         "name": "Linux hardware exporter: Collector sequence stalled",
         "opdata": "Seq: {ITEM.LASTVALUE1}",
         "priority": "HIGH",
-        "description": "The hardware exporter sequence number did not increment over {$LHW.NODATA.TIME}.",
+        "description": "The hardware exporter sequence number did not increment for 2 minutes.",
         "dependencies": base_deps,
         "tags": tags(("scope", "availability")),
     }
@@ -281,6 +306,7 @@ def build_template() -> dict:
     items = [
         i_master,
         i_mtime,
+        i_exists,
         dep_item("seq", "lhw.exporter.seq", "Linux hardware exporter: Sequence",
                  "Monotonic counter incremented every collector tick.", [jsonpath("$.seq")], "health", True, triggers=[tr_seq]),
         dep_item("poll_ms", "lhw.exporter.poll_ms", "Linux hardware exporter: Poll duration",
@@ -660,6 +686,11 @@ Template version: {TEMPLATE_VERSION}"""
                 "name": "LHW link state",
                 "mappings": [{"value": "0", "newvalue": "Down"}, {"value": "1", "newvalue": "Active"}],
             },
+            {
+                "uuid": uid("valuemap/yes_no"),
+                "name": "LHW yes no",
+                "mappings": [{"value": "0", "newvalue": "No"}, {"value": "1", "newvalue": "Yes"}],
+            },
         ],
     }
 
@@ -668,6 +699,7 @@ Template version: {TEMPLATE_VERSION}"""
             "version": EXPORT_VERSION,
             "template_groups": [{"uuid": uid("group/" + GROUP), "name": GROUP}],
             "templates": [tpl],
+            "triggers": [tr_nodata],
         }
     }
 

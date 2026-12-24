@@ -22,17 +22,24 @@ OUT_PATH_ACTIVE = ROOT / "template_docker_pcp_agent2_active.yaml"
 FAST_MASTER = "pcp.fetch[docker-fast]"
 SLOW_MASTER = "pcp.fetch[docker-slow]"
 
+# The name comes from the fast document, so that short-lived containers can be ignored by name. The PCP plugin leaves out a metric
+# without any instance: no docker.name while the docker PMDA works means that no container is left. When the PMDA does not work, the
+# marker is discarded by the next step and the known containers stay as they are.
 JS_CONTAINER_DISCOVERY = """
-var rows = JSON.parse(value);
-if (!Array.isArray(rows)) {
-  throw 'Invalid pcp.discovery payload';
+var d = JSON.parse(value);
+var m = d.metrics || {};
+var st = m['pmcd.agent.status'];
+var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+if (Number(d.pmcd_ok) !== 1 || !ok) {
+  return 'unknown: docker PMDA unavailable';
 }
-return JSON.stringify(rows.map(function (r) {
-  var inst = String(r['{#PCP.INST}'] || '');
+var names = m['docker.name'] || {};
+return JSON.stringify(Object.keys(names).sort().filter(function (inst) {
+  return /^[0-9a-f]{12,}$/.test(inst);
+}).map(function (inst) {
   return {
     '{#PCP.INST}': inst,
-    '{#PCP.INST_ID}': r['{#PCP.INST_ID}'],
-    '{#PCP.METRIC}': r['{#PCP.METRIC}'],
+    '{#CONTAINER.NAME}': String(names[inst]).replace(/^\\//, ''),
     '{#CONTAINER.SHORT_ID}': inst.slice(0, 12)
   };
 }));
@@ -130,7 +137,7 @@ var tot = (m['docker.cpu_stats.cpu_usage.total_usage'] || {})['{#PCP.INST}'];
 var sys = (m['docker.cpu_stats.system_cpu_usage'] || {})['{#PCP.INST}'];
 if (tot === undefined || tot === null || tot === '' ||
     sys === undefined || sys === null || sys === '') {
-  return 0;
+  return '';
 }
 tot = Number(tot);
 sys = Number(sys);
@@ -568,7 +575,7 @@ def build(*, active: bool = False) -> dict:
         f"{c_label}: Container metrics disappeared",
         f"nodata({ref(f'docker.running[{inst}]')},{{$DOCKER.NODATA.TIME}})=1",
         "INFO",
-        "Previously discovered container stopped reporting state while docker PMDA remained active.",
+        "The container is still listed but its state no longer arrives. A removed container does not raise this alert: its items are disabled at once.",
         opdata="nodata({$DOCKER.NODATA.TIME})",
         deps=base_deps,
     )
@@ -694,8 +701,8 @@ def build(*, active: bool = False) -> dict:
             f"docker.cpu_stats.host_pct[{inst}]",
             f"{c_label} (1s): Host CPU utilization %",
             FAST_MASTER,
-            [js(JS_CPU_HOST_PCT)],
-            "Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100; 0 when stopped or CPU metrics absent).",
+            [js(JS_CPU_HOST_PCT), matches_regex(r"^[0-9]+(\.[0-9]+)?$")],
+            "Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100; 0 when stopped, no value when the CPU metrics are absent, as for a removed container).",
             units="%",
             comp="cpu",
             triggers=[tr_cpu_high],
@@ -979,31 +986,37 @@ def build(*, active: bool = False) -> dict:
         {
             "uuid": _uid("lld:docker_containers"),
             "name": "Docker container discovery",
-            "type": master_type,
-            "key": "pcp.discovery[docker.name]",
-            "delay": "{$DOCKER.LLD.INTERVAL}",
+            "type": "DEPENDENT",
+            "key": "pcp.discovery[docker.name]",  # name of the former agent key, kept so that the rule keeps its history
+            "delay": "0",
             "lifetime": "{$DOCKER.LLD.LIFETIME}",
-            "enabled_lifetime_type": "DISABLE_NEVER",
+            # A removed container never comes back: its items must not stay in the configuration cache of the server until they are deleted.
+            "enabled_lifetime_type": "DISABLE_IMMEDIATELY",
             "filter": {
                 "evaltype": "AND",
                 "conditions": [
                     {"macro": inst, "value": "{$DOCKER.CONTAINER.FILTER.MATCHES}", "formulaid": "A"},
                     {"macro": inst, "value": "{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}", "operator": "NOT_MATCHES_REGEX", "formulaid": "B"},
+                    {"macro": "{#CONTAINER.NAME}", "value": "{$DOCKER.NAME.NOT_MATCHES}", "operator": "NOT_MATCHES_REGEX", "formulaid": "C"},
                 ],
             },
-            "description": "Discovers Docker containers via pcp.discovery[docker.name] and adds 12-char {#CONTAINER.SHORT_ID}.",
+            "description": "Discovers Docker containers from docker.name of the fast document, with {#CONTAINER.NAME} and the 12-char {#CONTAINER.SHORT_ID}. The items of a removed container are disabled at once and deleted after {$DOCKER.LLD.LIFETIME}.",
+            "master_item": {"key": FAST_MASTER},
             "item_prototypes": container_protos,
             "graph_prototypes": graph_protos,
-            "preprocessing": [js(JS_CONTAINER_DISCOVERY), heartbeat("{$DOCKER.LLD.HEARTBEAT}")],
+            "preprocessing": [
+                js(JS_CONTAINER_DISCOVERY),
+                {"type": "NOT_MATCHES_REGEX", "parameters": ["^unknown"], "error_handler": "DISCARD_VALUE"},
+                heartbeat("{$DOCKER.LLD.HEARTBEAT}"),
+            ],
         }
     ]
 
     macros = [
         {"macro": "{$DOCKER.FAST.INTERVAL}", "value": "1s", "description": "Polling interval for fast (1s) Docker metrics."},
         {"macro": "{$DOCKER.SLOW.INTERVAL}", "value": "30s", "description": "Polling interval for slow (30s) Docker daemon metadata and memory breakdown."},
-        {"macro": "{$DOCKER.LLD.INTERVAL}", "value": "1m", "description": "Discovery interval for pcp.discovery[docker.name]."},
         {"macro": "{$DOCKER.LLD.HEARTBEAT}", "value": "1h", "description": "Discard-unchanged heartbeat for discovery and static metadata."},
-        {"macro": "{$DOCKER.LLD.LIFETIME}", "value": "7d", "description": "Retention period for lost discovered containers."},
+        {"macro": "{$DOCKER.LLD.LIFETIME}", "value": "7d", "description": "Time before the items of a removed container are deleted with their history. They are disabled at once."},
         {"macro": "{$DOCKER.HISTORY.FAST}", "value": "60d", "description": "History retention for fast (1s) metrics."},
         {"macro": "{$DOCKER.HISTORY.SLOW}", "value": "60d", "description": "History retention for slow (30s) metrics."},
         {"macro": "{$DOCKER.TRENDS}", "value": "1095d", "description": "Trends retention period (3 years)."},
@@ -1016,6 +1029,7 @@ def build(*, active: bool = False) -> dict:
         {"macro": "{$DOCKER.CPU.WARN}", "value": "90", "description": "Warning threshold (%) for container share of total host CPU over 3 minutes."},
         {"macro": "{$DOCKER.CONTAINER.FILTER.MATCHES}", "value": ".*", "description": "Regex of container instance IDs to discover."},
         {"macro": "{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}", "value": "^$", "description": "Regex of container instance IDs to exclude."},
+        {"macro": "{$DOCKER.NAME.NOT_MATCHES}", "value": "^$", "description": "Regex of container names to ignore, such as short-lived build containers. The default ignores nothing. Never leave it empty: an empty regex matches every name."},
     ]
 
     return {
@@ -1032,7 +1046,7 @@ def build(*, active: bool = False) -> dict:
                         "(/usr/lib/pcp/pmdas/docker) and zabbix-agent2-plugin-pcp (0 forks/s). "
                         "Zabbix Agent 2 never accesses /var/run/docker.sock directly."
                     ),
-                    "vendor": {"name": "technomagniaque", "version": "7.0-1"},
+                    "vendor": {"name": "technomagniaque", "version": "7.0-2"},
                     "groups": [{"name": GROUP_NAME}],
                     "items": items,
                     "discovery_rules": discovery_rules,

@@ -10,7 +10,7 @@ zabbix_export:
     description: Monitors Docker daemon and containers via the upstream PCP docker PMDA (/usr/lib/pcp/pmdas/docker) and zabbix-agent2-plugin-pcp (0 forks/s). Zabbix Agent 2 never accesses /var/run/docker.sock directly.
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Applications
     items:
@@ -451,11 +451,11 @@ zabbix_export:
     discovery_rules:
     - uuid: 9cdb56bf590547b88c866b1e7db59853
       name: Docker container discovery
-      type: ZABBIX_ACTIVE
+      type: DEPENDENT
       key: pcp.discovery[docker.name]
-      delay: '{$DOCKER.LLD.INTERVAL}'
+      delay: '0'
       lifetime: '{$DOCKER.LLD.LIFETIME}'
-      enabled_lifetime_type: DISABLE_NEVER
+      enabled_lifetime_type: DISABLE_IMMEDIATELY
       filter:
         evaltype: AND
         conditions:
@@ -466,7 +466,13 @@ zabbix_export:
           value: '{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}'
           operator: NOT_MATCHES_REGEX
           formulaid: B
-      description: Discovers Docker containers via pcp.discovery[docker.name] and adds 12-char {#CONTAINER.SHORT_ID}.
+        - macro: '{#CONTAINER.NAME}'
+          value: '{$DOCKER.NAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: C
+      description: Discovers Docker containers from docker.name of the fast document, with {#CONTAINER.NAME} and the 12-char {#CONTAINER.SHORT_ID}. The items of a removed container are disabled at once and deleted after {$DOCKER.LLD.LIFETIME}.
+      master_item:
+        key: pcp.fetch[docker-fast]
       item_prototypes:
       - uuid: c59d5ff94e574c2db13ccd8396b73ad3
         name: 'Docker [{#CONTAINER.SHORT_ID}]: Name'
@@ -576,7 +582,7 @@ zabbix_export:
           name: 'Docker [{#CONTAINER.SHORT_ID}]: Container metrics disappeared'
           opdata: nodata({$DOCKER.NODATA.TIME})
           priority: INFO
-          description: Previously discovered container stopped reporting state while docker PMDA remained active.
+          description: 'The container is still listed but its state no longer arrives. A removed container does not raise this alert: its items are disabled at once.'
           tags:
           - tag: scope
             value: availability
@@ -721,13 +727,17 @@ zabbix_export:
         value_type: FLOAT
         history: '{$DOCKER.HISTORY.FAST}'
         trends: '{$DOCKER.TRENDS}'
-        description: Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100; 0 when stopped or CPU metrics absent).
+        description: Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100; 0 when stopped, no value when the CPU metrics are absent, as for a removed container).
         master_item:
           key: pcp.fetch[docker-fast]
         preprocessing:
         - type: JAVASCRIPT
           parameters:
-          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar running = (m['docker.running'] || {})['{#PCP.INST}'];\nif (running !== undefined && Number(running) === 0) {\n  return 0;\n}\nvar tot = (m['docker.cpu_stats.cpu_usage.total_usage'] || {})['{#PCP.INST}'];\nvar sys = (m['docker.cpu_stats.system_cpu_usage'] || {})['{#PCP.INST}'];\nif (tot === undefined || tot === null || tot === '' ||\n    sys === undefined || sys === null || sys === '') {\n  return 0;\n}\ntot = Number(tot);\nsys = Number(sys);\nif (!isFinite(tot) || !isFinite(sys) || sys <= 0 || tot <= 0) {\n  return 0;\n}\nvar pct = (tot / sys) * 100;\nif (pct < 0) pct = 0;\nif (pct > 100) pct = 100;\nreturn Math.round(pct * 100) / 100;"
+          - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar running = (m['docker.running'] || {})['{#PCP.INST}'];\nif (running !== undefined && Number(running) === 0) {\n  return 0;\n}\nvar tot = (m['docker.cpu_stats.cpu_usage.total_usage'] || {})['{#PCP.INST}'];\nvar sys = (m['docker.cpu_stats.system_cpu_usage'] || {})['{#PCP.INST}'];\nif (tot === undefined || tot === null || tot === '' ||\n    sys === undefined || sys === null || sys === '') {\n  return '';\n}\ntot = Number(tot);\nsys = Number(sys);\nif (!isFinite(tot) || !isFinite(sys) || sys <= 0 || tot <= 0) {\n  return 0;\n}\nvar pct = (tot / sys) * 100;\nif (pct < 0) pct = 0;\nif (pct > 100) pct = 100;\nreturn Math.round(pct * 100) / 100;"
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+(\.[0-9]+)?$
+          error_handler: DISCARD_VALUE
         tags:
         - tag: component
           value: cpu
@@ -1395,7 +1405,11 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var rows = JSON.parse(value);\nif (!Array.isArray(rows)) {\n  throw 'Invalid pcp.discovery payload';\n}\nreturn JSON.stringify(rows.map(function (r) {\n  var inst = String(r['{#PCP.INST}'] || '');\n  return {\n    '{#PCP.INST}': inst,\n    '{#PCP.INST_ID}': r['{#PCP.INST_ID}'],\n    '{#PCP.METRIC}': r['{#PCP.METRIC}'],\n    '{#CONTAINER.SHORT_ID}': inst.slice(0, 12)\n  };\n}));"
+        - "var d = JSON.parse(value);\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (Number(d.pmcd_ok) !== 1 || !ok) {\n  return 'unknown: docker PMDA unavailable';\n}\nvar names = m['docker.name'] || {};\nreturn JSON.stringify(Object.keys(names).sort().filter(function (inst) {\n  return /^[0-9a-f]{12,}$/.test(inst);\n}).map(function (inst) {\n  return {\n    '{#PCP.INST}': inst,\n    '{#CONTAINER.NAME}': String(names[inst]).replace(/^\\//, ''),\n    '{#CONTAINER.SHORT_ID}': inst.slice(0, 12)\n  };\n}));"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - ^unknown
+        error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - '{$DOCKER.LLD.HEARTBEAT}'
@@ -1406,15 +1420,12 @@ zabbix_export:
     - macro: '{$DOCKER.SLOW.INTERVAL}'
       value: 30s
       description: Polling interval for slow (30s) Docker daemon metadata and memory breakdown.
-    - macro: '{$DOCKER.LLD.INTERVAL}'
-      value: 1m
-      description: Discovery interval for pcp.discovery[docker.name].
     - macro: '{$DOCKER.LLD.HEARTBEAT}'
       value: 1h
       description: Discard-unchanged heartbeat for discovery and static metadata.
     - macro: '{$DOCKER.LLD.LIFETIME}'
       value: 7d
-      description: Retention period for lost discovered containers.
+      description: Time before the items of a removed container are deleted with their history. They are disabled at once.
     - macro: '{$DOCKER.HISTORY.FAST}'
       value: 60d
       description: History retention for fast (1s) metrics.
@@ -1451,6 +1462,9 @@ zabbix_export:
     - macro: '{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}'
       value: ^$
       description: Regex of container instance IDs to exclude.
+    - macro: '{$DOCKER.NAME.NOT_MATCHES}'
+      value: ^$
+      description: 'Regex of container names to ignore, such as short-lived build containers. The default ignores nothing. Never leave it empty: an empty regex matches every name.'
     tags:
     - tag: class
       value: application

@@ -1,6 +1,5 @@
 # Reasons for every difference with ../../zabbix-templates/linux-hw-gpu/ (read by ../tools/compare_versions.py).
 added:
-  'item:vfs.file.exists["{$LHW.EXPORTER.FILE}"]': tells a stopped collector from a computer that is switched off or asleep
   'item:lhw.gpu.count': a card that only changed its number (card0, card1) must not look like a missing card
   'item:lhw.rdma.count': an RDMA device that was only renamed must not look like a missing one
   'prototype:vfs.file.contents["/sys/class/drm/{#LHW.GPU}/device/power/runtime_status"]': card on the bus, asleep or gone; read by the agent, without the collector
@@ -23,10 +22,6 @@ added:
   'prototype:lhw.rdma.errors["{#LHW.RDMA}"]': errors of the physical link
   'valuemap:LHW presence': shown for lhw.rdma.present
   'valuemap:LHW interface state': shown for lhw.nic.link
-  'valuemap:LHW yes no': shown for the added yes or no items
 changed:
-  'item:vfs.file.contents["{$LHW.EXPORTER.FILE}"]': a missing file no longer puts about 100 items in error; those that the computer does not feed stayed in error for good and muted the alerts that read them
-  'trigger:Linux hardware exporter: No data from collector': the standard one reads an item without history, so Zabbix cannot evaluate it and it never fires; this one also stays silent when the computer is off
-  'trigger:Linux hardware exporter: Collector sequence stalled': the standard one fires at every start of the computer, because the first value alone is both the minimum and the maximum
   'discovery:lhw.nic.discovery': an override keeps the alerts on a lost link and a lost interface away from removable interfaces
 removed: {}

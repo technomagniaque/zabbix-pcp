@@ -14,10 +14,10 @@ zabbix_export:
       Author: technomagniaque
       Source: https://github.com/technomagniaque/zabbix-template-linux-hw-gpu
       License: MIT
-      Template version: 7.0-1
+      Template version: 7.0-2
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Operating systems
     items:
@@ -108,13 +108,13 @@ zabbix_export:
         dependencies: &id004
         - &id001
           name: 'Linux hardware exporter: No data from collector'
-          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.contents["{$LHW.EXPORTER.FILE}"],{$LHW.NODATA.TIME})=1
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
         - &id002
           name: 'Linux hardware exporter: Output file is stale'
           expression: fuzzytime(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.time["{$LHW.EXPORTER.FILE}",modify],{$LHW.FILE.MAX_AGE})=0
         - &id003
           name: 'Linux hardware exporter: Collector sequence stalled'
-          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME})=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME})
+          expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
         tags:
         - tag: scope
           value: performance
@@ -171,11 +171,11 @@ zabbix_export:
         value: health
       triggers:
       - uuid: 94bdad406b144e6b867be4fd4d419090
-        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME})=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME})
+        expression: min(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,2m)=max(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,2m) and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.NODATA.TIME}:now-1m)>0
         name: 'Linux hardware exporter: Collector sequence stalled'
         opdata: 'Seq: {ITEM.LASTVALUE1}'
         priority: HIGH
-        description: The hardware exporter sequence number did not increment over {$LHW.NODATA.TIME}.
+        description: The hardware exporter sequence number did not increment for 2 minutes.
         dependencies:
         - *id001
         - *id002
@@ -534,18 +534,27 @@ zabbix_export:
       trends: '0'
       value_type: TEXT
       description: Reads the atomic JSON state written by linux-hw-gpu-exporter via vfs.file.contents (0 forks/s).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '0'
+        - (?i)no such file
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: raw
-      triggers:
-      - uuid: 65092fbeb8d34e54b833fc606a1dd39c
-        expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.contents["{$LHW.EXPORTER.FILE}"],{$LHW.NODATA.TIME})=1
-        name: 'Linux hardware exporter: No data from collector'
-        priority: HIGH
-        description: Zabbix agent has not returned the hardware exporter JSON within {$LHW.NODATA.TIME}.
-        tags:
-        - tag: scope
-          value: availability
+    - uuid: 4bd8b639b1264f5f8f753ed065549c55
+      name: 'Linux hardware exporter: Output file exists'
+      key: vfs.file.exists["{$LHW.EXPORTER.FILE}"]
+      delay: '{$LHW.INTERVAL.SLOW}'
+      history: '{$LHW.HISTORY.SLOW}'
+      trends: '{$LHW.TRENDS}'
+      description: 1 when the file of the collector exists. The agent answers this even when the collector is stopped, which tells it from a computer that is switched off or asleep.
+      valuemap:
+        name: LHW yes no
+      tags:
+      - tag: component
+        value: health
     - uuid: 9ba754f8f6444063aff67886b5d178f9
       name: 'Linux hardware exporter: Output file mtime'
       key: vfs.file.time["{$LHW.EXPORTER.FILE}",modify]
@@ -566,7 +575,7 @@ zabbix_export:
         description: The hardware exporter JSON file has not been updated for more than {$LHW.FILE.MAX_AGE} seconds.
         dependencies:
         - name: 'Linux hardware exporter: No data from collector'
-          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.contents["{$LHW.EXPORTER.FILE}"],{$LHW.NODATA.TIME})=1
+          expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
         tags:
         - tag: scope
           value: availability
@@ -1461,7 +1470,10 @@ zabbix_export:
       description: Maximum age (seconds) of the exporter JSON file before raising a stale-file alert.
     - macro: '{$LHW.NODATA.TIME}'
       value: 30s
-      description: Window without new exporter data or sequence increments before alerting.
+      description: Shortest time without sequence increments before alerting, counted from 1m after the start of the collector.
+    - macro: '{$LHW.COLLECTOR.TIME}'
+      value: 2m
+      description: Time without data from the collector while the agent answers. At least 4 times {$LHW.INTERVAL.SLOW}.
     - macro: '{$LHW.CPU.TEMP.MAX.WARN}'
       value: '80'
       description: Warning threshold (°C) for CPU package temperature.
@@ -1513,3 +1525,22 @@ zabbix_export:
         newvalue: Down
       - value: '1'
         newvalue: Active
+    - uuid: 18216824206e4afd9af0b4babce29940
+      name: LHW yes no
+      mappings:
+      - value: '0'
+        newvalue: 'No'
+      - value: '1'
+        newvalue: 'Yes'
+  triggers:
+  - uuid: 65092fbeb8d34e54b833fc606a1dd39c
+    expression: nodata(/Linux Workstation Hardware and AMD GPU by Zabbix agent/lhw.exporter.seq,{$LHW.COLLECTOR.TIME})=1 and count(/Linux Workstation Hardware and AMD GPU by Zabbix agent/vfs.file.exists["{$LHW.EXPORTER.FILE}"],{$LHW.COLLECTOR.TIME})>=3
+    name: 'Linux hardware exporter: No data from collector'
+    opdata: 'File present: {ITEM.LASTVALUE2}'
+    priority: HIGH
+    description: |-
+      The agent answers but the collector has sent nothing for {$LHW.COLLECTOR.TIME}: no hardware alert can be raised any more. Read 'systemctl status linux-hw-gpu-exporter' and its journal. File present: 0 means that the service is stopped, or that {$LHW.EXPORTER.FILE} is not the right path.
+      A computer that is switched off or asleep does not raise this alert.
+    tags:
+    - tag: scope
+      value: availability

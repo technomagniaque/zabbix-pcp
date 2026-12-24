@@ -17,10 +17,10 @@ zabbix_export:
       Author: technomagniaque
       Source: https://github.com/technomagniaque/zabbix-template-linux-kernel-hw
       License: MIT
-      Template version: 7.0-1
+      Template version: 7.0-3
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-3
     groups:
     - name: Templates/Operating systems
     items:
@@ -59,6 +59,15 @@ zabbix_export:
       tags:
       - tag: component
         value: os
+      triggers:
+      - uuid: ad02e2d30c3741428d42e0c7137cc50d
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
+        name: 'Linux kernel telemetry: No fast telemetry data'
+        priority: HIGH
+        description: Zabbix agent has not returned linux.telemetry[fast] within {$LKH.NODATA.FAST}. Check zabbix-agent / zabbix-agent2, 20-linux-telemetry.conf and /usr/local/bin/linux-telemetry.sh.
+        tags:
+        - tag: scope
+          value: availability
     - uuid: 56281506be004fdd8bc89ebfe43d3016
       name: 'CPU: Hwmon max temperature'
       type: DEPENDENT
@@ -91,7 +100,7 @@ zabbix_export:
         description: Maximum CPU hwmon temperature stayed above {$LKH.CPU.TEMP.MAX.WARN}°C for 3 minutes.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         - name: 'CPU: Hwmon temperature is critical (>{$LKH.CPU.TEMP.MAX.CRIT}°C for 3m)'
           expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.hwmon.cpu_max_c,3m)>{$LKH.CPU.TEMP.MAX.CRIT}
         tags:
@@ -105,7 +114,7 @@ zabbix_export:
         description: Maximum CPU hwmon temperature stayed above {$LKH.CPU.TEMP.MAX.CRIT}°C for 3 minutes. Check cooling, fans and airflow immediately.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: performance
@@ -141,7 +150,7 @@ zabbix_export:
         description: Maximum NVMe hwmon temperature stayed above {$LKH.NVME.TEMP.MAX.WARN}°C for 3 minutes.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         - name: 'NVMe: Hwmon temperature is critical (>{$LKH.NVME.TEMP.MAX.CRIT}°C for 3m)'
           expression: min(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.hwmon.nvme_max_c,3m)>{$LKH.NVME.TEMP.MAX.CRIT}
         tags:
@@ -155,7 +164,7 @@ zabbix_export:
         description: Maximum NVMe hwmon temperature stayed above {$LKH.NVME.TEMP.MAX.CRIT}°C for 3 minutes. Thermal throttling or drive degradation risk.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
         tags:
         - tag: scope
           value: performance
@@ -206,7 +215,7 @@ zabbix_export:
         description: Kernel softnet dropped incoming packets over the last minute. Check net.core.netdev_max_backlog, NAPI budget and NIC IRQ distribution.
         dependencies:
         - name: 'Linux kernel telemetry: No fast telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
         tags:
         - tag: scope
           value: performance
@@ -299,7 +308,18 @@ zabbix_export:
         description: One or more systemd units are in the failed state. Inspect with 'systemctl --failed'.
         dependencies:
         - name: 'Linux kernel telemetry: No slow telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 0998d02e85ea4d9db3603c23cdbbf0e6
+        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
+        name: 'Linux kernel telemetry: No slow telemetry data'
+        priority: WARNING
+        description: Zabbix agent has not returned linux.telemetry[slow] within {$LKH.NODATA.SLOW}. Check systemctl permissions and /usr/local/bin/linux-telemetry.sh slow.
+        dependencies:
+        - name: 'Linux kernel telemetry: No fast telemetry data'
+          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.fs.file_nr_alloc,{$LKH.NODATA.FAST})=1
         tags:
         - tag: scope
           value: availability
@@ -389,15 +409,6 @@ zabbix_export:
       trends: '0'
       value_type: TEXT
       description: Collects fast Linux kernel telemetry as JSON via UserParameter linux.telemetry[fast] (/proc/vmstat, /proc/net/snmp, /proc/net/softnet_stat, entropy, file-nr, cpufreq).
-      triggers:
-      - uuid: ad02e2d30c3741428d42e0c7137cc50d
-        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
-        name: 'Linux kernel telemetry: No fast telemetry data'
-        priority: HIGH
-        description: Zabbix agent has not returned linux.telemetry[fast] within {$LKH.NODATA.FAST}. Check zabbix-agent / zabbix-agent2, 20-linux-telemetry.conf and /usr/local/bin/linux-telemetry.sh.
-        tags:
-        - tag: scope
-          value: availability
       tags:
       - tag: component
         value: raw
@@ -410,18 +421,6 @@ zabbix_export:
       trends: '0'
       value_type: TEXT
       description: Collects slow Linux telemetry as JSON via UserParameter linux.telemetry[slow] (systemd active/failed unit counts and CPU/NVMe hwmon max temperatures).
-      triggers:
-      - uuid: 0998d02e85ea4d9db3603c23cdbbf0e6
-        expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.telemetry[slow],{$LKH.NODATA.SLOW})=1
-        name: 'Linux kernel telemetry: No slow telemetry data'
-        priority: WARNING
-        description: Zabbix agent has not returned linux.telemetry[slow] within {$LKH.NODATA.SLOW}. Check systemctl permissions and /usr/local/bin/linux-telemetry.sh slow.
-        dependencies:
-        - name: 'Linux kernel telemetry: No fast telemetry data'
-          expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active/linux.telemetry[fast],{$LKH.NODATA.FAST})=1
-        tags:
-        - tag: scope
-          value: availability
       tags:
       - tag: component
         value: raw

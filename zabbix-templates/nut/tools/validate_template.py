@@ -433,6 +433,9 @@ def apply_steps(steps: list[dict], value: str, lld: dict | None = None):
         elif s["type"] == "JAVASCRIPT":
             value = run_js(p[0], value)
             value = value if isinstance(value, str) else json.dumps(value)
+        elif s["type"] == "NOT_MATCHES_REGEX":
+            if re.search(p[0], value):
+                return None  # DISCARD_VALUE
         elif s["type"] == "DISCARD_UNCHANGED_HEARTBEAT":
             pass
         else:
@@ -553,9 +556,9 @@ def check_end_to_end(tpl: dict) -> None:
             err(f"{nm} {key} = {got!r}, expected {want!r}")
     for nm, key in (("stale", "nut.ups.status"), ("stale", "nut.ups.power_source"), ("psu1", "nut.battery.charge")):
         try:
-            dev(nm, key)
-            err(f"{nm} {key} should fail (value discarded)")
-        except Exception:  # noqa: BLE001
+            if dev(nm, key) is not None:
+                err(f"{nm} {key} should be discarded")
+        except Exception:  # noqa: BLE001  (missing JSONPath, discarded too)
             pass
     # status flags used by the triggers
     flag = lambda f, s: re.search(f"(^| ){f}( |$)", s) is not None  # noqa: E731

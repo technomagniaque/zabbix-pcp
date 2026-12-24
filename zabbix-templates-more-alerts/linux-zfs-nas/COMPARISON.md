@@ -3,7 +3,7 @@
 | | [Standard version](../../zabbix-templates/linux-zfs-nas/) | Extended alerts version (this folder) |
 |---|---|---|
 | Items and keys of the standard version | yes | **the same**, checked by `tools/run_checks.sh` |
-| Alerts of the standard version | yes | the same, with two [corrections](#changed-alerts) |
+| Alerts of the standard version | yes | the same |
 | Added alerts | — | 32 (29 on the host, 3 on every discovered pool) |
 | Added items | — | 20, plus 1 per pool |
 | Changes on the monitored host | — | none for 16 of the added alerts; the other 16 need one script and one agent file |
@@ -63,14 +63,7 @@ the name of the devices in the event name, hence in the notification.
 | ZFS pool: Resilver in progress, redundancy is reduced | WARNING | immediately | Another failure may lose the pool | Disk replaced by a spare |
 | ZFS NAS telemetry: Detailed pool status stopped arriving | WARNING | 10m | The alerts of this table would be blind | Hung `zpool` command |
 
-## Changed alerts
-
-| Alert | Change | Why |
-|---|---|---|
-| ZFS NAS telemetry: No fast data from agent | `nodata()` reads `zfs.arc.size` instead of `nas.telemetry[fast]` | The master item keeps no history, so Zabbix 8.0 reports "item history is disabled" and **the alert never fires**. Seen in production |
-| ZFS NAS telemetry: No slow data from agent | `nodata()` reads `zfs.pool.size` instead of `nas.telemetry[slow]` | Same |
-
-When a host moves from the standard version, its two old "No ... data from agent" alerts stay on it: delete them by hand.
+The correction of the two "No ... data from agent" alerts, first made here, is now in the standard version too (7.0-2).
 
 ## One failure, sometimes two alerts
 

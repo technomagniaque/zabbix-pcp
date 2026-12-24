@@ -27,7 +27,6 @@ PAST = "30d:now/d"
 MACROS = [
     ("ALWAYS.ON", "0", "0 - computer that is switched off or sleeps: its silence raises nothing. 1 - server: its silence raises a High alert."),
     ("SILENT.TIME", "5m", "Time without any answer of the agent before the alert, when {$LHW.ALWAYS.ON} is 1."),
-    ("COLLECTOR.TIME", "2m", "Time without data from the collector while the agent answers. At least 4 times {$LHW.INTERVAL.SLOW}."),
     ("RESTARTS.MAX", "5", "Average threshold for the number of collector restarts within 1h. Each start of the computer counts for one."),
     ("POLL.MAX.WARN", "500", "Warning threshold (ms) for the average time that one reading of the sensors takes."),
     ("CPU.FREQ.PCT.MIN", "50", "Warning threshold: highest frequency of any core within 30m, in % of the highest one of the last 30 days."),
@@ -53,7 +52,6 @@ MACROS = [
 VALUEMAPS = {
     "LHW presence": [("0", "Missing"), ("1", "Present")],
     "LHW interface state": [("-1", "Gone"), ("0", "Down"), ("1", "Up")],
-    "LHW yes no": [("0", "No"), ("1", "Yes")],
 }
 TAGS = {"rdma": "rdma-port"}
 COLLECTOR_ALERTS = (f"{C}: No data from collector", f"{C}: Output file is stale", f"{C}: Collector sequence stalled")
@@ -72,29 +70,8 @@ def build(filename: str) -> dict:
     protos = {t["name"]: t for rule in rules.values() for t in rule.get("trigger_prototypes", []) +
               [t for i in rule["item_prototypes"] for t in i.get("trigger_prototypes", [])]}
 
-    # --- the two alerts of the standard version that do not work
     exists, seq = r(EXISTS), r("lhw.exporter.seq")
-    no_data, stalled = x.trigger_named(COLLECTOR_ALERTS[0]), x.trigger_named(COLLECTOR_ALERTS[2])
-    no_data["expression"] = f"nodata({seq},{{$LHW.COLLECTOR.TIME}})=1 and count({exists},{{$LHW.COLLECTOR.TIME}})>=3"
-    no_data["opdata"] = "File present: {ITEM.LASTVALUE2}"
-    no_data["description"] = (
-        "The computer answers but its collector sends nothing: no hardware alert can be raised any more. Read 'systemctl status linux-hw-gpu-exporter' "
-        "and its journal. File present: 0 means that the service is stopped, or that {$LHW.EXPORTER.FILE} is not the right path.\n"
-        "A computer that is switched off or asleep does not raise this alert.")
-    stalled["expression"] = f"min({seq},2m)=max({seq},2m) and count({seq},{{$LHW.NODATA.TIME}}:now-1m)>0"
-    x.item(MASTER)["triggers"].remove(no_data)
-    if not x.item(MASTER)["triggers"]:
-        del x.item(MASTER)["triggers"]
-    x.export["triggers"] = [no_data] + x.export.get("triggers", [])
-    fixed = {t["name"]: t["expression"] for t in (no_data, stalled)}
-    for t in [*x.triggers(), *protos.values()]:
-        for d in t.get("dependencies", []):
-            d["expression"] = fixed.get(d["name"], d["expression"])
     silent = tuple(x.trigger_named(n) for n in COLLECTOR_ALERTS)
-
-    # The file is missing while the collector is stopped, and for a moment at every start. The error would spread to about 100 items, and
-    # those that this computer does not feed (discarded values) would stay in error for good, which mutes the alerts that read them.
-    x.item(MASTER)["preprocessing"] = [{"type": "CHECK_NOT_SUPPORTED", "parameters": ["0", "(?i)no such file"], "error_handler": "DISCARD_VALUE"}]
 
     # --- helpers
     def path(p, missing=None):
@@ -148,9 +125,6 @@ def build(filename: str) -> dict:
 
     # --- the computer and its collector
     items = x.tpl["items"]
-    items.append(item(EXISTS, f"{C}: Output file exists",
-                      "1 while the collector runs. The agent answers this request even when the collector is stopped: this is how a stopped collector is told from a computer that is switched off.",
-                      "health", [], native=True, valuemap="LHW yes no"))
     for kind, label in (("gpus", "AMD GPUs"), ("rdma", "RDMA ports")):
         items.append(item(f"lhw.{kind.rstrip('s')}.count", f"Number of {label}",
                           "Number of entries in the document of the collector. The alerts on a missing device read it, so that a device that only changed its name raises nothing.",

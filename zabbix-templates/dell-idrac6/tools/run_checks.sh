@@ -3,7 +3,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tools/generate_template.py" --check
 PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tools/validate_template.py"
-if grep -rnE --exclude-dir=__pycache__ --exclude-dir=.cache '192\.168\.|4MWV0L1|z640|ol95|r710|apart-lab' \
+# LAB_STRINGS: other strings to refuse (serial numbers...), given by the environment and never written here.
+if grep -rnE --exclude-dir=__pycache__ --exclude-dir=.cache '192\.168\.|z640|ol95|r710|apart-lab'"${LAB_STRINGS:+|$LAB_STRINGS}" \
   "$ROOT/template_dell_idrac6_snmp.yaml" "$ROOT/README.md" "$ROOT/README.fr.md" "$ROOT/CHANGELOG.md"; then
   echo "FAIL: lab-specific strings found" >&2
   exit 1
