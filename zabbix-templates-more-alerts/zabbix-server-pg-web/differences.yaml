@@ -1,0 +1,44 @@
+# Reasons for every difference with ../../zabbix-templates/zabbix-server-pg-web/ (read by ../tools/compare_versions.py).
+added:
+  'item:zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT}]': the standard version watches the database and the services, not the Zabbix server itself. One request gives all its counters, and the key does not clash with the template "Zabbix server health"
+  'item:zabbix[stats,{$ZBXPG.SERVER.HOST},{$ZBXPG.SERVER.PORT},queue,10m]': the late items are not part of the general statistics
+  'item:zbxpg.server.clock': a jump of this clock shows how long nothing was stored
+  'item:zbxpg.server.boottime': counts the starts of the server
+  'item:zbxpg.server.uptime': tells a restart, and leaves out the first hours of the trend cache
+  'item:zbxpg.server.cache.config': the server stops when this cache is full
+  'item:zbxpg.server.cache.trend': the server stops when this cache is full
+  'item:zbxpg.server.cache.index': the server accepts no value when this cache is full
+  'item:zbxpg.server.cache.history': shows a database that does not keep up
+  'item:zbxpg.server.vcache.mode': tells that the value cache is too small
+  'item:zbxpg.server.values.rate': shows that most of the collection stopped while the server runs
+  'item:zbxpg.server.preproc.queue': values that pile up in memory
+  'item:zbxpg.server.busy': computes the two items below once
+  'item:zbxpg.server.busy.max': one alert for all types of processes instead of one per type
+  'item:zbxpg.server.busy.names': names of the saturated processes in the notification
+  'item:zbxpg.server.items': an abnormal growth comes before a full cache
+  'item:zbxpg.server.items.unsupported': many items that stop working at once
+  'item:vfs.fs.size["{$ZBXPG.DATA.PATH}",pfree]': PostgreSQL stops when its disk is full
+  'item:vfs.fs.size["{$ZBXPG.DATA.PATH}",free]': base of the estimated date of a full disk
+  'item:web.page.regexp["{$ZBXPG.WEB.URL}",,,"{$ZBXPG.WEB.PATTERN}"]': active services do not prove that the login page works
+  'item:web.certificate.get["{$ZBXPG.CERT.HOST}",{$ZBXPG.CERT.PORT}]': expiry of the certificate of the web interface
+  'item:zbxpg.health.ok': tells whether the extended fields of the exporter arrive
+  'item:zbxpg.health.error': reason shown in the alert
+  'item:zbxpg.health.crash_time': a crash recovery keeps the service active, so nothing else shows it
+  'item:zbxpg.health.postmaster_start': tells a restart
+  'item:zbxpg.health.conns_pct': the standard version counts the connections of one database and compares them with a fixed number
+  'item:zbxpg.health.lock_wait_s': a blocked query can block the Zabbix server
+  'item:zbxpg.health.idle_xact_s': a forgotten transaction prevents the cleaning of the database
+  'item:zbxpg.health.xact_s': same, for a query that never ends
+  'item:zbxpg.health.xid_pct': PostgreSQL refuses writes when the identifiers run out
+  'item:zbxpg.tsdb.jobs_failed': the standard version counts chunks, not failed jobs
+  'item:zbxpg.tsdb.jobs_failed_names': names of the jobs in the notification
+  'item:zbxpg.tsdb.jobs_late_s': a job that never starts has no failure to report
+  'item:zbxpg.tsdb.compress_lag_s': result of the compression, whatever the jobs say
+  'item:zbxpg.tsdb.retention_lag_s': result of the housekeeper
+  'prototype:zbxpg.svc.restarts["{#ZBXPG.SVC}"]': a service in a restart loop often looks active when it is checked
+  'discovery:zbxpg.job.discovery': the standard version does not know the backups
+  'prototype:zbxpg.job.result["{#ZBXPG.JOB}"]': result of the last backup
+  'prototype:zbxpg.job.last_success["{#ZBXPG.JOB}"]': age of the last good backup, kept by Zabbix over a reboot
+changed:
+  'trigger:Zabbix server extra exporter: No data from collector': nodata() reads a numeric item that keeps its history; on the master item (history 0) Zabbix 8.0 cannot evaluate it and the alert never fires
+removed: {}
