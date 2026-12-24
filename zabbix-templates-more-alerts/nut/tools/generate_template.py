@@ -96,10 +96,6 @@ JS_UPTIME = "var e = JSON.parse(value);\nreturn Math.floor(e.seq * e.interval / 
 VALUEMAPS = {"NUT voltage regulation": ["None", "Reducing (TRIM)", "Raising (BOOST)"], "NUT on battery": ["No", "Yes"]}
 
 
-def js(code: str) -> dict:
-    return {"type": "JAVASCRIPT", "parameters": [code], "error_handler": "DISCARD_VALUE"}
-
-
 def path(p: str) -> dict:
     return {"type": "JSONPATH", "parameters": [p], "error_handler": "DISCARD_VALUE"}
 
@@ -175,18 +171,18 @@ def build(filename: str) -> dict:
 
     status = r"\|ups\.status\|"
     device_item("ups.on_battery", "On battery", status, "1 while ups.status contains OB. Stored every {$NUT.ONBATTERY.HEARTBEAT}, so that short delays can be measured.",
-                "power", js(JS_ON_BATTERY), heartbeat("ONBATTERY.HEARTBEAT"), only_ups=True, valuemap="NUT on battery")
+                "power", *extend.script(JS_ON_BATTERY), heartbeat("ONBATTERY.HEARTBEAT"), only_ups=True, valuemap="NUT on battery")
     device_item("ups.avr", "Voltage regulation", status, "Correction of the input voltage by the UPS, decoded from ups.status: 0 - none, 1 - TRIM, 2 - BOOST.",
-                "power", js(JS_AVR), heartbeat(), only_ups=True, valuemap="NUT voltage regulation")
+                "power", *extend.script(JS_AVR), heartbeat(), only_ups=True, valuemap="NUT voltage regulation")
     device_item("device.fingerprint", "Measurements in one line", status,
                 "Input, output, load, battery and temperature values, in one line that changes as soon as one of them does. \"-\" when the device publishes fewer than 3 of them.",
-                "raw", js(JS_FINGERPRINT), heartbeat(), only_ups=True, kind="CHAR", history="7d")
+                "raw", *extend.script(JS_FINGERPRINT), heartbeat(), only_ups=True, kind="CHAR", history="7d")
     device_item("ups.timer.shutdown", "Shutdown timer", r"\|ups\.timer\.shutdown\|", "NUT variable ups.timer.shutdown. Time before the output is cut; 0 when nothing is planned, or during a forced shutdown (FSD), which has its own alert.",
-                "power", js(JS_TIMER), heartbeat(), unit="s", kind="FLOAT")
+                "power", *extend.script(JS_TIMER), heartbeat(), unit="s", kind="FLOAT")
     device_item("battery.date.unix", "Battery date (decoded)", r"\|battery\.(mfr\.)?date\|", "battery.date, or battery.mfr.date, as a date. 0 when it is missing, not readable or earlier than 2010 (dummy date).",
-                "inventory", js(JS_DATE), heartbeat("HEARTBEAT.INVENTORY"), unit="unixtime")
+                "inventory", *extend.script(JS_DATE), heartbeat("HEARTBEAT.INVENTORY"), unit="unixtime")
     device_item("output.voltage.deviation", "Output voltage deviation", r"\|output\.voltage\|", "Difference between output.voltage and output.voltage.nominal, or input.voltage.nominal when the device does not publish the former. 0 while the output is off.",
-                "power", js(JS_OUTPUT), heartbeat(), unit="%", kind="FLOAT")
+                "power", *extend.script(JS_OUTPUT), heartbeat(), unit="%", kind="FLOAT")
     # The nominal voltage may come from either variable.
     skip("ITEM", "Output voltage deviation", "Without a nominal voltage: Output voltage deviation", "{#NUT.VARS}", r"\|(output|input)\.voltage\.nominal\|", "NOT_MATCHES_REGEX")
     device_item("upsd.clients", "Logged in upsmon clients", r"\|upsd\.clients\|", "Number of clients (upsmon) logged in to this device, asked to upsd by the exporter of this folder (1.1.0 or later). The item is not created with the exporter of the standard version.",
@@ -325,7 +321,7 @@ def build(filename: str) -> dict:
            "upsd answers but lists fewer devices than before, so a UPS is no longer watched and its own alerts stay silent. Compare 'upsc -l' with ups.conf. If a device was removed on purpose, the alert closes after {$NUT.SEEN.TIME}, or lower this macro for a while.",
            "Devices: {ITEM.LASTVALUE1}")
     x.tpl["items"].append(item("nut.exporter.uptime", "NUT: Exporter running time", "Time since the start of zabbix-nut-exporter, rounded to 10s.", "health",
-                               path("$.exporter"), js(JS_UPTIME), {"type": "DISCARD_UNCHANGED_HEARTBEAT", "parameters": ["{$NUT.HEARTBEAT}"]},
+                               path("$.exporter"), *extend.script(JS_UPTIME), {"type": "DISCARD_UNCHANGED_HEARTBEAT", "parameters": ["{$NUT.HEARTBEAT}"]},
                                master=MASTER, unit="uptime", device=False) | {"triggers": [x.trigger(
                                    "NUT: Exporter keeps restarting (>={$NUT.FLAP.COUNT.MAX} times in 1h)", f'changecount({x.ref("nut.exporter.uptime")},1h,"dec")>={{$NUT.FLAP.COUNT.MAX}}', "AVERAGE",
                                    "zabbix-nut-exporter stops and systemd starts it again: UPS data has holes and an alert can be missed. Read 'journalctl -u zabbix-nut-exporter' and its settings in /etc/zabbix-nut-exporter.conf.",

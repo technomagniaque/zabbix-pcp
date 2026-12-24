@@ -127,3 +127,7 @@ def live(second: int) -> list[tuple]:
     if not 170 <= second < 330:
         out.append((g.MASTER, exporter(now, {"postmaster_start": int(now - DAY)}, restarts=6, deadlocks=1, extended=not 20 <= second < 70)))
     return out + others(now)
+
+
+# For ../../tools/live_errors.py: PostgreSQL does not answer the exporter.
+UNREADABLE = [(g.MASTER, exporter(time.time(), pg_ok=0))]

@@ -51,7 +51,7 @@ def document(now: float, changes: dict[str, dict] | None = None, *, seq: int | N
                         "error": "" if ok else "DATA-STALE" if up else "NUT server unreachable", "vars": values if ok else {},
                         "known_vars": sorted(values), "type": base["device.type"]}
     servers = {s: {"address": s, "port": 3493, "connected": int(s not in down), "error": "" if s not in down else "refused", "version": "upsd 2.8.1",
-                   "protocol": "1.3", "response_time": 0.01, "devices": sum(d["server"] == s for d in devices.values())} for s in (S1, S2, S3)}
+                   "protocol": "1.3", "response_time": None if s in down else 0.01, "devices": sum(d["server"] == s for d in devices.values())} for s in (S1, S2, S3)}
     return json.dumps({"exporter": {"name": "zabbix-nut-exporter", "version": "1.1.0", "seq": seq if seq is not None else int(now) - 1700000000,
                                     "interval": 1.0, "timestamp": now}, "servers": servers, "devices": devices})
 
@@ -162,3 +162,17 @@ def timeline(now: int) -> list[tuple]:
 
 def live(second: int) -> list[tuple]:
     return []
+
+
+# For ../../tools/live_errors.py: a device that stops answering, then a server that stops answering.
+UNREADABLE = [(g.MASTER, document(time.time(), lost=(f"trust@{S2}", f"battery@{S1}"))), (g.MASTER, document(time.time() + 5, down=(S1, S3)))]
+
+
+def when_a_value_is_missing():
+    """The battery is overcharged while the device no longer publishes ups.status: the alert reads both."""
+    did = f"mains@{S1}"
+    before = {did: {"battery.voltage": None}}
+    after = {did: {"battery.voltage": "36", "ups.status": None}}
+    now = time.time()
+    steps = [(3, g.MASTER, document(now + i, before if i < 4 else after)) for i in range(12)]
+    return {}, steps, {f"NUT [{did}]: Battery is overcharged"}

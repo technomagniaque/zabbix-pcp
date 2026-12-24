@@ -70,6 +70,7 @@ bash <name>/tools/run_checks.sh --static-only
 # Fire and recover every added alert on a disposable Zabbix server (rootless podman, no network)
 tools/disposable-zabbix.sh up
 tools/disposable-zabbix.sh run python3 -B tools/live_test.py <name>
+tools/disposable-zabbix.sh run python3 -B tools/live_errors.py <name>   # unreadable values
 tools/disposable-zabbix.sh down
 ```
 
@@ -82,8 +83,12 @@ To add a template:
    `nodata()` must read an item that keeps its history: on a master item with `history: 0`, Zabbix 8.0 never evaluates it.
    An alert about a discovered object that disappears needs `enabled_lifetime_type: DISABLE_NEVER` on its discovery rule, with a
    bounded `lifetime`: by default Zabbix disables the object, and its alert, as soon as it is lost.
+   JavaScript steps have no *Custom on fail*: Zabbix drops their `error_handler` at import without a word, and an error makes the
+   item unsupported, which also mutes the alerts that read it with other items. Use `extend.script()`, which discards the value in
+   a second step; `compare_versions.py` refuses the setting where Zabbix ignores it.
 3. Copy `COMPARISON.template.md` to `<name>/COMPARISON.md` and fill it in. The check reads the first two columns.
 4. Write `<name>/tools/live_scenarios.py`: every added alert must fire once and recover.
+   Add `UNREADABLE`, the values of a source that stops answering: no item may become unsupported (`tools/live_errors.py`).
 
 Rules for an added alert: it says what to do; it lasts long enough to ignore peaks; it recovers with a margin; one cause raises
 one alert (dependencies); its threshold is a macro based on measured values; it has operational data and a `scope` tag.

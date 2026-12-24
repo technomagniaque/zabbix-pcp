@@ -110,8 +110,8 @@ JS_AER = """return JSON.stringify(JSON.parse(value).map(function (f) {
 }));"""
 
 
-def js(code: str, discard: bool = False) -> dict:
-    return {"type": "JAVASCRIPT", "parameters": [code]} | ({"error_handler": "DISCARD_VALUE"} if discard else {})
+def js(code: str) -> dict:
+    return {"type": "JAVASCRIPT", "parameters": [code]}
 
 
 OPTIONAL = {"type": "CHECK_NOT_SUPPORTED", "parameters": ["-1"], "error_handler": "DISCARD_VALUE"}
@@ -188,7 +188,7 @@ def build(filename: str) -> dict:
     items.append(native(
         MEMINFO, "Memory: Swap space used",
         "Used swap space, from /proc/meminfo. No value when the host has no swap.",
-        "memory", js(JS_SWAP, True), unit="%", decimals=True, triggers=[
+        "memory", *extend.script(JS_SWAP), unit="%", decimals=True, triggers=[
             x.trigger("Memory: Swap space is almost full (>{$LKH.SWAP.USED.MAX}% for 10m)",
                       f"min({r(MEMINFO)},10m)>{{$LKH.SWAP.USED.MAX}}", "AVERAGE",
                       "Once swap is full, the next memory peak ends with a process killed by the kernel. Find the largest users with 'smem -s swap' or 'grep VmSwap /proc/*/status', restart or limit them, or add memory.",
@@ -239,14 +239,14 @@ def build(filename: str) -> dict:
     items.append(native(
         MCE, "Hardware: Machine check exceptions",
         "Machine check exceptions of all CPUs since boot (MCE line of /proc/interrupts, x86 only; no value elsewhere).",
-        "hardware", js(JS_SUM, True), HEARTBEAT, delay=HW, triggers=[
+        "hardware", *extend.script(JS_SUM), HEARTBEAT, delay=HW, triggers=[
             x.trigger("Hardware: Machine check exception (uncorrected hardware error)", f"{rise(MCE)}>0", "HIGH",
                       "The processor reported a hardware error that it could not correct (CPU, cache, memory or bus). Read the details with 'journalctl -k | grep -i mce' or 'ras-mc-ctl --errors' and the server's hardware log, back up, and plan the replacement of the faulty part.",
                       opdata=count, manual_close=True)]))
     items.append(native(
         THR, "Hardware: Corrected machine check interrupts",
         "Interrupts raised by corrected hardware errors on all CPUs since boot (THR line of /proc/interrupts, x86 only; no value elsewhere).",
-        "hardware", js(JS_SUM, True), HEARTBEAT, delay=HW, triggers=[
+        "hardware", *extend.script(JS_SUM), HEARTBEAT, delay=HW, triggers=[
             x.trigger("Hardware: Repeated corrected hardware errors (>{$LKH.CE.MAX.WARN} in {$LKH.EVENT.WINDOW})",
                       f"{rise(THR)}>{{$LKH.CE.MAX.WARN}}", "WARNING",
                       "The hardware corrects errors repeatedly, which often comes before a failure. Find the bank with 'ras-mc-ctl --errors' or 'journalctl -k | grep -i \"hardware error\"'; reseat or replace the memory module or CPU concerned.",
@@ -256,7 +256,7 @@ def build(filename: str) -> dict:
     items.append(native(
         TRM, "Hardware: CPU thermal event interrupts",
         "Thermal interrupts of all CPUs since boot, raised when a CPU reaches its limit and slows down (TRM line of /proc/interrupts, x86 only; no value elsewhere).",
-        "hardware", js(JS_SUM, True), HEARTBEAT, delay=HW, triggers=[
+        "hardware", *extend.script(JS_SUM), HEARTBEAT, delay=HW, triggers=[
             x.trigger("CPU: Slowed down by heat (>{$LKH.THROTTLE.MAX.WARN} thermal events in 10m)",
                       f"{rise(TRM, '10m')}>{{$LKH.THROTTLE.MAX.WARN}}", "WARNING",
                       "The CPU repeatedly reaches its thermal limit and lowers its frequency. Check fans, dust, thermal paste and room temperature. A thin laptop under full load does this normally: raise the macro there.",

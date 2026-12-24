@@ -135,3 +135,7 @@ def live(second: int) -> list[tuple]:
     if not 200 <= second < 270:
         out.append((g.SLOW_MASTER, slow(restarts=None if partial else 189, temps={"nvme_0_Composite": None} if partial else None)))
     return out if partial else [*out, (g.OOM, 4)]
+
+
+# For ../../tools/live_errors.py: host without swap, processor without these interrupt lines.
+UNREADABLE = [(g.MEMINFO, "MemTotal: 9 kB\nSwapTotal:       0 kB\nSwapFree:        0 kB\n")] + [(k, "") for k in (g.MCE, g.THR, g.TRM)]

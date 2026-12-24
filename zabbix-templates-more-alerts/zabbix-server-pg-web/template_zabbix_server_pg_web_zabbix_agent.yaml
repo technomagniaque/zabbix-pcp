@@ -175,12 +175,19 @@ zabbix_export:
       - type: JAVASCRIPT
         parameters:
         - |-
-          var d = JSON.parse(value);
-          if (!d.pg || d.pg.ok !== 1) throw 'pg unavailable';
-          var hit = Number(d.pg.blks_hit || 0);
-          var read = Number(d.pg.blks_read || 0);
-          var tot = hit + read;
-          return tot > 0 ? (Math.round(10000 * hit / tot) / 100) : 100;
+          try {
+              var d = JSON.parse(value);
+              if (!d.pg || d.pg.ok !== 1) throw 'pg unavailable';
+              var hit = Number(d.pg.blks_hit || 0);
+              var read = Number(d.pg.blks_read || 0);
+              var tot = hit + read;
+              return tot > 0 ? (Math.round(10000 * hit / tot) / 100) : 100;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
         error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:

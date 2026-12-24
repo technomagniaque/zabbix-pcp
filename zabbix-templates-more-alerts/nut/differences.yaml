@@ -11,5 +11,12 @@ added:
   'valuemap:NUT voltage regulation': texts of the voltage regulation item
   'valuemap:NUT on battery': texts of the on battery item
 changed:
+  'item:nut.exporter.devices': an error in the script discards the value, as the standard version asks for but Zabbix ignores on a JavaScript step
+  'item:nut.exporter.servers': an error in the script discards the value, as the standard version asks for but Zabbix ignores on a JavaScript step
+  'prototype:nut.experimental.sel.percent_used["{#NUT.ID}"]': an error in the script discards the value, as the standard version asks for but Zabbix ignores on a JavaScript step
+  'prototype:nut.ups.alarm["{#NUT.ID}"]': an error in the script discards the value, as the standard version asks for but Zabbix ignores on a JavaScript step
+  'prototype:nut.ups.power_source["{#NUT.ID}"]': an error in the script discards the value, as the standard version asks for but Zabbix ignores on a JavaScript step
+  'prototype:nut.ups.realpower["{#NUT.ID}"]': an error in the script discards the value, as the standard version asks for but Zabbix ignores on a JavaScript step
+  'prototype:nut.server.response_time["{#NUT.SERVER}"]': an error in the script discards the value, as the standard version asks for but Zabbix ignores on a JavaScript step
   'discovery:nut.device.discovery': overrides added after those of the standard version, so that the added items are created only for devices that can feed them
 removed: {}
