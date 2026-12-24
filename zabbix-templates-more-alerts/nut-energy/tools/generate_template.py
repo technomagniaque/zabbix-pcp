@@ -19,10 +19,8 @@ import extend  # noqa: E402
 VERSION = "7.0-1"
 FILES = ["template_nut_energy_zabbix_agent.yaml"]
 P = "NUT Energy: "
-# The producer writes null for these when the reference server cannot be read, and for one minute after midnight.
 HOUR = {1: "1h:now/h", 2: "1h:now/h-1h"}  # the last full hour and the one before
 WEEK = "168h:now/h-2h"  # the 7 days before them
-NULLABLE = ("power.server", "power.others", "power.avg.day")
 
 MACROS = [
     ("MISSING.TIME", "10m", "Time without a value that the contract file should contain, before the alert. Keep it well above {$NUT.ENERGY.HEARTBEAT}."),
@@ -63,9 +61,6 @@ def build(filename: str) -> dict:
     x.tpl["macros"] += [{"macro": m(k), "value": v, "description": d} for k, v, d in MACROS]
     items = {i["key"]: i for i in x.tpl["items"]}
     last1, last2, last3 = ("{ITEM.LASTVALUE%d}" % n for n in (1, 2, 3))
-
-    for key in NULLABLE:  # without this step, "null" makes the item unsupported
-        items[f"nut.energy.{key}"]["preprocessing"].insert(1, {"type": "NOT_MATCHES_REGEX", "parameters": ["^null$"], "error_handler": "DISCARD_VALUE"})
 
     def r(key: str) -> str:
         if f"nut.energy.{key}" not in items:

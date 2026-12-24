@@ -345,7 +345,30 @@ def scripts(api) -> list[str]:
     return sorted(set(errors))
 
 
-SCENARIOS = {f.__name__: f for f in (nodata_kernel, nodata_kernel_active, nodata_zfs, nodata_pg, hw_gpu, pg_stalled, docker, docker_active, idrac, scripts)}
+def energy_null(api) -> list[str]:
+    """The reference server cannot be read, then comes back: null is not a number, and must not make the items unsupported."""
+    sc, errors = scenarios_of("nut-energy"), []
+    h = Host(api, "nut-energy", "template_nut_energy_zabbix_agent.yaml")
+    average = '"puissance_moyenne_jour_w": 250.0'
+
+    def last(key: str) -> str:
+        return api("item.get", {"hostids": h.id, "filter": {"key_": key}, "output": ["lastvalue"]})[0]["lastvalue"]
+
+    h.push((sc.MASTER, sc.document(server=200.0)))
+    time.sleep(6)
+    known = {k: last(k) for k in ("nut.energy.power.server", "nut.energy.power.others", "nut.energy.power.avg.day")}
+    h.push((sc.MASTER, sc.document(server=None).replace(average, average.replace("250.0", "null"))))
+    time.sleep(6)
+    errors += [f"unsupported with null: {u}" for u in lt.unsupported(api, h.id)]
+    errors += [f"{k}: {last(k)} after null, expected {v}" for k, v in known.items() if last(k) != v]
+    h.push((sc.MASTER, sc.document(server=300.0)))
+    time.sleep(6)
+    if abs(float(last("nut.energy.power.server")) - 300) > 1:
+        errors.append("the power of the server did not come back")
+    return errors + [f"unsupported after the return: {u}" for u in lt.unsupported(api, h.id)]
+
+
+SCENARIOS = {f.__name__: f for f in (nodata_kernel, nodata_kernel_active, nodata_zfs, nodata_pg, hw_gpu, pg_stalled, docker, docker_active, idrac, scripts, energy_null)}
 
 
 def reimport(api, previous: Path) -> list[str]:

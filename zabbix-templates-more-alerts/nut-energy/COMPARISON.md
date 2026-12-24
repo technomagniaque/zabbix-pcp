@@ -6,7 +6,6 @@
 | Alerts of the standard version | yes, 3 | the same, unchanged |
 | Added alerts | — | 12, one of them disabled until you give a budget |
 | Added items | — | none |
-| Corrected items | — | 3: they no longer become *not supported* when the reference server cannot be read |
 | Changes on the monitored host | — | none |
 | Suits | graphs of the energy and of its cost | figures that must stay right, and being told when the consumption changes |
 
@@ -48,12 +47,6 @@ in [`nut`](../nut/).
 ## Changed alerts
 
 None.
-
-## Corrected items
-
-When the reference server cannot be read, the program writes `null` for its power and for the one of the other devices. It does so too for the
-average of the day during the first minute after midnight. In the standard version this text makes the three items *not supported*.
-Here it is discarded and the items stay supported. Reproduced on Zabbix 8.0.
 
 ## What is left to the `nut` template
 

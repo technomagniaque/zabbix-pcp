@@ -12,10 +12,10 @@ zabbix_export:
 
       Author: technomagniaque
       License: MIT
-      Template version: 7.0-1
+      Template version: 7.0-2
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Power
     items:
@@ -416,6 +416,10 @@ zabbix_export:
         parameters:
         - $.compteurs.puissance_moyenne_jour_w
         error_handler: DISCARD_VALUE
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - ^null$
+        error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - '{$NUT.ENERGY.HEARTBEAT}'
@@ -457,6 +461,10 @@ zabbix_export:
       - type: JSONPATH
         parameters:
         - $.autres_w
+        error_handler: DISCARD_VALUE
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - ^null$
         error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
@@ -520,6 +528,10 @@ zabbix_export:
       - type: JSONPATH
         parameters:
         - $.serveur_w
+        error_handler: DISCARD_VALUE
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - ^null$
         error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:

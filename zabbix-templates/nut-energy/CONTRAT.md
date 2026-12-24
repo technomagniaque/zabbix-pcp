@@ -13,5 +13,10 @@ Ce fichier décrit le contrat de données lu nativement par le template Zabbix *
 - `compteurs.kwh.{total_jour, total_mois, total_cumul, serveur_jour, autres_jour}` (`float`, kWh)
 - `cout.{jour_tranche1, jour_tranche2, mois_tranche1, mois_tranche2, projection_mois_tranche1, projection_mois_tranche2}` (`float`, devise configurée)
 
+### Valeurs absentes (`null`)
+`serveur_w` et `autres_w` valent `null` quand la puissance du serveur de référence n'est pas lisible, et `compteurs.puissance_moyenne_jour_w`
+pendant la première minute après minuit. Zabbix écarte alors la valeur et garde la dernière connue. Les autres champs ne valent jamais `null` ;
+quand `ok` est `false`, ils sont absents.
+
 ## Garantie de fraîcheur
 Si le fichier n'est plus modifié depuis plus de `{$NUT.ENERGY.STALE.MAX}` s (défaut `30` s), Zabbix lève une alerte via `vfs.file.time[...,modify]` plutôt que d'afficher des chiffres figés.

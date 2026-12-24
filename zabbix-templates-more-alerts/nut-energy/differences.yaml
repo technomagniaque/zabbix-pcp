@@ -1,7 +1,4 @@
 # Reasons for every difference with ../../zabbix-templates/nut-energy/ (read by ../tools/compare_versions.py).
 added: {}
-changed:
-  'item:nut.energy.power.server': null is discarded, it made the item unsupported when the reference server could not be read
-  'item:nut.energy.power.others': null is discarded, it made the item unsupported when the reference server could not be read
-  'item:nut.energy.power.avg.day': null is discarded, it made the item unsupported for one minute every midnight
+changed: {}
 removed: {}

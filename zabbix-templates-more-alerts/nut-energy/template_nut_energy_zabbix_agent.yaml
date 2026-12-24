@@ -12,7 +12,7 @@ zabbix_export:
 
       Author: technomagniaque
       License: MIT
-      Template version: 7.0-1
+      Template version: 7.0-2
       Extended alerts version: link it instead of the standard template, never with it.
     vendor:
       name: technomagniaque
