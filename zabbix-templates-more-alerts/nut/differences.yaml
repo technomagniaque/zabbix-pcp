@@ -1,0 +1,15 @@
+# Reasons for every difference with ../../zabbix-templates/nut/ (read by ../tools/compare_versions.py).
+added:
+  'item:nut.exporter.uptime': a counter that goes back shows a restart, even when the exporter is running again
+  'prototype:nut.ups.on_battery["{#NUT.ID}"]': stored often enough to measure a delay of a few seconds, and counts the power failures
+  'prototype:nut.ups.avr["{#NUT.ID}"]': BOOST and TRIM are only in the text of the status, where they cannot be counted
+  'prototype:nut.device.fingerprint["{#NUT.ID}"]': one item tells that all measurements stopped moving, whatever the device publishes
+  'prototype:nut.ups.timer.shutdown["{#NUT.ID}"]': the standard version does not read it
+  'prototype:nut.battery.date.unix["{#NUT.ID}"]': the standard version keeps the date as text, in the format of each manufacturer
+  'prototype:nut.output.voltage.deviation["{#NUT.ID}"]': the nominal voltage may come from two different variables
+  'prototype:nut.upsd.clients["{#NUT.ID}"]': tells whether something would shut the hosts down. Needs the exporter of this folder
+  'valuemap:NUT voltage regulation': texts of the voltage regulation item
+  'valuemap:NUT on battery': texts of the on battery item
+changed:
+  'discovery:nut.device.discovery': overrides added after those of the standard version, so that the added items are created only for devices that can feed them
+removed: {}
