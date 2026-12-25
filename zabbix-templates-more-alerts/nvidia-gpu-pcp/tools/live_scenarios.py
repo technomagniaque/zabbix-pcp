@@ -14,8 +14,12 @@ MACROS = {"{$NVGPU.FAST.INTERVAL}": "60s", "{$NVGPU.SLOW.INTERVAL}": "60s", "{$N
 LIVE_MACROS = {"{$NVGPU.FAST.INTERVAL}": "5s", "{$NVGPU.SLOW.INTERVAL}": "5s", "{$NVGPU.NODATA.VALUES}": "1m", "{$NVGPU.NODATA.SLOW}": "90s"}
 LIVE_SECONDS, MINUTES, HISTORY = 780, 300, 72
 # One card per outage. The laptop has no fan, no memory temperature, no ECC and no power cap flag: it must never raise anything.
-CARDS = ["temp", "memory", "fan", "heat", "halved", "brake", "slowdown", "cap", "clock", "link", "vram", "ecc", "sensor", "gone", "laptop"]
-LAPTOP_LACKS = ("fan_speed", "temperature.memory", "temperature.tlimit", "ecc.mode", "ecc.corrected_volatile", "ecc.uncorrected_volatile", "throttle.sw_power_cap")
+# The bare card is hot and busy all the time, and its driver gives almost nothing: a recovery expression that reads a missing value would leave
+# its alert in the unknown state, because Zabbix also evaluates it while the alert is closed.
+CARDS = ["temp", "memory", "fan", "heat", "halved", "brake", "slowdown", "cap", "clock", "link", "vram", "ecc", "sensor", "gone", "laptop", "bare"]
+LACKS = {"laptop": ("fan_speed", "temperature.memory", "temperature.tlimit", "ecc.mode", "ecc.corrected_volatile", "ecc.uncorrected_volatile", "throttle.sw_power_cap")}
+LACKS["bare"] = (*LACKS["laptop"], "clocks.max_graphics", "pcie.gen_current", "pcie.width_current", "throttle.hw_power_brake_slowdown", "throttle.sw_thermal_slowdown")
+ALWAYS = {"bare": {"temperature.gpu": 80, "utilization.gpu": 99}}
 GIB = 2**30
 LOST = "Unable to determine the device handle for GPU0000:01:00.0: GPU is lost.  Reboot the system to recover this GPU"
 MISMATCH = "Failed to initialize NVML: Driver/library version mismatch"
@@ -42,9 +46,9 @@ def cards(usual: dict, changes: dict | None, lack: tuple = (), only: tuple = ())
         if name in lack:
             continue
         values = {"index": n, "uuid": f"GPU-{name}", "name": "NVIDIA RTX"} if only else {}
-        values |= usual | (changes or {}).get(name, {})
+        values |= usual | {k: v for k, v in ALWAYS.get(name, {}).items() if k in usual} | (changes or {}).get(name, {})
         for metric, value in values.items():
-            if value is not None and not (name == "laptop" and metric in LAPTOP_LACKS):
+            if value is not None and metric not in LACKS.get(name, ()):
                 out.setdefault(f"nvidiasmi.gpu.{metric}", {})[f"GPU-{name}"] = value
     return out
 
