@@ -17,6 +17,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import generate_template as gen  # noqa: E402
 
+# Fields that the producer sets to null when the value is not available (see CONTRAT.md).
+NULLABLE = {"$.serveur_w", "$.autres_w", "$.compteurs.puissance_moyenne_jour_w"}
 UUID_RE = re.compile(r"^[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}$")
 USER_MACRO_RE = re.compile(r"\{\$([A-Z0-9_.]+)(?::[^}]*)?\}")
 
@@ -83,6 +85,14 @@ def main() -> int:
     for g in zx.get("graphs", []):
         for gi in g["graph_items"]:
             assert gi["item"]["key"] in keys, f"missing graph item {gi['item']['key']}"
+
+    protected = set()
+    for it in tpl["items"]:
+        steps = it.get("preprocessing", [])
+        for step, after in zip(steps, steps[1:]):
+            if step["type"] == "JSONPATH" and after == gen.not_null():
+                protected.add(step["parameters"][0])
+    assert protected == NULLABLE, f"null must be discarded for exactly {NULLABLE}, found {protected}"
 
     tested = 0
     for it in tpl["items"]:

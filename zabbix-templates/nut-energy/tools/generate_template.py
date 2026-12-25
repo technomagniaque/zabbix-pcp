@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-TEMPLATE_VERSION = "7.0-1"
+TEMPLATE_VERSION = "7.0-2"
 EXPORT_VERSION = "7.0"
 TEMPLATE = "NUT Energy and Cost by Zabbix agent"
 T = TEMPLATE
@@ -89,6 +89,11 @@ def jp(path: str, discard: bool = True) -> dict:
     if discard:
         step["error_handler"] = "DISCARD_VALUE"
     return step
+
+
+def not_null() -> dict:
+    """The contract gives null for a value that is not available. JSONPATH returns it as text, which makes a numeric item unsupported."""
+    return {"type": "NOT_MATCHES_REGEX", "parameters": ["^null$"], "error_handler": "DISCARD_VALUE"}
 
 
 def hb() -> dict:
@@ -176,8 +181,11 @@ I_MTIME["triggers"] = [TR_STALE]
 
 
 def dep_num(seed: str, key: str, name: str, path: str, units: str, comp: str, desc: str,
-            vt: str = "FLOAT", bool_to_dec: bool = False, vm: str | None = None, trends: str | None = None) -> dict:
+            vt: str = "FLOAT", bool_to_dec: bool = False, vm: str | None = None, trends: str | None = None,
+            nullable: bool = False) -> dict:
     pre = [jp(path)]
+    if nullable:
+        pre.append(not_null())
     if bool_to_dec:
         pre.append({"type": "BOOL_TO_DECIMAL", "parameters": [""]})
     pre.append(hb())
@@ -208,9 +216,9 @@ METRICS = [
     dep_num("sortie_w", "nut.energy.power.output", "Calibrated UPS output power", "$.sortie_w", "W", "power",
             "Calibrated UPS output power over the sliding window (W)."),
     dep_num("serveur_w", "nut.energy.power.server", "Reference server power", "$.serveur_w", "W", "power",
-            "Reference server active power (W) over the sliding window."),
+            "Reference server active power (W) over the sliding window.", nullable=True),
     dep_num("autres_w", "nut.energy.power.others", "Other devices power", "$.autres_w", "W", "power",
-            "Estimated power consumed by other devices on the UPS (output minus reference server, W)."),
+            "Estimated power consumed by other devices on the UPS (output minus reference server, W).", nullable=True),
     dep_num("total_u95_w", "nut.energy.power.uncertainty", "Power uncertainty (95%)", "$.total_u95_w", "W", "power",
             "95% confidence uncertainty on total UPS power (W)."),
     dep_num("brute_w", "nut.energy.power.raw", "Raw UPS power estimate", "$.onduleur_brute_w", "W", "power",
@@ -235,7 +243,7 @@ METRICS = [
     dep_num("proj_kwh", "nut.energy.kwh.month.projected", "Projected monthly energy", "$.compteurs.projection_mois_kwh", "kWh", "power",
             "Projected full-month energy consumption based on monthly average power (kWh)."),
     dep_num("avg_day_w", "nut.energy.power.avg.day", "Average power today", "$.compteurs.puissance_moyenne_jour_w", "W", "power",
-            "Average total UPS power today (W)."),
+            "Average total UPS power today (W).", nullable=True),
     dep_num("avg_month_w", "nut.energy.power.avg.month", "Average power this month", "$.compteurs.puissance_moyenne_mois_w", "W", "power",
             "Average total UPS power this month (W)."),
     dep_num("gaps_s", "nut.energy.gaps", "Integration gaps", "$.compteurs.trous_s", "s", "health",
