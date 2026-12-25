@@ -31,7 +31,7 @@ sys.path.insert(0, str(HERE))
 import live_test as lt  # noqa: E402
 
 lt.COLLECTED = (*lt.COLLECTED, "SNMP_AGENT", "SNMP_TRAP", "SIMPLE", "INTERNAL")
-TRAPPER, HOURS = "2", 26
+TRAPPER, HOURS, UID = "2", 26, lt.extend.uid
 NEW_ITEM = "item does not have enough data after server start or item creation"  # only given by nodata()
 NO_DATA = ("not enough data", "cannot get values from value cache")
 PREVIOUS = re.compile(r"function (?:change\(/[^/]+/(?P<a>.+)\)|last\(/[^/]+/(?P<b>.+),#2\)): ")
@@ -126,7 +126,10 @@ def run(api: lt.Api, folder: Path, path: Path) -> list[str]:
     sc = load_scenarios(folder)
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     old = doc["zabbix_export"]["templates"][0]["template"]
-    copy, name = lt.trapper_copy(lt.extend._rename(doc, old, f"{old} defaults {time.time_ns()}"))
+    # New UUIDs at each run: with the same ones, an import renames and changes the template of the previous run.
+    stamp = time.time_ns()
+    lt.extend.uid = lambda seed: UID(f"{stamp}/{seed}")
+    copy, name = lt.trapper_copy(lt.extend._rename(doc, old, f"{old} defaults {stamp}"))
     tpl = copy["zabbix_export"]["templates"][0]
     for node in tpl["items"] + [p for r in tpl.get("discovery_rules", []) for p in [r, *r["item_prototypes"]]]:
         if node.get("type") == "TRAP":
