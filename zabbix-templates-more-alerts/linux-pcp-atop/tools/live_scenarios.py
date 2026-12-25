@@ -125,8 +125,12 @@ def timeline(now: int) -> list[tuple]:
         if not (25 <= t < 48 and t % 5 == 0):  # one value of five is lost
             lost = t in (60, 62, 64, 66, 68) or 110 <= t < 119
             out.append((start + t * 60, FAST, fast(changes, ms=1500 if 50 <= t < 57 else 5, ok=0 if lost else 1)))
+            if 19 <= t < 27:
+                # "Interface errors" reads two items over 1m. With one value per minute, Zabbix can judge the second item while the window of the
+                # first one is still empty: the alert closed and opened again in the same second. A real host has 60 values there; two are enough.
+                out.append((start + t * 60 + 30, FAST, fast(changes)))
         out.append((start + t * 60, SLOW, slow(largest=90 if 125 <= t < 146 else 5)))
-    return out
+    return sorted(out, key=lambda x: x[0])
 
 
 def live(second: int) -> list[tuple]:
