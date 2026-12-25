@@ -65,7 +65,7 @@ The macros of the standard version are unchanged. Added ones:
 ## Tested
 
 - Every added alert was fired and closed on a disposable Zabbix 8.0 server, with simulated values.
-- `tools/live_defaults.py` also evaluated every alert with the **default** macros: none is in the unknown state, and the two alerts that read the trends fire.
+- `../tools/live_defaults.py` also evaluated every alert with the **default** macros: none is in the unknown state, and the two alerts that read the trends fire.
 - The meaning of the NVMe values (totals, not rates) was checked in the source code of PCP.
 - **Not tested on a real host.** The thresholds were not compared with a real history, and the failures themselves were only simulated.
 
@@ -81,7 +81,7 @@ To fire every added alert on a disposable server, see the [guide](../README.md#f
 
 ```bash
 ../tools/disposable-zabbix.sh run python3 -u -B tools/run_live.py .   # about 15 minutes
-../tools/disposable-zabbix.sh run python3 -u -B tools/live_defaults.py   # default macros, about 3 minutes
+../tools/disposable-zabbix.sh run python3 -u -B ../tools/live_defaults.py .   # default macros, about 5 minutes
 ```
 
 ## License

@@ -98,3 +98,9 @@ def live(second: int) -> list[tuple]:
         fast = {k: v for k, v in fast.items() if "sdb1-8" not in k}
         slow = {k: v for k, v in slow.items() if DRIVES[1] not in k}
     return values(fast, HEALTH, *(() if 240 <= second < 340 else (slow,)))
+
+
+def defaults() -> tuple[dict, list[str]]:
+    """One drive has worn out and lost spare blocks (../../tools/live_defaults.py)."""
+    return ({f"pcp.{nvme('percentage_used')}": 13, f"pcp.{nvme('available_spare')}": 96},
+            ["Spare blocks are being used up", "The drive wears out too fast"])
