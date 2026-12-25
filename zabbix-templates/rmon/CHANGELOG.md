@@ -2,6 +2,17 @@
 
 All notable changes to this template. Versions are `<Zabbix export version>-<revision>`.
 
+## 7.0-4 — 2026-12-25
+
+### Fixed
+- The five "Abnormal … compared to previous weeks" triggers could never open: `baselinedev()` counts the abnormal hour in its own standard
+  deviation, so with 4 weeks it never exceeds 2, and the threshold was 3. They were also *unknown* on a busy port without a previous week.
+  They now compare with the highest of the same hours of the last 4 weeks.
+
+### Changed
+- New macros `{$RMON.ANOMALY.CONTROL}` and `{$RMON.ANOMALY.RATIO}`; `{$RMON.ANOMALY.SEASONS}` and `{$RMON.ANOMALY.STDDEV.MAX}` are removed.
+- Item keys and trigger UUIDs are unchanged: import the template over the previous version.
+
 ## 7.0-3 — 2026-12-24
 
 ### Fixed

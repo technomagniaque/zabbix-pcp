@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-TEMPLATE_VERSION = "7.0-3"          # <zabbix export version>-<template revision>
+TEMPLATE_VERSION = "7.0-4"          # <zabbix export version>-<template revision>
 EXPORT_VERSION = "7.0"
 TEMPLATE = "RMON by SNMP"
 T = TEMPLATE                         # short alias used in expressions
@@ -127,7 +127,7 @@ MACROS: list[tuple[str, str, str]] = [
     ("{$RMON.HISTORY}", "7d", "History storage period of the per-interface rate items."),
     ("{$RMON.TRENDS}", "365d",
      "Trend storage period of the per-interface rate items. Must cover at least "
-     "{$RMON.ANOMALY.SEASONS} weeks for the anomaly triggers."),
+     "4 weeks for the anomaly triggers."),
     ("{$RMON.NODATA.TIMEOUT}", "5m", "Raise 'no RMON data' when nothing was received for this period."),
     ("{$RMON.LLD.FILTER.IFNAME.MATCHES}", ".*", "Discover only etherStats entries whose interface name matches."),
     ("{$RMON.LLD.FILTER.IFNAME.NOT_MATCHES}", "CHANGE_IF_NEEDED",
@@ -169,10 +169,10 @@ MACROS: list[tuple[str, str, str]] = [
      "If the device counts both directions in etherStats (common on full duplex switch ports), "
      "up to 200% is possible: adapt it."),
     # anomalies
-    ("{$RMON.ANOMALY.SEASONS}", "4",
-     "Number of previous weeks used as the baseline (same hour of the same weekday)."),
-    ("{$RMON.ANOMALY.STDDEV.MAX}", "3",
-     "Anomaly when the last full hour deviates from the baseline by more than this many standard deviations."),
+    ("{$RMON.ANOMALY.CONTROL}", "1",
+     "Set to 0, with the interface name as context, to switch off the comparisons with the previous weeks for a port."),
+    ("{$RMON.ANOMALY.RATIO}", "3",
+     "A rate is abnormal when it is above this number of times the highest of the same hours of the last 4 weeks."),
     ("{$RMON.ANOMALY.BITS.MIN}", "10000000",
      "Traffic anomalies are ignored below this hourly average (bits per second)."),
     ("{$RMON.ANOMALY.PKTS.MIN}", "1000", "Packet-rate anomalies are ignored below this hourly average (pps)."),
@@ -660,23 +660,33 @@ T_STATUS = trigger(
 
 
 def anomaly(seed: str, item: dict, min_macro: str, what: str, priority: str, deps: list[dict]) -> dict:
-    r = ref(item["key"])
-    seasons = "{$RMON.ANOMALY.SEASONS}"
-    expr = (f'baselinedev({r},1h:now/h,"w",{seasons})>{ctx("{$RMON.ANOMALY.STDDEV.MAX}")} and '
-            f'trendavg({r},1h:now/h)>baselinewma({r},1h:now/h,"w",{seasons}) and '
-            f"trendavg({r},1h:now/h)>{ctx(min_macro)}")
+    """Last hour and last 15 minutes against the highest of the same hours of the last 4 weeks.
+
+    Not baselinedev(): it counts the abnormal hour in its own standard deviation, so with n weeks it never exceeds sqrt(n)
+    (2 with 4 weeks), and it is unknown as long as the previous week is missing.
+    """
+    r, hour = ref(item["key"]), "1h:now/h"
+    on, floor, ratio = ctx("{$RMON.ANOMALY.CONTROL}"), ctx(min_macro), ctx("{$RMON.ANOMALY.RATIO}")
+    weeks = [f"{hour}-{n_}w" for n_ in range(1, 5)]
+    top = "max(" + ",".join(f"trendavg({r},{w})" for w in weeks) + ")"
+    expr = (f"{on}=1 and trendcount({r},{hour})>0 and " + " and ".join(f"trendcount({r},{w})>0" for w in weeks)
+            + f" and count({r},15m)>0 and trendavg({r},{hour})>{floor} and trendavg({r},{hour})>{ratio}*{top}"
+              f" and avg({r},15m)>{floor} and avg({r},15m)>{ratio}*{top}")
+    # Zabbix evaluates the recovery expression while the trigger is closed too: it must not depend on a missing value
+    recovery = (f"{on}<>1 or count({r},15m)=0 or " + " or ".join(f"trendcount({r},{w})=0" for w in weeks)
+                + f" or avg({r},15m)<0.8*{floor} or avg({r},15m)<0.8*{ratio}*{top}")
     return trigger(
         "anomaly." + seed, [item],
         expression=expr,
+        recovery_mode="RECOVERY_EXPRESSION",
+        recovery_expression=recovery,
         name=f"RMON [{{#IFNAME}}]: Abnormal {what} compared to previous weeks",
-        event_name=f"RMON [{{#IFNAME}}]: Abnormal {what} (last hour > {{$RMON.ANOMALY.STDDEV.MAX}} sigma above "
-                   f"the same hour of the last {seasons} weeks)",
+        event_name=f"RMON [{{#IFNAME}}]: Abnormal {what} (last hour >{ratio} times the highest of the same hours of the last 4 weeks)",
         priority=priority,
-        description=f"The average {what} of the last full hour is more than {{$RMON.ANOMALY.STDDEV.MAX}} "
-                    f"standard deviations above the same hour of the same weekday over the previous "
-                    f"{seasons} weeks (trend functions baselinedev/baselinewma, Zabbix >= 6.0). Evaluated "
-                    "once per hour; needs {$RMON.ANOMALY.SEASONS} weeks of trends before it can fire. Manual close is "
-                    "allowed: an explained anomaly (backup, migration) can be closed without waiting an hour.",
+        description=f"The average {what} of the last full hour and of the last 15 minutes is far above each of the same hours of the last "
+                    "4 weeks. It is not always a failure: a large copy, a first backup or a new device does it too. Find what started at "
+                    "that time on this port. Needs 4 weeks of history. Closes when the rate is back, by hand if it is explained, and "
+                    "{$RMON.ANOMALY.CONTROL} set to 0 for this port switches it off.",
         opdata="Current: {ITEM.LASTVALUE1}",
         manual_close="YES",
         deps=deps,
@@ -825,7 +835,7 @@ def build_template() -> dict:
         "Discovers etherStatsTable entries and maps them to interface names; collects traffic, packets, "
         "broadcast/multicast, frame errors and frame-size distribution from a single SNMP walk; alerts on "
         "frame errors, broadcast/multicast storms (fixed thresholds with hysteresis) and on anomalies "
-        "versus the previous weeks (trend baselines).\n"
+        "versus the same hour of the previous weeks (trends).\n"
         "Works with any SNMP device implementing RMON-MIB etherStatsTable. Vendor independent.\n"
         "Set {$RMON.INTERVAL.FAST} according to the device size (default 5s, see README).\n\n"
         f"Author: {AUTHOR}\nSource: {REPO_URL}\nLicense: MIT\n"

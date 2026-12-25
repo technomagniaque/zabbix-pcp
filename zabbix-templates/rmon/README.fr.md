@@ -9,14 +9,14 @@ par rapport aux semaines précédentes**.
 
 - Auteur : technomagniaque — <https://github.com/technomagniaque/zabbix-template-rmon>
 - Licence : MIT
-- Version du template : `7.0-1` (format d'export 7.0)
+- Version du template : `7.0-4` (format d'export 7.0)
 - English version: [README.md](https://github.com/technomagniaque/zabbix-template-rmon/blob/main/README.md)
 
 ## Prérequis
 
 | | |
 | --- | --- |
-| Zabbix | **7.0 ou plus récent** (la CI le passe dans le code d'import réel de 7.0, 7.4 et 8.0). Items `walk[]` et prétraitements *SNMP walk* depuis 6.4 ; `baselinedev`/`baselinewma` depuis 6.0 ; `trendavg` depuis 5.4. |
+| Zabbix | **7.0 ou plus récent** (la CI le passe dans le code d'import réel de 7.0, 7.4 et 8.0). Items `walk[]` et prétraitements *SNMP walk* depuis 6.4 ; `trendavg` depuis 5.4. |
 | Équipement | Agent SNMP v1/v2c/v3 qui expose `etherStatsTable` (`1.3.6.1.2.1.16.1.1`). `etherStatsHighCapacityTable` (`1.3.6.1.2.1.16.1.7`) et les noms IF-MIB (`ifName`, `ifDescr`, `ifAlias`, `ifHighSpeed`) sont utilisés s'ils existent. |
 | Hôte | Une **interface SNMP**. La communauté ou les identifiants SNMPv3 sont sur l'interface (en général `{$SNMP_COMMUNITY}` au niveau hôte ou global ; le template ne la définit pas, aucun identifiant n'est livré avec). Préférer SNMPv3 `authPriv`, jamais `public`. |
 
@@ -86,7 +86,7 @@ dans [README.md](README.md#macros). Résumé :
 | Filtres LLD | `{$RMON.LLD.FILTER.IFNAME.MATCHES}`, `…NOT_MATCHES`, `{$RMON.LLD.FILTER.STATUS.MATCHES}` | `.*`, `CHANGE_IF_NEEDED`, `^1$` |
 | Erreurs (par s, moyenne sur `{$RMON.ERRORS.WINDOW}` = 5m) | `CRC.WARN` / `CRC.HIGH`, `UNDERSIZE`, `FRAGMENTS`, `JABBERS` (`.WARN`), `OVERSIZE.WARN`, `COLLISIONS.WARN`, `DROPS.WARN` | 0.01 / 1, 0.01, 0.01, 0.01, 1, 0.1, 0.1 |
 | Tempêtes (fenêtre `{$RMON.STORM.WINDOW}` = 1m, hystérésis `{$RMON.STORM.RECOVERY.RATIO}` = 0.8) | `BCAST.PPS.WARN/HIGH`, `BCAST.PCT.WARN/HIGH`, `MCAST.PPS.WARN/HIGH`, `MCAST.PCT.WARN/HIGH`, `STORM.PPS.MIN`, `STORM.SHARE.CRIT`, `STORM.UTIL.CRIT` | 1000/5000 pps, 20/50 %, 5000/20000 pps, 50/80 %, 100 pps, 50 %, 90 % |
-| Anomalies | `{$RMON.ANOMALY.SEASONS}`, `{$RMON.ANOMALY.STDDEV.MAX}`, `{$RMON.ANOMALY.{BITS,PKTS,BCAST,MCAST,ERRORS}.MIN}` | 4 semaines, 3 σ, 10 Mbit/s, 1000, 50, 100, 0.01 |
+| Anomalies | `{$RMON.ANOMALY.CONTROL}`, `{$RMON.ANOMALY.RATIO}`, `{$RMON.ANOMALY.{BITS,PKTS,BCAST,MCAST,ERRORS}.MIN}` | 1, 3 fois, 10 Mbit/s, 1000, 50, 100, 0.01 |
 
 Chaque seuil est lu avec le nom de l'interface comme contexte, ex. `{$RMON.MCAST.PCT.WARN:"Ethernet12"}`.
 
@@ -112,28 +112,29 @@ tout dépend de *No statistics data*.
 | Oversize frames | Info | > 1 /s | idem | No data |
 | RMON probe is dropping packets | Avertissement | > 0,1 /s | idem | No data |
 | etherStats entry is not valid | Info | EntryStatus ≠ valid | valid | No data |
-| Abnormal broadcast / multicast rate | Avertissement | voir ci-dessous | heure suivante normale | High broadcast / multicast rate |
-| Abnormal frame error rate | Avertissement | voir ci-dessous | heure suivante normale | CRC, fragments, runts, jabbers |
-| Abnormal traffic / packet rate | Info | voir ci-dessous | heure suivante normale | Désastre |
+| Abnormal broadcast / multicast rate | Avertissement | voir ci-dessous | sous 80 % du seuil | High broadcast / multicast rate |
+| Abnormal frame error rate | Avertissement | voir ci-dessous | sous 80 % du seuil | CRC, fragments, runts, jabbers |
+| Abnormal traffic / packet rate | Info | voir ci-dessous | sous 80 % du seuil | Désastre |
 
 Les conditions en pourcentage sont ignorées sous `{$RMON.STORM.PPS.MIN}` paquets/s. Le
 déclencheur Désastre ne se déclenche jamais si la vitesse de l'interface est inconnue.
 
-### Détection d'anomalie (lignes de base sur les tendances)
+### Détection d'anomalie (tendances)
 
 ```
-baselinedev(item, 1h:now/h, "w", {$RMON.ANOMALY.SEASONS}) > {$RMON.ANOMALY.STDDEV.MAX}
-and trendavg(item, 1h:now/h) > baselinewma(item, 1h:now/h, "w", {$RMON.ANOMALY.SEASONS})
-and trendavg(item, 1h:now/h) > {$RMON.ANOMALY.<X>.MIN}
+trendavg(item, 1h:now/h) > {$RMON.ANOMALY.RATIO} * max(trendavg de la même heure, 1, 2, 3 et 4 semaines plus tôt)
+et avg(item, 15m)        > la même valeur
+et les deux              > {$RMON.ANOMALY.<X>.MIN}
 ```
 
-La dernière heure complète est comparée à **la même heure du même jour de la semaine** des 4
-semaines précédentes : plus de 3 écarts-types au-dessus de la ligne de base pondérée, et au-dessus
-d'un plancher qui ignore les liens presque inactifs. Ces déclencheurs n'utilisent que des fonctions
-de tendance : Zabbix les évalue **une fois par heure** ; il leur faut `{$RMON.ANOMALY.SEASONS}`
-semaines de tendances avant de pouvoir se déclencher. Version minimale de ces fonctions : 6.0
-(`baselinedev`, `baselinewma`), 5.4 (`trendavg`) ; le template complet exige 7.0. `forecast`/
-`timeleft` n'ont pas été retenus : ils extrapolent une tendance, ils ne comparent pas à l'habituel.
+La dernière heure complète et les 15 dernières minutes sont comparées à **la même heure du même jour** des 4 semaines précédentes : plus de
+3 fois la plus forte, et au-dessus d'un plancher qui ignore les liens presque inactifs. Une hausse déjà vue une fois à cette heure (sauvegarde
+de la semaine) ne les déclenche pas. Elles se ferment à 80 % du seuil. Elles restent muettes tant qu'une de ces 4 heures n'a pas de données.
+
+Elles disent ce qui est inhabituel, pas ce qui est en panne : une grosse copie ou un nouvel appareil les déclenche aussi.
+`{$RMON.ANOMALY.CONTROL:"<interface>"}` à `0` les coupe pour un port.
+
+`baselinedev()` n'est pas utilisée : elle compte l'heure anormale dans son propre écart type, donc avec 4 semaines elle ne dépasse jamais 2.
 
 ## Réglages
 
@@ -199,7 +200,7 @@ templates communautaires.
 | Dépendances contre les alertes en double | OK |
 | Tag `scope` sur chaque déclencheur | OK |
 | Mode PROBLEM unique, l'OK ferme tous les problèmes | OK (défauts) |
-| Fermeture manuelle seulement pour cas particuliers | OK — seulement les anomalies (évaluées chaque heure) |
+| Fermeture manuelle seulement pour cas particuliers | OK — seulement les anomalies, une fois expliquées |
 | Pas de sévérité Désastre dans un template par défaut | **Écart** : un seul Désastre, la tempête qui sature le lien, exigence explicite (une boucle fait tomber le segment) ; à changer sur l'hôte si la politique l'interdit |
 | Graphes préfixés | OK |
 | Tableau de bord Full HD avec widget problèmes et palette des sévérités | OK (honeycomb, problèmes, 4 graphes) ; pas de jauge : aucune valeur unique pertinente pour un équipement multiport |
