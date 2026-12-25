@@ -85,6 +85,11 @@ def build(filename: str) -> dict:
             t["dependencies"] = t.get("dependencies", []) + [extend.dependency(d) for d in depends]
         return t
 
+    def absent(ref: str, window: str) -> str:
+        """For a recovery expression. Zabbix evaluates it even while the alert is closed: a value that a card does not have would make the alert
+        unknown, whatever the guards of the problem expression."""
+        return f"count({ref},{window})=0"
+
     ok, up, present, age = r("collector.pmcd.ok"), r("collector.up"), r("collector.gpu_present"), r("collector.age")
     restarts, message = r("collector.restarts"), r("collector.last_error")
 
@@ -152,7 +157,7 @@ def build(filename: str) -> dict:
     fan = card("fan_speed")
     stopped = alert(f"{CARD}: Fan is stopped although the card is hot (>{start}°C for 3m)", f"max({fan},3m)=0 and min({temp},3m)>{start} and count({fan},3m)*{fast}>=150", "HIGH",
                     "At this temperature the fan must turn. Stop what is using the card. Look for a manual fan control left at 0 (nvidia-settings, GreenWithEnvy, CoolerControl) and set it back to automatic. If this card starts its fan later, raise the limit for it.",
-                    f"Fan: {last1}, temperature: {last2}", scope="performance", recovery=f"last({fan})>0 or max({temp},3m)<={start}-5", depends=base)
+                    f"Fan: {last1}, temperature: {last2}", scope="performance", recovery=f"{absent(fan, '10m')} or last({fan})>0 or max({temp},3m)<={start}-5", depends=base)
     for what, item, macro in (("Core", temp, "TEMP"), ("Memory", card("temperature.memory"), "MEM_TEMP")):
         for word, level in (("critical", "CRIT"), ("elevated", "WARN")):
             value = m(f"{macro}.{level}")
@@ -178,7 +183,7 @@ def build(filename: str) -> dict:
     period = m("BRAKE.TIME", G)
     braked = correct(f"{CARD}: Hardware power brake / slowdown active",
                      f"(avg({brake},{period})>=0.5 or (avg({hw},{period})>=0.5 and max({hot},{period})=0)) and count({brake},{period})*{fast}>=0.75*{period}",
-                     f"avg({brake},5m)<0.1 and avg({hw},5m)<0.1",
+                     f"{absent(brake, '5m')} or {absent(hw, '5m')} or (avg({brake},5m)<0.1 and avg({hw},5m)<0.1)",
                      "The clocks are divided by two or more, and not because of heat: the power supply of the computer asks for it, or the card draws too much. Check the power cables of the card, the power supply, and the charger of a laptop.",
                      f"Power brake: {last1}, hardware slowdown: {last2}, 0 - no, 1 - yes")
     correct(f"{CARD}: Sustained software power-cap throttling", f"min({cap},5m)=1 and count({cap},5m)*{fast}>=240")
@@ -189,7 +194,7 @@ def build(filename: str) -> dict:
         """Seconds of the last 10 minutes with this flag. count() gives 0 when the card does not have it, avg() would make the alert unknown."""
         return f'count({item},10m,"eq","1")*{fast}'
 
-    back = f"max({clock},10m)*100>={percent}*last({top}) or max({util},10m)<{busy}/2"
+    back = f"{absent(top, '10m')} or max({clock},10m)*100>={percent}*last({top}) or max({util},10m)<{busy}/2"
     alert(f"{CARD}: Power limit holds the card far below its clock (<{percent}% for 10m)",
           f"{working} and avg({clock},10m)*100<{percent}*last({top}) and {flagged(cap)}>=480 and {flagged(sw_hot)}<300 and {flagged(hw)}<300", "WARNING",
           "Being at the power limit is normal for a busy card; being this slow is not. Compare power.limit and power.default_limit in nvidia-smi -q -d POWER: the limit may have been left too low. A laptop on battery or with a small charger does this too: raise or lower the threshold for it.",
@@ -202,7 +207,7 @@ def build(filename: str) -> dict:
     alert(f"{CARD}: PCIe link is slower than before",
           f"(max({lanes},30m)<trendmax({lanes},{BEST}) or max({gen},30m)<trendmax({gen},{BEST})) and trendcount({lanes},{BEST})>=24 and trendcount({gen},{BEST})>=24 and count({util},30m,\"ge\",\"50\")*{fast}>=300", "WARNING",
           "The card has worked for a while and its link never came back to the best lanes or generation of the last 30 days. An idle link slows down on purpose, a busy one does not. Switch the computer off, seat the card again and check the riser. If you moved the card or changed the BIOS on purpose, the alert closes once the old values are more than 30 days old: disable it until then.",
-          f"Lanes: {last1}, generation: {last2}", scope="performance", recovery=f"max({lanes},30m)>=trendmax({lanes},{BEST}) and max({gen},30m)>=trendmax({gen},{BEST})", depends=base)
+          f"Lanes: {last1}, generation: {last2}", scope="performance", recovery=f"trendcount({lanes},{BEST})=0 or trendcount({gen},{BEST})=0 or (max({lanes},30m)>=trendmax({lanes},{BEST}) and max({gen},30m)>=trendmax({gen},{BEST}))", depends=base)
 
     # --- Card: memory errors
     corrected, mode = card("ecc.corrected_volatile"), card("ecc.mode")
