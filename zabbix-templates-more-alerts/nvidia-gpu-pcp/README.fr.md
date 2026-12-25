@@ -38,7 +38,12 @@ Toutes les macros : [README anglais](README.md#macros).
 
 ## Essais
 
-Essais en cours : les essais réels ne sont pas encore terminés.
+- Importé par le code d'import de Zabbix 7.0, 7.4 et 8.0.
+- Essai réel sur un Zabbix 8.0 jetable, versions passive et active : chacune des 13 alertes ajoutées et des 15 corrigées est partie une fois puis s'est refermée.
+- Avec les macros d'origine, sur un hôte neuf sans aucune valeur, puis avec 26 heures d'historique, et avec des valeurs illisibles : aucun déclencheur en état inconnu, aucun élément non pris en charge, aucun problème. L'une des cartes simulées est chaude, occupée, et ne donne ni ventilateur, ni fréquence maximale, ni lien PCIe, ni ECC.
+- Une journée ordinaire d'un poste (carte chargée, arrêt, redémarrage, carte coupée pour économiser l'énergie, retour de la carte) : rien n'est parti.
+- Les essais réels ont montré que cinq alertes restaient en état inconnu pour une carte qui ne donne pas toutes les valeurs : Zabbix calcule aussi l'expression de retour quand l'alerte est fermée. C'est corrigé.
+- **Pas d'essai sur une vraie carte ni un vrai hôte.** Les seuils n'ont pas été comparés à un vrai historique, et les pannes ont seulement été simulées.
 
 ## Licence
 

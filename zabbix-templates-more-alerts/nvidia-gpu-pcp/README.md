@@ -54,7 +54,12 @@ The macros of the standard version are unchanged. Added ones, where the context 
 
 ## Tested
 
-Tests in progress: the live tests have not been completed yet.
+- Imported by the import code of Zabbix 7.0, 7.4 and 8.0.
+- Live test on a disposable Zabbix 8.0 server, passive and active versions: each of the 13 added alerts and the 15 corrected ones fired once and recovered.
+- With the default macros, on a new host without any value and then with 26 hours of history, and with unreadable values: no trigger in the unknown state, no unsupported item, no problem. One of the simulated cards is hot, busy, and gives neither fan, clock limit, PCIe link nor ECC.
+- An ordinary day of a computer (busy card, switched off, started again, card cut to save energy, card back): nothing fired.
+- The live tests found that five alerts stayed in the unknown state for a card that does not give every value: Zabbix also evaluates the recovery expression while the alert is closed. This is corrected.
+- **Not tested on a real card or a real host.** The thresholds were not compared with a real history, and the failures themselves were only simulated.
 
 ## Validation
 
