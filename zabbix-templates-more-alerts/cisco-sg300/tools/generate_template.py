@@ -180,7 +180,7 @@ def build(filename: str) -> dict:
 
     # --- The switch
     n = m("RESTART.COUNT.MAX")
-    loop = alert(None, "Device keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n}', "HIGH",
+    loop = alert(None, "Device keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n} and changecount({uptime},6h,"dec")>0', "HIGH",
                  "Each restart cuts the network and every device powered by PoE. Usual causes: failing power adapter or socket, overheating, firmware bug, overload on a PoE port. "
                  "Read the log (Status and Statistics > View Log > Flash Memory), feel the case, plug it into another socket, then update the firmware. Closes after 6 hours without a restart.",
                  f"Uptime: {last1}", recovery=f'count({uptime},6h)>=2 and changecount({uptime},6h,"dec")=0')
@@ -336,6 +336,14 @@ def build(filename: str) -> dict:
     disabled = alert(IF_RULE, port_if + "Important port has been disabled", "", f"{critical}=1 and last({admin})=2", "AVERAGE",
                      "This port is declared as important with {$SG300.IF.CRITICAL}, but it is switched off in the configuration. If it was a mistake, enable it again. "
                      "If it is no longer used, remove the macro.", f"Administrative status: {last1}")
+    # A port without link answers half duplex. When the link comes back, its state is stored just before its duplex: with the last values
+    # only, the alert opened and closed within the same second at each return of a link. The duplex is stored at each reading to be counted.
+    duplex, half = r(f"sg300.if.duplex[{NAME}]"), standard(port_if + "In half-duplex mode")
+    for i in rules[IF_RULE]["item_prototypes"]:
+        if i["key"].startswith("sg300.if.duplex["):
+            i["preprocessing"] = [s for s in i["preprocessing"] if s["type"] != "DISCARD_UNCHANGED_HEARTBEAT"]
+    half["expression"] = (f'count({duplex},5m,"eq","2")>=3 and count({duplex},5m,"ne","2")=0 and last({status})=1 and count({status},13h:now-5m)>0'
+                          f' and last({status},#1:now-5m)=1 and count({status},5m,"ne","1")=0')
     link = standard(port_if + "Link down")
     link["priority"] = "INFO"
     link["description"] += ("\nInformation only in this version: a computer that is switched off does it every evening. Declare the ports that must never go down with {$SG300.IF.CRITICAL}.")
@@ -356,9 +364,10 @@ def build(filename: str) -> dict:
           f' and last({status})=1 and count({status},15m,"ne","1")=0 and {clock}', "WARNING",
           "The port negotiated less than its best speed of the last 7 days, for example 100 Mbit/s instead of 1 Gbit/s: most often one damaged pair in the cable. "
           "Change the cable, then check the speed setting of both sides. Closes after 7 days.", f"Speed: {last1}", scope="performance")
-    alert(IF_RULE, port_if + "Port has been disabled", "", f"count({admin},#2)=2 and last({admin},#1)=2 and last({admin},#2)=1", "INFO",
+    # The same value opens and closes this alert and the one of an important port. With a dependency, the end of this one may be lost
+    alert(IF_RULE, port_if + "Port has been disabled", "", f"{critical}<>1 and count({admin},#2)=2 and last({admin},#1)=2 and last({admin},#2)=1", "INFO",
           "Someone switched this port off in the configuration. Nothing to do if this was wanted. Closes within 6 hours.", f"Administrative status: {last1}", scope="notice",
-          manual_close=True, depends=(disabled,))
+          manual_close=True)
 
     x.tpl["macros"] += [{"macro": m(n), "value": v, "description": d} for n, v, d in MACROS]
     x.tpl["vendor"]["version"] = VERSION

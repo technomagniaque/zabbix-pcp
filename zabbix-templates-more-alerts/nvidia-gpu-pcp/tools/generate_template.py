@@ -130,7 +130,7 @@ def build(filename: str) -> dict:
           f"Last number of restarts: {last1}", depends=(blind,))
     limit = m("RESTARTS.MAX")
     alert(f"{HOST}: nvidia-smi keeps stopping (>={limit} times in 1h)",
-          f'last({restarts})-min({restarts},1h)>={limit} and min({present},1m)=1 and count({up},1h,"eq","0")*{fast}<120', "WARNING",
+          f'last({restarts})-min({restarts},1h)>={limit} and last({restarts})-min({restarts},30m)>0 and min({present},1m)=1 and count({up},1h,"eq","0")*{fast}<120', "WARNING",
           "Each stop is too short for the other alerts, but nvidia-smi does not last. The driver or a card is unstable. Look for Xid and NVRM in dmesg, and at the item \"Collector last error\".",
           f"Restarts since the start of the module: {last1}", recovery=f"last({restarts})-min({restarts},30m)=0", depends=(down, lost, mismatch))
     limit = m("SAMPLE.AGE.WARN")

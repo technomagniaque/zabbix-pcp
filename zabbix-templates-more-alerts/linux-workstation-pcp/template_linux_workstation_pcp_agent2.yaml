@@ -85,7 +85,7 @@ zabbix_export:
         - tag: scope
           value: performance
       - uuid: c47e8222f35d4547bbeced4f6ee4dd50
-        expression: changecount(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.collector.pmcd.ok,1h)>={$PCPWS.PMCD.LOST.MAX}*2
+        expression: changecount(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.collector.pmcd.ok,1h)>={$PCPWS.PMCD.LOST.MAX}*2 and changecount(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.collector.pmcd.ok,30m)>0
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: changecount(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.collector.pmcd.ok,30m)=0
         name: 'PCP Workstation: pmcd keeps being lost (>={$PCPWS.PMCD.LOST.MAX} times in 1h)'
@@ -1267,7 +1267,7 @@ zabbix_export:
           - tag: scope
             value: availability
         - uuid: 9becc19f07ff4f76bed581bd943ec88a
-          expression: count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],1h,"gt","0")>={$PCPWS.PMDA.FAILS.MAX:"{#PMDA.NAME}"} and changecount(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],1h)>=2*{$PCPWS.PMDA.FAILS.MAX:"{#PMDA.NAME}"}-1
+          expression: count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],1h,"gt","0")>={$PCPWS.PMDA.FAILS.MAX:"{#PMDA.NAME}"} and changecount(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],1h)>=2*{$PCPWS.PMDA.FAILS.MAX:"{#PMDA.NAME}"}-1 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],30m,"gt","0")>0
           recovery_mode: RECOVERY_EXPRESSION
           recovery_expression: count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],30m,"gt","0")=0
           name: 'PCP PMDA [{#PMDA.NAME}]: Module keeps stopping (seen >={$PCPWS.PMDA.FAILS.MAX:"{#PMDA.NAME}"} times in 1h)'

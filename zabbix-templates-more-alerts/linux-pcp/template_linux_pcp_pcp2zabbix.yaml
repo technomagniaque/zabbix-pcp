@@ -1236,9 +1236,9 @@ zabbix_export:
         newvalue: Active
   triggers:
   - uuid: 3e39660d98b440e3837b3430762c16b7
-    expression: (changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,1h)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.fast.active,1h)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.slow.active,1h))/2>={$PCP.RESTARTS.MAX}
+    expression: (changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,1h)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.fast.active,1h)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.slow.active,1h))/2>={$PCP.RESTARTS.MAX} and (changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,30m)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.fast.active,30m)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.slow.active,30m))>0
     recovery_mode: RECOVERY_EXPRESSION
-    recovery_expression: changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,30m)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.fast.active,30m)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.slow.active,30m)=0
+    recovery_expression: (changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.pmcd.active,30m)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.fast.active,30m)+changecount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.exporter.slow.active,30m))=0
     name: PCP collector services keep restarting (>={$PCP.RESTARTS.MAX} times in 1h)
     opdata: 'pmcd: {ITEM.LASTVALUE1}, fast: {ITEM.LASTVALUE2}, slow: {ITEM.LASTVALUE3}'
     priority: AVERAGE

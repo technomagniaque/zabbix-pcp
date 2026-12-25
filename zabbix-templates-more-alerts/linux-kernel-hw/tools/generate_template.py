@@ -322,7 +322,7 @@ def build(filename: str) -> dict:
     loop = pair(
         "Systemd: A service keeps restarting (>={$LKH.RESTARTS.MAX.AVG} times in 15m)",
         "Systemd: A service has been restarting in a loop (>={$LKH.RESTARTS.MAX.HIGH} times in 1h)", RESTARTS,
-        f"{rise(RESTARTS, '15m')}>={{$LKH.RESTARTS.MAX.AVG}}", f"{rise(RESTARTS, '1h')}>={{$LKH.RESTARTS.MAX.HIGH}}", ("AVERAGE", "HIGH"),
+        f"{rise(RESTARTS, '15m')}>={{$LKH.RESTARTS.MAX.AVG}}", f"{rise(RESTARTS, '1h')}>={{$LKH.RESTARTS.MAX.HIGH}} and {rise(RESTARTS, '15m')}>0", ("AVERAGE", "HIGH"),
         ("systemd restarts at least one service again and again; it is never seen in the failed state. Find it with \"systemctl show '*' --type=service -p Id,NRestarts | grep -B1 -E 'NRestarts=[1-9]'\", then read 'journalctl -u <service>'.",
          "A service has not managed to stay up for a long time, so what it provides is down. Find it with \"systemctl show '*' --type=service -p Id,NRestarts | grep -B1 -E 'NRestarts=[1-9]'\", then read 'journalctl -u <service>'."),
         (f"{rise(RESTARTS, '15m')}=0", f"{rise(RESTARTS, '15m')}=0"), "Restarts since boot: {ITEM.LASTVALUE1}", "availability")

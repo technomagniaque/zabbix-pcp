@@ -40,6 +40,8 @@ def fire_then_bare(api, folder, filename, scenarios):
         print("    standard:", e)
     errors += [f"bare access point: unsupported {e}" for e in lt.unsupported(api, hostid)]
     errors += [f"bare access point: not open: {n}" for n in sc.BARE_OPEN if not any(p.startswith(n) for p in problems)]
+    events = api("event.get", {"hostids": hostid, "source": 0, "object": 0, "value": 1, "output": ["name"]})
+    errors += [f"bare access point: opened {e['name']}" for e in events if any(c in e["name"] for c in sc.BARE_CLOSED)]
     return errors + [f"bare access point: unknown state: {e}" for e in unknown["added"]]
 
 

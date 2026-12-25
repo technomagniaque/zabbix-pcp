@@ -12,7 +12,9 @@ name in ``zabbix-templates/<name>/`` is the reference. The check fails when:
   description, operational data or ``scope`` tag, or a documented trigger no longer exists;
 * the two versions share a UUID;
 * a preprocessing step has an ``error_handler`` that Zabbix ignores (JavaScript, trims, replace, throttling);
-* the period of a trend function, with the default macros, uses a larger unit than its shift: Zabbix never evaluates it.
+* the period of a trend function, with the default macros, uses a larger unit than its shift: Zabbix never evaluates it;
+* an alert counts events over a long period and closes after a shorter quiet one that its problem expression does not ask for: Zabbix
+  reads the recovery expression only once the problem expression is false, so the alert would stay open for the long period.
 
 ``differences.yaml`` maps an object id (as printed by this tool) to a reason::
 
@@ -242,6 +244,40 @@ def check_trend_windows(doc: dict) -> list[str]:
     return errors
 
 
+# A number of events over a period: changecount(), sum(), count() with a condition, and the growth of a counter, last()-min()
+_EVENTS = re.compile(r'(\bchangecount\(|\bsum\(|\bcount\(|-min\()/[^/]+/([^\[,()]+(?:\[(?:"(?:\\.|[^"\\])*"|[^\]"])*\])?),(\d+)([smhdw]?)(,)?(?=[,)"])')
+_SECONDS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
+
+
+def _event_windows(expression: str) -> dict[str, set[int]]:
+    found: dict[str, set[int]] = {}
+    for function, key, number, unit, condition in _EVENTS.findall(expression):
+        if function != "count(" or condition:
+            found.setdefault(key, set()).add(int(number) * _SECONDS[unit])
+    return found
+
+
+def check_quiet_periods(doc: dict) -> list[str]:
+    """The quiet period of a recovery expression must also be in the problem expression, or the alert closes later than it says."""
+    errors = []
+
+    def walk(node) -> None:
+        if isinstance(node, dict):
+            if "recovery_expression" in node and "priority" in node:
+                problem, recovery = _event_windows(node["expression"]), _event_windows(node["recovery_expression"])
+                for key, windows in recovery.items():
+                    for w in sorted(windows - problem.get(key, set())):
+                        if problem.get(key) and w < max(problem[key]):
+                            errors.append(f"trigger {node['name']}: closes after {w}s without events of {key}, which its problem expression does not ask for")
+            node = list(node.values())
+        if isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(doc)
+    return errors
+
+
 def _load(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
@@ -265,7 +301,7 @@ def check_folder(folder: Path, standard: Path = STANDARD) -> tuple[list[str], in
     for name in sorted(ours):
         base, extended = _load(theirs[name]), _load(ours[name])
         found = compare(base, extended, declared) + check_triggers(base, extended, text) + check_uuids(base, extended)
-        found += check_error_handlers(extended) + check_trend_windows(extended)
+        found += check_error_handlers(extended) + check_trend_windows(extended) + check_quiet_periods(extended)
         errors += [f"{name}: {e}" for e in found]
         count += len(added_triggers(base, extended))
     return errors, count

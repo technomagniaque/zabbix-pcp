@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_template as g  # noqa: E402
 
-DOWN, DISABLED, UNSTABLE, FLAPS, SLOW, NO_POWER = 2, 3, 5, 6, 7, 8
+HALF, DOWN, DISABLED, UNSTABLE, FLAPS, SLOW, NO_POWER = 1, 2, 3, 5, 6, 7, 8
 OFF, OVERLOAD, DENIED, LOSSES, HANGS, VOLTAGE, COMPUTER = 4, 9, 10, 11, 12, 13, 14
 PORTS, SHARED = range(1, 27), range(14, 27)  # SHARED: ports that lose their link together
 MACROS = {f'{{$SG300.{name}:"gi{p}"}}': "1" for name, p in (("IF.CRITICAL", DOWN), ("IF.CRITICAL", DISABLED), ("IF.CRITICAL", UNSTABLE), ("IF.SPEEDCONTROL", SLOW), ("POE.CRITICAL", NO_POWER))}
@@ -35,6 +35,7 @@ class Switch:
         self.link = {p: 1 for p in PORTS}
         self.admin = {p: 1 for p in PORTS}
         self.speed = {p: 1000 for p in PORTS}
+        self.half = False
         self.moved = {p: 4000 for p in PORTS}
         self.detect = {p: 3 for p in PORTS}
         self.watts = {p: 5000 for p in PORTS}
@@ -48,10 +49,14 @@ class Switch:
     def interfaces(self) -> str:
         columns = [(f"{IFX}.1", lambda p: f'STRING: "gi{p}"'), (f"{IFX}.18", lambda p: 'STRING: ""'), (f"{IF}.3", lambda p: "INTEGER: 6"),
                    (f"{IF}.7", lambda p: f"INTEGER: {self.admin[p]}"), (f"{IF}.8", lambda p: f"INTEGER: {self.link[p]}"),
-                   (f"{IFX}.15", lambda p: f"Gauge32: {self.speed[p]}"), ("1.3.6.1.2.1.10.7.2.1.19", lambda p: "INTEGER: 3")]
+                   (f"{IFX}.15", lambda p: f"Gauge32: {self.speed[p]}"), ("1.3.6.1.2.1.10.7.2.1.19", self.duplex)]
         rows = [(f"{oid}.{index(p)}", value(p)) for oid, value in columns for p in PORTS]
         # An unused link aggregation, always down: neither discovered nor counted
         return text(rows + [(f"{IFX}.1.1000", 'STRING: "Po1"'), (f"{IF}.3.1000", "INTEGER: 161"), (f"{IF}.8.1000", "INTEGER: 1")])
+
+    def duplex(self, port: int) -> str:
+        """A port without link answers half duplex (2), as real switches do."""
+        return "INTEGER: 2" if self.link[port] != 1 or (port == HALF and self.half) else "INTEGER: 3"
 
     def poe(self) -> str:
         rows = [(f"{g.O_PSE_PORT}.{c}.1.{index(p)}", f"INTEGER: {v}") for p in PORTS for c, v in ((3, 1), (6, self.detect[p]), (10, 4))]
@@ -113,6 +118,7 @@ def faults(s: Switch, minute: int, uptime: int) -> None:
         s.admin[p] = s.link[p] = 2 if during(1, 7) else 1
     if during(0, 12):
         s.moved[FLAPS] = uptime - 5
+    s.half = during(1, 12)
     s.speed[SLOW] = 100 if during(1, 20) else 1000
     s.detect[NO_POWER] = 2 if during(1, 8) else 3
     s.count[OVERLOAD, "overload"] = int(minute >= 5)

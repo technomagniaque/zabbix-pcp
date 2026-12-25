@@ -208,7 +208,7 @@ def build(filename: str) -> dict:
           f"count({pmcd},10m)<{m('GAPS.MIN.COUNT')} and {filled(pmcd, '10m')}", "WARNING",
           "Many samples are missing, so short incidents are not seen. Look at the load of the host, at the log of Zabbix agent 2 and at the network. With {$DOCKER.FAST.INTERVAL} above 1s, lower {$DOCKER.GAPS.MIN.COUNT}.",
           "Limit: {$DOCKER.GAPS.MIN.COUNT}", scope="performance", recovery=f"count({pmcd},10m)>{m('GAPS.MIN.COUNT')}*1.2")
-    alert(f"Docker PCP: docker PMDA stops again and again (>={m('PMDA.CHANGES.MAX')} changes in 1h)", f"changecount({present},1h)>={m('PMDA.CHANGES.MAX')}", "WARNING",
+    alert(f"Docker PCP: docker PMDA stops again and again (>={m('PMDA.CHANGES.MAX')} changes in 1h)", f"changecount({present},1h)>={m('PMDA.CHANGES.MAX')} and changecount({present},30m)>0", "WARNING",
           "The part of PCP that reads Docker fails and comes back. Each time, the values of the containers are missing for a while. Read its log in /var/log/pcp/pmcd/docker.log and update PCP.",
           f"Present: {last1}", recovery=f"changecount({present},30m)=0")
 

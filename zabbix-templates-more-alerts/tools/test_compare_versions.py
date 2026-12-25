@@ -192,6 +192,26 @@ class CompareTest(unittest.TestCase):
             self.setUp()
             self.assertEqual(len(self.windows(window)), 1, window)
 
+    # --- quiet period of the alerts that count events
+    def quiet(self, expression: str, recovery: str) -> list[str]:
+        self.add_trigger(expression=expression, recovery_expression=recovery)
+        return cv.check_quiet_periods(self.ext)
+
+    def test_quiet_period_missing_from_the_problem_expression_is_reported(self) -> None:
+        for key in ("k.load", 'k["a,b)",{#D}]'):
+            for expression, recovery in ((f'changecount(/H/{key},24h,"dec")>=3', f'changecount(/H/{key},6h,"dec")=0'), (f"sum(/H/{key},1h)>=100", f"sum(/H/{key},15m)<5"),
+                                         (f'count(/H/{key},1h,"gt","0")>=3', f'count(/H/{key},30m,"gt","0")=0'), (f"last(/H/{key})-min(/H/{key},1h)>=5", f"last(/H/{key})-min(/H/{key},30m)=0")):
+                self.setUp()
+                self.assertEqual(len(self.quiet(expression, recovery)), 1, expression)
+                self.setUp()
+                self.assertEqual(self.quiet(f"{expression} and {recovery.replace('=0', '>0').replace('<5', '>=5')}", recovery), [], expression)
+
+    def test_other_shorter_recovery_windows_pass(self) -> None:
+        for expression, recovery in (("min(/H/k.load,15m)>90", "max(/H/k.load,5m)<80"), ("count(/H/k.load,30m)>=20 and min(/H/k.load,30m)>90", "count(/H/k.load,15m)=0"),
+                                     ('changecount(/H/k.load,24h,"dec")>=3', 'changecount(/H/k.other,6h,"dec")=0')):
+            self.setUp()
+            self.assertEqual(self.quiet(expression, recovery), [], expression)
+
     # --- UUID
     def test_shared_uuid_is_reported(self) -> None:
         self.assertEqual(cv.check_uuids(self.base, self.ext), [])

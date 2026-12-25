@@ -203,7 +203,7 @@ zabbix_export:
         - name: 'Docker PCP: Collector stalled (no data from plugin)'
           expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
       - uuid: 3527b232825f4fe183dfbaec9c120244
-        expression: changecount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,1h)>={$DOCKER.PMDA.CHANGES.MAX}
+        expression: changecount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,1h)>={$DOCKER.PMDA.CHANGES.MAX} and changecount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,30m)>0
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: changecount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,30m)=0
         name: 'Docker PCP: docker PMDA stops again and again (>={$DOCKER.PMDA.CHANGES.MAX} changes in 1h)'

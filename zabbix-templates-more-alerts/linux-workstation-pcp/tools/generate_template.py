@@ -107,7 +107,7 @@ def build(filename: str) -> dict:
           "A running system always switches tasks. pmcd answers, but its linux module gives the same values again and again: no alert of this template can be trusted. Run systemctl restart pmcd.",
           f"Context switches: {last1}")
     lost = m("PMCD.LOST.MAX")
-    alert("", f"PCP Workstation: pmcd keeps being lost (>={lost} times in 1h)", f"changecount({ok},1h)>={lost}*2", "WARNING",
+    alert("", f"PCP Workstation: pmcd keeps being lost (>={lost} times in 1h)", f"changecount({ok},1h)>={lost}*2 and changecount({ok},30m)>0", "WARNING",
           "pmcd stops and starts again and again, too briefly for the alert about an unreachable pmcd. Each time leaves a hole and resets the rates. Look at systemctl status pmcd, /var/log/pcp/pmcd/pmcd.log and pmcd.log.prev.",
           f"Status: {last1}", recovery=f"changecount({ok},30m)=0")
 
@@ -116,7 +116,7 @@ def build(filename: str) -> dict:
     stopped = alert(PMDA_RULE, f"PCP PMDA [{PMDA}]: Module is stopped", f"min({status},5m)>0 and count({status},5m)*{slow}>=150", "WARNING",
                     "What this module measures is no longer watched, and pmcd, which starts a stopped module again after about a minute, does not manage to. Look at its log in /var/log/pcp/pmcd/, then run its Install script again in /var/lib/pcp/pmdas/, or its Remove script if you do not need it. The status is the sum of 1 (not ready), 2 (ended by itself), 4 (could not start), 8 (too slow or protocol error), then 256 times its exit code and 65536 times the signal that ended it.",
                     f"Status: {last1}", recovery=f"last({status})=0")
-    alert(PMDA_RULE, f"PCP PMDA [{PMDA}]: Module keeps stopping (seen >={fails} times in 1h)", f'count({status},1h,"gt","0")>={fails} and changecount({status},1h)>=2*{fails}-1', "WARNING",
+    alert(PMDA_RULE, f"PCP PMDA [{PMDA}]: Module keeps stopping (seen >={fails} times in 1h)", f'count({status},1h,"gt","0")>={fails} and changecount({status},1h)>=2*{fails}-1 and count({status},30m,"gt","0")>0', "WARNING",
           "pmcd starts this module again each time, but it does not last: it crashes, or takes more than 5 seconds to answer. It is only seen when a reading falls on a stop, so there are probably more. Look for its name in /var/log/pcp/pmcd/pmcd.log.",
           f"Status: {last1}", recovery=f'count({status},30m,"gt","0")=0', depends=(stopped,))
 

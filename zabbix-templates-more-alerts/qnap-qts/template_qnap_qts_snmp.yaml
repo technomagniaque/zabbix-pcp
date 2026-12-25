@@ -197,11 +197,11 @@ zabbix_export:
         - name: No SNMP data collection
           expression: max(/QNAP QTS-MIB by SNMP extended alerts/zabbix[host,snmp,available],{$QNAP.SNMP.TIMEOUT})=0
         - name: NAS keeps restarting
-          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h,"dec")>={$QNAP.RESTART.COUNT.MAX}
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h,"dec")>={$QNAP.RESTART.COUNT.MAX} and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h,"dec")>0
           recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h,"dec")=0
         description: Fires when the system uptime is below 10 minutes, meaning the NAS rebooted recently. Check whether the restart was planned and why it happened; it can be closed manually.
       - uuid: 4db12a80caa94de7b9931fa5814cbbe3
-        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h,"dec")>={$QNAP.RESTART.COUNT.MAX}
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h,"dec")>={$QNAP.RESTART.COUNT.MAX} and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h,"dec")>0
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h,"dec")=0
         name: NAS keeps restarting
