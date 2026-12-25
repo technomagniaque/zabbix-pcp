@@ -1288,9 +1288,6 @@ zabbix_export:
           - '0'
           error_handler: CUSTOM_VALUE
           error_handler_params: '1'
-        - type: DISCARD_UNCHANGED_HEARTBEAT
-          parameters:
-          - 6h
         master_item:
           key: sks8300.if.walk
         tags:
@@ -1302,7 +1299,7 @@ zabbix_export:
           name: EtherLike-MIB::dot3StatsDuplexStatus
         trigger_prototypes:
         - uuid: 65be8bbd7dde4b63bf63ab6205ccd279
-          expression: last(/XikeStor SKS8300 by SNMP extended alerts/sks8300.if.duplex[{#IFNAME}])=2 and last(/XikeStor SKS8300 by SNMP extended alerts/sks8300.if.status[{#IFNAME}])=1
+          expression: count(/XikeStor SKS8300 by SNMP extended alerts/sks8300.if.duplex[{#IFNAME}],5m,"eq","2")>=3 and count(/XikeStor SKS8300 by SNMP extended alerts/sks8300.if.duplex[{#IFNAME}],5m,"ne","2")=0 and count(/XikeStor SKS8300 by SNMP extended alerts/sks8300.if.status[{#IFNAME}],5m,"ne","1")=0
           name: 'XikeStor SKS8300: Interface {#IFNAME}({#IFALIAS}): In half-duplex mode'
           opdata: 'Duplex: {ITEM.LASTVALUE1}'
           priority: WARNING

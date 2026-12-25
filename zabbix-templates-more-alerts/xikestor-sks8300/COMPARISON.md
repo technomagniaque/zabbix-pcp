@@ -61,7 +61,8 @@ from usual values. Adapt them with the macros after some normal days.
 | "Link down" | *Information* instead of *Average* | It opens for any port, so every computer that is switched off in the evening opened an *Average* alert. The ports that you declare have a *High* one instead |
 | A value that is missing from an answer | Left out. In the standard version the item becomes unsupported | Zabbix does not evaluate an alert that reads an unsupported item |
 | Memory utilization | Computed from the walk, no longer from the last two values | It was unsupported before the first values, and kept the old value when the walk stopped |
-| State, administrative state and speed of a port | Stored at each reading instead of every 6 hours | An alert can count several readings, and does not depend on which value comes first |
+| "In half-duplex mode" | Needs 5 minutes of link and half duplex, instead of the last values | A port without link answers "half duplex". When the link came back, its state was stored just before its duplex, and the alert opened for a second at each return of a link |
+| State, administrative state, speed and duplex of a port | Stored at each reading instead of every 6 hours | An alert can count several readings, and does not depend on which value comes first |
 | "Device has been restarted", "No SNMP data collection", "High CPU utilization", "High memory utilization", "Link down" | Wait for the more precise alert | One cause raises one alert |
 
 ## With RMON by SNMP on the same switch

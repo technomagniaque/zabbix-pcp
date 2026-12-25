@@ -155,9 +155,9 @@ def build(filename: str) -> dict:
     # An unreadable answer leaves the discovered objects as they are: an empty list would switch off their items at once
     for key in (IF_RULE, CHASSIS_RULE):
         rules[key]["preprocessing"][0]["error_handler"] = "DISCARD_VALUE"
-    # State and speed are stored at each reading: an alert can count several readings, and is evaluated every minute
+    # State, speed and duplex are stored at each reading: an alert can count several readings, and is evaluated every minute
     for i in rules[IF_RULE]["item_prototypes"]:
-        if i["key"].startswith(("sks8300.if.status[", "sks8300.if.admin[", "sks8300.if.speed[")):
+        if i["key"].startswith(("sks8300.if.status[", "sks8300.if.admin[", "sks8300.if.speed[", "sks8300.if.duplex[")):
             i["preprocessing"] = [s for s in i["preprocessing"] if s["type"] != "DISCARD_UNCHANGED_HEARTBEAT"]
     # A calculated item is unsupported until the first values, and goes on with the last ones when the walk stops
     i = x.item(MEMORY)
@@ -301,6 +301,11 @@ def build(filename: str) -> dict:
     link["description"] += "\nInformation only in this version: a computer that is switched off does it every evening. Declare the ports that must never go down with {$SKS8300.IF.CRITICAL}."
     hide(down, port_if + "Link down")
     hide(disabled, port_if + "Link down")
+    # A port without link answers half duplex. When the link comes back, its state is stored just before its duplex: with the last values
+    # only, the alert opened and closed within the same second at each return of a link.
+    duplex = r(f"sks8300.if.duplex[{NAME}]")
+    half = standard(port_if + "In half-duplex mode")
+    half["expression"] = (f'count({duplex},5m,"eq","2")>=3 and count({duplex},5m,"ne","2")=0 and count({status},5m,"ne","1")=0')
     n = m("IF.CHANGES.DAY", NAME)
     unstable = alert(IF_RULE, port_if + "Important port is unstable", f" (>={n} link changes in 24h)",
                      f'{critical}=1 and count({status},10m)>=5 and count({status},10m,"ne","1")=0 and count({uptime},10m)>0'

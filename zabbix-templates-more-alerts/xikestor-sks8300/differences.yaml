@@ -31,4 +31,6 @@ changed:
   'trigger:XikeStor SKS8300: Interface {#IFNAME}({#IFALIAS}): Link down': Information instead of Average, a computer that is switched off opens it; silent when an alert about an important port applies
   'prototype:sks8300.if.admin[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it; stored at each reading, so that an alert can count several of them
   'prototype:sks8300.if.speed[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it; stored at each reading, so that an alert can count several of them
+  'prototype:sks8300.if.duplex[{#IFNAME}]': stored at each reading, so that an alert can count several of them
+  'trigger:XikeStor SKS8300: Interface {#IFNAME}({#IFALIAS}): In half-duplex mode': several readings instead of the last values, which opened it for a second at each return of a link
 removed: {}

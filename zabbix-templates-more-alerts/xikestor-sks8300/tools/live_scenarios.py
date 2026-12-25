@@ -23,6 +23,8 @@ def name(port: int) -> str:
 MACROS = {f'{{$SKS8300.{macro}:"{name(p)}"}}': "1" for macro, p in (("IF.CRITICAL", DOWN), ("IF.CRITICAL", DISABLED), ("IF.CRITICAL", UNSTABLE), ("IF.SPEEDCONTROL", SLOW))}
 MAX_PROBLEMS: dict[str, int] = {}
 LIVE_SECONDS = 0
+# Zabbix ignores a pushed value that is older than the history period of its item, and builds no trend from it. Values that arrive in time are not concerned.
+MACROS["{$SKS8300.HISTORY}"] = "60d"
 MIN, HOUR, HOURS, CALM_HOURS = 60, 3600, 104, 8
 IF, IFX, ENTITY = "1.3.6.1.2.1.2.2.1", "1.3.6.1.2.1.31.1.1.1", "1.3.6.1.2.1.47.1.1.1.1"
 NONE = "No Such Object available on this agent at this OID"
@@ -46,6 +48,7 @@ class Switch:
         self.link = {p: 1 for p in PORTS}
         self.admin = {p: 1 for p in PORTS}
         self.speed = {p: 10000 for p in PORTS}
+        self.half = {p: False for p in PORTS}
         self.serial, self.cpu, self.memory, self.name = "SERIAL0000", 12, 44.0, "switch"
         self.config, self.image = 2149, 14706767
 
@@ -53,7 +56,7 @@ class Switch:
         columns = [(f"{IFX}.1", lambda p: f'STRING: "{name(p)}"'), (f"{IFX}.18", lambda p: 'STRING: ""'), (f"{IF}.3", lambda p: "INTEGER: 6"),
                    (f"{IF}.7", lambda p: f"INTEGER: {self.admin[p]}"), (f"{IF}.8", lambda p: f"INTEGER: {self.link[p]}"),
                    (f"{IFX}.15", lambda p: f"Gauge32: {self.speed[p] if self.link[p] == 1 else 0}"),
-                   ("1.3.6.1.2.1.10.7.2.1.19", lambda p: f"INTEGER: {3 if self.link[p] == 1 else 2}")]
+                   ("1.3.6.1.2.1.10.7.2.1.19", lambda p: f"INTEGER: {3 if self.link[p] == 1 and not self.half[p] else 2}")]
         rows = [(f"{oid}.{p}", value(p)) for oid, value in columns for p in PORTS]
         return text(rows + [(f"{IFX}.1.100", 'STRING: "Vlan1"'), (f"{IF}.3.100", "INTEGER: 136"), (f"{IF}.8.100", "INTEGER: 1")])  # neither discovered nor counted
 
@@ -121,6 +124,7 @@ def timeline(now: int) -> list[tuple]:
         for p in SHARED:
             if what in ("shared", "rest"):
                 s.link[p] = 2 if what == "shared" else 1
+        s.half[OFF] = what == "busy" and 1 <= minute < 10
         if what == "busy":
             s.cpu, s.memory, s.image = 80 if minute < 33 else 12, 98.0 if minute < 14 else 44.0, 0 if 1 <= minute < 20 else 14706767
         values = reachable(loss)
