@@ -34,8 +34,13 @@ def opened(api, hostid, start=0, end=2**31 - 1):
 def shower(api, scenarios):
     host = api("host.get", {"search": {"host": "live-"}, "startSearch": True, "output": ["hostid"]})[-1]
     names = opened(api, host["hostid"], *scenarios.RAIN)
-    for e in api("event.get", {"hostids": host["hostid"], "source": 0, "object": 0, "value": 1, "output": ["name", "opdata"], "sortfield": "eventid"}):
-        print(f"    {e['name']} | {e['opdata']}")
+    last = {}
+    for e in api("event.get", {"hostids": host["hostid"], "source": 0, "object": 0, "output": ["objectid", "clock", "value", "name", "opdata"], "sortfield": "eventid"}):
+        if e["value"] == "1":
+            last[e["objectid"]] = e
+        elif e["objectid"] in last:
+            begun = last[e["objectid"]]
+            print(f"    open for {(int(e['clock']) - int(begun['clock'])) / 3600:.1f}h: {begun['name']} | {begun['opdata']}")
     print(f"  shower of 20 minutes: {len(names)} alert(s) opened")
     return [f"shower: opened {n}" for _, n in names]
 

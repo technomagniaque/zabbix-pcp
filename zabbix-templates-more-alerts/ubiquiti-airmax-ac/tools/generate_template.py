@@ -126,6 +126,8 @@ def build(filename: str) -> dict:
         d["preprocessing"][0] |= {"error_handler": "DISCARD_VALUE"}
         d.pop("enabled_lifetime", None)
         d["enabled_lifetime_type"] = "DISABLE_NEVER"
+    for key in ("airmax.radio.frequency", "airmax.wl.channel_width"):
+        x.item(key)["units"] = "!MHz"  # without the mark, Zabbix writes 5.18 KMHz
     # Calculated items are unsupported until the first values, and go on with the last ones when the walk stops
     for key, master, code in (("airmax.wl.snr", FAST, JS_SNR), ("airmax.memory.util", SLOW, JS_MEMORY)):
         i = x.item(key)
@@ -147,11 +149,13 @@ def build(filename: str) -> dict:
     # Values stored only when they change: with one that always comes, Zabbix evaluates the alert at each reading. Always true, it decides nothing.
     clock = f"count({uptime},5m)>=0"
 
+    # Zabbix reads the recovery expression only once the problem expression is false. An alert that counts over 24 hours and closes after some quiet
+    # hours therefore also asks for a recent event in its problem expression
     def without_restarts(item: str, n: str, settled: str) -> str:
         """Number of falls of an item within 24 hours, without those of a restart. The new uptime may arrive later than the fall: one fall more
         than the threshold is needed until things have settled."""
         falls = f'changecount({item},24h,"dec")-changecount({uptime},24h,"dec")'
-        return f"count({item},24h)>=2 and count({uptime},24h)>=2 and ({falls}>{n} or ({falls}>={n} and {settled}))"
+        return f"count({item},24h)>=2 and count({uptime},24h)>=2 and ({falls}>{n} or ({falls}>={n} and {settled})) and changecount({item},6h,"dec")>0"
 
     # --- How long the ping must fail: longer on the far end of a bridge, so that the near end tells the cut first
     dead, window = standard("Unavailable by ICMP ping"), m("PING.WINDOW")
@@ -165,7 +169,7 @@ def build(filename: str) -> dict:
 
     # --- The device
     n = m("RESTART.COUNT.MAX")
-    loop = alert("Device keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n}', "HIGH",
+    loop = alert("Device keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n} and changecount({uptime},6h,"dec")>0', "HIGH",
                  "Each restart cuts the bridge for a minute or two, and everything behind it. Usual causes: PoE injector that is too weak or failing, outdoor cable or connector with water in it, "
                  "unstable mains in the building, firmware bug. Try another PoE injector first, then another cable, then update airOS. The ping watchdog of airOS also restarts the device when the address "
                  "it watches stops answering: look at Services > Ping Watchdog. Closes after 6 hours without a restart.",
@@ -227,7 +231,7 @@ def build(filename: str) -> dict:
                    "If the two values never were close, turn one antenna slowly around its axis while you read them in airOS.",
                    f"Chain 0: {last1}, chain 1: {{ITEM.LASTVALUE2}}", scope="performance", recovery=f"count({chain0},30m)>0 and count({chain1},30m)>0 and {apart}<{n}-2", depends=(down,))
     frequency, n = r("airmax.radio.frequency"), m("CHANNEL.CHANGES.DAY")
-    channel = alert("Radio channel keeps changing", f" (>={n} times in 24h)", f"count({frequency},24h)>=2 and changecount({frequency},24h)>={n} and {clock}", "WARNING",
+    channel = alert("Radio channel keeps changing", f" (>={n} times in 24h)", f"count({frequency},24h)>=2 and changecount({frequency},24h)>={n} and changecount({frequency},12h)>0 and {clock}", "WARNING",
                     "Each change cuts the bridge, for a minute or more on the channels shared with radars (DFS), where the device must leave as soon as it hears one. "
                     "Choose a fixed channel outside the DFS range that your country allows, usually below 5250 MHz or above 5725 MHz. Closes after 12 hours without a change.",
                     f"Frequency: {last1}", recovery=f"count({frequency},12h)>=1 and changecount({frequency},12h)=0 and {clock}")
@@ -293,12 +297,12 @@ def build(filename: str) -> dict:
         "On the other interfaces it is an Information: the alert \"Wireless link down\" tells what matters. Set {$AIRMAX.IFCONTROL} to 0 with the name of the interface as context to ignore an unused port.")
     lowest = m("IF.SPEED.MIN", NAME)
     # In Mbit/s: Zabbix reads 1G as 1024^3, above the speed of a gigabit link
-    slow["expression"] = f"last({status})=1 and count({speed},5m)>=3 and min({speed},5m)>0 and max({speed},5m)<1000000*{lowest}"
+    slow["expression"] = f"count({speed},5m)>=3 and min({speed},5m)>0 and max({speed},5m)<1000000*{lowest} and last({status})=1"
     slow["description"] = (
         "The Ethernet link of the device runs below {$AIRMAX.IF.SPEED.MIN} Mbit/s, usually at 100 Mbit/s instead of 1 Gbit/s: most often one damaged or wet pair in the outdoor cable, and less than the radio can carry. "
         "Check the connectors for moisture and rust, then the cable, the PoE injector and the switch port. If your model or your PoE injector cannot do more than 100 Mbit/s, set the macro to 100.")
     n = m("IF.WIRED.CHANGES.DAY")
-    alert(wired + "Goes down and up", f" (>={n} changes in 24h)", f"count({status},24h)>=2 and changecount({status},24h)>={n}", "WARNING",
+    alert(wired + "Goes down and up", f" (>={n} changes in 24h)", f"count({status},24h)>=2 and changecount({status},24h)>={n} and changecount({status},12h)>0", "WARNING",
           "The Ethernet link behind the device is lost and comes back, each time for too short to be told. Outdoors, look for water in the cable and its connectors, then try another PoE injector and another switch port. "
           "A switch that is restarted counts too. Closes after 12 hours without a change.", f"State: {last1}", rule=ports,
           recovery=f"count({status},12h)>=1 and changecount({status},12h)=0", depends=(link, loop))
@@ -306,7 +310,7 @@ def build(filename: str) -> dict:
     alert(wired + "Frames are damaged all the time", f" (>={n} within 1h)",
           f'count({bad},20m,"gt","0")>0 and count({bad},20m:now-40m,"gt","0")>0 and 3600*avg({bad},1h)>={n}', "WARNING",
           "The cable damages some of the frames, too few for the standard alert, but all along the hour. Outdoors this is how water in a cable or a rusty connector starts, long before the link fails. "
-          "Make a new end or change the cable, keep it away from power lines, then try another switch port.", f"Errors: {last1}/s", scope="error", rule=ports,
+          "Make a new end or change the cable, keep it away from power lines, then try another switch port.", f"Errors: {last1}", scope="error", rule=ports,
           recovery=f"count({bad},1h)=0 or 3600*avg({bad},1h)<{n}/2", depends=(standard(port + "High inbound error rate"),))
     alert(wired + "Traffic counters are no longer read", " although the device answers SNMP (15m)",
           f"count({received},15m)=0 and trendcount({received},24h:now/h)>0 and count({uptime},15m)>=10 and count({rows},15m)>=10", "WARNING",
