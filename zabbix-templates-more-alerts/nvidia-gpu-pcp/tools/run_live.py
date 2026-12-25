@@ -34,7 +34,7 @@ def push(api, host, values):
         for i in range(0, live_scenarios.HISTORY, 6):
             send(api, host, [v for part in clocks[i:min(i + 6, live_scenarios.HISTORY)] for v in part])
             time.sleep(1)
-        time.sleep(20)
+        time.sleep(65)  # nodata() follows the real clock: the discovery document must be older than its windows of one minute
         for part in clocks[live_scenarios.HISTORY:]:
             send(api, host, part)
             time.sleep(1)

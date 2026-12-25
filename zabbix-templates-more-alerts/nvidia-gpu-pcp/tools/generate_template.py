@@ -103,8 +103,9 @@ def build(filename: str) -> dict:
                      "The programs of the driver are newer than the module in the kernel. What was already running goes on, but no new program can use the card, and the card is no longer watched. Restart the computer. If the message comes back, the module was not built for this kernel: look at dkms status.",
                      f"Message: {last1}", recovery=f"last({up})=1 or {said('version mismatch')}=0", depends=(pmcd,))
     period = m("DOWN.TIME")
+    # min(): when a cut card comes back, last() could see gpu_present=1 just before collector.up=1.
     down = correct(f"{HOST}: nvidiasmi PMDA collector down or no GPU present",
-                   f"last({ok})=1 and max({up},{period})=0 and count({up},{period})*{fast}>={period}/2 and (last({present})=1 or {m('CARD.ALWAYS.ON')}=1)",
+                   f"last({ok})=1 and max({up},{period})=0 and count({up},{period})*{fast}>={period}/2 and (min({present},{period})=1 or {m('CARD.ALWAYS.ON')}=1)",
                    text="When the driver answers that there is no card at all, this alert needs {$NVGPU.CARD.ALWAYS.ON} = 1, because a laptop cuts its card on purpose. Run nvidia-smi by hand: if it does not come back, the card or its driver hangs. Look for Xid and NVRM in dmesg, then at the item \"Collector last error\" and at /var/log/pcp/pmcd/nvidiasmi.log.",
                    depends=(lost, mismatch))
     stale = correct(f"{HOST}: nvidiasmi PMDA sample data stale", old[f"{HOST}: nvidiasmi PMDA sample data stale"]["expression"] + f" and last({up})=1")
