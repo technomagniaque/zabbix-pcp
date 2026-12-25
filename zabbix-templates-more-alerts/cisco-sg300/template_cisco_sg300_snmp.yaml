@@ -2324,7 +2324,7 @@ zabbix_export:
     - tag: scope
       value: notice
   - uuid: 302a8900f49245bdb127aa43dd0972bc
-    expression: (count(/Cisco SG300 by SNMP extended alerts/sg300.system.name,#2)=2 and change(/Cisco SG300 by SNMP extended alerts/sg300.system.name)=1) or (count(/Cisco SG300 by SNMP extended alerts/sg300.system.location,#2)=2 and change(/Cisco SG300 by SNMP extended alerts/sg300.system.location)=1) or (count(/Cisco SG300 by SNMP extended alerts/sg300.system.contact,#2)=2 and change(/Cisco SG300 by SNMP extended alerts/sg300.system.contact)=1)
+    expression: ((count(/Cisco SG300 by SNMP extended alerts/sg300.system.name,#2)=2 and change(/Cisco SG300 by SNMP extended alerts/sg300.system.name)=1) or (count(/Cisco SG300 by SNMP extended alerts/sg300.system.location,#2)=2 and change(/Cisco SG300 by SNMP extended alerts/sg300.system.location)=1) or (count(/Cisco SG300 by SNMP extended alerts/sg300.system.contact,#2)=2 and change(/Cisco SG300 by SNMP extended alerts/sg300.system.contact)=1)) and last(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime)>=2h
     name: 'Cisco SG300: Name, location or contact has changed'
     opdata: 'Name: {ITEM.LASTVALUE1}, location: {ITEM.LASTVALUE2}, contact: {ITEM.LASTVALUE3}'
     priority: INFO

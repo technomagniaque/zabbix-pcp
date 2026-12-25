@@ -221,7 +221,8 @@ def build(filename: str) -> dict:
                   "The switch started with other settings than before: changes that were never saved, an older configuration file, or a return to the factory settings. "
                   "VLANs, PoE limits, passwords and access rules are probably lost too. Compare with your last backup of the configuration and restore it, then save. "
                   "Closes within 12 hours, or by hand if you changed these texts yourself just after a restart.", shown, scope="notice", recovery=same, manual_close=True)
-    alert(None, "Name, location or contact has changed", "", new, "INFO",
+    # Both can open in the same second, before the dependency applies: the uptime separates them too
+    alert(None, "Name, location or contact has changed", "", f"({new}) and last({uptime})>=2h", "INFO",
           "Someone changed the settings of the switch, or another switch answers at this address. If nobody did it on purpose, look at the log of the switch and change its password. "
           "Closes within 12 hours.", shown, scope="notice", manual_close=True, depends=(reset,))
     n = m("IF.LOST.MIN")
