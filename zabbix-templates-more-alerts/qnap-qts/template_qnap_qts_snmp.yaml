@@ -1,0 +1,2863 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 9f1d2f418a914c69a2c4f67b8e1102a1
+    name: Templates/Storage
+  templates:
+  - uuid: 5b4ad2b8d47d491e88e5e6fcbe8792e8
+    template: QNAP QTS-MIB by SNMP extended alerts
+    name: QNAP QTS by SNMP (QTS-MIB) extended alerts
+    description: |
+      Extended alerts version of "QNAP QTS-MIB by SNMP": same items and same keys, more alerts.
+      Link this version OR the standard one to a host, never both (duplicate keys).
+
+      Added alerts: disk, RAID group, pool, volume, enclosure, fan or power supply that disappears; unreadable or replaced sectors, worn SSD; rebuild that never ends; locked or read-only volume; date at which a volume is full; unusual growth or deletion; repeated restarts; data that is no longer read.
+      It cannot see whether a backup job succeeded: QTS does not tell it by SNMP.
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Storage
+    items:
+    - uuid: 279b58f921fe4086bb6d6585d281c96c
+      name: 'QNAP: Fast SNMP walk (interfaces, CPU, RAM, disk performance)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.31.1.1.1.7,1.3.6.1.2.1.31.1.1.1.11,1.3.6.1.2.1.2.2.1.8,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19,1.3.6.1.2.1.25.2.3.1.5.1,1.3.6.1.2.1.25.2.3.1.5.11,1.3.6.1.4.1.24681.1.2.1.0,1.3.6.1.4.1.24681.1.4.1.1.1.1.4.3,1.3.6.1.4.1.24681.1.4.1.11.5.6.2]
+      key: qnap.fast.get
+      delay: '{$QNAP.INTERVAL.FAST}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: f5b4596d52614f299a8e2f2a04d8cb4b
+      name: 'QNAP: Slow SNMP walk (QTS-MIB enclosures, disks, RAID, pools, volumes, fans, PSUs)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.1,1.3.6.1.2.1.1.3,1.3.6.1.2.1.1.4,1.3.6.1.2.1.1.5,1.3.6.1.2.1.1.6,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.31.1.1.1.18,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.4.1.55062.1.10.2,1.3.6.1.4.1.55062.1.10.5,1.3.6.1.4.1.55062.1.10.7,1.3.6.1.4.1.55062.1.10.9,1.3.6.1.4.1.55062.1.10.34,1.3.6.1.4.1.55062.1.12.9,1.3.6.1.4.1.24681.1.4.1.1.1.1.2.2,1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2,1.3.6.1.4.1.24681.1.4.1.1.1.1.5.2.1.5,1.3.6.1.4.1.24681.1.4.1.1.1.1.5.2.1.7,1.3.6.1.4.1.24681.1.4.1.1.2.1.11.2]
+      key: qnap.slow.get
+      delay: '{$QNAP.INTERVAL.SLOW}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: a568c01825ba4ce0bd664195bfdb2895
+      name: 'QNAP: SMART attributes and QPKG apps walk (QTS-MIB)'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.55062.1.10.3,1.3.6.1.4.1.55062.1.15.1]
+      key: qnap.smart.get
+      delay: '{$QNAP.INTERVAL.SMART}'
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 882fefe20c8a4dd08e22114847b8eabe
+      name: ICMP ping
+      type: SIMPLE
+      key: icmpping
+      delay: '{$QNAP.INTERVAL.ICMP}'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: network
+      triggers:
+      - uuid: f09fc42fcd104ad39d168f93b26bd551
+        expression: max(/QNAP QTS-MIB by SNMP extended alerts/icmpping,#3)=0
+        name: Unavailable by ICMP ping
+        priority: HIGH
+        description: Fires when the last 3 ICMP echo checks all failed (icmpping = 0). Check network reachability, the NAS power and link state, and any firewall blocking ICMP.
+    - uuid: 6b64b236660a4c98942ce91a43e21e2d
+      name: ICMP loss
+      type: SIMPLE
+      key: icmppingloss
+      delay: '{$QNAP.INTERVAL.ICMP}'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: network
+      triggers:
+      - uuid: 28e999b26bc64d2cb118b075ddf2f780
+        expression: min(/QNAP QTS-MIB by SNMP extended alerts/icmppingloss,5m)>{$QNAP.ICMP.LOSS.WARN} and min(/QNAP QTS-MIB by SNMP extended alerts/icmppingloss,5m)<100
+        name: High ICMP ping loss
+        priority: WARNING
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/QNAP QTS-MIB by SNMP extended alerts/icmpping,#3)=0
+        description: Fires when the minimum ICMP packet loss over 5 minutes is above {$QNAP.ICMP.LOSS.WARN}% but below 100%. Check the network path and link quality; total loss is reported by the unavailability trigger.
+      - uuid: c72dbf7eda34438685872316eebf08a3
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/icmppingloss,1h,"gt","0")-count(/QNAP QTS-MIB by SNMP extended alerts/icmppingloss,1h,"ge","100")>={$QNAP.ICMP.LOSS.COUNT}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/icmppingloss,1h,"gt","0")-count(/QNAP QTS-MIB by SNMP extended alerts/icmppingloss,1h,"ge","100")<{$QNAP.ICMP.LOSS.COUNT}/3
+        name: Packets are lost again and again
+        event_name: Packets are lost again and again ({$QNAP.ICMP.LOSS.COUNT} readings or more within 1h)
+        opdata: 'Loss: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The NAS answers, but some packets are lost all the time: copies are slow and backups can fail. Change the network cable, then try another port of the switch.'
+        dependencies:
+        - name: High ICMP ping loss
+          expression: min(/QNAP QTS-MIB by SNMP extended alerts/icmppingloss,5m)>{$QNAP.ICMP.LOSS.WARN} and min(/QNAP QTS-MIB by SNMP extended alerts/icmppingloss,5m)<100
+        - name: Unavailable by ICMP ping
+          expression: max(/QNAP QTS-MIB by SNMP extended alerts/icmpping,#3)=0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 8118495239ee42b19960095baf4ecb47
+      name: ICMP response time
+      type: SIMPLE
+      key: icmppingsec
+      delay: '{$QNAP.INTERVAL.ICMP}'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      value_type: FLOAT
+      units: s
+      tags:
+      - tag: component
+        value: health
+      - tag: component
+        value: network
+      triggers:
+      - uuid: 059281d4a2034266b0648e6e92d042ba
+        expression: avg(/QNAP QTS-MIB by SNMP extended alerts/icmppingsec,5m)>{$QNAP.ICMP.RESP.WARN}
+        name: High ICMP ping response time
+        priority: WARNING
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/QNAP QTS-MIB by SNMP extended alerts/icmpping,#3)=0
+        description: Fires when the average ICMP response time over 5 minutes is above {$QNAP.ICMP.RESP.WARN} s. Check network congestion and the load of the NAS.
+    - uuid: 1a5457cf7b72488da5c59bc4459d8a35
+      name: SNMP agent availability
+      type: INTERNAL
+      key: zabbix[host,snmp,available]
+      delay: '{$QNAP.INTERVAL.SLOW}'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      valuemap:
+        name: zabbix.host.available
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 3e903918b6ab47cc9b1fa53ba0ed2470
+        expression: max(/QNAP QTS-MIB by SNMP extended alerts/zabbix[host,snmp,available],{$QNAP.SNMP.TIMEOUT})=0
+        name: No SNMP data collection
+        priority: WARNING
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/QNAP QTS-MIB by SNMP extended alerts/icmpping,#3)=0
+        - name: No SNMP data although the NAS answers to ping
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/icmpping,15m,"eq","1")>=10 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)=0
+        description: Fires when Zabbix has had no successful SNMP data collection from the host during {$QNAP.SNMP.TIMEOUT}. Check the SNMP service and community or credentials on the NAS, the allowed addresses and the network path.
+    - uuid: e84af366b3494180b8db4c6ad00fb099
+      name: System uptime
+      type: DEPENDENT
+      key: qnap.system.uptime
+      delay: '0'
+      history: '{$QNAP.HISTORY.SLOW}'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: system
+      trends: '{$QNAP.TRENDS}'
+      units: uptime
+      triggers:
+      - uuid: 953812f9c7544ac4a61b19386788f7c5
+        expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime)<10m
+        name: '{HOST.NAME} has been restarted (uptime < 10m)'
+        priority: WARNING
+        manual_close: 'YES'
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/QNAP QTS-MIB by SNMP extended alerts/zabbix[host,snmp,available],{$QNAP.SNMP.TIMEOUT})=0
+        - name: NAS keeps restarting
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h,"dec")>={$QNAP.RESTART.COUNT.MAX}
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h,"dec")=0
+        description: Fires when the system uptime is below 10 minutes, meaning the NAS rebooted recently. Check whether the restart was planned and why it happened; it can be closed manually.
+      - uuid: 4db12a80caa94de7b9931fa5814cbbe3
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,24h,"dec")>={$QNAP.RESTART.COUNT.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,6h,"dec")=0
+        name: NAS keeps restarting
+        event_name: NAS keeps restarting (>={$QNAP.RESTART.COUNT.MAX} times in 24h)
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'Each restart cuts the files and the backups, and a restart during a write can damage a volume. Usual causes: failing power adapter, overheating, memory, firmware bug, or a UPS that tells the NAS to stop. Read QuLog Center, feel the case, try another socket, then update QTS. Check the volumes afterwards. The uptime is the one of the SNMP service: restarting only this service counts too. Closes after 6 hours without a restart.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ee1dd9bf53ac4e21a0b61695243aa392
+      name: System name
+      type: DEPENDENT
+      key: qnap.system.name
+      delay: '0'
+      history: '{$QNAP.HISTORY.SLOW}'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.5.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: NAME
+    - uuid: e54bf18988af49b589955fbfedd84a08
+      name: System description (QTS version)
+      type: DEPENDENT
+      key: qnap.system.descr
+      delay: '0'
+      history: '{$QNAP.HISTORY.SLOW}'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: system
+      value_type: CHAR
+      trends: '0'
+      inventory_link: OS
+      triggers:
+      - uuid: fec515d084b2413a97d6d111de8185ed
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.descr,#2)=2 and change(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.descr)=1
+        name: QTS version has changed
+        opdata: 'System: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: QTS was updated, or another NAS answers at this address. If nobody did it on purpose, look at the automatic update settings and at QuLog Center. After an update, check that the backup jobs still run. Closes within a day.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 51d0536772e04cc4bd8445fb7b6ef022
+      name: 'CPU: Utilization'
+      type: DEPENDENT
+      key: qnap.cpu.util
+      delay: '0'
+      history: '{$QNAP.HISTORY.FAST}'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.24681.1.2.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: REGEX
+        parameters:
+        - ([0-9.]+)
+        - \1
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      value_type: FLOAT
+      trends: '{$QNAP.TRENDS}'
+      units: '%'
+      triggers:
+      - uuid: 8f485c53ce874d50aab6d4ac4733dc73
+        expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,15m)>={$QNAP.CPU.UTIL.WARN}
+        name: High CPU utilization (>={$QNAP.CPU.UTIL.WARN}% for 15m)
+        opdata: 'Current: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Fires when even the lowest CPU utilization over 15 minutes is at or above {$QNAP.CPU.UTIL.WARN}%. Check running services, backups, indexing or scans on the NAS.
+      - uuid: 84181c57743c4d7bbd52cd117c531f15
+        expression: trendcount(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,168h:now/h-24h)>=24 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,2h)>=60 and avg(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,2h)>trendavg(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,168h:now/h-24h)+{$QNAP.CPU.UTIL.RISE}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: trendcount(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,168h:now/h-24h)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,2h)=0 or avg(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,2h)<trendavg(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,168h:now/h-24h)+{$QNAP.CPU.UTIL.RISE}/2
+        name: CPU utilization is far above the last 7 days
+        event_name: CPU utilization is far above the last 7 days (>{$QNAP.CPU.UTIL.RISE} points above, for 2h)
+        opdata: 'CPU: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Something new keeps the NAS busy. Malware for QNAP does it: files being encrypted, or a coin miner. Look at Resource Monitor > Processes, and check that your files still open. A RAID synchronization, a first backup or the indexing of new photos does it too.'
+        dependencies:
+        - name: High CPU utilization (>={$QNAP.CPU.UTIL.WARN}% for 15m)
+          expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,15m)>={$QNAP.CPU.UTIL.WARN}
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 39eb8ba1914a4b1e96042a3961d44fc8
+      name: 'Memory: Total'
+      type: DEPENDENT
+      key: qnap.memory.total
+      delay: '0'
+      history: '{$QNAP.HISTORY.FAST}'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.25.2.3.1.5.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      tags:
+      - tag: component
+        value: memory
+      trends: '{$QNAP.TRENDS}'
+      units: B
+    - uuid: e07e4a0f75f146faaaf1a7053ea897c6
+      name: 'Memory: Available'
+      type: DEPENDENT
+      key: qnap.memory.available
+      delay: '0'
+      history: '{$QNAP.HISTORY.FAST}'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.25.2.3.1.5.11
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      trends: '{$QNAP.TRENDS}'
+      units: B
+    - uuid: 9c215527049f417baec7baf9d28b4636
+      name: 'Memory: Utilization'
+      type: DEPENDENT
+      key: qnap.memory.util
+      delay: '0'
+      history: '{$QNAP.HISTORY.FAST}'
+      trends: '{$QNAP.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: component
+        value: memory
+      triggers:
+      - uuid: dde9e1449e034fa7babba907c6b5db75
+        expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.memory.util,15m)>={$QNAP.MEM.UTIL.WARN}
+        name: High memory utilization (>={$QNAP.MEM.UTIL.WARN}% for 15m)
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        dependencies:
+        - name: Critical memory utilization (>={$QNAP.MEM.UTIL.CRIT}% for 15m)
+          expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.memory.util,15m)>={$QNAP.MEM.UTIL.CRIT}
+        description: Fires when even the lowest memory utilization over 15 minutes is at or above {$QNAP.MEM.UTIL.WARN}%. Check which applications and services use memory; the critical trigger fires at {$QNAP.MEM.UTIL.CRIT}%.
+      - uuid: 5fb05f5c64d944cbab3131d57116142e
+        expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.memory.util,15m)>={$QNAP.MEM.UTIL.CRIT}
+        name: Critical memory utilization (>={$QNAP.MEM.UTIL.CRIT}% for 15m)
+        opdata: 'Used: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Fires when even the lowest memory utilization over 15 minutes is at or above {$QNAP.MEM.UTIL.CRIT}%. Check which applications and services use memory and stop or restart the faulty one before the NAS starts failing.
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              // Percentage from two values of the walk
+              function read(oid) {
+                  var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(\\d+)').exec(value);
+                  if (!m) {
+                      throw 'missing ' + oid;
+                  }
+                  return Number(m[1]);
+              }
+              var part = read('1.3.6.1.2.1.25.2.3.1.5.11'), whole = read('1.3.6.1.2.1.25.2.3.1.5.1');
+              if (whole <= 0) {
+                  throw 'the size is 0';
+              }
+              return 100 - 100 * part / whole;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+    - uuid: 2c169a7e88e74cdcae8dce9f95c167c6
+      name: 'Storage: Disks, RAID groups, pools and volumes reported'
+      type: DEPENDENT
+      key: qnap.storage.rows
+      delay: '0'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      description: Number of rows of diskTable, raidTable, storagepoolTable and volumeTable in the last SNMP walk. 0 when the NAS answers without them.
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              // Number of rows of these tables: column 2 of each row of QTS-MIB diskTable, raidTable, storagepoolTable and volumeTable
+              if (!/(^|\n)\.?1\.3\.\d/.test(value)) {
+                  throw 'not an SNMP walk';
+              }
+              return (value.match(/(^|\n)\.?1\.3\.6\.1\.4\.1\.55062\.1\.10\.(?:2|5|7|9)\.1\.2\.\d+ = (?!No )/g) || []).length;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: 7b2271b066904e03b65e62b5fd2d00a4
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)>=5 and max(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,1d,"gt","0")>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows)>0
+        name: Disks, RAID and volumes are no longer reported
+        event_name: Disks, RAID and volumes are no longer reported although the NAS answers SNMP (10m)
+        opdata: 'Rows: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The NAS answers, but its list of disks, RAID groups, pools and volumes is empty: the storage has stopped, or the QTS service that reads it hangs. No alert about the storage can open. Open a share, then Storage & Snapshots. Check your backups before you restart the NAS.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 574b0cc74b334099b00dec6ba09cefcf
+      name: 'SMART: Attributes reported'
+      type: DEPENDENT
+      key: qnap.smart.rows
+      delay: '0'
+      history: '{$QNAP.HISTORY.SLOW}'
+      trends: '{$QNAP.TRENDS}'
+      description: Number of rows of diskSMARTInfoTable in the last SNMP walk. 0 when the NAS answers without them.
+      master_item:
+        key: qnap.smart.get
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              // Number of rows of these tables: column 2 of each row of QTS-MIB diskSMARTInfoTable
+              if (!/(^|\n)\.?1\.3\.\d/.test(value)) {
+                  throw 'not an SNMP walk';
+              }
+              return (value.match(/(^|\n)\.?1\.3\.6\.1\.4\.1\.55062\.1\.10\.(?:3)\.1\.2\.\d+ = (?!No )/g) || []).length;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: smart
+    discovery_rules:
+    - uuid: 716cabc6a91f43d2a84f3312d3c16ef0
+      name: Enclosures discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.enclosure.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#ENC.MODEL}'
+        - 1.3.6.1.4.1.55062.1.10.34.1.3
+        - '0'
+        - '{#ENC.NAME}'
+        - 1.3.6.1.4.1.55062.1.10.34.1.6
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: fd3972e4fc234c2bb23cb90df8c189a4
+        name: 'Enclosure #{#SNMPINDEX}: Model'
+        type: DEPENDENT
+        key: qnap.enc.model[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.34.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: hardware
+        value_type: CHAR
+        trends: '0'
+      - uuid: 857081833e8a407388ce41e7616ceb64
+        name: 'Enclosure #{#SNMPINDEX}: Serial number'
+        type: DEPENDENT
+        key: qnap.enc.serial[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.34.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: hardware
+        value_type: CHAR
+        trends: '0'
+      - uuid: 23e9709d7d344baeab9c22debfb1d38a
+        name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Temperature'
+        type: DEPENDENT
+        key: qnap.enc.temp[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.34.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: NOT_MATCHES_REGEX
+          error_handler: DISCARD_VALUE
+          parameters:
+          - ^\s*-
+        tags:
+        - tag: component
+          value: temperature
+        trends: '{$QNAP.TRENDS}'
+        units: °C
+        trigger_prototypes:
+        - uuid: 87357c7e41c947fbacbf7693ae5eb641
+          expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],10m)>={$QNAP.ENC.TEMP.WARN}
+          name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): High temperature (>={$QNAP.ENC.TEMP.WARN}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          dependencies:
+          - name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Critical temperature (>={$QNAP.ENC.TEMP.CRIT}°C)'
+            expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],5m)>={$QNAP.ENC.TEMP.CRIT}
+          description: Fires when the enclosure temperature stays at or above {$QNAP.ENC.TEMP.WARN}°C for 10 minutes. Check fans, airflow and the room temperature.
+        - uuid: 43fb1d2f9ad84d489f9f0c7c4456c349
+          expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],5m)>={$QNAP.ENC.TEMP.CRIT}
+          name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Critical temperature (>={$QNAP.ENC.TEMP.CRIT}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: Fires when the enclosure temperature stays at or above {$QNAP.ENC.TEMP.CRIT}°C for 5 minutes. Check fans, airflow and the room temperature immediately.
+        - uuid: f67cea8578954fdcb16ea4ed33106162
+          expression: trendcount(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],168h:now/h-24h)>=24 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],1h)>=30 and avg(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],1h)>trendavg(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],168h:now/h-24h)+{$QNAP.ENC.TEMP.RISE}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: trendcount(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],168h:now/h-24h)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],1h)=0 or avg(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],1h)<trendavg(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],168h:now/h-24h)+{$QNAP.ENC.TEMP.RISE}/2
+          name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Hotter than the last 7 days'
+          event_name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Hotter than the last 7 days (>{$QNAP.ENC.TEMP.RISE}°C above, for 1h)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The NAS is much hotter than usual, although it is still below its limits. Usual causes: blocked air inlet, dust, slow fan, hot room, or much more work than usual. Heat shortens the life of all its disks at once.'
+          dependencies:
+          - name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): High temperature (>={$QNAP.ENC.TEMP.WARN}°C)'
+            expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],10m)>={$QNAP.ENC.TEMP.WARN}
+          - name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Critical temperature (>={$QNAP.ENC.TEMP.CRIT}°C)'
+            expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],5m)>={$QNAP.ENC.TEMP.CRIT}
+          tags:
+          - tag: scope
+            value: performance
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#ENC.MODEL}'
+          value: '{$QNAP.ENCLOSURE.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: A
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: bf0b893016cb495f867b3a5c8e9f3665
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
+        name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Has disappeared'
+        event_name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Has disappeared (15m)'
+        opdata: 'Last temperature: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The NAS no longer sees this enclosure. The disks of an expansion unit are gone with it, and the pools that use them stop. Check its power and its cable. Do not replace a disk or start a rebuild before it is back. If it was removed on purpose, close the alert by hand; it is forgotten after 7 days.
+        manual_close: 'YES'
+        dependencies:
+        - name: Disks, RAID and volumes are no longer reported
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)>=5 and max(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,1d,"gt","0")>0
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows)>0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 936d411552fd443a8ef06c8d05cbe407
+      name: CPU cores discovery
+      type: DEPENDENT
+      key: qnap.cpu.core.discovery
+      delay: '0'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#CPU.IDX}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.4.3.1.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: c7d8f735f73a42158aa4e35b01c013a7
+        name: 'CPU core #{#CPU.IDX}: Utilization'
+        type: DEPENDENT
+        key: qnap.cpu.core.util[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.4.3.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        trends: '{$QNAP.TRENDS}'
+        units: '%'
+    - uuid: 8cc2a6f83697418b965145d0b0ab4dce
+      name: Fans discovery
+      type: DEPENDENT
+      key: qnap.fan.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#FAN.IDX}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.2.2.1.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: ff61913d34f24ecfb7abc9a3353927d0
+        name: 'FAN #{#FAN.IDX}: Name'
+        type: DEPENDENT
+        key: qnap.fan.name[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.12.9.1.2.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: fan
+        value_type: CHAR
+        trends: '0'
+      - uuid: b65f3fd8a6b3486a80690375b9a1912a
+        name: 'FAN #{#FAN.IDX}: Speed'
+        type: DEPENDENT
+        key: qnap.fan.speed[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.2.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: NOT_MATCHES_REGEX
+          error_handler: DISCARD_VALUE
+          parameters:
+          - ^\s*-
+        tags:
+        - tag: component
+          value: fan
+        trends: '{$QNAP.TRENDS}'
+        units: rpm
+      - uuid: e52d1fe232fb44be806c5168f9a06eeb
+        name: 'FAN #{#FAN.IDX}: Status'
+        type: DEPENDENT
+        key: qnap.fan.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.2.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: fan
+        value_type: FLOAT
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP Alarm state
+        trigger_prototypes:
+        - uuid: 375cef4725644fbfa6325b644c7fc578
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.status[{#SNMPINDEX}])<>0
+          name: 'FAN #{#FAN.IDX}: Alarm state'
+          priority: HIGH
+          description: Fires when the fan status reported by the NAS is anything other than normal (status <> 0). Check that the fan turns freely and is connected, and replace it if the alarm stays.
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: 9862d3498eb9404d86e3595bafa54031
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
+        name: 'FAN #{#FAN.IDX}: Has disappeared'
+        event_name: 'FAN #{#FAN.IDX}: Has disappeared (15m)'
+        opdata: 'Last state: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The NAS no longer sees this fan: unplugged or dead. The disks heat up. Check that air comes out of the NAS, then replace the fan. If it was removed on purpose, close the alert by hand; it is forgotten after 7 days.'
+        manual_close: 'YES'
+        dependencies:
+        - name: Disks, RAID and volumes are no longer reported
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)>=5 and max(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,1d,"gt","0")>0
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: eeb8f1432c824cd19dd123840e03a10f
+        expression: '{$QNAP.FAN.STOP.CONTROL:"{#FAN.IDX}"}=1 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.speed[{#SNMPINDEX}],10m)>=5 and max(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.speed[{#SNMPINDEX}],10m)=0 and trendcount(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.speed[{#SNMPINDEX}],168h:now/h)>0 and trendmax(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.speed[{#SNMPINDEX}],168h:now/h)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.status[{#SNMPINDEX}],10m)>0 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.status[{#SNMPINDEX}])=0'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.speed[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.speed[{#SNMPINDEX}])>0 or {$QNAP.FAN.STOP.CONTROL:"{#FAN.IDX}"}=0
+        name: 'FAN #{#FAN.IDX}: Has stopped'
+        event_name: 'FAN #{#FAN.IDX}: Has stopped although its state is normal (10m)'
+        opdata: 'Speed: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'This fan was turning within the last 7 days and now stands still, while the NAS says that it is fine. Check that it turns freely and that the temperatures do not rise. QTS can stop a fan when the NAS is cool (Control Panel > Hardware > Smart Fan): if this is your setting, set {$QNAP.FAN.STOP.CONTROL} to 0 for this fan.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: d88d0f3923954af9a31a97309aee2017
+      name: Power supplies discovery
+      type: DEPENDENT
+      key: qnap.psu.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#PSU.IDX}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.1
+        - '0'
+        - '{#PSU.FAN}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.5
+        - '0'
+        - '{#PSU.TEMP}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.6
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value);
+          var out = [];
+          for (var i = 0; i < rows.length; i++) {
+              var r = rows[i];
+              // Exclude desktop/dummy enclosures where fan speed and temp are both -1 or 0 without a real PSU
+              if (String(r['{#PSU.FAN}']) === '-1' && String(r['{#PSU.TEMP}']) === '-1') continue;
+              if (String(r['{#PSU.FAN}']) === '0' && String(r['{#PSU.TEMP}']) === '0') continue;
+              out.push(r);
+          }
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 75b29e14089e47888708f03425d9caf6
+        name: 'PSU #{#PSU.IDX}: Status'
+        type: DEPENDENT
+        key: qnap.psu.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        value_type: FLOAT
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP Alarm state
+        trigger_prototypes:
+        - uuid: 28e9fc723290448caf1eaf0e7a0f828d
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.psu.status[{#SNMPINDEX}])<>0
+          name: 'PSU #{#PSU.IDX}: Faulty power supply'
+          priority: HIGH
+          description: Fires when the power supply status reported by the NAS is anything other than normal (status <> 0). Check the power cable, the outlet or UPS and the PSU itself, and replace it if needed.
+        - uuid: 04987ddacdec47a1b8c776f08325e788
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.psu.status[{#SNMPINDEX}],1d)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.psu.status[{#SNMPINDEX}],1d)>=4
+          name: 'PSU #{#PSU.IDX}: State changes again and again'
+          event_name: 'PSU #{#PSU.IDX}: State changes again and again (>=4 times in 24h)'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: 'The power comes and goes: loose cable, failing power supply, unstable mains or UPS. Each cut closes on its own, so it is easy to miss. Swap the cables, then the power supply.'
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 63aed219529746dcab3e64c80aa48532
+        name: 'PSU #{#PSU.IDX}: Fan speed'
+        type: DEPENDENT
+        key: qnap.psu.fan[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: NOT_MATCHES_REGEX
+          error_handler: DISCARD_VALUE
+          parameters:
+          - ^\s*-
+        tags:
+        - tag: component
+          value: power
+        trends: '{$QNAP.TRENDS}'
+        units: rpm
+      - uuid: e3f694a41b7546f6a2eb7da90b9ca084
+        name: 'PSU #{#PSU.IDX}: Temperature'
+        type: DEPENDENT
+        key: qnap.psu.temp[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.3.2.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: NOT_MATCHES_REGEX
+          error_handler: DISCARD_VALUE
+          parameters:
+          - ^\s*-
+        tags:
+        - tag: component
+          value: power
+        trends: '{$QNAP.TRENDS}'
+        units: °C
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: 29397165e0bf44728fb107f44892c74f
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.psu.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.psu.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
+        name: 'PSU #{#PSU.IDX}: Has disappeared'
+        event_name: 'PSU #{#PSU.IDX}: Has disappeared (15m)'
+        opdata: 'Last state: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The NAS no longer sees this power supply: removed, unplugged or dead. It now depends on the other one alone. Check its cable, its socket and its light. If it was removed on purpose, close the alert by hand; it is forgotten after 7 days.'
+        manual_close: 'YES'
+        dependencies:
+        - name: Disks, RAID and volumes are no longer reported
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)>=5 and max(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,1d,"gt","0")>0
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows)>0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 6629eee1ddf14cdfa52bc90acb189148
+      name: Physical disks discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.disk.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#DISK.ID}'
+        - 1.3.6.1.4.1.55062.1.10.2.1.2
+        - '0'
+        - '{#DISK.MODEL}'
+        - 1.3.6.1.4.1.55062.1.10.2.1.4
+        - '0'
+        - '{#DISK.SERIAL}'
+        - 1.3.6.1.4.1.55062.1.10.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 364216516bbc43069b256b1cd07ae47c
+        name: 'Disk #{#DISK.ID}: Vendor'
+        type: DEPENDENT
+        key: qnap.disk.vendor[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+      - uuid: 2d6fa0bc1d41465fb64ea34774ac6b14
+        name: 'Disk #{#DISK.ID}: Model'
+        type: DEPENDENT
+        key: qnap.disk.model[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+      - uuid: ce0f63f5ccbe4ba5b5a76086bfd9d911
+        name: 'Disk #{#DISK.ID}: Serial number'
+        type: DEPENDENT
+        key: qnap.disk.serial[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+        trigger_prototypes:
+        - uuid: 5676ec1d1264480ab7052d170e786fdf
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.serial[{#SNMPINDEX}],#2)=2 and change(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.serial[{#SNMPINDEX}])=1 and length(last(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.serial[{#SNMPINDEX}]))>3
+          name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Has been replaced'
+          event_name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Has been replaced (new serial number)'
+          opdata: 'Serial number: {ITEM.LASTVALUE1}'
+          priority: INFO
+          description: Another disk is in this bay. Check that the RAID rebuild has started and ends, and update your inventory. If nobody replaced it, the bays may have been mixed up. Closes within a day.
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: notice
+      - uuid: cb5d4714a13d4d8abca0f33f495af1a1
+        name: 'Disk #{#DISK.ID}: Type'
+        type: DEPENDENT
+        key: qnap.disk.type[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+      - uuid: 6d66e3b1ace342829fa9e5cbdbaa5941
+        name: 'Disk #{#DISK.ID}: Capacity'
+        type: DEPENDENT
+        key: qnap.disk.capacity[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: disk
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: 99e3d66964c04d908e16726ce1ce85a3
+        name: 'Disk #{#DISK.ID}: Status text'
+        type: DEPENDENT
+        key: qnap.disk.status.str[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: NOT_MATCHES_REGEX
+          error_handler: DISCARD_VALUE
+          parameters:
+          - ^\W*$
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 5m
+        tags:
+        - tag: component
+          value: disk
+        value_type: CHAR
+        trends: '0'
+      - uuid: 4ac7ce6e4147488cac71b6c43d272178
+        name: 'Disk #{#DISK.ID}: Hot spare'
+        type: DEPENDENT
+        key: qnap.disk.hotspare[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.5.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: disk
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP Hot Spare
+      - uuid: e4f8bd65da3e4ae3b2401931ff2d4aa8
+        name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): SMART state'
+        type: DEPENDENT
+        key: qnap.disk.smart[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.1.1.5.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: disk
+        - tag: component
+          value: smart
+        value_type: FLOAT
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP S.M.A.R.T State
+        trigger_prototypes:
+        - uuid: 857da807edda4d1cb5fbc4b0cde78560
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.smart[{#SNMPINDEX}])<>0
+          name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Faulty SMART state'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: Fires when the S.M.A.R.T. state reported for the disk is anything other than normal (state <> 0). Check the SMART details of the disk and the RAID state, and plan a replacement.
+      - uuid: 479e93314a5f43dda8ca69e38378f9bb
+        name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Temperature'
+        type: DEPENDENT
+        key: qnap.disk.temp[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: NOT_MATCHES_REGEX
+          error_handler: DISCARD_VALUE
+          parameters:
+          - ^\s*-
+        tags:
+        - tag: component
+          value: disk
+        - tag: component
+          value: temperature
+        trends: '{$QNAP.TRENDS}'
+        units: °C
+        trigger_prototypes:
+        - uuid: 595dba83966343179d653a432f4042c9
+          expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.temp[{#SNMPINDEX}],10m)>={$QNAP.HDD.TEMP.WARN}
+          name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): High temperature (>={$QNAP.HDD.TEMP.WARN}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          dependencies:
+          - name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Critical temperature (>={$QNAP.HDD.TEMP.CRIT}°C)'
+            expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.temp[{#SNMPINDEX}],5m)>={$QNAP.HDD.TEMP.CRIT}
+          description: Fires when the disk temperature stays at or above {$QNAP.HDD.TEMP.WARN}°C for 10 minutes. Check fans, airflow and the room temperature.
+        - uuid: bb9b1c59288648669c07dcd12e55c6a2
+          expression: min(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.temp[{#SNMPINDEX}],5m)>={$QNAP.HDD.TEMP.CRIT}
+          name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Critical temperature (>={$QNAP.HDD.TEMP.CRIT}°C)'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: Fires when the disk temperature stays at or above {$QNAP.HDD.TEMP.CRIT}°C for 5 minutes. Check fans and cooling immediately.
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: 10ff137d54c54fe3800ede5eefd86845
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
+        name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Has disappeared'
+        event_name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Has disappeared (15m)'
+        opdata: 'Last status: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The NAS no longer sees this disk: dead, disconnected or pulled out. A RAID group with this disk has lost its redundancy, and a volume without RAID has lost its data. Check your backups first. Then take the disk out, put it back once, and replace it if it does not come back. If it was removed on purpose, close the alert by hand; it is forgotten after 7 days.'
+        manual_close: 'YES'
+        dependencies:
+        - name: Disks, RAID and volumes are no longer reported
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)>=5 and max(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,1d,"gt","0")>0
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 5fd9bab9bdb14a509d1f92686a9a002d
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],15m)>0 and find(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],,"iregexp","{$QNAP.DISK.STATUS.BAD}")=1 and (count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.smart[{#SNMPINDEX}],15m)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.smart[{#SNMPINDEX}])=0)
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],#1)=0 or find(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],,"iregexp","{$QNAP.DISK.STATUS.BAD}")=0
+        name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Status tells of a problem'
+        event_name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Status tells of a problem ({ITEM.LASTVALUE1})'
+        opdata: 'Status: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: QTS says that this disk has a problem, although its SMART state is still good. Open Storage & Snapshots > Disks, check your backups, and run a complete SMART test.
+        dependencies:
+        - name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Faulty SMART state'
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.smart[{#SNMPINDEX}])<>0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 3282c2dc480f4c1f9d3f5ea85ba1363d
+      name: Disk performance discovery
+      type: DEPENDENT
+      key: qnap.disk.perf.discovery
+      delay: '0'
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#PERF.BLV}'
+        - 1.3.6.1.4.1.24681.1.4.1.11.5.6.2.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 3ece8d2ccba04fb5b4f9c27a4b04d092
+        name: 'Disk perf #{#PERF.BLV}: IOPS'
+        type: DEPENDENT
+        key: qnap.disk.iops[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.11.5.6.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: NOT_MATCHES_REGEX
+          error_handler: DISCARD_VALUE
+          parameters:
+          - ^\s*-
+        tags:
+        - tag: component
+          value: storage
+        trends: '{$QNAP.TRENDS}'
+        units: iops
+      - uuid: 59033a4ca34a41af9877691da0175098
+        name: 'Disk perf #{#PERF.BLV}: Latency'
+        type: DEPENDENT
+        key: qnap.disk.latency[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.11.5.6.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: NOT_MATCHES_REGEX
+          error_handler: DISCARD_VALUE
+          parameters:
+          - ^\s*-
+        tags:
+        - tag: component
+          value: storage
+        trends: '{$QNAP.TRENDS}'
+        trigger_prototypes:
+        - uuid: fd72c96bf7fb451b84c7d640dda57e77
+          expression: trendcount(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],168h:now/h-24h)>=24 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],1h)>=30 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],1h)>{$QNAP.DISK.LATENCY.RATIO}*trendavg(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],168h:now/h-24h) and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],1h)>{$QNAP.DISK.LATENCY.MIN}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: trendcount(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],168h:now/h-24h)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],30m)=0 or avg(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],30m)<0.6*{$QNAP.DISK.LATENCY.RATIO}*trendavg(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],168h:now/h-24h) or max(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.latency[{#SNMPINDEX}],30m)<{$QNAP.DISK.LATENCY.MIN}
+          name: 'Disk perf #{#PERF.BLV}: Much slower than the last 7 days'
+          event_name: 'Disk perf #{#PERF.BLV}: Much slower than the last 7 days (latency over {$QNAP.DISK.LATENCY.RATIO} times the average, for 1h)'
+          opdata: 'Latency: {ITEM.LASTVALUE1}'
+          priority: INFO
+          description: 'Each request takes much longer than usual. A dying disk does it before SMART says a word; a rebuild, a scrub or a large copy does it too. Compare the disks in Resource Monitor > Storage. Information only: the MIB file does not name the unit of this value.'
+          tags:
+          - tag: scope
+            value: performance
+    - uuid: 5b7a8e729d83405da9d859bd9e4c645c
+      name: SMART attributes discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.smart.attr.discovery
+      delay: '0'
+      master_item:
+        key: qnap.smart.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#SMART.DISK}'
+        - 1.3.6.1.4.1.55062.1.10.3.1.2
+        - '0'
+        - '{#SMART.NAME}'
+        - 1.3.6.1.4.1.55062.1.10.3.1.3
+        - '0'
+        - '{#SMART.ID}'
+        - 1.3.6.1.4.1.55062.1.10.3.1.4
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 7ab2a3c78a7c44b6b0a3047eec8dbc55
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME} (ID {#SMART.ID}): Raw value'
+        type: DEPENDENT
+        key: qnap.smart.raw[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.3.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#SMART.DISK}'
+        trends: '{$QNAP.TRENDS}'
+      - uuid: 7fef472ed2b047ebbdb9cc4312e0bd88
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME} (ID {#SMART.ID}): Value'
+        type: DEPENDENT
+        key: qnap.smart.val[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.3.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#SMART.DISK}'
+        trends: '{$QNAP.TRENDS}'
+      - uuid: 17f7bc59d8064af19766e279de9a87e6
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME} (ID {#SMART.ID}): Status'
+        type: DEPENDENT
+        key: qnap.smart.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.3.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: smart
+        - tag: disk
+          value: '{#SMART.DISK}'
+        value_type: CHAR
+        trends: '0'
+        trigger_prototypes:
+        - uuid: 62475dab99fa4597b114b31928d0b1c9
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])<>"Good"
+          name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Abnormal status ({ITEM.LASTVALUE1})'
+          priority: HIGH
+          description: Fires when the status of this detailed S.M.A.R.T. attribute is anything other than "Good". Check the attribute value and the other SMART attributes of the same disk, and plan a replacement if it keeps degrading.
+      trigger_prototypes:
+      - uuid: 32e14ee8482c4b38ad5b4e005188cd6a
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],30m)>0 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])>={$QNAP.SMART.PENDING.MAX} and (count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}],2h)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])="Good")
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])<{$QNAP.SMART.PENDING.MAX}
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Sectors cannot be read'
+        event_name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Sectors cannot be read (>={$QNAP.SMART.PENDING.MAX})'
+        opdata: 'Sectors: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: The disk cannot read these sectors, so what they hold is lost unless the RAID has a copy. Such a disk often fails within months, and a rebuild that meets such a sector can fail. Check your backups, start a RAID scrub, and order a disk. Closes when the disk has rewritten or replaced the sectors.
+        dependencies:
+        - name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Abnormal status ({ITEM.LASTVALUE1})'
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])<>"Good"
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 5712b588ed0c431fa65b78bed56f64de
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],7d)>=2 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])>min(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],7d) and (count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}],2h)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])="Good")
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])<=min(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],7d)
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Disk is wearing out'
+        event_name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Disk is wearing out (count has grown within 7 days)'
+        opdata: 'Count: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The disk gives up more and more sectors, or returns errors to the NAS. One new sector can be harmless; a number that keeps growing means a disk that is dying. Check your backups and order a disk. After a disk was replaced or moved, this alert can open without a fault: close it by hand. Closes after 7 days without a new error.'
+        manual_close: 'YES'
+        dependencies:
+        - name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Abnormal status ({ITEM.LASTVALUE1})'
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])<>"Good"
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 67e156bf3cac43638e2794eec88255f4
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],30m)>0 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])>={$QNAP.SMART.REALLOC.MAX} and (count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}],2h)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])="Good")
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])<{$QNAP.SMART.REALLOC.MAX}
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Many sectors were already replaced'
+        event_name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Many sectors were already replaced (>={$QNAP.SMART.REALLOC.MAX})'
+        opdata: 'Sectors: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The disk works on its spare sectors. It can live for years like this, but it is the first one to replace. The number never goes down: raise {$QNAP.SMART.REALLOC.MAX} once you know this disk.'
+        dependencies:
+        - name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Abnormal status ({ITEM.LASTVALUE1})'
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])<>"Good"
+        - name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Disk is wearing out'
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],7d)>=2 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])>min(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],7d) and (count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}],2h)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])="Good")
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])<=min(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],7d)
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: 8912f6d7464a4ab2a53dc0348179df3f
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],1d)>=2 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])-min(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],1d)>={$QNAP.SMART.CABLE.MAX} and (count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}],2h)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])="Good")
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}])-min(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.raw[{#SNMPINDEX}],1d)<{$QNAP.SMART.CABLE.MAX}/2
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Transfer errors between the disk and the NAS'
+        event_name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Transfer errors between the disk and the NAS (>={$QNAP.SMART.CABLE.MAX} new within 24h)'
+        opdata: 'Errors: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The data is damaged on its way and sent again: bad contact, dirty connector, or failing backplane, rarely the disk itself. Stop the NAS, take the disk out and put it back. If the errors follow the disk into another bay, replace the disk; if they stay with the bay, the NAS is at fault.'
+        dependencies:
+        - name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Abnormal status ({ITEM.LASTVALUE1})'
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])<>"Good"
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 56387d2788824256871e7761f35cf5ec
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.val[{#SNMPINDEX}],30m)>0 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.val[{#SNMPINDEX}])>0 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.val[{#SNMPINDEX}])<={$QNAP.SSD.LIFE.MIN} and (count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}],2h)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])="Good")
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.val[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.val[{#SNMPINDEX}])>{$QNAP.SSD.LIFE.MIN}
+        name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: SSD is near the end of its life'
+        event_name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: SSD is near the end of its life (<={$QNAP.SSD.LIFE.MIN}%)'
+        opdata: 'Life left: {ITEM.LASTVALUE1}%'
+        priority: INFO
+        description: 'By its own count, this SSD has almost used up the writes it was made for. Order another one, and never let two SSDs of one RAID 1 reach the end together. Information only: these attributes were not checked on a real QNAP with an SSD yet, and some makers count the other way. Compare with Storage & Snapshots > Disks.'
+        dependencies:
+        - name: 'SMART [{#SMART.DISK}] {#SMART.NAME}: Abnormal status ({ITEM.LASTVALUE1})'
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.status[{#SNMPINDEX}])<>"Good"
+        tags:
+        - tag: scope
+          value: capacity
+      overrides:
+      - name: Only {$QNAP.SMART.PENDING.IDS}
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#SMART.ID}'
+            value: '{$QNAP.SMART.PENDING.IDS}'
+            operator: NOT_MATCHES_REGEX
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Sectors cannot be read
+          discover: NO_DISCOVER
+      - name: Only {$QNAP.SMART.GROWTH.IDS}
+        step: '2'
+        filter:
+          conditions:
+          - macro: '{#SMART.ID}'
+            value: '{$QNAP.SMART.GROWTH.IDS}'
+            operator: NOT_MATCHES_REGEX
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Disk is wearing out
+          discover: NO_DISCOVER
+      - name: Only ^5$
+        step: '3'
+        filter:
+          conditions:
+          - macro: '{#SMART.ID}'
+            value: ^5$
+            operator: NOT_MATCHES_REGEX
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Many sectors were already replaced
+          discover: NO_DISCOVER
+      - name: Only {$QNAP.SMART.CABLE.IDS}
+        step: '4'
+        filter:
+          conditions:
+          - macro: '{#SMART.ID}'
+            value: '{$QNAP.SMART.CABLE.IDS}'
+            operator: NOT_MATCHES_REGEX
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Transfer errors between
+          discover: NO_DISCOVER
+      - name: Only {$QNAP.SMART.LIFE.IDS}
+        step: '5'
+        filter:
+          conditions:
+          - macro: '{#SMART.ID}'
+            value: '{$QNAP.SMART.LIFE.IDS}'
+            operator: NOT_MATCHES_REGEX
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: SSD is near the end
+          discover: NO_DISCOVER
+    - uuid: bf0312cefc5842e2960e890f6a549e69
+      name: RAID groups discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.raid.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#RAID.ID}'
+        - 1.3.6.1.4.1.55062.1.10.5.1.2
+        - '0'
+        - '{#RAID.DEV}'
+        - 1.3.6.1.4.1.55062.1.10.5.1.3
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: d84ce061056642209c8ffc8791764e41
+        name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Capacity'
+        type: DEPENDENT
+        key: qnap.raid.capacity[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.5.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: raid
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: 98ca5f8a5df14d8a932fbf3f9c2688a5
+        name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Level'
+        type: DEPENDENT
+        key: qnap.raid.level[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.5.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: raid
+        value_type: CHAR
+        trends: '0'
+      - uuid: ff26176243b94a5daf98a088074c365c
+        name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Status'
+        type: DEPENDENT
+        key: qnap.raid.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.5.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: raid
+        value_type: CHAR
+        trends: '0'
+        trigger_prototypes:
+        - uuid: c288dc1b65f145c18d08104ac5df3b34
+          expression: find(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],,"iregexp","^(Ready|Synchronizing)")=0
+          name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Degraded or faulty state ({ITEM.LASTVALUE1})'
+          priority: HIGH
+          manual_close: 'YES'
+          description: Fires when the RAID group status does not start with Ready or Synchronizing, for example degraded or failed. Check the failed disk, start a rebuild or replace the disk, and verify the backups; it can be closed manually.
+        - uuid: 8a98adb4ef924022ada001b1d7025ff9
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],1h)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],1h:now-{$QNAP.RAID.SYNC.MAX})>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],{$QNAP.RAID.SYNC.MAX},"iregexp","^Ready")=0 and find(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],,"iregexp","rebuild|sync|recover")=1
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],#1)=0 or find(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],,"iregexp","rebuild|sync|recover")=0
+          name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Rebuild or synchronization takes too long'
+          event_name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Rebuild or synchronization takes too long (>{$QNAP.RAID.SYNC.MAX})'
+          opdata: 'Status: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Until it ends, a rebuild leaves the data without protection. It may be stuck on a disk with unreadable sectors, or slowed down by users and backups. Look at its progress and at the SMART data of the disks, and raise its priority in Storage & Snapshots. Very large disks need more than two days: then raise {$QNAP.RAID.SYNC.MAX}.'
+          tags:
+          - tag: scope
+            value: performance
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: dedcf809996b4fc989e8c5884188da36
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
+        name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Has disappeared'
+        event_name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Has disappeared (15m)'
+        opdata: 'Last status: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The NAS no longer sees this RAID group, so its volumes are gone too. Do NOT create a new RAID group or volume: that would erase the disks. Check the disks and the expansion unit, then contact QNAP support before anything else. If it was removed on purpose, close the alert by hand; it is forgotten after 7 days.'
+        manual_close: 'YES'
+        dependencies:
+        - name: Disks, RAID and volumes are no longer reported
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)>=5 and max(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,1d,"gt","0")>0
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows)>0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 8bc0b25676f24e53a65d912051dd4f1c
+      name: Storage pools discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.pool.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#POOL.ID}'
+        - 1.3.6.1.4.1.55062.1.10.7.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 68db39b441014b06b37a1e36a5f7eabe
+        name: 'Pool #{#POOL.ID}: Capacity'
+        type: DEPENDENT
+        key: qnap.pool.capacity[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.7.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pool
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: c76eb63d3d7040d1b3d120c7c266cf1b
+        name: 'Pool #{#POOL.ID}: Free size'
+        type: DEPENDENT
+        key: qnap.pool.free[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.7.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pool
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: b14cd8bca7a344609f26f94e61dfb3b2
+        name: 'Pool #{#POOL.ID}: Free space in %'
+        type: DEPENDENT
+        key: qnap.pool.freepct[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        trends: '{$QNAP.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: component
+          value: pool
+        trigger_prototypes:
+        - uuid: d0c8047ce73c44c6a0d1776587740794
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.freepct[{#SNMPINDEX}])<{$QNAP.POOL.FREE.WARN}
+          name: 'Pool #{#POOL.ID}: Low free space (<{$QNAP.POOL.FREE.WARN}%)'
+          opdata: 'Free: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          dependencies:
+          - name: 'Pool #{#POOL.ID}: Critical free space (<{$QNAP.POOL.FREE.CRIT}%)'
+            expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.freepct[{#SNMPINDEX}])<{$QNAP.POOL.FREE.CRIT}
+          - name: 'Pool #{#POOL.ID}: Will soon be full'
+            expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],1h:now-1d)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],1h)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],7d)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],7d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],7d) and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],7d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],7d,0)<{$QNAP.FULL.TIME.HIGH} and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],2d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],2d,0)<{$QNAP.FULL.TIME.HIGH} and 100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}])>{$QNAP.POOL.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}])
+            recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}])=0 or not (100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}])>{$QNAP.POOL.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}])) or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],7d,0)>{$QNAP.FULL.TIME.HIGH}*1.3 or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],2d,0)>{$QNAP.FULL.TIME.HIGH}*1.3
+          description: Fires when the free space of the storage pool is below {$QNAP.POOL.FREE.WARN}%. Delete or move data, or extend the pool; the critical trigger fires below {$QNAP.POOL.FREE.CRIT}%.
+        - uuid: d96579d5001a4b4f8ff79b5e5602cd45
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.freepct[{#SNMPINDEX}])<{$QNAP.POOL.FREE.CRIT}
+          name: 'Pool #{#POOL.ID}: Critical free space (<{$QNAP.POOL.FREE.CRIT}%)'
+          opdata: 'Free: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: Fires when the free space of the storage pool is below {$QNAP.POOL.FREE.CRIT}%. Free space or extend the pool right away to avoid write failures.
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                // Percentage from two values of the walk
+                function read(oid) {
+                    var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(\\d+)').exec(value);
+                    if (!m) {
+                        throw 'missing ' + oid;
+                    }
+                    return Number(m[1]);
+                }
+                var part = read('1.3.6.1.4.1.55062.1.10.7.1.4.{#SNMPINDEX}'), whole = read('1.3.6.1.4.1.55062.1.10.7.1.3.{#SNMPINDEX}');
+                if (whole <= 0) {
+                    throw 'the size is 0';
+                }
+                return 100 * part / whole;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+      - uuid: d340126afbf74721a773cdaf2ca44699
+        name: 'Pool #{#POOL.ID}: Status'
+        type: DEPENDENT
+        key: qnap.pool.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.7.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: pool
+        value_type: FLOAT
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP Storage pool status
+        trigger_prototypes:
+        - uuid: b6fc896f4cc24197a1439eb3125a45da
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.status[{#SNMPINDEX}])<0
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          name: 'Pool #{#POOL.ID}: Faulty state'
+          priority: HIGH
+          description: Fires when the storage pool status is negative (warning, not ready, error, detaching, removing or locked, see the value map). Check the pool, its disks and the QTS storage manager.
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: 6eb6146db1e545babded3d2588aaa327
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
+        name: 'Pool #{#POOL.ID}: Has disappeared'
+        event_name: 'Pool #{#POOL.ID}: Has disappeared (15m)'
+        opdata: 'Last status: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The NAS no longer sees this storage pool, so its volumes are gone too. Do NOT create a new pool: that would erase the disks. Check the disks and the expansion unit, then contact QNAP support before anything else. If it was removed on purpose, close the alert by hand; it is forgotten after 7 days.'
+        manual_close: 'YES'
+        dependencies:
+        - name: Disks, RAID and volumes are no longer reported
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)>=5 and max(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,1d,"gt","0")>0
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 2a0b2a92176e4e99af93c1902c8b4d2e
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],1h:now-1d)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],1h)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],7d)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],7d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],7d) and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],7d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],7d,0)<{$QNAP.FULL.TIME.HIGH} and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],2d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],2d,0)<{$QNAP.FULL.TIME.HIGH} and 100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}])>{$QNAP.POOL.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}])
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}])=0 or not (100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}])>{$QNAP.POOL.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.capacity[{#SNMPINDEX}])) or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],7d,0)>{$QNAP.FULL.TIME.HIGH}*1.3 or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.free[{#SNMPINDEX}],2d,0)>{$QNAP.FULL.TIME.HIGH}*1.3
+        name: 'Pool #{#POOL.ID}: Will soon be full'
+        event_name: 'Pool #{#POOL.ID}: Will soon be full (less than {$QNAP.FULL.TIME.HIGH} at the current pace)'
+        opdata: 'Free: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'When a pool is full, its thin volumes and its snapshots stop: writes fail although the volumes still show free space. Delete old snapshots, reduce the snapshot schedule, or add disks.'
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: b577d7c52e6d43928e6f2ac82c1bfe0e
+      name: Volumes discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.volume.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#VOL.ID}'
+        - 1.3.6.1.4.1.55062.1.10.9.1.2
+        - '0'
+        - '{#VOL.NAME}'
+        - 1.3.6.1.4.1.55062.1.10.9.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: fbb651fd86194d85a768d28f4a7ec076
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): Capacity'
+        type: DEPENDENT
+        key: qnap.volume.capacity[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.9.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: volume
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: cadd57985ade4576876f257f58377bd0
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): Free space'
+        type: DEPENDENT
+        key: qnap.volume.free[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.9.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: volume
+        trends: '{$QNAP.TRENDS}'
+        units: B
+      - uuid: 2305591f494e435487fda3ae665fa338
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): Free space in %'
+        type: DEPENDENT
+        key: qnap.volume.freepct[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        trends: '{$QNAP.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        tags:
+        - tag: component
+          value: volume
+        trigger_prototypes:
+        - uuid: b522b9e3fcbe491ab8bcef6272d41a14
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.WARN}
+          name: 'Volume {#VOL.NAME}: Low free space (<{$QNAP.VOLUME.FREE.WARN}%)'
+          opdata: 'Free: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          dependencies:
+          - name: 'Volume {#VOL.NAME}: Critical free space (<{$QNAP.VOLUME.FREE.CRIT}%)'
+            expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.CRIT}
+          - name: 'Volume {#VOL.NAME}: Will soon be full'
+            expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1h:now-1d)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1h)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d) and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)<{$QNAP.FULL.TIME.HIGH} and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)<{$QNAP.FULL.TIME.HIGH} and 100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])
+            recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])=0 or not (100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])) or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>{$QNAP.FULL.TIME.HIGH}*1.3 or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>{$QNAP.FULL.TIME.HIGH}*1.3
+          - name: 'Volume {#VOL.NAME}: Will be full within weeks'
+            expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1h:now-1d)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1h)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d) and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)<{$QNAP.FULL.TIME.WARN} and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)<{$QNAP.FULL.TIME.WARN} and 100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}]) and (timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>={$QNAP.FULL.TIME.HIGH} or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>={$QNAP.FULL.TIME.HIGH})
+            recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])=0 or not (100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])) or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>{$QNAP.FULL.TIME.WARN}*1.3 or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>{$QNAP.FULL.TIME.WARN}*1.3
+          description: Fires when the free space of the volume is below {$QNAP.VOLUME.FREE.WARN}%. Delete or move data, or extend the volume; the critical trigger fires below {$QNAP.VOLUME.FREE.CRIT}%.
+        - uuid: 4a2d660b10f84b4dabaff1bcd9ddc342
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.CRIT}
+          name: 'Volume {#VOL.NAME}: Critical free space (<{$QNAP.VOLUME.FREE.CRIT}%)'
+          opdata: 'Free: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: Fires when the free space of the volume is below {$QNAP.VOLUME.FREE.CRIT}%. Free space or extend the volume right away to avoid write failures.
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                // Percentage from two values of the walk
+                function read(oid) {
+                    var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(\\d+)').exec(value);
+                    if (!m) {
+                        throw 'missing ' + oid;
+                    }
+                    return Number(m[1]);
+                }
+                var part = read('1.3.6.1.4.1.55062.1.10.9.1.4.{#SNMPINDEX}'), whole = read('1.3.6.1.4.1.55062.1.10.9.1.3.{#SNMPINDEX}');
+                if (whole <= 0) {
+                    throw 'the size is 0';
+                }
+                return 100 * part / whole;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+      - uuid: 944d5083b21f4f29b2eab71cd4c5a309
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): State'
+        type: DEPENDENT
+        key: qnap.volume.state[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.9.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: volume
+        value_type: CHAR
+        trends: '0'
+        trigger_prototypes:
+        - uuid: c02b46cc896c430bb552c58a369aa26d
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],5m)>=2 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],5m,"iregexp","^Ready")=0 and find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","^Ready")=0 and find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","{$QNAP.VOLUME.STATE.BAD}")=1
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],#1)=0 or find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","^Ready")=1 or find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","{$QNAP.VOLUME.STATE.BAD}")=0
+          name: 'Volume {#VOL.NAME}: Data cannot be used normally'
+          event_name: 'Volume {#VOL.NAME}: Data cannot be used normally ({ITEM.LASTVALUE1})'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: 'The volume is locked, not mounted, read-only or faulty: users cannot work and backups fail. An encrypted volume stays locked after a restart until someone unlocks it. Look at Storage & Snapshots. If the file system is damaged, copy what can be read before you start a repair.'
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: 7df85608b6ac4bd2b3f737f79b21f733
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],1h)>=30 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],1h,"iregexp","{$QNAP.VOLUME.STATE.OK}")=0 and find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","{$QNAP.VOLUME.STATE.BAD}")=0
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],#1)=0 or find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","{$QNAP.VOLUME.STATE.OK}")=1
+          name: 'Volume {#VOL.NAME}: Unusual state'
+          event_name: 'Volume {#VOL.NAME}: Unusual state ({ITEM.LASTVALUE1}, for 1h)'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The volume has been in this state for an hour: checking, formatting, resizing, or a warning of QTS. Open Storage & Snapshots to see whether it advances. If this state is normal for you, add it to {$QNAP.VOLUME.STATE.OK}.'
+          dependencies:
+          - name: 'Volume {#VOL.NAME}: Data cannot be used normally'
+            expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],5m)>=2 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],5m,"iregexp","^Ready")=0 and find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","^Ready")=0 and find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","{$QNAP.VOLUME.STATE.BAD}")=1
+            recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],#1)=0 or find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","^Ready")=1 or find(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],,"iregexp","{$QNAP.VOLUME.STATE.BAD}")=0
+          - name: 'Volume {#VOL.NAME}: Low free space (<{$QNAP.VOLUME.FREE.WARN}%)'
+            expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.WARN}
+          - name: 'Volume {#VOL.NAME}: Critical free space (<{$QNAP.VOLUME.FREE.CRIT}%)'
+            expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.CRIT}
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 77ac80667ab44add8b8e7b489429a0a3
+        name: 'Volume {#VOL.NAME} (#{#VOL.ID}): SSD cache enabled'
+        type: DEPENDENT
+        key: qnap.volume.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.10.9.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: volume
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP No/Yes
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: 030af00bef8e4842a44502848055e6b8
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
+        name: 'Volume {#VOL.NAME}: Has disappeared'
+        event_name: 'Volume {#VOL.NAME}: Has disappeared (15m)'
+        opdata: 'Last state: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The NAS no longer reports this volume, so its shares are gone. Do NOT create a new volume in its place: that would erase the data. Look at the RAID group and the pool that hold it, then at Storage & Snapshots. If it was removed on purpose, close the alert by hand; it is forgotten after 7 days.'
+        manual_close: 'YES'
+        dependencies:
+        - name: Disks, RAID and volumes are no longer reported
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)>=5 and max(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,10m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,1d,"gt","0")>0
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows)>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: ad63c769e0d1496eaaecdb4ebbeff218
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1h:now-1d)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1h)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d) and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)<{$QNAP.FULL.TIME.HIGH} and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)<{$QNAP.FULL.TIME.HIGH} and 100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])=0 or not (100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])) or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>{$QNAP.FULL.TIME.HIGH}*1.3 or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>{$QNAP.FULL.TIME.HIGH}*1.3
+        name: 'Volume {#VOL.NAME}: Will soon be full'
+        event_name: 'Volume {#VOL.NAME}: Will soon be full (less than {$QNAP.FULL.TIME.HIGH} at the current pace)'
+        opdata: 'Free: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: At the pace of the last 7 days, confirmed by the last 2 days, backups and copies will fail within days. Find what grows (Storage & Snapshots, or File Station > Properties), empty the recycle bins, delete old versions of backups, or extend the volume.
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: c2ba3d6d2aa44004bdc5e315ecdcf1d2
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1h:now-1d)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1h)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d) and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)<{$QNAP.FULL.TIME.WARN} and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)<{$QNAP.FULL.TIME.WARN} and 100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}]) and (timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>={$QNAP.FULL.TIME.HIGH} or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>={$QNAP.FULL.TIME.HIGH})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])=0 or not (100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])) or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>{$QNAP.FULL.TIME.WARN}*1.3 or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>{$QNAP.FULL.TIME.WARN}*1.3
+        name: 'Volume {#VOL.NAME}: Will be full within weeks'
+        event_name: 'Volume {#VOL.NAME}: Will be full within weeks (less than {$QNAP.FULL.TIME.WARN} at the current pace)'
+        opdata: 'Free: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: At the pace of the last 7 days, confirmed by the last 2 days, the volume will be full within weeks. There is still time to clean up, to keep fewer backup versions, or to order disks.
+        dependencies:
+        - name: 'Volume {#VOL.NAME}: Will soon be full'
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1h:now-1d)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1h)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d) and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)<{$QNAP.FULL.TIME.HIGH} and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)<{$QNAP.FULL.TIME.HIGH} and 100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])=0 or not (100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])) or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>{$QNAP.FULL.TIME.HIGH}*1.3 or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>{$QNAP.FULL.TIME.HIGH}*1.3
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: c50a43aecd574d4796b3d72cf752bf6d
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1h)>0 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1d) and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1d)>=2 and 100*(max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1d)-last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}]))>{$QNAP.VOLUME.GROWTH.MAX:"{#VOL.NAME}"}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],#1)=0 or 100*(max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1d)-last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}]))<0.5*{$QNAP.VOLUME.GROWTH.MAX:"{#VOL.NAME}"}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}]) or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])=0
+        name: 'Volume {#VOL.NAME}: Unusual growth'
+        event_name: 'Volume {#VOL.NAME}: Unusual growth (more than {$QNAP.VOLUME.GROWTH.MAX:"{#VOL.NAME}"}% of its size within 24h)'
+        opdata: 'Free: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Much more was written than on a normal day: a backup that starts again from zero, a runaway log or camera, a large copy, or files encrypted by malware. Check that your files still open. Expected after a large copy: close it by hand.'
+        manual_close: 'YES'
+        dependencies:
+        - name: 'Volume {#VOL.NAME}: Critical free space (<{$QNAP.VOLUME.FREE.CRIT}%)'
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.freepct[{#SNMPINDEX}])<{$QNAP.VOLUME.FREE.CRIT}
+        - name: 'Volume {#VOL.NAME}: Will soon be full'
+          expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1h:now-1d)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1h)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],7d) and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)<{$QNAP.FULL.TIME.HIGH} and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>=0 and timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)<{$QNAP.FULL.TIME.HIGH} and 100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])
+          recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],#1)=0 or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])=0 or not (100*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])>{$QNAP.VOLUME.FREE.CRIT}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])) or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],7d,0)>{$QNAP.FULL.TIME.HIGH}*1.3 or timeleft(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],2d,0)>{$QNAP.FULL.TIME.HIGH}*1.3
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: 06291510bc884611befca221b22bdc2a
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1h)>0 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])>0 and min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1d)=max(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],1d) and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1d)>=2 and 100*(last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])-min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1d))>{$QNAP.VOLUME.DELETED.MAX:"{#VOL.NAME}"}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],#1)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}],#1)=0 or 100*(last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}])-min(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.free[{#SNMPINDEX}],1d))<0.5*{$QNAP.VOLUME.DELETED.MAX:"{#VOL.NAME}"}*last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}]) or last(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.capacity[{#SNMPINDEX}])=0
+        name: 'Volume {#VOL.NAME}: Much data was deleted'
+        event_name: 'Volume {#VOL.NAME}: Much data was deleted (more than {$QNAP.VOLUME.DELETED.MAX:"{#VOL.NAME}"}% of its size within 24h)'
+        opdata: 'Free: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'A large part of the volume was emptied: a cleanup, old snapshots or backups removed, or a mistake or an attack that deletes the files or the backups. If nobody did it on purpose, act now: stop the backup jobs that would copy the loss, then restore from the recycle bin or a snapshot.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: feee92bb43804c07be161b83354803ff
+      name: iSCSI LUNs discovery
+      type: DEPENDENT
+      key: qnap.lun.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#LUN.IDX}'
+        - 1.3.6.1.4.1.24681.1.4.1.1.2.1.11.2.1.1
+        - '0'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: '[]'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: ec8391dde262478782bb2f603328bcb0
+        name: 'LUN #{#LUN.IDX}: Name'
+        type: DEPENDENT
+        key: qnap.lun.name[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.2.1.11.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: iscsi
+        value_type: CHAR
+        trends: '0'
+      - uuid: 96b0cb90f9d744f7937931c51ab91203
+        name: 'LUN #{#LUN.IDX}: Status'
+        type: DEPENDENT
+        key: qnap.lun.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.24681.1.4.1.1.2.1.11.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: iscsi
+        value_type: FLOAT
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP LUN Status
+        trigger_prototypes:
+        - uuid: 6de45a0f033f41588d317f910c31f8e3
+          expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.lun.status[{#SNMPINDEX}])<0
+          name: 'LUN #{#LUN.IDX}: Offline'
+          priority: WARNING
+          description: Fires when the iSCSI LUN status is negative, meaning the LUN is offline. Check the LUN and its iSCSI target in QTS, and the pool or volume that holds it.
+    - uuid: 2ce519a0100a4f958892f9cb02354e73
+      name: Installed QPKG applications discovery (QTS-MIB)
+      type: DEPENDENT
+      key: qnap.app.discovery
+      delay: '0'
+      master_item:
+        key: qnap.smart.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#APP.NAME}'
+        - 1.3.6.1.4.1.55062.1.15.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 771862a77805423383d3e07a00fcbc97
+        name: 'App [{#APP.NAME}]: Version'
+        type: DEPENDENT
+        key: qnap.app.version[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.15.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        tags:
+        - tag: component
+          value: application
+        value_type: CHAR
+        trends: '0'
+      - uuid: 8f38f9400a01421996486ea768a1abf4
+        name: 'App [{#APP.NAME}]: Display permission'
+        type: DEPENDENT
+        key: qnap.app.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.smart.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.55062.1.15.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: application
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: QNAP App display permission
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#APP.NAME}'
+          value: '{$QNAP.APP.NAME.MATCHES}'
+          formulaid: A
+    - uuid: 6947e8eb22004fb0a95324a41eabd5da
+      name: Network interfaces discovery (IF-MIB 64-bit)
+      type: DEPENDENT
+      key: qnap.net.if.discovery
+      delay: '0'
+      master_item:
+        key: qnap.slow.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFALIAS}'
+        - 1.3.6.1.2.1.31.1.1.1.18
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value);
+          var out = [];
+          for (var i = 0; i < rows.length; i++) {
+              var r = rows[i];
+              r['{#IFNAME}'] = r['{#IFNAME}'] || r['{#IFDESCR}'] || ('if' + r['{#SNMPINDEX}']);
+              r['{#IFALIAS}'] = r['{#IFALIAS}'] || '';
+              out.push(r);
+          }
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$QNAP.LLD.HEARTBEAT}'
+      item_prototypes:
+      - uuid: 3e9b24843e8c457b9dd1e2d2c48faa2c
+        name: 'Interface {#IFNAME}: Bits received'
+        type: DEPENDENT
+        key: qnap.net.if.in[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+        units: bps
+      - uuid: c1b82e5373b743dfa8ef4640151fefdf
+        name: 'Interface {#IFNAME}: Bits sent'
+        type: DEPENDENT
+        key: qnap.net.if.out[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+        units: bps
+      - uuid: 25e6b0bd3c7d4fe999c080c74259b270
+        name: 'Interface {#IFNAME}: Inbound errors'
+        type: DEPENDENT
+        key: qnap.net.if.in.err[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+      - uuid: 10ab8552ec6245e1aacfbd6ad1d68465
+        name: 'Interface {#IFNAME}: Outbound errors'
+        type: DEPENDENT
+        key: qnap.net.if.out.err[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+      - uuid: e596bc5bf9b14f07b52edebf00f08d12
+        name: 'Interface {#IFNAME}: Operational status'
+        type: DEPENDENT
+        key: qnap.net.if.status[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.FAST}'
+        master_item:
+          key: qnap.fast.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        trigger_prototypes:
+        - uuid: 627ce0451b264fc18e84007f8ded8ae6
+          expression: '{$QNAP.IFCONTROL:"{#IFNAME}"} = 1 and (last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}])=2 and (last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}],#1)<>last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}],#2))=1)'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}])<>2 or {$QNAP.IFCONTROL:"{#IFNAME}"} = 0
+          name: 'Interface {#IFNAME}: Link down'
+          priority: AVERAGE
+          manual_close: 'YES'
+          description: Fires when the interface operational status becomes down (2) after a state change, only if {$QNAP.IFCONTROL} is 1 for this interface. Check the cable, the switch port and the peer; set {$QNAP.IFCONTROL:"<interface>"} to 0 to ignore a port that is normally unused.
+        - uuid: db99a3aa5c0e477b8e92c617f2300fc2
+          expression: '{$QNAP.IFCONTROL:"{#IFNAME}"}=1 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}],1h)>=2 and changecount(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}],1h)>={$QNAP.IF.CHANGES.HOUR:"{#IFNAME}"}'
+          name: 'Interface {#IFNAME}: Link keeps going down and up'
+          event_name: 'Interface {#IFNAME}: Link keeps going down and up (>={$QNAP.IF.CHANGES.HOUR:"{#IFNAME}"} changes in 1h)'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Copies and backups are cut each time. Change the cable, then try another port of the switch.
+          dependencies:
+          - name: 'Interface {#IFNAME}: Link down'
+            expression: '{$QNAP.IFCONTROL:"{#IFNAME}"} = 1 and (last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}])=2 and (last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}],#1)<>last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}],#2))=1)'
+            recovery_expression: last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}])<>2 or {$QNAP.IFCONTROL:"{#IFNAME}"} = 0
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 18c8a7f4482a4548a95309c60686c006
+        name: 'Interface {#IFNAME}: Speed'
+        type: DEPENDENT
+        key: qnap.net.if.speed[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$QNAP.HISTORY.SLOW}'
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000000'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trends: '{$QNAP.TRENDS}'
+        units: bps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFNAME}'
+          value: '{$QNAP.IF.NAME.MATCHES}'
+          formulaid: A
+        - macro: '{#IFNAME}'
+          value: '{$QNAP.IF.NAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      graph_prototypes:
+      - uuid: 98450b8bf0574e63958be6a855fc84ae
+        name: 'Interface {#IFNAME}: Network traffic'
+        graph_items:
+        - drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: QNAP QTS-MIB by SNMP extended alerts
+            key: qnap.net.if.in[{#SNMPINDEX}]
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: 2774A4
+          item:
+            host: QNAP QTS-MIB by SNMP extended alerts
+            key: qnap.net.if.out[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: cb0361076e5f4985859999683a0597d7
+        expression: '{$QNAP.IF.SPEEDCONTROL:"{#IFNAME}"}=1 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.speed[{#SNMPINDEX}],#1:now-15m)>0 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.speed[{#SNMPINDEX}])>0 and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.speed[{#SNMPINDEX}])<max(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.speed[{#SNMPINDEX}],7d) and last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.speed[{#SNMPINDEX}],#1:now-15m)=last(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.speed[{#SNMPINDEX}]) and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}],15m)>=5 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.status[{#SNMPINDEX}],15m,"ne","1")=0'
+        name: 'Interface {#IFNAME}: Link is slower than before'
+        event_name: 'Interface {#IFNAME}: Link is slower than before (for 15m)'
+        opdata: 'Speed: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The port works below its best speed of the last 7 days, for example 100 Mbit/s instead of 1 Gbit/s: a nightly backup may no longer end before the morning. Most often one damaged pair in the cable. Closes after 7 days.'
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: bcc57d95c37a40f1815756931c9c380e
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.in.err[{#SNMPINDEX}],15m)>=5 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.out.err[{#SNMPINDEX}],15m)>=5 and avg(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.in.err[{#SNMPINDEX}],15m)+avg(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.out.err[{#SNMPINDEX}],15m)>{$QNAP.IF.ERRORS.MAX:"{#IFNAME}"}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.in.err[{#SNMPINDEX}],15m)=0 or count(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.out.err[{#SNMPINDEX}],15m)=0 or avg(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.in.err[{#SNMPINDEX}],15m)+avg(/QNAP QTS-MIB by SNMP extended alerts/qnap.net.if.out.err[{#SNMPINDEX}],15m)<{$QNAP.IF.ERRORS.MAX:"{#IFNAME}"}/2
+        name: 'Interface {#IFNAME}: Frames are damaged'
+        event_name: 'Interface {#IFNAME}: Frames are damaged (>{$QNAP.IF.ERRORS.MAX:"{#IFNAME}"} per second for 15m)'
+        opdata: 'In: {ITEM.LASTVALUE1}/s, out: {ITEM.LASTVALUE2}/s'
+        priority: WARNING
+        description: Damaged frames are sent again, so copies are slow. Change the cable, then the port of the switch.
+        tags:
+        - tag: scope
+          value: performance
+    tags:
+    - tag: class
+      value: storage
+    - tag: target
+      value: qnap
+    macros:
+    - macro: '{$QNAP.INTERVAL.FAST}'
+      value: 10s
+      description: Fast SNMP bulk walk interval (interfaces 64-bit, CPU, RAM, disk IOPS/latency). 10s avoids overloading ARM QNAP SNMP agents (~3s walk time); lower to 1s-5s on x86 QNAP models.
+    - macro: '{$QNAP.INTERVAL.SLOW}'
+      value: 30s
+      description: Slow SNMP bulk walk interval (enclosures, fans, PSUs, disks, RAID, pools, volumes, LUNs).
+    - macro: '{$QNAP.INTERVAL.SMART}'
+      value: 5m
+      description: SNMP bulk walk interval for detailed QTS-MIB SMART attribute table and QPKG applications.
+    - macro: '{$QNAP.INTERVAL.ICMP}'
+      value: 30s
+      description: ICMP ping / loss / response time interval.
+    - macro: '{$QNAP.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast metrics.
+    - macro: '{$QNAP.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow metrics.
+    - macro: '{$QNAP.TRENDS}'
+      value: 1095d
+      description: Trends retention period.
+    - macro: '{$QNAP.LLD.HEARTBEAT}'
+      value: 1h
+      description: Heartbeat for LLD unchanged-data discarding.
+    - macro: '{$QNAP.SNMP.TIMEOUT}'
+      value: 5m
+      description: SNMP unavailability trigger window.
+    - macro: '{$QNAP.ICMP.LOSS.WARN}'
+      value: '20'
+      description: ICMP packet loss warning threshold (%).
+    - macro: '{$QNAP.ICMP.RESP.WARN}'
+      value: '0.15'
+      description: ICMP response time warning threshold (s).
+    - macro: '{$QNAP.CPU.UTIL.WARN}'
+      value: '90'
+      description: CPU utilization warning threshold (%).
+    - macro: '{$QNAP.MEM.UTIL.WARN}'
+      value: '85'
+      description: Memory utilization warning threshold (%).
+    - macro: '{$QNAP.MEM.UTIL.CRIT}'
+      value: '95'
+      description: Memory utilization critical threshold (%).
+    - macro: '{$QNAP.ENC.TEMP.WARN}'
+      value: '60'
+      description: Enclosure temperature warning threshold (°C).
+    - macro: '{$QNAP.ENC.TEMP.CRIT}'
+      value: '70'
+      description: Enclosure temperature critical threshold (°C).
+    - macro: '{$QNAP.HDD.TEMP.WARN}'
+      value: '48'
+      description: Disk temperature warning threshold (°C).
+    - macro: '{$QNAP.HDD.TEMP.CRIT}'
+      value: '55'
+      description: Disk temperature critical threshold (°C).
+    - macro: '{$QNAP.POOL.FREE.WARN}'
+      value: '15'
+      description: Storage pool low free space warning threshold (%).
+    - macro: '{$QNAP.POOL.FREE.CRIT}'
+      value: '5'
+      description: Storage pool critical free space threshold (%).
+    - macro: '{$QNAP.VOLUME.FREE.WARN}'
+      value: '15'
+      description: Volume low free space warning threshold (%).
+    - macro: '{$QNAP.VOLUME.FREE.CRIT}'
+      value: '5'
+      description: Volume critical free space threshold (%).
+    - macro: '{$QNAP.IFCONTROL}'
+      value: '1'
+      description: Set to 0 (with interface context) to suppress link-down alerts on unused ports.
+    - macro: '{$QNAP.IF.NAME.MATCHES}'
+      value: ^.*$
+      description: Regex of network interfaces to discover.
+    - macro: '{$QNAP.IF.NAME.NOT_MATCHES}'
+      value: ^(lo|dummy[0-9]*|docker[0-9]*|lxc.*|veth.*)$
+      description: Regex of network interfaces to exclude.
+    - macro: '{$QNAP.ENCLOSURE.NOT_MATCHES}'
+      value: ^(BOOT|USB)$
+      description: Regex of synthetic enclosure models (BOOT/USB) to exclude.
+    - macro: '{$QNAP.APP.NAME.MATCHES}'
+      value: ^.*$
+      description: Regex of QPKG applications to discover (set to '^$' to disable QPKG discovery).
+    - macro: '{$QNAP.RESTART.COUNT.MAX}'
+      value: '3'
+      description: High threshold for the number of restarts within 24 hours.
+    - macro: '{$QNAP.ICMP.LOSS.COUNT}'
+      value: '20'
+      description: Warning threshold for the number of readings with some lost packets within 1 hour (120 readings with the default interval). Readings without any answer are not counted.
+    - macro: '{$QNAP.CPU.UTIL.RISE}'
+      value: '40'
+      description: Warning threshold for the CPU utilization of the last 2 hours, in points above the average of the last 7 days.
+    - macro: '{$QNAP.ENC.TEMP.RISE}'
+      value: '8'
+      description: Warning threshold for the enclosure temperature of the last hour, in °C above the average of the last 7 days.
+    - macro: '{$QNAP.FAN.STOP.CONTROL}'
+      value: '1'
+      description: Set to 0, with the number of the fan as context, if QTS is allowed to stop this fan when the NAS is cool.
+    - macro: '{$QNAP.DISK.STATUS.BAD}'
+      value: 'abnormal|error|fail|fault|warning|unplug|remov|missing|lost|not '
+      description: Regex, without case, of the disk status texts that tell of a problem.
+    - macro: '{$QNAP.SMART.PENDING.IDS}'
+      value: ^197$
+      description: Regex of the SMART attribute IDs that count unreadable sectors waiting for a decision.
+    - macro: '{$QNAP.SMART.GROWTH.IDS}'
+      value: ^(5|187)$
+      description: 'Regex of the SMART attribute IDs that must never grow: reallocated sectors (5), errors that the disk could not correct (187).'
+    - macro: '{$QNAP.SMART.CABLE.IDS}'
+      value: ^199$
+      description: Regex of the SMART attribute IDs that count transfer errors between the disk and the NAS.
+    - macro: '{$QNAP.SMART.LIFE.IDS}'
+      value: ^(177|202|231|233)$
+      description: Regex of the SMART attribute IDs whose normalized value is the remaining life of an SSD, in %.
+    - macro: '{$QNAP.SMART.PENDING.MAX}'
+      value: '1'
+      description: Average threshold for the number of unreadable sectors.
+    - macro: '{$QNAP.SMART.REALLOC.MAX}'
+      value: '50'
+      description: Warning threshold for the total number of reallocated sectors (attribute 5).
+    - macro: '{$QNAP.SMART.CABLE.MAX}'
+      value: '10'
+      description: Warning threshold for the number of new transfer errors within 24 hours.
+    - macro: '{$QNAP.SSD.LIFE.MIN}'
+      value: '10'
+      description: Threshold for the remaining life of an SSD, in %.
+    - macro: '{$QNAP.DISK.LATENCY.RATIO}'
+      value: '5'
+      description: 'Threshold for the latency of the last hour: this many times the average of the last 7 days.'
+    - macro: '{$QNAP.DISK.LATENCY.MIN}'
+      value: '1000'
+      description: Below this latency, in the unit of the NAS (its MIB does not name it), a rise is ignored.
+    - macro: '{$QNAP.RAID.SYNC.MAX}'
+      value: 48h
+      description: Warning threshold for the duration of a RAID rebuild or synchronization. In hours; at most the history of the item.
+    - macro: '{$QNAP.VOLUME.STATE.BAD}'
+      value: ^not |\block|unmount|read|delet|fail|error|inactive|offline|corrupt
+      description: Regex, without case, of the volume states in which the data cannot be used normally. "^Ready" is never matched.
+    - macro: '{$QNAP.VOLUME.STATE.OK}'
+      value: ^(Ready|Degraded|Rebuild|Synchroni[sz])
+      description: 'Regex, without case, of the volume states without an alert of their own: normal, or already told by the RAID alerts.'
+    - macro: '{$QNAP.FULL.TIME.WARN}'
+      value: 30d
+      description: Warning threshold for the estimated time before a volume is full.
+    - macro: '{$QNAP.FULL.TIME.HIGH}'
+      value: 7d
+      description: High threshold for the estimated time before a volume or a pool is full.
+    - macro: '{$QNAP.VOLUME.GROWTH.MAX}'
+      value: '10'
+      description: Warning threshold for the data written to a volume within 24 hours, in % of its size.
+    - macro: '{$QNAP.VOLUME.DELETED.MAX}'
+      value: '20'
+      description: Warning threshold for the data deleted from a volume within 24 hours, in % of its size.
+    - macro: '{$QNAP.IF.SPEEDCONTROL}'
+      value: '1'
+      description: Set to 0, with the interface name as context, if a port may become slower than before.
+    - macro: '{$QNAP.IF.CHANGES.HOUR}'
+      value: '6'
+      description: Warning threshold for the link changes of a port within 1 hour. A cut counts for two changes.
+    - macro: '{$QNAP.IF.ERRORS.MAX}'
+      value: '2'
+      description: Warning threshold for the damaged frames of a port, per second, on average over 15 minutes.
+    dashboards:
+    - uuid: abe21c5f2efa4d1cb76363a490a9b0d9
+      name: QNAP QTS Overview
+      pages:
+      - name: CPU & Memory
+        widgets:
+        - type: svggraph
+          name: CPU utilization
+          width: '12'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'CPU: Utilization'
+          - type: STRING
+            name: ds.0.color.0
+            value: 1A7C11
+        - type: svggraph
+          name: Memory utilization
+          x: '12'
+          width: '12'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'Memory: Utilization'
+          - type: STRING
+            name: ds.0.color.0
+            value: 2774A4
+      - name: Network Interfaces
+        widgets:
+        - type: graphprototype
+          name: Interfaces traffic
+          width: '24'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: source_type
+            value: '2'
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '2'
+          - type: GRAPH_PROTOTYPE
+            name: graphid
+            value:
+              host: QNAP QTS-MIB by SNMP extended alerts
+              name: 'Interface {#IFNAME}: Network traffic'
+    valuemaps:
+    - uuid: cf5118428c604a40b2d74b70dc01c9bb
+      name: Service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
+    - uuid: ec6b2388236e432ab2cb790838e239d9
+      name: zabbix.host.available
+      mappings:
+      - value: '0'
+        newvalue: not available
+      - value: '1'
+        newvalue: available
+      - value: '2'
+        newvalue: unknown
+    - uuid: 35957f5df6944621944cfdd7b73b6755
+      name: IF-MIB::ifOperStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+      - value: '4'
+        newvalue: unknown
+      - value: '5'
+        newvalue: dormant
+      - value: '6'
+        newvalue: notPresent
+      - value: '7'
+        newvalue: lowerLayerDown
+    - uuid: 0413a1d0a77b494188415d3028100e70
+      name: QNAP Alarm state
+      mappings:
+      - value: '-1'
+        newvalue: Fail
+      - value: '0'
+        newvalue: Ok
+      - value: '1'
+        newvalue: Alarm
+    - uuid: 2746b1abf4124c00a2d00c06f9fff5dc
+      name: QNAP Hot Spare
+      mappings:
+      - value: '0'
+        newvalue: 'No'
+      - value: '1'
+        newvalue: 'Yes'
+    - uuid: e6351d0758da404f902d6aae91d76fae
+      name: QNAP LUN Status
+      mappings:
+      - value: '-1'
+        newvalue: Offline
+      - value: '0'
+        newvalue: Ready
+      - value: '1'
+        newvalue: Connected
+    - uuid: 63e1dee40fbd4439b801444df6bba5b8
+      name: QNAP S.M.A.R.T State
+      mappings:
+      - value: '-1'
+        newvalue: Error
+      - value: '0'
+        newvalue: Good
+      - value: '1'
+        newvalue: Warning
+      - value: '2'
+        newvalue: Abnormal
+    - uuid: 288bd68527954946b7ce3ad688d0b064
+      name: QNAP App display permission
+      mappings:
+      - value: '0'
+        newvalue: Admin only
+      - value: '1'
+        newvalue: Admin group
+      - value: '2'
+        newvalue: Every user
+    - uuid: fd9c514949d14e5ba098f9804ca9f74a
+      name: QNAP No/Yes
+      mappings:
+      - value: '0'
+        newvalue: 'No'
+      - value: '1'
+        newvalue: 'Yes'
+    - uuid: 1579c5e08e1c4e4fbc86d7e73886e70b
+      name: QNAP Storage pool status
+      mappings:
+      - value: '-6'
+        newvalue: SED locked
+      - value: '-5'
+        newvalue: Detaching
+      - value: '-4'
+        newvalue: Removing / SED locked (QuTS hero)
+      - value: '-3'
+        newvalue: Error
+      - value: '-2'
+        newvalue: Not ready
+      - value: '-1'
+        newvalue: Warning
+      - value: '0'
+        newvalue: Ready
+  triggers:
+  - uuid: d4ff199b9e6f448e8302467959ad1011
+    expression: count(/QNAP QTS-MIB by SNMP extended alerts/icmpping,15m,"eq","1")>=10 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)=0
+    name: No SNMP data although the NAS answers to ping
+    event_name: No SNMP data although the NAS answers to ping (15m)
+    opdata: 'Ping: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'The NAS is alive but this template is blind: no alert about its disks can open. Usual causes: SNMP switched off (Control Panel > Network & File Services > SNMP), community or user changed, SNMP timeout too short for a busy NAS, address blocked by QuFirewall, or a NAS that hangs: then its shares do not answer either.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: ce0fc2cabfb7467d97af03e6ca588cf4
+    expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.cpu.util,#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)>=10
+    name: Processor, memory and network are no longer read
+    event_name: Processor, memory and network are no longer read although the NAS answers SNMP (15m)
+    opdata: 'CPU: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'The fast SNMP walk fails while the slow one works: no alert about the processor, the memory or a link can open. Usual cause: the NAS needs more time than the SNMP timeout. Raise {$QNAP.INTERVAL.FAST} to 30s, or the SNMP timeout.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 7b1d5497d3ae4cbfaf4f8054fa1ddb38
+    expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.rows,1h,"gt","0")=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.smart.rows,7d,"gt","0")>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,1h)>=40
+    name: SMART data is no longer read
+    event_name: SMART data is no longer read although the NAS answers SNMP (1h)
+    opdata: 'Attributes: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The health details of the disks were readable within the last 7 days and no longer are, so a disk that wears out would not be seen. Open Storage & Snapshots > Disks and start a SMART test. A NAS whose disks sleep, or a disk that answers slowly, can cause it.
+    tags:
+    - tag: scope
+      value: availability
