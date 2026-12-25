@@ -189,17 +189,30 @@ def eval_js_cases(t: dict, dr: dict) -> None:
     # Boundary: limit == 2^62 is still considered a finite limit
     assert eval_mem_pct({"pmcd_ok": 1, "metrics": {"docker.running": {cid: 1}, "docker.memory_stats.usage": {cid: 1 << 61}, "docker.memory_stats.limit": {cid: 1 << 62}}}) == "50"
 
-    # Host-level health/summary JS: must throw on pmcd_ok=0 or docker PMDA absent
-    for code, payload in [
-        (by_key["pcp.docker.pmda.present"], json.dumps({"pmcd_ok": 0, "metrics": {}})),
-        (by_key["pcp.docker.containers.total"], json.dumps(sample_absent)),
+    # Values as the PMDA gives them: 2 for paused, 4 for restarting
+    flags = {"pmcd_ok": 1, "metrics": {"pmcd.agent.status": {"docker": 0}, "docker.running": {"a": 1, "b": 1, "c": 1}, "docker.paused": {"a": 2, "b": 0, "c": 0}, "docker.restarting": {"a": 0, "b": 4, "c": 0}}}
+    for state, given in (("paused", "2"), ("restarting", "4")):
+        assert run_js(by_key[f"pcp.docker.containers.{state}"], json.dumps(flags)) == "1"
+        step = proto_item_by_key[f"docker.{state}[{{#PCP.INST}}]"]["preprocessing"][1]["parameters"][0]
+        assert [run_js(step, v) for v in (given, "0")] == ["1", "0"]
+
+    # Docker stopped: every rate is 0 while a container is said to run
+    moving = by_key["pcp.docker.stats.fresh"]
+    frozen = {**sample_ok, "metrics": {**sample_ok["metrics"], "docker.cpu_stats.system_cpu_usage": {cid: 0}}}
+    idle = {**frozen, "metrics": {**frozen["metrics"], "docker.running": {cid: 0}}}
+    assert run_js(moving, json.dumps(sample_ok)) == "1"
+    assert run_js(moving, json.dumps(frozen)) == "0"
+
+    # Host-level health/summary JS: the value is discarded on pmcd_ok=0, or without the docker PMDA. An exception would make the item unsupported.
+    steps_by_key = {it["key"]: it["preprocessing"] for it in t["items"] if it.get("preprocessing")}
+    down = {"pmcd_ok": 0, "metrics": {}}
+    for key, payload in [
+        ("pcp.docker.pmda.present", down), ("pcp.docker.pmda.status", down), ("pcp.docker.stats.fresh", down), ("pcp.docker.stats.fresh", idle),
+        *((f"pcp.docker.containers.{mode}", doc) for mode in ("total", "running", "stopped", "paused", "restarting") for doc in (down, sample_absent)),
     ]:
-        threw = False
-        try:
-            run_js(code, payload)
-        except Exception:
-            threw = True
-        assert threw, "expected JS preprocessing to throw on absent/invalid input"
+        script, discard = steps_by_key[key]
+        assert discard["type"] == "NOT_MATCHES_REGEX" and discard["error_handler"] == "DISCARD_VALUE"
+        assert re.search(discard["parameters"][0], run_js(script["parameters"][0], json.dumps(payload))), f"{key}: expected no value"
     print(f"  {engine} JS discovery & preprocessing tests (incl. stopped/unlimited/cgroup v2): OK")
 
 

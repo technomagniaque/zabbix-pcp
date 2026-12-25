@@ -22,8 +22,9 @@ Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) for monitoring Docker Eng
 - **Host summary items**: `pcp.docker.containers.{total,running,stopped,paused,restarting}` computed in JS with zero extra polls.
 - **Container LLD**: reads `docker.name` of the fast profile and gives `{#PCP.INST}`, `{#CONTAINER.NAME}` and the 12-char `{#CONTAINER.SHORT_ID}`.
 - **Short-lived containers**: the items of a removed container are disabled at once, then deleted with their history after `{$DOCKER.LLD.LIFETIME}`. On a host that starts many containers (builds, tests), set `{$DOCKER.NAME.NOT_MATCHES}` to ignore them by name, for example `^(build-|[a-z]+_[a-z]+[0-9]?$)`: the second part matches the names that Docker makes up. Without it, each of them adds 33 items to the server until they are deleted.
-- **Triggers**: `pmcd` unreachable, Agent 2 plugin stalled (`nodata`), `docker` PMDA absent/inactive (`pmcd.agent.status['docker'] != 0` or missing), `docker` PMDA / Docker daemon stalled, container stopped/paused/disappeared, container restarted or restarting (`docker.restarting=1` or distinct non-zero PIDs via `countunique`), memory near limit (`>80%` / `>90%`), `memory_stats.failcnt` increase, and high host CPU share.
+- **Triggers**: `pmcd` unreachable, Agent 2 plugin stalled (`nodata`), `docker` PMDA absent/inactive (`pmcd.agent.status['docker'] != 0` or missing), `docker` PMDA / Docker daemon stalled, Docker stopped (the PMDA then repeats its last values: no counter moves for `{$DOCKER.FROZEN.TIME}`), container stopped/paused/disappeared, container restarted or restarting (restarting state, or distinct non-zero PIDs via `countunique`), memory near limit (`>80%` / `>90%`), `memory_stats.failcnt` increase, and high host CPU share.
 - **Upstream PCP `pmdadocker` & cgroup v2 notes**: `pmda_docker.so` exposes `cpu_stats` and `memory_stats` cumulative fields with `PM_SEM_INSTANT` semantics, so `:rate` suffixes in `docker-fast.metrics` let `zabbix-agent2-plugin-pcp` compute per-second rates cleanly. `docker.memory_stats.stats.dirty` reports KiB (`* 1024` to bytes). On **cgroup v2** (tested on Docker `29.10.2`, API `1.57`), `memory_stats.usage`, `memory_stats.limit`, and `cpu_stats.cpu_usage.total_usage` update normally for running containers, whereas `memory_stats.stats.rss` and `memory_stats.stats.cache` **always report `0`** — do not use `rss` or `cache` in calculations or triggers (retained only for cgroup v1 compatibility). For stopped containers (`docker.running = 0`), `pmdadocker` reports `0` or omits metrics: JS preprocessing returns `0` without throwing exceptions; for running containers without a memory limit (`limit = 0` or `limit > 2^62`) or with absent memory metrics, `docker.memory_stats.usage.pct` discards the sample cleanly (`MATCHES_REGEX` + `DISCARD_VALUE`) with zero item errors.
+- **Limits of the PMDA** (PCP 6.3.8 to 7.2.4): it keeps only 32 bits of the numbers of Docker. The CPU time of a container starts again from 0 every 4.3 seconds of use, so the CPU values are too low or wrong; memory values are wrong above 4 GiB, so the memory alerts can be false for a container without a limit or with a limit above 4 GiB. CPU throttling is always 0 (misspelled field). It gives 2 for a paused container and 4 for a restarting one; the template turns both into 1.
 
 ## Zabbix Guidelines Compliance
 
@@ -43,11 +44,12 @@ Production-ready Zabbix template (**7.0 / 7.4 / 8.0**) for monitoring Docker Eng
 | `{$DOCKER.FAST.INTERVAL}` | `1s` | Polling interval for fast (`1s`) Docker metrics |
 | `{$DOCKER.SLOW.INTERVAL}` | `30s` | Polling interval for slow (`30s`) daemon & memory stats |
 | `{$DOCKER.LLD.HEARTBEAT}` | `1h` | Heartbeat for discovery and static daemon/name metadata |
-| `{$DOCKER.LLD.LIFETIME}` | `7d` | Time before the items of a removed container are deleted with their history (they are disabled at once) |
+| `{$DOCKER.LLD.LIFETIME}` | `1d` | Time before the items of a removed container are deleted with their history. They are disabled at once, but use 38 to 50 KiB of the configuration cache of the server for each removed container until then (measured) |
 | `{$DOCKER.NAME.NOT_MATCHES}` | `^$` | Container names to ignore. The default ignores nothing; never leave it empty, an empty regex matches every name |
 | `{$DOCKER.HISTORY.FAST}` / `{$DOCKER.HISTORY.SLOW}` | `60d` | History retention |
 | `{$DOCKER.TRENDS}` | `1095d` | Trends retention period |
 | `{$DOCKER.NODATA.TIME}` / `{$DOCKER.SLOW.NODATA.TIME}` | `30s` / `90s` | Stalled collector / PMDA absent detection windows |
+| `{$DOCKER.FROZEN.TIME}` | `5m` | Time without any moving counter before Docker is said not to answer. Raise it above 100 containers |
 | `{$DOCKER.STOPPED.TIME}` | `30s` | Grace duration before stopped/paused alert |
 | `{$DOCKER.RESTART.WINDOW}` | `5m` | Window for detecting container restarts |
 | `{$DOCKER.MEM.WARN}` / `{$DOCKER.MEM.CRIT}` | `80` / `90` | Container memory usage thresholds (% of cgroup limit) |

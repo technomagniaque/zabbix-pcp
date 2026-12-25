@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.0-3 - 2026-12-25
+
+- Corrected: "Container is paused" and "Container restarted or restarting" (by its state) never fired, and the numbers of paused and restarting containers stayed at 0. The PMDA answers `2` and `4`, not `1`; the items now store `1`.
+- New: an alert when Docker stops. The PMDA then repeats its last values for ever, so nothing showed it. New item `pcp.docker.stats.fresh` and macro `{$DOCKER.FROZEN.TIME}` (`5m`).
+- Corrected: seven items became unsupported while pmcd or the PMDA did not work. They now store nothing.
+- Corrected: the state of "docker PMDA collector stalled or Docker daemon unreachable" was unknown on a host without any data.
+- Changed: `{$DOCKER.LLD.LIFETIME}` is `1d` instead of `7d`. Disabled items still use the configuration cache of the server, 38 to 50 KiB for each removed container (measured), and only their deletion gives it back. **The history of a removed container is deleted with its items**: to keep it longer, set the macro on the host before the import, because the import replaces the macros of the template.
+- Item keys and UUIDs are unchanged: the history of the existing containers is kept when the template is imported over the previous version.
+
 ## 7.0-2 - 2026-12-24
 
 - Corrected: `docker.cpu_stats.host_pct[{#PCP.INST}]` stored `0` every second for a removed container. It now stores nothing when the CPU metrics are absent.

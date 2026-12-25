@@ -1,7 +1,7 @@
 # Docker containers by PCP docker PMDA and Zabbix agent 2, extended alerts
 
 Zabbix template (export `7.0`) that watches Docker and its containers through PCP, and tells you when something goes wrong.
-It is the [standard template](../../zabbix-templates/docker-pcp/) with the same items and keys and **16 more alerts**.
+It is the [standard template](../../zabbix-templates/docker-pcp/) with the same items and keys and **15 more alerts**.
 
 > Link this version **or** the standard one to a host, never both. To choose, and to move from one to the other without losing the
 > history, read the [guide](../README.md). Every added alert, its threshold and its reason: [COMPARISON.md](COMPARISON.md).
@@ -9,7 +9,7 @@ It is the [standard template](../../zabbix-templates/docker-pcp/) with the same 
 ## What it warns about
 
 - **Services**: an expected container that does not run, no container left, fewer containers than usual, restart loops, forgotten pause.
-- **Docker itself**: daemon that no longer answers, engine updated.
+- **Docker itself**: engine updated.
 - **Memory**: use that grows without stopping, memory read back from disk.
 - **Clutter**: stopped containers that pile up, short-lived containers that fill the Zabbix server.
 - **Collection**: slow or irregular data, PMDA that fails, missing statistics.
@@ -37,8 +37,7 @@ Same as the [standard version](../../zabbix-templates/docker-pcp/README.md#deplo
 
 ## Added macros
 
-The macros of the standard version are unchanged, except `{$DOCKER.LLD.LIFETIME}`: `1d` instead of `7d`, because the items of a removed
-container use the configuration cache of the server until they are deleted, even disabled.
+The macros of the standard version are unchanged.
 
 | Macro | Default | Description |
 | --- | --- | --- |
@@ -46,7 +45,6 @@ container use the configuration cache of the server until they are deleted, even
 | `{$DOCKER.EXPECTED.TIME}` | `3m` | Time an expected container may be missing, for example while it is updated. |
 | `{$DOCKER.NONE.TIME}` | `3m` | Time without any running container before the alert, on a host where at least one always runs. |
 | `{$DOCKER.USUAL.WINDOW}` | `24h` | Period whose lowest number of running containers is the usual number, from the hourly trends. Write it in hours: Zabbix cannot evaluate days here. |
-| `{$DOCKER.FROZEN.TIME}` | `5m` | Time during which no counter moves before Docker is said not to answer. The PMDA needs 1 to 2 seconds per container to read them all: raise it above 100 containers. |
 | `{$DOCKER.STOPPED.MAX}` | `50` | Warning threshold for the stopped containers kept for 1 hour. |
 | `{$DOCKER.CHURN.WINDOW}` | `1d` | Period in which the containers created are counted. |
 | `{$DOCKER.CHURN.MAX}` | `50` | Warning threshold for the containers created within {$DOCKER.CHURN.WINDOW}, without the names ignored by {$DOCKER.NAME.NOT_MATCHES}. |
