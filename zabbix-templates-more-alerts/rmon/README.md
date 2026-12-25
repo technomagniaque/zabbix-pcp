@@ -3,7 +3,7 @@
 Zabbix template (export `7.0`, for Zabbix 7.0, 7.4 and 8.0) for switches, routers and probes that implement the statistics group of RMON
 (RFC 2819, and RFC 3273 for 64-bit counters). It tells you that a loop, a cable, a duplex setting, a saturated link or the statistics
 themselves have a problem, and what to do about it. It is the [standard template](../../zabbix-templates/rmon/) with the same items and keys
-and **16 more alerts**.
+and **16 more alerts**, and five alerts that could not open are [corrected](COMPARISON.md#changed-alerts).
 
 > Link this version **or** the standard one to a host, never both. To choose, and to move from one to the other without losing the
 > history, read the [guide](../README.md). Every added alert, its threshold and its reason: [COMPARISON.md](COMPARISON.md).
@@ -34,7 +34,7 @@ Several ports at once: `{$RMON.IF.CRITICAL:regex:"^Gi1/0/(1|2)$"}`.
 
 ## Macros
 
-The macros of the standard version are unchanged. Added ones:
+The macros of the standard version keep their values; `{$RMON.ANOMALY.SEASONS}` and `{$RMON.ANOMALY.STDDEV.MAX}` are not used here ([why](COMPARISON.md#changed-alerts)). Added ones:
 
 | Macro | Default | Description |
 | --- | --- | --- |
@@ -48,18 +48,21 @@ The macros of the standard version are unchanged. Added ones:
 | `{$RMON.ERRORS.PORTS.MIN}` | `3` | Average threshold for the number of ports with errors at the same time. Must be at least 2. |
 | `{$RMON.STORM.PORTS.MIN}` | `2` | High threshold for the number of ports above {$RMON.BCAST.PPS.WARN} broadcasts per second at the same time. |
 | `{$RMON.BCAST.PEAK.MIN}` | `100` | Below this broadcast rate (pps), a rate higher than usual is ignored. |
+| `{$RMON.ANOMALY.CONTROL}` | `1` | Set to 0, with the interface name as context, to switch off the comparisons with the previous weeks for a port. |
+| `{$RMON.ANOMALY.RATIO}` | `3` | A rate is abnormal when it is above this number of times the highest of the same hours of the last 4 weeks. |
 | `{$RMON.SMALL.PCT}` | `80` | Warning threshold for the share of 64 octet frames over 5 minutes, in % of all packets. |
 | `{$RMON.SMALL.PPS.MIN}` | `100000` | Below this packet rate (pps), a flood of small frames is ignored. |
 
 Good to know:
 
-- "Broadcast rate is higher than all the last 7 days" needs two days of history, "far less traffic than usual" two weeks, "every hour" three hours.
+- "Broadcast rate is higher than all the last 7 days" needs two days of history, "far less traffic than usual" two weeks, "every hour" three hours, and
+  the "Abnormal … compared to previous weeks" alerts four weeks.
 - The load on the device is almost the same as with the standard version: one more small request per minute.
 - A device with the etherStats table only (no 64-bit counters, no interface name, no speed, no frame size) works. Without a speed, "Link is saturated" and "Counters wrap" never open.
 
 ## Tested
 
-- Every added alert was fired and closed on a disposable Zabbix 8.0 server, with the SNMP walks of a simulated switch, then on a simulated
+- Every added or corrected alert was fired and closed on a disposable Zabbix 8.0 server, with the SNMP walks of a simulated switch, then on a simulated
   device without the optional parts.
 - **This version was not linked to a real device yet**, and its thresholds were not compared with the history of a real switch.
 

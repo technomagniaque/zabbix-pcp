@@ -19,6 +19,11 @@ fire_all = lt.fire_all
 
 def fire_then_bare(api, folder, filename, scenarios):
     errors = fire_all(api, folder, filename, scenarios)
+    filled = max(api("host.get", {"output": ["hostid", "host"], "search": {"host": "live-"}, "startSearch": True}), key=lambda h: int(h["hostid"]))
+    quiet = {t["description"]: t["triggerid"] for t in api("trigger.get", {"hostids": filled["hostid"], "output": ["description"]}) if t["description"] in sc.QUIET}
+    errors += [f"no such trigger: {n}" for n in sc.QUIET if n not in quiet]
+    errors += [f"must not open: {n}" for n, i in quiet.items() if api("event.get", {"objectids": i, "source": 0, "object": 0, "output": ["eventid"]})]
+    print(f"  {len(quiet)} alerts checked that must stay closed (rise already seen the week before, new port)")
     base, doc = (yaml.safe_load((d / filename).read_text(encoding="utf-8")) for d in (lt.cv.STANDARD / folder.name, folder))
     added = lt.cv.added_triggers(base, doc)
     host = f"bare-{int(time.time())}"

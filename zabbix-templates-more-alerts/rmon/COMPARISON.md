@@ -3,7 +3,7 @@
 | | [Standard version](../../zabbix-templates/rmon/) | Extended alerts version (this folder) |
 |---|---|---|
 | Items and keys of the standard version | yes | **the same**, checked by `tools/run_checks.sh` |
-| Alerts of the standard version | yes, 21 | the same; 10 of them stay silent when a more precise alert applies |
+| Alerts of the standard version | yes, 21 | the same; 5 are corrected because they could not open, and 12 stay silent when a more precise alert applies |
 | Added alerts | — | 16 |
 | Added items | — | 4 for the whole device: its uptime (one small SNMP request per minute), and 3 values computed by the Zabbix server |
 | To configure | nothing | tell which ports always carry traffic: see the [README](README.md#tell-it-which-ports-matter) |
@@ -36,10 +36,38 @@ Adapt them with the macros after some normal days.
 | RMON [{#IFNAME}]: Many damaged frames | AVERAGE | 0.1% of the packets, and 0.1/s at least, for 15m | A number per second does not say how much is lost: one error per second is nothing on a busy link, and a lot on a quiet one | Damaged cable, dirty connector |
 | RMON [{#IFNAME}]: Link is saturated | WARNING | 90% of the speed for 15m, preamble and gap included | The standard version only tells it when broadcasts fill the link | Backup or download that fills the link |
 | RMON [{#IFNAME}]: Frame errors come back every hour | WARNING | 6 errors per hour, in each of the last 3 hours | The standard alert needs 3 errors within 5 minutes | Cable or module about to fail |
-| RMON [{#IFNAME}]: Broadcast rate is higher than all the last 7 days | WARNING | 10m average above the highest reading of the week, and 100 pps | The standard thresholds start at 1000 pps, its comparison needs 4 weeks and one full hour | Failing network card, start of a loop |
-| RMON [{#IFNAME}]: Important port carries far less traffic than usual | WARNING | last hour and last 15m below 10% of the same hour of the last two weeks, ports that you declare | The standard comparisons only look upwards | Service or backup that no longer runs, traffic on another link |
+| RMON [{#IFNAME}]: Broadcast rate is higher than all the last 7 days | WARNING | 10m average above the highest reading of the week, and 100 pps | The standard thresholds start at 1000 pps, its comparison cannot open (see below) | Failing network card, start of a loop |
+| RMON [{#IFNAME}]: Important port carries far less traffic than usual | WARNING | last hour and last 15m below 10% of the same hour of the last two weeks, ports that you declare | No standard alert reads a rate that is too low | Service or backup that no longer runs, traffic on another link |
 | RMON [{#IFNAME}]: Flood of small frames | WARNING | 80% of 64 octet frames, and 100000 pps, for 5m | No standard alert reads the frame sizes | Attack, infected device |
 | RMON [{#IFNAME}]: Counters wrap between two readings | INFO | 32-bit counters that go around in less than one interval at full speed | A busy link looks idle, and nothing tells it | 10 Gbit/s port of a device without 64-bit counters |
+
+## Changed alerts
+
+The five alerts "Abnormal traffic / packet rate / broadcast rate / multicast rate / frame error rate compared to previous weeks" **cannot open in the
+standard version**. `baselinedev()` includes the abnormal hour in its own standard deviation, so its result never exceeds the square root of the number
+of weeks: 2 with 4 weeks, and the threshold is 3. Measured on Zabbix 8.0, with a last hour 1000 times above the others:
+
+| Previous weeks | 1 | 2 | 3 | 4 | 9 | 12 |
+|---|---|---|---|---|---|---|
+| Result of `baselinedev()` | 1.00 | 1.41 | 1.73 | 2.00 | 3.00 | 3.46 |
+
+As long as the previous week is missing, they are also in the unknown state on a busy port. The corrected ones:
+
+- compare the last full hour, and the last 15 minutes, with the **highest** of the same hours of the last 4 weeks, and open above 3 times that value
+  (`{$RMON.ANOMALY.RATIO}`). A rise already seen once at that hour, such as a weekly backup, does not open them;
+- stay closed as long as one of these 4 hours has no data: new port, new host, device stopped at that hour;
+- close at 80% of the threshold, or by hand;
+- keep their severity, *Information* or *Warning*, and their minimum rates (`{$RMON.ANOMALY.BITS.MIN}` and the others, with the port as context).
+
+**What opens them without any failure**: a large download or copy, a first or monthly backup, a new device. They say "look what started", not "something is
+broken". Set `{$RMON.ANOMALY.CONTROL}` to `0` for a port where this is common, or raise its minimum rate.
+
+After a move from one version to the other, the five previous ones stay on the host in double: see step 5 of the [guide](../README.md#move-from-one-version-to-the-other).
+
+| Alert | Other change | Why |
+|---|---|---|
+| Abnormal traffic, abnormal packet rate | Wait for "Link is saturated"; the packet rate also waits for "Flood of small frames" and for the traffic | One cause raises one alert |
+| Abnormal broadcast rate | Waits for "Broadcast rate is higher than all the last 7 days" | Same |
 
 ## With another template on the same device
 

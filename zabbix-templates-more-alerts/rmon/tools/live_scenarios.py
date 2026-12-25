@@ -22,7 +22,12 @@ ES, HC, IF, IFX = "1.3.6.1.2.1.16.1.1.1", "1.3.6.1.2.1.16.1.7.1", "1.3.6.1.2.1.2
 EMPTY = f".{ES} = No Such Object available on this agent at this OID"
 
 SILENT, LESS, FULL, DUPLEX, DAMAGED, HOURLY, PEAK, SMALL, WRAP, PLAIN, LOST = 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, (12, 13)
-PORTS = range(1, 14)
+# Unusual rates for 3 hours; the same ones already seen one week earlier (SEEN); a port without any previous week (NEW)
+MORE_BITS, MORE_PKTS, MORE_BCAST, MORE_MCAST, MORE_ERRORS, SEEN, NEW = range(14, 21)
+SURGES = {MORE_BITS: {"octets": 2_500_000}, MORE_PKTS: {"octets": 500_000, "pkts": 5000, "s1024": 4900}, MORE_BCAST: {"bcast": 80},
+          MORE_MCAST: {"mcast": 150}, MORE_ERRORS: {"crc": 0.008, "frag": 0.008, "under": 0.008}, SEEN: {"octets": 2_500_000}}
+QUIET = [f"RMON [port{p}]: Abnormal {what} compared to previous weeks" for p in (SEEN, NEW) for what in ("traffic", "packet rate")]
+PORTS = range(1, 21)
 # PLAIN: no HC-RMON-MIB, no ifXTable, no speed, no frame size. WRAP: 10 Gbit/s with 32-bit counters.
 COLUMNS = {"drops": 3, "octets": 4, "pkts": 5, "bcast": 6, "mcast": 7, "crc": 8, "under": 9, "over": 10, "frag": 11, "jab": 12, "coll": 13,
            "s64": 14, "s65": 15, "s128": 16, "s256": 17, "s512": 18, "s1024": 19}
@@ -31,7 +36,7 @@ USUAL = {"octets": 125000, "pkts": 1000, "bcast": 10, "mcast": 5, "s64": 100, "s
 
 
 def usual(port: int) -> dict[str, float]:
-    if port == LESS:
+    if port in (LESS, NEW):
         return USUAL | {"octets": 12_500_000, "pkts": 10000, "s64": 1000, "s1024": 9000}
     return USUAL | {"pkts": 100, "octets": 12500, "bcast": 1} if port == DAMAGED else USUAL
 
@@ -98,7 +103,7 @@ def timeline(now: int) -> list[tuple]:
     first = start - HOURS * HOUR
     switch, out = Switch(first), []
 
-    def values(clock: int, walk: str | None, storm: int = 0, bad: int = 0, active: int = 13) -> None:
+    def values(clock: int, walk: str | None, storm: int = 0, bad: int = 0, active: int = 20) -> None:
         up = clock - first + 5000
         out.extend((clock, k, v) for k, v in ((g.STATS, walk), (g.UPTIME, up * 100), (g.STORM, storm), (g.ERRORS, bad), (g.ACTIVE, active)) if v is not None)
 
@@ -109,8 +114,11 @@ def timeline(now: int) -> list[tuple]:
             faults[HOURLY] = {"crc": 10 / HOUR}
         if HOURS - 8 <= h < HOURS - 3:
             faults[LESS] = {"octets": 125000, "pkts": 100}
+            faults |= SURGES
+        if HOURS - 8 <= h + 7 * 24 < HOURS - 3:
+            faults[SEEN] = SURGES[SEEN]
         switch.advance(first + h * HOUR, faults)
-        values(first + h * HOUR, switch.walk())
+        values(first + h * HOUR, switch.walk(() if h > HOURS - 48 else (NEW,)))
     before = ""
     for i, what in enumerate(minutes):
         clock = start + i * MIN
@@ -123,7 +131,7 @@ def timeline(now: int) -> list[tuple]:
             walk = EMPTY
         elif what == "stopped" or what == "holes" and i % 3:
             walk = None
-        values(clock, walk, 3 if what == "loop" else 0, 4 if what == "errors" else 0, 0 if what in ("frozen", "stopped", "gone") else 13)
+        values(clock, walk, 3 if what == "loop" else 0, 4 if what == "errors" else 0, 0 if what in ("frozen", "stopped", "gone") else 20)
     return out
 
 

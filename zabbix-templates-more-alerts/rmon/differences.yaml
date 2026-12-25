@@ -14,5 +14,11 @@ changed:
   'trigger:RMON [{#IFNAME}]: Undersize frames (runts)': silent when many frames are damaged, or with errors on several ports
   'trigger:RMON [{#IFNAME}]: Jabbers': same
   'trigger:RMON [{#IFNAME}]: Collisions': silent with a duplex mismatch
-  'trigger:RMON [{#IFNAME}]: Abnormal broadcast rate compared to previous weeks': silent when the rate is above all the last 7 days
+  'trigger:RMON [{#IFNAME}]: Abnormal traffic compared to previous weeks': expression corrected, the one of the standard version cannot open (see COMPARISON.md); silent when the link is saturated
+  'trigger:RMON [{#IFNAME}]: Abnormal packet rate compared to previous weeks': expression corrected, the one of the standard version cannot open (see COMPARISON.md); silent when a more precise alert applies
+  'trigger:RMON [{#IFNAME}]: Abnormal broadcast rate compared to previous weeks': expression corrected, the one of the standard version cannot open (see COMPARISON.md); silent when the rate is above all the last 7 days
+  'trigger:RMON [{#IFNAME}]: Abnormal multicast rate compared to previous weeks': expression corrected, the one of the standard version cannot open (see COMPARISON.md)
+  'trigger:RMON [{#IFNAME}]: Abnormal frame error rate compared to previous weeks': expression corrected, the one of the standard version cannot open (see COMPARISON.md)
+  'macro:{$RMON.ANOMALY.SEASONS}': description only, no alert of this version reads it any more
+  'macro:{$RMON.ANOMALY.STDDEV.MAX}': description only, no alert of this version reads it any more
 removed: {}

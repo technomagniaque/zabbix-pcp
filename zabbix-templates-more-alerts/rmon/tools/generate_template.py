@@ -22,6 +22,8 @@ UPTIME, STORM, ERRORS, ACTIVE = "rmon.system.uptime[sysUpTime.0]", "rmon.ether.s
 WEEK = "168h:now/h-24h"  # hourly trends of 7 days; the last 24 hours are left out, or a surge would become its own reference
 NAME = "{#IFNAME}"
 
+UNUSED = {"ANOMALY.SEASONS": "Not used by the extended alerts version, which always compares with the last 4 weeks.",
+          "ANOMALY.STDDEV.MAX": "Not used by the extended alerts version: see {$RMON.ANOMALY.RATIO}."}
 MACROS = [
     ("IF.CRITICAL", "0", "Set to 1, with the interface name as context, for each port that always carries traffic (uplink, server, access point). "
      "The alerts about a silent port exist only for these ports."),
@@ -34,6 +36,8 @@ MACROS = [
     ("ERRORS.PORTS.MIN", "3", "Average threshold for the number of ports with errors at the same time. Must be at least 2."),
     ("STORM.PORTS.MIN", "2", "High threshold for the number of ports above {$RMON.BCAST.PPS.WARN} broadcasts per second at the same time."),
     ("BCAST.PEAK.MIN", "100", "Below this broadcast rate (pps), a rate higher than usual is ignored."),
+    ("ANOMALY.CONTROL", "1", "Set to 0, with the interface name as context, to switch off the comparisons with the previous weeks for a port."),
+    ("ANOMALY.RATIO", "3", "A rate is abnormal when it is above this number of times the highest of the same hours of the last 4 weeks."),
     ("SMALL.PCT", "80", "Warning threshold for the share of 64 octet frames over 5 minutes, in % of all packets."),
     ("SMALL.PPS.MIN", "100000", "Below this packet rate (pps), a flood of small frames is ignored."),
 ]
@@ -162,13 +166,46 @@ def build(filename: str) -> dict:
     hide(loop, storm_high["name"], storm_warn["name"])
     hide(many, crc_warn["name"], fragments["name"], runts["name"], jabbers["name"])
 
+    # --- The comparisons with the previous weeks could not open. baselinedev() counts the abnormal hour in its own standard deviation, so
+    #     with 4 weeks it never exceeds 2, and the threshold is 3. It is also unknown as long as the previous week is missing.
+    hour = "1h:now/h"
+
+    def correct(what: str, value: str, macro: str) -> dict:
+        t = standard(p + f"Abnormal {what} compared to previous weeks")
+        on, floor, times = m("ANOMALY.CONTROL", NAME), m(macro, NAME), m("ANOMALY.RATIO", NAME)
+        weeks = [f"{hour}-{n}w" for n in range(1, 5)]
+        known = [f"trendcount({value},{w})>0" for w in weeks]
+        top = "max(" + ",".join(f"trendavg({value},{w})" for w in weeks) + ")"
+        t["expression"] = (f"{on}=1 and trendcount({value},{hour})>0 and " + " and ".join(known) + f" and count({value},15m)>0"
+                           f" and trendavg({value},{hour})>{floor} and trendavg({value},{hour})>{times}*{top}"
+                           f" and avg({value},15m)>{floor} and avg({value},15m)>{times}*{top}")
+        new = {"recovery_mode": "RECOVERY_EXPRESSION",
+               "recovery_expression": f"{on}<>1 or count({value},15m)=0 or " + " or ".join(k.replace(">0", "=0") for k in known)
+               + f" or avg({value},15m)<0.8*{floor} or avg({value},15m)<0.8*{times}*{top}",
+               "event_name": p + f"Abnormal {what} (last hour >{times} times the highest of the same hours of the last 4 weeks)",
+               "description": f"The average {what} of the last full hour and of the last 15 minutes is far above each of the same hours of the last 4 weeks. It is not always a failure: "
+               "a large copy, a first backup or a new device does it too. Find what started at that time on this port. Needs 4 weeks of history. Closes when the rate is back, "
+               "by hand if it is explained, and {$RMON.ANOMALY.CONTROL} set to 0 for this port switches it off."}
+        keep = dict(t)
+        t.clear()
+        for k, v in keep.items():
+            t[k] = new.get(k, v)
+            if k == "expression":
+                t |= {n: new[n] for n in ("recovery_mode", "recovery_expression")}
+        return t
+
+    abnormal = {k: correct(what, value, f"ANOMALY.{k}.MIN") for k, what, value in (
+        ("BITS", "traffic", bits), ("PKTS", "packet rate", pkts), ("BCAST", "broadcast rate", bcast), ("MCAST", "multicast rate", item("mcast.rate")),
+        ("ERRORS", "frame error rate", errors))}
+    hide(abnormal["BITS"], abnormal["PKTS"]["name"])
+
     critical, t = m("IF.CRITICAL", NAME), m("IF.SILENT.TIME")
     silent = port("Important port carries nothing", f" (no packet for {t})",
                   f'{critical}=1 and count({pkts},{t})>=3 and count({pkts},{t},"gt","0")=0', "HIGH",
                   "This port is declared as important with {$RMON.IF.CRITICAL}, and not one packet was counted. Even an idle link carries some broadcasts, so the link is down or the device at the other end is dead. "
                   "Look at the cable, the module and the power of that device.", f"Packets: {last1}",
                   recovery=f'{critical}<>1 or count({pkts},{t},"gt","0")>0', depends=(frozen,))
-    hour, floor, pct = "1h:now/h", m("ANOMALY.BITS.MIN", NAME), m("IF.USUAL.PCT", NAME)
+    floor, pct = m("ANOMALY.BITS.MIN", NAME), m("IF.USUAL.PCT", NAME)
     before = [f"trendavg({bits},{hour}-{n}w)" for n in (1, 2)]
     port("Important port carries far less traffic than usual", f" (last hour <{pct}% of the same hour of the last two weeks)",
          f"{critical}=1 and " + " and ".join(f"trendcount({bits},{hour}{s})>0" for s in ("", "-1w", "-2w"))
@@ -178,11 +215,12 @@ def build(filename: str) -> dict:
          "Normal on a holiday: close the problem by hand. Hours that are always quiet (below {$RMON.ANOMALY.BITS.MIN}) are ignored.",
          f"Traffic: {last1}", scope="performance", depends=(silent,), manual_close=True)
     load, warn = f"100*(avg({bits},15m)+160*avg({pkts},15m))", m("UTIL.WARN", NAME)
-    port("Link is saturated", f" (>{warn}% of its speed for 15m)",
+    full = port("Link is saturated", f" (>{warn}% of its speed for 15m)",
          f"count({bits},15m)>=10 and {load}>{warn}*{{#IFSPEED.LIMIT}}", "WARNING",
          "Everything that crosses this link is slow. Find who uses it (flow records, busiest ports): backup, download, infected device. If this is normal use, plan a faster link. "
          "Never opens when the device does not tell the speed of the port.", "Traffic: {ITEM.LASTVALUE1}, packets: {ITEM.LASTVALUE3}", scope="performance",
          recovery=f"{load}<({warn}-10)*{{#IFSPEED.LIMIT}}", depends=(sat, storm_high, standard(p + "Multicast storm")))
+    hide(full, abnormal["BITS"]["name"], abnormal["PKTS"]["name"])
     ew, cw = m("ERRORS.WINDOW"), m("CRC.WARN", NAME)
     duplex = port("Duplex mismatch", " (collisions together with damaged frames)",
                   f"avg({coll},{ew})>{m('COLLISIONS.WARN', NAME)} and avg({crc},{ew})+avg({frag},{ew})>{cw}", "AVERAGE",
@@ -204,7 +242,7 @@ def build(filename: str) -> dict:
          + f' and count({errors},1h,"gt","0")>0', "WARNING",
          "Few errors, but without end, and too rare for the other alerts. This is often the first sign of a cable, a connector or a module that is about to fail. "
          "Change the cable at the next occasion. Closes after one hour without any error.", f"Errors: {last1}", scope="performance",
-         depends=(crc_high, crc_warn, ratio, fragments, runts, jabbers, standard(p + "Abnormal frame error rate compared to previous weeks")))
+         depends=(crc_high, crc_warn, ratio, fragments, runts, jabbers, abnormal["ERRORS"]))
     least = m("BCAST.PEAK.MIN", NAME)
     peak = port("Broadcast rate is higher than all the last 7 days", f" (>{least} pps for 10m)",
                 f"trendcount({bcast},{WEEK})>=24 and avg({bcast},10m)>{least} and avg({bcast},10m)>trendmax({bcast},{WEEK})", "WARNING",
@@ -212,19 +250,22 @@ def build(filename: str) -> dict:
                 "Capture some packets on this port to read the source address. If this is the new normal, the alert closes within a day.",
                 f"Broadcast: {last1}", scope="performance", depends=(storm_warn,),
                 recovery=f"trendcount({bcast},{WEEK})=0 or avg({bcast},10m)<=0.8*{least} or avg({bcast},10m)<=0.8*trendmax({bcast},{WEEK})")
-    hide(peak, p + "Abnormal broadcast rate compared to previous weeks")
+    hide(peak, abnormal["BCAST"]["name"])
     share, least = m("SMALL.PCT", NAME), m("SMALL.PPS.MIN", NAME)
-    port("Flood of small frames", f" (>{share}% of 64 octets, >{least} pps for 5m)",
+    flood = port("Flood of small frames", f" (>{share}% of 64 octets, >{least} pps for 5m)",
          f"count({small},5m)>=3 and avg({pkts},5m)>{least} and 100*avg({small},5m)>{share}*avg({pkts},5m)", "WARNING",
          "Typical of an attack (SYN flood), a scan or an infected device: such a flood exhausts firewalls and routers long before the link is full. "
          "Find the source with flow records or a capture, then block it. On a fast link, the acknowledgements of a very large download look the same: raise {$RMON.SMALL.PPS.MIN} for that port.",
          "64 octets: {ITEM.LASTVALUE1}, packets: {ITEM.LASTVALUE2}", scope="security",
          recovery=f"count({small},5m)=0 or avg({pkts},5m)<0.8*{least} or 100*avg({small},5m)<0.8*{share}*avg({pkts},5m)", depends=(sat, storm_warn, mcast_warn))
+    hide(flood, abnormal["PKTS"]["name"])
     port("Counters wrap between two readings", " (32-bit counters, link too fast for the polling interval)",
          f"last({width})=32 and {{#IFSPEED}}*{m('INTERVAL.FAST')}>=34359738368", "INFO",
          "This port only has 32-bit counters. At full speed they go around in less than {$RMON.INTERVAL.FAST}, so a busy link looks idle, and the storm and saturation alerts can miss it. "
          "Lower {$RMON.INTERVAL.FAST} if the device can stand it, or watch the traffic of this port with the 64-bit counters of IF-MIB.", f"Counter width: {last1}", scope="notice")
 
+    for macro in x.tpl["macros"]:
+        macro["description"] = {m(n): text for n, text in UNUSED.items()}.get(macro["macro"], macro["description"])
     x.tpl["macros"] += [{"macro": m(n), "value": v, "description": d} for n, v, d in MACROS]
     x.tpl["vendor"]["version"] = VERSION
     x.tpl["description"] = (
