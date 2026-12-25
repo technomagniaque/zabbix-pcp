@@ -48,7 +48,7 @@ The macros of the standard version are unchanged. Added ones:
 | --- | --- | --- |
 | `{$IDRAC6.CRITICAL.TIME}` | `10m` | High threshold for the time spent in critical state. |
 | `{$IDRAC6.STATUS.CHANGES.MAX}` | `4` | Warning threshold for the number of changes of the overall health status within 24h. |
-| `{$IDRAC6.STATUS.NODATA}` | `13h` | Average threshold for the time without any health status while SNMP answers. Must be more than twice the heartbeat of the item (6h). |
+| `{$IDRAC6.STATUS.NODATA}` | `13h` | Average threshold for the time without any health status while SNMP answers. Must be much more than `{$IDRAC6.INTERVAL.SLOW}`. |
 | `{$IDRAC6.SILENT.TIME}` | `30m` | Average threshold for the time without any SNMP answer. |
 | `{$IDRAC6.RESTART.COUNT.MAX}` | `3` | Average threshold for the number of restarts of the iDRAC6 within 24h. |
 | `{$IDRAC6.INTERVAL.SNMPSTATS}` | `5m` | Polling interval of the counter of refused SNMP requests. |

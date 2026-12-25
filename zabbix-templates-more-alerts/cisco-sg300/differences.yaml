@@ -25,13 +25,13 @@ changed:
   'prototype:sg300.chassis.software[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
   'discovery:sg300.fan.discovery': a lost part keeps its items for 7 days, otherwise the loss would switch off its own alert
   'prototype:sg300.fan.status[{#SNMPINDEX}]': a part that leaves the table counts as notPresent
-  'prototype:sg300.if.status[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.if.status[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it. Stored at each reading, so that an alert that waits for another one closes a minute after it, not 6 hours
   'trigger:Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Link down': Information instead of Average, a computer that is switched off opens it; silent when an alert about an important port applies
   'prototype:sg300.if.admin[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
   'prototype:sg300.if.speed[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
   'discovery:sg300.poe.port.discovery': finds nothing instead of an error when the switch does not have this table
   'prototype:sg300.poe.port.admin[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
-  'prototype:sg300.poe.port.status[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.poe.port.status[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it. Stored at each reading, so that an alert that waits for another one closes a minute after it, not 6 hours
   'trigger:Cisco SG300: Interface {#IFNAME}: PoE fault': silent when a more precise alert applies
   'trigger:Cisco SG300: Interface {#IFNAME}: PoE stopped delivering power': same
   'prototype:sg300.poe.port.class[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
@@ -42,7 +42,7 @@ changed:
   'prototype:sg300.poe.pse.power[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
   'prototype:sg300.poe.pse.consumption[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
   'prototype:sg300.poe.pse.threshold[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
-  'prototype:sg300.poe.pse.status[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.poe.pse.status[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it. Stored at each reading, so that an alert that waits for another one closes a minute after it, not 6 hours
   'trigger:Cisco SG300: PoE PSE {#SNMPINDEX}: PSE is faulty': silent when the power is cut on all the ports
   'trigger:Cisco SG300: PoE PSE {#SNMPINDEX}: PSE is off': same
   'prototype:sg300.poe.pse.util[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it

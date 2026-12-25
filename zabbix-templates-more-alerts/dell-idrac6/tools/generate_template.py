@@ -34,7 +34,7 @@ P = "Dell iDRAC6: "
 MACROS = [
     ("CRITICAL.TIME", "10m", "High threshold for the time spent in critical state."),
     ("STATUS.CHANGES.MAX", "4", "Warning threshold for the number of changes of the overall health status within 24h."),
-    ("STATUS.NODATA", "13h", "Average threshold for the time without any health status while SNMP answers. Must be more than twice the heartbeat of the item (6h)."),
+    ("STATUS.NODATA", "13h", "Average threshold for the time without any health status while SNMP answers. Must be much more than {$IDRAC6.INTERVAL.SLOW}."),
     ("SILENT.TIME", "30m", "Average threshold for the time without any SNMP answer."),
     ("RESTART.COUNT.MAX", "3", "Average threshold for the number of restarts of the iDRAC6 within 24h."),
     ("INTERVAL.SNMPSTATS", "5m", "Polling interval of the counter of refused SNMP requests."),
@@ -165,7 +165,13 @@ def build(filename: str) -> dict:
 
     # --- Overall health
     critical = f"last({status})={{$DELL.SNMP.HEALTH.STATUS.CRIT}}"
-    # The status is stored when it changes: the uptime, read at each poll, makes the server evaluate these again.
+    # One value can close "critical state" and "warning state", which waits for it. Zabbix then forgets the end of the second one and closes it at
+    # the next stored value: with a value stored when it changes, up to 6 hours later. The status is stored at each reading.
+    item = x.item(STATUS)
+    item["preprocessing"] = [s for s in item["preprocessing"] if s["type"] != "DISCARD_UNCHANGED_HEARTBEAT"]
+    if not item["preprocessing"]:
+        del item["preprocessing"]
+    # The uptime, read at each poll, makes the server evaluate these again even when the status is missing.
     tick = f"last({uptime})>0"
     top.append(x.trigger(
         P + "System has been in critical state for {$IDRAC6.CRITICAL.TIME}",
@@ -177,8 +183,9 @@ def build(filename: str) -> dict:
         f"count({status},1d)>=2 and changecount({status},1d)>={{$IDRAC6.STATUS.CHANGES.MAX}} and {tick}", "WARNING",
         "Each problem closes on its own, so nobody sees the series: loose power cable, failing fan, value at the edge of a limit. The system event log has one line for each change.",
         opdata="Current state: {ITEM.LASTVALUE1}"))
+    # Two readings: after a restart, the status can be read just before the uptime, whose last value is then the one from before the restart.
     top.append(x.trigger(
-        P + "Health status is unknown", f"(last({status})<3 or last({status})>6) and last({uptime})>=10m", "WARNING",
+        P + "Health status is unknown", f'count({status},#2,"lt","3")+count({status},#2,"gt","6")=2 and last({uptime})>=10m', "WARNING",
         "The iDRAC6 answers \"other\", \"unknown\" or a value outside its MIB, more than 10 minutes after its start: a hardware fault would not be seen. Open its web page, then restart the iDRAC6 if its sensors are empty.",
         opdata="Current state: {ITEM.LASTVALUE1}"))
     top.append(x.trigger(

@@ -12,10 +12,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_template as g  # noqa: E402
 
 HALF, DOWN, DISABLED, UNSTABLE, FLAPS, SLOW, NO_POWER = 1, 2, 3, 5, 6, 7, 8
+FAULT, FAULT_ONLY = 15, 16
 OFF, OVERLOAD, DENIED, LOSSES, HANGS, VOLTAGE, COMPUTER = 4, 9, 10, 11, 12, 13, 14
 PORTS, SHARED = range(1, 27), range(14, 27)  # SHARED: ports that lose their link together
-MACROS = {f'{{$SG300.{name}:"gi{p}"}}': "1" for name, p in (("IF.CRITICAL", DOWN), ("IF.CRITICAL", DISABLED), ("IF.CRITICAL", UNSTABLE), ("IF.SPEEDCONTROL", SLOW), ("POE.CRITICAL", NO_POWER))}
-MAX_PROBLEMS: dict[str, int] = {}
+MACROS = {f'{{$SG300.{name}:"gi{p}"}}': "1" for name, p in (("IF.CRITICAL", DOWN), ("IF.CRITICAL", DISABLED), ("IF.CRITICAL", UNSTABLE), ("IF.SPEEDCONTROL", SLOW), ("POE.CRITICAL", NO_POWER), ("POE.CRITICAL", FAULT))}
+MAX_PROBLEMS: dict[str, int] = {"Cisco SG300: PoE PSE {#SNMPINDEX}: Power is cut on all the ports": 2}  # switched off, then faulty
+# (alert, alert that waits for it): one value closes both. The second one must stay open until then, and close within CLOSED_WITHIN seconds.
+TOGETHER = [(f"Interface gi{DOWN}(): Important port is down", f"Interface gi{DOWN}(): Link down"),
+            (f"Interface gi{FAULT}: Important powered device has no power", f"Interface gi{FAULT}: PoE fault"),
+            (f"Interface gi{FAULT}: Important powered device has no power", f"Interface gi{FAULT}: PoE stopped delivering power"),
+            (f"Interface gi{FAULT_ONLY}: PoE fault", f"Interface gi{FAULT_ONLY}: PoE stopped delivering power"),
+            ("PoE PSE 1: Power is cut on all the ports", "PoE PSE 1: PSE is off"), ("PoE PSE 1: Power is cut on all the ports", "PoE PSE 1: PSE is faulty")]
+CLOSED_WITHIN = 180
 LIVE_SECONDS = 0
 MIN, HOUR, HOURS = 60, 3600, 104
 IF, IFX, PSE, POE_PORT, ENV = "1.3.6.1.2.1.2.2.1", "1.3.6.1.2.1.31.1.1.1", "1.3.6.1.2.1.105.1.3.1.1", "1.3.6.1.4.1.9.6.1.101.108.1.1", "1.3.6.1.4.1.9.6.1.101.83.1"
@@ -104,7 +112,7 @@ def reachable(loss: float = 0) -> dict[str, object]:
 _s = Switch()
 DISCOVERY = {g.IF_WALK: _s.interfaces(), g.POE: _s.poe(), g.ENV: _s.environment(), g.ENTITY: _s.entity()}
 AVAILABLE = {"zabbix[host,snmp,available]": 1}
-PHASES = [(12, "rest"), (36, "ports"), (12, "rest"), (4, "shared"), (12, "rest"), (7, "full"), (8, "rest"), (4, "smaller"), (4, "rest"), (5, "off"), (6, "rest"),
+PHASES = [(12, "rest"), (36, "ports"), (12, "rest"), (4, "shared"), (12, "rest"), (7, "full"), (8, "rest"), (4, "smaller"), (4, "rest"), (5, "off"), (6, "rest"), (5, "faulty"), (6, "rest"),
           (18, "unread"), (12, "rest"), (18, "mute"), (50, "rest")]
 
 
@@ -121,6 +129,8 @@ def faults(s: Switch, minute: int, uptime: int) -> None:
     s.half = during(1, 12)
     s.speed[SLOW] = 100 if during(1, 20) else 1000
     s.detect[NO_POWER] = 2 if during(1, 8) else 3
+    for p in (FAULT, FAULT_ONLY):  # the power stops, then the switch finds a fault
+        s.detect[p] = 2 if during(1, 2) else 4 if during(2, 8) else 3
     s.count[OVERLOAD, "overload"] = int(minute >= 5)
     s.count[DENIED, "denied"] = int(minute >= 5)
     s.count[LOSSES, "lost"] = min(minute // 5, 3)
@@ -165,9 +175,9 @@ def timeline(now: int) -> list[tuple]:
             faults(s, i - first, clock - boot)
         for p in SHARED:
             s.link[p] = 2 if what == "shared" else 1
-        s.used = {"full": 376, "off": 0}.get(what, 130)
+        s.used = {"full": 376, "off": 0, "faulty": 0}.get(what, 130)
         s.budget = 300 if what == "smaller" else 382
-        s.pse = 2 if what == "off" else 1
+        s.pse = {"off": 2, "faulty": 3}.get(what, 1)
         values = reachable(33.3 if what == "ports" and (i - first) % 2 == 0 else 0)
         if what != "mute":
             values |= AVAILABLE | s.fast(clock - boot)

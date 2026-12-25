@@ -17,6 +17,27 @@ snmp_copy.install()
 fire_all = lt.fire_all
 
 
+def closed_together(api, hostid):
+    """One value closes an alert and the one that waits for it: both must close, once, and the second one not before the first."""
+    errors, late = [], []
+    events = {t["description"].removeprefix(sc.g.LABEL): [(int(e["clock"]), e["value"]) for e in api(
+        "event.get", {"objectids": t["triggerid"], "source": 0, "object": 0, "output": ["clock", "value"], "sortfield": "eventid", "sortorder": "ASC"})]
+        for t in api("trigger.get", {"hostids": hostid, "output": ["description"]})}
+    for main, waiting in sc.TOGETHER:
+        first, second = events[main], events[waiting]
+        ends = [c for c, v in first if v == "0"]
+        if not ends or [v for _, v in second] != ["1", "0"]:
+            errors.append(f"{waiting}: events {second}, expected one problem then resolved; {main}: {first}")
+            continue
+        opened, closed = second[0][0], second[1][0]
+        end = next((c for c in ends if c > opened), 0)
+        late.append(closed - end)
+        if not 0 <= closed - end <= sc.CLOSED_WITHIN:
+            errors.append(f"{waiting}: closed {closed - end}s after {main}, expected 0 to {sc.CLOSED_WITHIN}")
+    print(f"  {len(late)} of {len(sc.TOGETHER)} alerts closed with the one they wait for, after (s): {late}")
+    return errors
+
+
 def fire_then_bare(api, folder, filename, scenarios):
     errors = fire_all(api, folder, filename, scenarios)
     filled = max(api("host.get", {"output": ["hostid", "host"], "search": {"host": "live-"}, "startSearch": True}), key=lambda h: int(h["hostid"]))
@@ -30,6 +51,8 @@ def fire_then_bare(api, folder, filename, scenarios):
             and api("event.get", {"objectids": t["triggerid"], "source": 0, "object": 0, "output": ["eventid"]})}
     print(f"  half duplex opened: {sorted(half)}")
     errors += [f"half duplex: opened {sorted(half)}"] if len(half) != 1 or f"gi{sc.HALF}(" not in "".join(half) else []
+
+    errors += closed_together(api, filled["hostid"])
 
     base, doc = (yaml.safe_load((d / filename).read_text(encoding="utf-8")) for d in (lt.cv.STANDARD / folder.name, folder))
     added = lt.cv.added_triggers(base, doc)

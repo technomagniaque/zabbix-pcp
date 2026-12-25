@@ -952,9 +952,6 @@ zabbix_export:
           - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
           - '0'
           error_handler: DISCARD_VALUE
-        - type: DISCARD_UNCHANGED_HEARTBEAT
-          parameters:
-          - 6h
         master_item:
           key: sg300.if.walk
         tags:
@@ -1278,9 +1275,6 @@ zabbix_export:
           - 1.3.6.1.2.1.105.1.1.1.6.{#SNMPINDEX}
           - '0'
           error_handler: DISCARD_VALUE
-        - type: DISCARD_UNCHANGED_HEARTBEAT
-          parameters:
-          - 6h
         master_item:
           key: sg300.poe.get
         tags:
@@ -1711,9 +1705,6 @@ zabbix_export:
           - 1.3.6.1.2.1.105.1.3.1.1.3.{#SNMPINDEX}
           - '0'
           error_handler: DISCARD_VALUE
-        - type: DISCARD_UNCHANGED_HEARTBEAT
-          parameters:
-          - 6h
         master_item:
           key: sg300.poe.get
         tags:

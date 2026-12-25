@@ -16,5 +16,6 @@ added:
   'item:dell.server.pet.state[power]': same
   'item:dell.server.pet.state[sdcard]': same
 changed:
+  'item:dell.server.status[globalSystemStatus]': stored at each reading, so that the warning state closes just after the critical state it waits for, not 6 hours later
   'trigger:Dell iDRAC6: Controller has been restarted': "silent when the alert about repeated restarts applies"
 removed: {}
