@@ -155,7 +155,7 @@ def build(filename: str) -> dict:
         """Number of falls of an item within 24 hours, without those of a restart. The new uptime may arrive later than the fall: one fall more
         than the threshold is needed until things have settled."""
         falls = f'changecount({item},24h,"dec")-changecount({uptime},24h,"dec")'
-        return f"count({item},24h)>=2 and count({uptime},24h)>=2 and ({falls}>{n} or ({falls}>={n} and {settled})) and changecount({item},6h,"dec")>0"
+        return f'count({item},24h)>=2 and count({uptime},24h)>=2 and ({falls}>{n} or ({falls}>={n} and {settled})) and changecount({item},6h,"dec")>0'
 
     # --- How long the ping must fail: longer on the far end of a bridge, so that the near end tells the cut first
     dead, window = standard("Unavailable by ICMP ping"), m("PING.WINDOW")

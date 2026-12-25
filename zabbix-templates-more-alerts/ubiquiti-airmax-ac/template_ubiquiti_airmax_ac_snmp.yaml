@@ -98,10 +98,10 @@ zabbix_export:
           value: notice
         dependencies:
         - name: 'Ubiquiti airMAX: Device keeps restarting'
-          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX}
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
           recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
       - uuid: 343858d86a9841648bff211ac6542fe2
-        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX}
+        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
         name: 'Ubiquiti airMAX: Device keeps restarting'
@@ -239,7 +239,7 @@ zabbix_export:
         - name: 'Ubiquiti airMAX: Unavailable by ICMP ping'
           expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})>=3 and max(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})=0
         - name: 'Ubiquiti airMAX: Contact is lost and comes back again and again'
-          expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>{$AIRMAX.CUTS.DAY} or (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.CUTS.DAY} and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,5m,"eq","0")=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,2m)>0))'
+          expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>{$AIRMAX.CUTS.DAY} or (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.CUTS.DAY} and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,5m,"eq","0")=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,2m)>0)) and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h,"dec")>0'
           recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h,"eq","0")=0) or {$AIRMAX.LINK.CONTROL}<>1
         - name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
           expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
@@ -397,7 +397,7 @@ zabbix_export:
       - tag: component
         value: wireless
       trends: '0'
-      units: MHz
+      units: '!MHz'
     - uuid: 347ab0d8938a4eb8acf5d99b8f59021c
       name: Radio DFS enabled
       type: DEPENDENT
@@ -593,7 +593,7 @@ zabbix_export:
       - tag: component
         value: wireless
       trends: '0'
-      units: MHz
+      units: '!MHz'
     - uuid: 8795b6f66e464caea373ba9a93592871
       name: Host network role
       type: DEPENDENT
@@ -1579,7 +1579,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: 62f46d1d340547da88ab54aa03777186
-        expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],24h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>{$AIRMAX.LINK.DROPS.DAY} or (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.LINK.DROPS.DAY} and last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}])>5m))'
+        expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],24h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>{$AIRMAX.LINK.DROPS.DAY} or (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.LINK.DROPS.DAY} and last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}])>5m)) and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],6h,"dec")>0'
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],6h,"dec")=0) or {$AIRMAX.LINK.CONTROL}<>1
         name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Link keeps dropping'
@@ -1589,10 +1589,10 @@ zabbix_export:
         description: 'The radio link was lost and made again several times, often too briefly for the other alerts. If the far end also says that it restarts, repair its power first. If not: weak signal, noise, antenna that moves in the wind, or radar on a DFS channel. Look at the signal and the noise at the time of the drops, then tighten the mast and the brackets. Closes after 6 hours without a drop.'
         dependencies:
         - name: 'Ubiquiti airMAX: Radio channel keeps changing'
-          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>={$AIRMAX.CHANNEL.CHANGES.DAY} and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>={$AIRMAX.CHANNEL.CHANGES.DAY} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
           recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)>=1 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
         - name: 'Ubiquiti airMAX: Device keeps restarting'
-          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX}
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
           recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
         tags:
         - tag: scope
@@ -1686,7 +1686,7 @@ zabbix_export:
           value: '{#IFNAME}'
         trigger_prototypes:
         - uuid: 4015a1f9c30c4a73ad7fc39e359e022a
-          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],24h)>={$AIRMAX.IF.WIRED.CHANGES.DAY}
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],24h)>={$AIRMAX.IF.WIRED.CHANGES.DAY} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],12h)>0
           recovery_mode: RECOVERY_EXPRESSION
           recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],12h)>=1 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],12h)=0
           name: 'Ubiquiti airMAX: Wired link {#IFNAME}: Goes down and up'
@@ -1699,7 +1699,7 @@ zabbix_export:
             expression: '{$AIRMAX.IFCONTROL:"{#IFNAME}"}=1 and (last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=2 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=6 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=7) and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],3m)>=3 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],3m,"eq","1")=0'
             recovery_expression: not (last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=2 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=6 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=7) or {$AIRMAX.IFCONTROL:"{#IFNAME}"}=0
           - name: 'Ubiquiti airMAX: Device keeps restarting'
-            expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX}
+            expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
             recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
           tags:
           - tag: scope
@@ -1987,7 +1987,7 @@ zabbix_export:
           recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in.errors[{#IFNAME}],1h)=0 or 3600*avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in.errors[{#IFNAME}],1h)<{$AIRMAX.IF.ERRORS.HOUR}/2
           name: 'Ubiquiti airMAX: Wired link {#IFNAME}: Frames are damaged all the time'
           event_name: 'Ubiquiti airMAX: Wired link {#IFNAME}: Frames are damaged all the time (>={$AIRMAX.IF.ERRORS.HOUR} within 1h)'
-          opdata: 'Errors: {ITEM.LASTVALUE1}/s'
+          opdata: 'Errors: {ITEM.LASTVALUE1}'
           priority: WARNING
           description: The cable damages some of the frames, too few for the standard alert, but all along the hour. Outdoors this is how water in a cable or a rusty connector starts, long before the link fails. Make a new end or change the cable, keep it away from power lines, then try another switch port.
           dependencies:
@@ -2070,7 +2070,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: aea36a9ba97042829401c81f131dd504
-        expression: last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.speed[{#IFNAME}],5m)>=3 and min(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.speed[{#IFNAME}],5m)>0 and max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.speed[{#IFNAME}],5m)<1000000*{$AIRMAX.IF.SPEED.MIN:"{#IFNAME}"}
+        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.speed[{#IFNAME}],5m)>=3 and min(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.speed[{#IFNAME}],5m)>0 and max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.speed[{#IFNAME}],5m)<1000000*{$AIRMAX.IF.SPEED.MIN:"{#IFNAME}"} and last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=1
         name: 'Ubiquiti airMAX: Interface {#IFNAME}: Ethernet speed degraded'
         opdata: 'Speed: {ITEM.LASTVALUE1}'
         priority: WARNING
@@ -2420,7 +2420,7 @@ zabbix_export:
     - tag: scope
       value: availability
   - uuid: 52550bb473c4421aab5ca1171c7d7ce1
-    expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>{$AIRMAX.CUTS.DAY} or (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.CUTS.DAY} and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,5m,"eq","0")=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,2m)>0))'
+    expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>{$AIRMAX.CUTS.DAY} or (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.CUTS.DAY} and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,5m,"eq","0")=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,2m)>0)) and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h,"dec")>0'
     recovery_mode: RECOVERY_EXPRESSION
     recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h,"eq","0")=0) or {$AIRMAX.LINK.CONTROL}<>1
     name: 'Ubiquiti airMAX: Contact is lost and comes back again and again'
@@ -2430,7 +2430,7 @@ zabbix_export:
     description: 'The device stays powered, but the way to it comes and goes, often too briefly for the other alerts. On the end that is near the Zabbix server, the first cause outdoors is water in the Ethernet cable, the connector or the PoE injector: open the connectors, look for rust, make a new end or change the cable. On the far end, it is usually the radio link itself: look at the signal of both ends. Closes after 6 hours without a cut.'
     dependencies:
     - name: 'Ubiquiti airMAX: Device keeps restarting'
-      expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX}
+      expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
       recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
     - name: 'Ubiquiti airMAX: Unavailable by ICMP ping'
       expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})>=3 and max(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})=0
@@ -2494,7 +2494,7 @@ zabbix_export:
     - tag: scope
       value: performance
   - uuid: b7f99ea66d35455fa80f92271b88df55
-    expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>={$AIRMAX.CHANNEL.CHANGES.DAY} and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
+    expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>={$AIRMAX.CHANNEL.CHANGES.DAY} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
     recovery_mode: RECOVERY_EXPRESSION
     recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)>=1 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
     name: 'Ubiquiti airMAX: Radio channel keeps changing'
