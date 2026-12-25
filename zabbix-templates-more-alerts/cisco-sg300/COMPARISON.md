@@ -27,7 +27,7 @@ Adapt them with the macros after some normal days.
 | Cisco SG300: CPU is saturated | AVERAGE | 99% all the time for 30m | The standard threshold (90%) is close to the usual level of this switch | Loop, spanning tree that no longer works |
 | Cisco SG300: CPU utilization is far above the last 7 days | WARNING | 25 points above the average, for 1h | A switch that usually runs at 20% can rise to 80% without a word | Start of a loop, scan of the network |
 | Cisco SG300: Packets are lost again and again | WARNING | some packets lost in 15 minutes out of 1h | The standard alert needs 5 bad minutes in a row | Bad cable on the way to the switch |
-| Cisco SG300: Running configuration is not saved | WARNING | not saved at each reading of the last 24h | These switches do not save by themselves | Changes lost at the next power cut |
+| Cisco SG300: Running configuration is not saved | INFO | not saved at each reading of the last 24h | These switches do not save by themselves. *Information* because the value was [not verified on a real switch](#not-verified-on-a-real-switch) | Changes lost at the next power cut |
 | Cisco SG300: Name, location or contact has changed | INFO | new value, closes within 12h | Explains a change, or shows one that nobody made | Another device at the same address |
 | Cisco SG300: Chassis {#ENT.NAME}: Device has been replaced | INFO | new serial number, closes within 12h | Same | Replacement without the configuration |
 
@@ -101,7 +101,7 @@ These objects are in the MIB files, but no real SG300 was asked for them. If the
 
 | Object | Alerts that need it |
 |---|---|
-| `rlRunningCDBequalToStartupCDB` | "Running configuration is not saved". The name of the object says "equal", its description says "there are changes": if the alert opens on a saved switch, set `{$SG300.CONFIG.UNSAVED}` to `1` |
+| `rlRunningCDBequalToStartupCDB` | "Running configuration is not saved". The name of the object says "equal", its description says "there are changes": if the alert opens on a saved switch, set `{$SG300.CONFIG.UNSAVED}` to `1`. The alert is an *Information* until someone checks it; raise its severity once you have |
 | `ifLastChange` | "Important port is unstable", "Link keeps going down and up" |
 | `pethPsePortMPSAbsentCounter`, `PowerDeniedCounter`, `OverLoadCounter`, `ShortCounter` | the three PoE alerts about events |
 

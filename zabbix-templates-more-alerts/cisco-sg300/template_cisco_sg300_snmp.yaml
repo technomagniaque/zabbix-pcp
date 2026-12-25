@@ -145,8 +145,8 @@ zabbix_export:
         name: 'Cisco SG300: Running configuration is not saved'
         event_name: 'Cisco SG300: Running configuration is not saved (for 24h)'
         opdata: 'Saved: {ITEM.LASTVALUE1}'
-        priority: WARNING
-        description: 'Someone changed the switch and did not save: at the next restart or power cut, the changes are lost, and with them perhaps VLANs or the access to the switch. Save it: Administration > File Management > Copy/Save Configuration, or "write memory" on the command line. If the switch says that everything is saved, your firmware answers the opposite: set {$SG300.CONFIG.UNSAVED} to 1.'
+        priority: INFO
+        description: 'Someone changed the switch and did not save: at the next restart or power cut, the changes are lost, and with them perhaps VLANs or the access to the switch. Save it: Administration > File Management > Copy/Save Configuration, or "write memory" on the command line. Information only: this value was not checked on a real switch yet, and its MIB file contradicts itself. If the switch says that everything is saved, your firmware answers the opposite: set {$SG300.CONFIG.UNSAVED} to 1. Once you have checked it on your switch, you can raise the severity.'
         manual_close: 'YES'
         tags:
         - tag: scope

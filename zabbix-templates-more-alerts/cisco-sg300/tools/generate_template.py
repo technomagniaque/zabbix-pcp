@@ -208,10 +208,11 @@ def build(filename: str) -> dict:
           "If this is the new normal, the alert closes within some days.", f"CPU: {last1}", scope="performance",
           recovery=f"trendcount({cpu},{WEEK})=0 or avg({cpu},1h)<{usual}+{rise}/2", depends=(standard("High CPU utilization"), busy))
     value = m("CONFIG.UNSAVED")
-    alert(None, "Running configuration is not saved", " (for 24h)", f'count({saved},6h:now-24h)>0 and count({saved},24h)>=12 and count({saved},24h,"ne","{value}")=0', "WARNING",
+    alert(None, "Running configuration is not saved", " (for 24h)", f'count({saved},6h:now-24h)>0 and count({saved},24h)>=12 and count({saved},24h,"ne","{value}")=0', "INFO",
           "Someone changed the switch and did not save: at the next restart or power cut, the changes are lost, and with them perhaps VLANs or the access to the switch. "
           "Save it: Administration > File Management > Copy/Save Configuration, or \"write memory\" on the command line. "
-          "If the switch says that everything is saved, your firmware answers the opposite: set {$SG300.CONFIG.UNSAVED} to 1.",
+          "Information only: this value was not checked on a real switch yet, and its MIB file contradicts itself. If the switch says that everything is saved, your firmware answers the opposite: "
+          "set {$SG300.CONFIG.UNSAVED} to 1. Once you have checked it on your switch, you can raise the severity.",
           f"Saved: {last1}", scope="notice", recovery=f"last({saved})<>{value}", manual_close=True)
     texts = [r(f"sg300.system.{k}") for k in ("name", "location", "contact")]
     new = " or ".join(f"(count({t},#2)=2 and change({t})=1)" for t in texts)
