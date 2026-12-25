@@ -84,6 +84,12 @@ def present(ref: str, window: str) -> str:
     return f"count({ref},{window})>0"
 
 
+def absent(ref: str, window: str) -> str:
+    """For a recovery expression. Zabbix evaluates it even while the alert is closed: with a missing value it makes the alert unknown,
+    whatever the guards of the problem expression. Seen on a real server (wireless card without a known speed)."""
+    return f"count({ref},{window})=0"
+
+
 def running(ref: str, window: str) -> str:
     """Guard of the standard alerts: most of their short window, and 4 of the last 5 minutes, so that a quick restart counts as a start."""
     return f"count({ref},{window})*{FAST}>=0.6*{window} and count({ref},5m)*{FAST}>=0.8*5m"
@@ -205,7 +211,7 @@ def build(filename: str) -> dict:
                  f"Blocked: {last1}", scope="availability", recovery=f"max({r('proc.blocked')},2m)<{m('PROC.BLOCKED.HIGH')}/2")
     heavy = alert("", f"PCP atop: Load has stayed very high (>{limit} per processor for 15m)", f"min({load5},15m)>{limit}*last({ncpu}) and {present(ncpu, '1d')} and {lasted(load5, '15m')}", "AVERAGE",
                   "Far more programs want to work, or are blocked, than there are processors. If the processors are busy, find the program with top. If they are idle, programs are blocked by storage: ps -eo state,wchan:30,args | grep ^D.",
-                  f"Load: {last1}, processors: {last2}", recovery=f"last({load5})<=0.7*{limit}*last({ncpu})", depends=(starved, many, psi_io))
+                  f"Load: {last1}, processors: {last2}", recovery=f"{absent(ncpu, '1d')} or last({load5})<=0.7*{limit}*last({ncpu})", depends=(starved, many, psi_io))
     sys_, limit = r(f"percpu.sys[{INST}]"), m("CORE.SYS.WARN", INST)
     kernel = level(CPU_RULE, f"PCP atop CPU [{INST}]: Processor only works for the kernel (>{limit}% for 10m)", f"percpu.sys[{INST}]", "10m", limit, "0.7", "WARNING",
                    "Something keeps one processor inside the kernel: a driver in a loop, a lock that everybody wants, memory being compacted. Look at perf top -C with the number of the processor, and at dmesg for soft lockup.", f"System: {last1}%", depends=(starved,))
@@ -219,7 +225,7 @@ def build(filename: str) -> dict:
     hog, limit, memory = r(HOG), m("HOG.MEM.PCT.WARN"), r("mem.total")
     alert("", f"PCP atop: One process uses most of the memory (>{limit}% for 15m)", f"min({hog},15m)*100>{limit}*last({memory}) and {present(memory, '10m')} and count({hog},15m)*{m('SLOW.INTERVAL')}>=0.8*15m", "WARNING",
           "It may be a leak: the kernel will end up killing a program, not always this one. Its name is in the item Top 5 memory consumers. Look at the graph: memory that only goes up is a leak, restart the program. For a database or a virtual machine sized that way, raise the limit.",
-          f"Largest process: {last1}, memory of the computer: {last2}", scope="capacity", recovery=f"last({hog})*100<=({limit}-5)*last({memory})", depends=(avail, psi_mem))
+          f"Largest process: {last1}, memory of the computer: {last2}", scope="capacity", recovery=f"{absent(memory, '10m')} or last({hog})*100<=({limit}-5)*last({memory})", depends=(avail, psi_mem))
     d, least, time_ = r("proc.blocked"), m("PROC.STUCK.MIN"), m("PROC.STUCK.TIME")
     stuck = alert("", f"PCP atop: Processes have been blocked without a break for {time_}", f"min({d},{time_})>={least} and {lasted(d, time_)}", "WARNING",
                   "At least one program waits for a device or a share that does not answer, and cannot be killed. List them with ps -eo state,wchan:30,args | grep ^D. Usual reasons: NFS server that is gone, dying disk, driver. A server whose disks never rest can show this without any fault: raise {$ATOP.PROC.STUCK.MIN}.",
@@ -311,7 +317,7 @@ def build(filename: str) -> dict:
     full = [f"(avg({b},15m)>{floor} and avg({b},15m)*100>{limit}*last({speed}) and last({speed})>0 and {present(speed, '10m')} and {lasted(b, '15m')})" for b in (down_, up)]
     alert(NET_RULE, f"{nic}: Link is full (>{limit}% of its speed for 15m)", " or ".join(full), "WARNING",
           "Everything that uses this link slows down. Find the program with iftop or nethogs. If a copy or a backup is expected, limit its rate or move it to the night. A gigabit card that works at 100 Mbit/s is quickly full: look at ethtool and at the cable.",
-          f"Received: {last1}, speed: {{ITEM.LASTVALUE3}}", scope="capacity", recovery=f"avg({down_},5m)*100<=({limit}-15)*last({speed}) and avg({up},5m)*100<=({limit}-15)*last({speed})")
+          f"Received: {last1}, speed: {{ITEM.LASTVALUE3}}", scope="capacity", recovery=f"{absent(speed, '10m')} or (avg({down_},5m)*100<=({limit}-15)*last({speed}) and avg({up},5m)*100<=({limit}-15)*last({speed}))")
     link, limit = r(f"net.running[{INST}]"), m("NET.FLAPS.MAX", INST)
     alert(NET_RULE, f"{nic}: Link keeps going down (>={limit} times in 1h)", f"changecount({link},1h)>={limit}*2", "WARNING",
           "The link is lost for a moment and comes back, and each time cuts the connections. Change the cable or the module, then try another port of the switch. For a wireless card, look at the signal and at the energy saving.",
