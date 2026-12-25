@@ -81,7 +81,7 @@ Zabbix keeps the values read by a trigger in its value cache. Per item, with the
 
 | Alerts | Window | Values in the cache |
 |---|---|---|
-| NVMe spare blocks and wear speed | 7 days | none: hourly trends, 168 rows read from the database at most once an hour |
+| NVMe spare blocks and wear speed | 168h | none: hourly trends, 168 rows read from the database at most once an hour |
 | New media errors, unsafe shutdowns | 1 day, every 30s | about 2900 for each drive and item |
 | Connections lost, transactions of each journal | 1h, every second | about 3600 to 4200 |
 | Data not written, connections not closed, holes in the data | 15 to 30m, every second | about 900 to 1800 |

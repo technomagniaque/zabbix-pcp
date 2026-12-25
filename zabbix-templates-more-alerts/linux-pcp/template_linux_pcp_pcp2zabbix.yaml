@@ -824,7 +824,7 @@ zabbix_export:
           - tag: scope
             value: capacity
         - uuid: 07ddf7b9fb2f4e1ea1a5e9f24348fb3d
-          expression: trendmax(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}],{$PCP.NVME.SPARE.WINDOW}:now/h)-last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}])>={$PCP.NVME.SPARE.DROP.MAX}
+          expression: trendcount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}],{$PCP.NVME.SPARE.WINDOW}:now/h)>0 and trendmax(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}],{$PCP.NVME.SPARE.WINDOW}:now/h)-last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.available_spare[{#PCP.NVME}])>={$PCP.NVME.SPARE.DROP.MAX}
           name: 'NVMe {#PCP.NVME}: Spare blocks are being used up (>={$PCP.NVME.SPARE.DROP.MAX} points in {$PCP.NVME.SPARE.WINDOW})'
           opdata: 'Spare: {ITEM.LASTVALUE1}'
           priority: WARNING
@@ -979,7 +979,7 @@ zabbix_export:
           - tag: scope
             value: capacity
         - uuid: b4bddb63985942ec96c6df9c2c3c5c37
-          expression: last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}])-trendmin(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}],{$PCP.NVME.WEAR.WINDOW}:now/h)>={$PCP.NVME.WEAR.SPEED.MAX}
+          expression: trendcount(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}],{$PCP.NVME.WEAR.WINDOW}:now/h)>0 and last(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}])-trendmin(/Linux PCP Telemetry by pcp2zabbix extended alerts/pcp.smart.nvme_attributes.percentage_used[{#PCP.NVME}],{$PCP.NVME.WEAR.WINDOW}:now/h)>={$PCP.NVME.WEAR.SPEED.MAX}
           name: 'NVMe {#PCP.NVME}: The drive wears out too fast (>={$PCP.NVME.WEAR.SPEED.MAX} points in {$PCP.NVME.WEAR.WINDOW})'
           opdata: 'Used: {ITEM.LASTVALUE1}'
           priority: WARNING
@@ -1215,14 +1215,14 @@ zabbix_export:
       value: '100'
       description: High threshold for the NVMe endurance used, in %. It can exceed 100.
     - macro: '{$PCP.NVME.WEAR.WINDOW}'
-      value: 7d
-      description: Period in which the speed of NVMe wear is measured, from the hourly trends. Full hours only.
+      value: 168h
+      description: 'Period in which the speed of NVMe wear is measured, from the hourly trends. Write it in hours, never in days: Zabbix would not evaluate the alert.'
     - macro: '{$PCP.NVME.WEAR.SPEED.MAX}'
       value: '2'
       description: Warning threshold for the endurance used within {$PCP.NVME.WEAR.WINDOW}, in points of %.
     - macro: '{$PCP.NVME.SPARE.WINDOW}'
-      value: 7d
-      description: Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Full hours only.
+      value: 168h
+      description: 'Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Write it in hours, never in days: Zabbix would not evaluate the alert.'
     - macro: '{$PCP.NVME.SPARE.DROP.MAX}'
       value: '3'
       description: Warning threshold for the spare blocks lost within {$PCP.NVME.SPARE.WINDOW}, in points of %.

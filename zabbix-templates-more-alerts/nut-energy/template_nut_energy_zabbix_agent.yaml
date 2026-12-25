@@ -1,0 +1,893 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 3dcd5bbe90534f9e8eb5c2d53756af63
+    name: Templates/Power
+  templates:
+  - uuid: 1fb863fee1124f1fb068aaf2419d8a93
+    template: NUT Energy and Cost by Zabbix agent extended alerts
+    name: NUT Energy and Cost by Zabbix agent extended alerts
+    description: |-
+      Monitors calibrated UPS power breakdown (total, reference server, other devices), integrated energy (kWh) and tiered electricity cost from a versioned JSON contract file read natively by Zabbix agent (vfs.file.contents + vfs.file.time).
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+      Extended alerts version: link it instead of the standard template, never with it.
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Power
+    items:
+    - uuid: c62604fd57154d73b904ca5c53b68de6
+      name: 'NUT Energy: Calibration points'
+      type: DEPENDENT
+      key: nut.energy.calibration.points
+      delay: '0'
+      value_type: UNSIGNED
+      description: Number of 1-minute samples accumulated for auto-calibration.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.calibration.points
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: application
+    - uuid: 63736e3cd6724cfc89f4d593ecf68292
+      name: 'NUT Energy: Calibration scale factor'
+      type: DEPENDENT
+      key: nut.energy.calibration.scale
+      delay: '0'
+      value_type: FLOAT
+      description: Regression scale factor between raw UPS estimate and reference server power.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.calibration.facteur_echelle
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: application
+    - uuid: cf45db8f012744bda5bc6eec73568984
+      name: 'NUT Energy: Calibration state'
+      type: DEPENDENT
+      key: nut.energy.calibration.state
+      delay: '0'
+      value_type: UNSIGNED
+      description: 1 when linear regression calibration converged, 0 while uncalibrated.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.calibration.calibre
+        error_handler: DISCARD_VALUE
+      - type: BOOL_TO_DECIMAL
+        parameters:
+        - ''
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      valuemap:
+        name: NUT Energy calibration
+      trends: '0'
+    - uuid: 96190297be424ddc9fab26c1437a7265
+      name: 'NUT Energy: Cost today (tier 1)'
+      type: DEPENDENT
+      key: nut.energy.cost.day.tier1
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated energy cost today at tier 1 rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.jour_tranche1
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: 419a459800c446aebffcd1708071eda2
+      name: 'NUT Energy: Cost today (tier 2)'
+      type: DEPENDENT
+      key: nut.energy.cost.day.tier2
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated energy cost today at tier 2 marginal rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.jour_tranche2
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: a037a0341e2445f795ba1112b1dbce25
+      name: 'NUT Energy: Cost this month (tier 1)'
+      type: DEPENDENT
+      key: nut.energy.cost.month.tier1
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated energy cost this month at tier 1 rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.mois_tranche1
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: cb9c4f56357a431ab89d9e92968e2685
+      name: 'NUT Energy: Cost this month (tier 2)'
+      type: DEPENDENT
+      key: nut.energy.cost.month.tier2
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated energy cost this month at tier 2 marginal rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.mois_tranche2
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: a0bad80a60f140de8f697126d23c92de
+      name: 'NUT Energy: Projected monthly cost (tier 1)'
+      type: DEPENDENT
+      key: nut.energy.cost.projected.tier1
+      delay: '0'
+      value_type: FLOAT
+      description: Projected monthly electricity cost at tier 1 rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.projection_mois_tranche1
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+    - uuid: e840ef921651411cbe6e7c4dcacde52d
+      name: 'NUT Energy: Projected monthly cost (tier 2)'
+      type: DEPENDENT
+      key: nut.energy.cost.projected.tier2
+      delay: '0'
+      value_type: FLOAT
+      description: Projected monthly electricity cost at tier 2 marginal rate (taxes included).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.cout.projection_mois_tranche2
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: business
+      units: '{$NUT.ENERGY.CURRENCY}'
+      triggers:
+      - uuid: 0385722e1916442cb6e878c11c8886c1
+        expression: '{$NUT.ENERGY.COST.PROJECTED.MAX}>0 and min(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.cost.projected.tier2,6h)>{$NUT.ENERGY.COST.PROJECTED.MAX}'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: '{$NUT.ENERGY.COST.PROJECTED.MAX}=0 or max(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.cost.projected.tier2,1h)<0.95*{$NUT.ENERGY.COST.PROJECTED.MAX}'
+        name: 'NUT Energy: Projected cost of the month is over budget (>{$NUT.ENERGY.COST.PROJECTED.MAX} {$NUT.ENERGY.CURRENCY})'
+        opdata: 'Projected: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: At this pace the electricity that goes through the UPS will cost more than your budget by the end of the month, at the tier 2 rate. The graph "Power breakdown" says what uses it. This is only the UPS, not the whole bill. Set the budget to 0 to disable this alert.
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 8389b723224446d8854687c54f45162f
+      name: 'NUT Energy: Integration gaps'
+      type: DEPENDENT
+      key: nut.energy.gaps
+      delay: '0'
+      value_type: FLOAT
+      description: Total seconds skipped during integration due to missing readings (s).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.trous_s
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: health
+      units: s
+      triggers:
+      - uuid: 89a050d460e14b49b2cb9d9eab14552d
+        expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.gaps,24h:now/h)>0 and last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.gaps)-trendmin(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.gaps,24h:now/h)>{$NUT.ENERGY.GAPS.MAX}
+        name: 'NUT Energy: Energy was not counted for more than {$NUT.ENERGY.GAPS.MAX} within a day'
+        opdata: 'Total of the gaps: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The program that integrates the power was too slow or was suspended, so the energy and the cost of the day are too low. Look at the load of the host and at the journal of the energy service. Slow answers of a NUT server are a frequent reason. Closes one day after the gaps.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 879cac80547243c1beb117689aecc963
+      name: 'NUT Energy: Projected monthly energy'
+      type: DEPENDENT
+      key: nut.energy.kwh.month.projected
+      delay: '0'
+      value_type: FLOAT
+      description: Projected full-month energy consumption based on monthly average power (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.projection_mois_kwh
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: 4dd2ce9d661345cfbd191bc7c89adc7c
+      name: 'NUT Energy: Energy today (other devices)'
+      type: DEPENDENT
+      key: nut.energy.kwh.others.day
+      delay: '0'
+      value_type: FLOAT
+      description: Other devices energy integrated since midnight (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.autres_jour
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: ae936ad74f3a47668716d5825ad4d13c
+      name: 'NUT Energy: Energy today (server)'
+      type: DEPENDENT
+      key: nut.energy.kwh.server.day
+      delay: '0'
+      value_type: FLOAT
+      description: Reference server energy integrated since midnight (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.serveur_jour
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: 2618c10b5776473c9d7b2079db190c09
+      name: 'NUT Energy: Energy cumulative (total)'
+      type: DEPENDENT
+      key: nut.energy.kwh.total.cumulative
+      delay: '0'
+      value_type: FLOAT
+      description: Cumulative total UPS energy since counters started (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.total_cumul
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+      triggers:
+      - uuid: 1c734c7efbc94210baa4fd4aaeb16657
+        expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.kwh.total.cumulative,24h:now/h)>0 and trendmax(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.kwh.total.cumulative,24h:now/h)-last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.kwh.total.cumulative)>{$NUT.ENERGY.RESET.MIN}
+        name: 'NUT Energy: Energy counters went back (saved counters lost)'
+        opdata: 'Cumulative energy: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The cumulative energy is lower than before: the program did not find its saved counters again, so the energy and the cost of the day and of the month are too low. Check that its state file exists and can be written, and that its disk is not full, or it will happen again at the next restart. Closes after one day.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 1d708b4c545048509dfed48e69a595cc
+      name: 'NUT Energy: Energy today (total)'
+      type: DEPENDENT
+      key: nut.energy.kwh.total.day
+      delay: '0'
+      value_type: FLOAT
+      description: Total UPS energy integrated since midnight (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.total_jour
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: 7b413b64a8f840dca0cbd5ae047b4157
+      name: 'NUT Energy: Energy this month (total)'
+      type: DEPENDENT
+      key: nut.energy.kwh.total.month
+      delay: '0'
+      value_type: FLOAT
+      description: Total UPS energy integrated since the start of the month (kWh).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.kwh.total_mois
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: kWh
+    - uuid: ab0b4ebcfc42412595d127a651c5aaf0
+      name: 'NUT Energy: Collector status'
+      type: DEPENDENT
+      key: nut.energy.ok
+      delay: '0'
+      history: 7d
+      trends: '0'
+      description: 1 when the energy contract reports ok=true, 0 otherwise.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.ok
+      - type: BOOL_TO_DECIMAL
+        parameters:
+        - ''
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      valuemap:
+        name: NUT Energy status
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 8170b4f405db4aed80c007bc56cf83e6
+        expression: nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.ok,{$NUT.ENERGY.NODATA.TIME})=1
+        name: 'NUT Energy: No data from contract file'
+        opdata: 'File: {$NUT.ENERGY.FILE}'
+        priority: AVERAGE
+        description: The agent could not read {$NUT.ENERGY.FILE} for {$NUT.ENERGY.NODATA.TIME}. Check the energy service and file permissions.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 7a8acce7de014d0388815d8e08dfe9ef
+        expression: last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.ok)=0
+        name: 'NUT Energy: Calculation error'
+        opdata: 'Status: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The energy collector reports ok=false (missing UPS power or load reading).
+        dependencies:
+        - name: 'NUT Energy: Contract file is stale'
+          expression: fuzzytime(/NUT Energy and Cost by Zabbix agent extended alerts/vfs.file.time["{$NUT.ENERGY.FILE}",modify],{$NUT.ENERGY.STALE.MAX})=0
+        - name: 'NUT Energy: No data from contract file'
+          expression: nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.ok,{$NUT.ENERGY.NODATA.TIME})=1
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 2630cc85403249c2a6a973e58f0b9d9b
+      name: 'NUT Energy: Average power today'
+      type: DEPENDENT
+      key: nut.energy.power.avg.day
+      delay: '0'
+      value_type: FLOAT
+      description: Average total UPS power today (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.puissance_moyenne_jour_w
+        error_handler: DISCARD_VALUE
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - ^null$
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: fb528d1b21804f69bd351c8b0454d34e
+      name: 'NUT Energy: Average power this month'
+      type: DEPENDENT
+      key: nut.energy.power.avg.month
+      delay: '0'
+      value_type: FLOAT
+      description: Average total UPS power this month (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.compteurs.puissance_moyenne_mois_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: d0022bd5efdd46409a6e38bf25c630b1
+      name: 'NUT Energy: Other devices power'
+      type: DEPENDENT
+      key: nut.energy.power.others
+      delay: '0'
+      value_type: FLOAT
+      description: Estimated power consumed by other devices on the UPS (output minus reference server, W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.autres_w
+        error_handler: DISCARD_VALUE
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - ^null$
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: a75c91c0a4cd4525a5b5f88df8f0f364
+      name: 'NUT Energy: Calibrated UPS output power'
+      type: DEPENDENT
+      key: nut.energy.power.output
+      delay: '0'
+      value_type: FLOAT
+      description: Calibrated UPS output power over the sliding window (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sortie_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: 29a156b8735d4f0391048dd2970a9776
+      name: 'NUT Energy: Raw UPS power estimate'
+      type: DEPENDENT
+      key: nut.energy.power.raw
+      delay: '0'
+      value_type: FLOAT
+      description: Raw uncalibrated UPS power reading (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.onduleur_brute_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: ac977e26f37f4a64bfaa93ac0c4a05e4
+      name: 'NUT Energy: Reference server power'
+      type: DEPENDENT
+      key: nut.energy.power.server
+      delay: '0'
+      value_type: FLOAT
+      description: Reference server active power (W) over the sliding window.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.serveur_w
+        error_handler: DISCARD_VALUE
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - ^null$
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: 1d020803b34d449e96b6f4654a2e3f51
+      name: 'NUT Energy: Total UPS power'
+      type: DEPENDENT
+      key: nut.energy.power.total
+      delay: '0'
+      value_type: FLOAT
+      description: Calibrated total UPS output power plus configured UPS losses (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.total_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: 961bfabb73614acaa93a974f77de2fc2
+      name: 'NUT Energy: Power uncertainty (95%)'
+      type: DEPENDENT
+      key: nut.energy.power.uncertainty
+      delay: '0'
+      value_type: FLOAT
+      description: 95% confidence uncertainty on total UPS power (W).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.total_u95_w
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$NUT.ENERGY.HEARTBEAT}'
+      master_item:
+        key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      tags:
+      - tag: component
+        value: power
+      units: W
+    - uuid: 3e452837b3e348a8b23a416d6fc08d7b
+      name: 'NUT Energy: Get contract data'
+      type: ZABBIX_PASSIVE
+      key: vfs.file.contents["{$NUT.ENERGY.FILE}"]
+      delay: '{$NUT.ENERGY.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: 'Master item: reads the JSON energy/cost contract file from tmpfs via vfs.file.contents.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: afb35eaed86941e2944a1bce9c6e220a
+      name: 'NUT Energy: Contract file modification time'
+      type: ZABBIX_PASSIVE
+      key: vfs.file.time["{$NUT.ENERGY.FILE}",modify]
+      delay: '{$NUT.ENERGY.INTERVAL.SLOW}'
+      history: 7d
+      trends: '0'
+      units: unixtime
+      description: Last modification timestamp of {$NUT.ENERGY.FILE}, used to detect a stopped energy collector.
+      tags:
+      - tag: component
+        value: application
+      triggers:
+      - uuid: 57a419e869d0465fa93accbf940129de
+        expression: fuzzytime(/NUT Energy and Cost by Zabbix agent extended alerts/vfs.file.time["{$NUT.ENERGY.FILE}",modify],{$NUT.ENERGY.STALE.MAX})=0
+        name: 'NUT Energy: Contract file is stale'
+        opdata: 'Last modified: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The JSON contract file has not been updated for more than {$NUT.ENERGY.STALE.MAX}s: energy and cost figures are frozen.'
+        dependencies:
+        - name: 'NUT Energy: No data from contract file'
+          expression: nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.ok,{$NUT.ENERGY.NODATA.TIME})=1
+        tags:
+        - tag: scope
+          value: availability
+    tags:
+    - tag: class
+      value: power
+    - tag: target
+      value: nut
+    - tag: target
+      value: energy
+    macros:
+    - macro: '{$NUT.ENERGY.FILE}'
+      value: /run/nut-ipmi-web/energie.json
+      description: Path of the JSON energy and cost contract file read by the Zabbix agent.
+    - macro: '{$NUT.ENERGY.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval of the JSON contract file (tmpfs read via vfs.file.contents, no process spawned).
+    - macro: '{$NUT.ENERGY.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval of vfs.file.time to monitor freshness of the JSON contract file.
+    - macro: '{$NUT.ENERGY.HEARTBEAT}'
+      value: 1m
+      description: Discard unchanged with heartbeat period for fast-changing power/energy/cost items.
+    - macro: '{$NUT.ENERGY.STALE.MAX}'
+      value: '30'
+      description: Maximum age in seconds of the JSON contract file before raising a stale-data alert.
+    - macro: '{$NUT.ENERGY.NODATA.TIME}'
+      value: 1m
+      description: Raise 'No data' when the JSON contract file has not been read for this period.
+    - macro: '{$NUT.ENERGY.CURRENCY}'
+      value: $
+      description: Currency unit displayed for cost metrics (default '$').
+    - macro: '{$NUT.ENERGY.MISSING.TIME}'
+      value: 10m
+      description: Time without a value that the contract file should contain, before the alert. Keep it well above {$NUT.ENERGY.HEARTBEAT}.
+    - macro: '{$NUT.ENERGY.GAPS.MAX}'
+      value: 15m
+      description: Warning threshold for the time that was not counted within 1 day.
+    - macro: '{$NUT.ENERGY.RESET.MIN}'
+      value: '1'
+      description: Smallest fall of the cumulative energy, in kWh, that counts as a reset.
+    - macro: '{$NUT.ENERGY.CALIBRATION.POINTS.MIN}'
+      value: '1440'
+      description: Number of calibration points (1 per minute) after which the calibration should have succeeded.
+    - macro: '{$NUT.ENERGY.UNCERTAINTY.MAX}'
+      value: '20'
+      description: Information threshold for the uncertainty of the total power once calibrated, in % of this power.
+    - macro: '{$NUT.ENERGY.POWER.RISE.MAX}'
+      value: '30'
+      description: Warning threshold for the total power above its average of 7 days, in %.
+    - macro: '{$NUT.ENERGY.OTHERS.RISE.MAX}'
+      value: '50'
+      description: Warning threshold for the power of the other devices above its average of 7 days, in %.
+    - macro: '{$NUT.ENERGY.OTHERS.DROP.MAX}'
+      value: '50'
+      description: Warning threshold for the power of the other devices under its average of 7 days, in %.
+    - macro: '{$NUT.ENERGY.MONTH.RISE.MAX}'
+      value: '20'
+      description: Warning threshold for the average power of this month above the one of last month, in %.
+    - macro: '{$NUT.ENERGY.COST.PROJECTED.MAX}'
+      value: '0'
+      description: Budget of a month in {$NUT.ENERGY.CURRENCY}, compared with the projected cost at the tier 2 rate. 0 disables the alert.
+    valuemaps:
+    - uuid: ad4af004c99f4f189b49b6614dbed9e4
+      name: NUT Energy status
+      mappings:
+      - value: '0'
+        newvalue: Error
+      - value: '1'
+        newvalue: OK
+    - uuid: 0007706d88724ba8ac74ac505c6bcc23
+      name: NUT Energy calibration
+      mappings:
+      - value: '0'
+        newvalue: Uncalibrated
+      - value: '1'
+        newvalue: Calibrated
+  graphs:
+  - uuid: cfb2431addbf45f08fe493be3080084e
+    name: 'NUT Energy: Power breakdown (W)'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: NUT Energy and Cost by Zabbix agent extended alerts
+        key: nut.energy.power.total
+    - color: 2774A4
+      item:
+        host: NUT Energy and Cost by Zabbix agent extended alerts
+        key: nut.energy.power.server
+    - color: F63100
+      item:
+        host: NUT Energy and Cost by Zabbix agent extended alerts
+        key: nut.energy.power.others
+  - uuid: b3b34a5e3778462a88f75bba984ffc1c
+    name: 'NUT Energy: Daily and monthly consumption (kWh)'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: NUT Energy and Cost by Zabbix agent extended alerts
+        key: nut.energy.kwh.total.day
+    - color: 2774A4
+      item:
+        host: NUT Energy and Cost by Zabbix agent extended alerts
+        key: nut.energy.kwh.total.month
+    - color: A54F10
+      item:
+        host: NUT Energy and Cost by Zabbix agent extended alerts
+        key: nut.energy.kwh.month.projected
+  - uuid: fa465834beec4cc998801806bd00137d
+    name: 'NUT Energy: Projected monthly cost'
+    graph_items:
+    - color: 1A7C11
+      item:
+        host: NUT Energy and Cost by Zabbix agent extended alerts
+        key: nut.energy.cost.projected.tier1
+    - color: F63100
+      item:
+        host: NUT Energy and Cost by Zabbix agent extended alerts
+        key: nut.energy.cost.projected.tier2
+  triggers:
+  - uuid: 5d999b15235d48faab4667cc4e172f98
+    expression: min(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.ok,{$NUT.ENERGY.MISSING.TIME})=1 and nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.ok,{$NUT.ENERGY.NODATA.TIME})=0 and (nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,{$NUT.ENERGY.MISSING.TIME})=1 or nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.kwh.total.cumulative,{$NUT.ENERGY.MISSING.TIME})=1 or nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.cost.projected.tier2,{$NUT.ENERGY.MISSING.TIME})=1)
+    name: 'NUT Energy: Contract file is incomplete (values missing for {$NUT.ENERGY.MISSING.TIME})'
+    opdata: 'Status: {ITEM.LASTVALUE1}, total: {ITEM.LASTVALUE2}, energy: {ITEM.LASTVALUE3}'
+    priority: AVERAGE
+    description: 'The file is read and says that all is well, but the total power, the cumulative energy or the projected cost is no longer in it: the graphs have stopped without any error. The program that writes it was probably updated and renamed fields. Compare the file with the contract of the template (CONTRAT.md), then correct the program.'
+    dependencies:
+    - name: 'NUT Energy: No data from contract file'
+      expression: nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.ok,{$NUT.ENERGY.NODATA.TIME})=1
+    - name: 'NUT Energy: Calculation error'
+      expression: last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.ok)=0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: eda2d038dde94a77af500a1160fe54fc
+    expression: nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.server,{$NUT.ENERGY.MISSING.TIME})=1 and nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.server,7d)=0 and nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,{$NUT.ENERGY.MISSING.TIME})=0
+    name: 'NUT Energy: Reference server power is no longer measured (for {$NUT.ENERGY.MISSING.TIME})'
+    opdata: 'Last server power: {ITEM.LASTVALUE1}, total: {ITEM.LASTVALUE2}'
+    priority: WARNING
+    description: 'The total is still counted, but not the share of the server nor the one of the other devices, and the calibration no longer learns. The server is off, or its power sensor cannot be read: ask NUT for it with upsc. If the server was removed on purpose, close the problem by hand; it also closes after 7 days.'
+    manual_close: 'YES'
+    dependencies:
+    - name: 'NUT Energy: No data from contract file'
+      expression: nodata(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.ok,{$NUT.ENERGY.NODATA.TIME})=1
+    - name: 'NUT Energy: Contract file is stale'
+      expression: fuzzytime(/NUT Energy and Cost by Zabbix agent extended alerts/vfs.file.time["{$NUT.ENERGY.FILE}",modify],{$NUT.ENERGY.STALE.MAX})=0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: eb00f6f0719d4687b650d53ee1e752aa
+    expression: max(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.state,1h)=0 and last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.points)>={$NUT.ENERGY.CALIBRATION.POINTS.MIN}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: min(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.state,1h)=1
+    name: 'NUT Energy: Figures are not calibrated (after {$NUT.ENERGY.CALIBRATION.POINTS.MIN} points)'
+    opdata: 'State: {ITEM.LASTVALUE1}, points: {ITEM.LASTVALUE2}'
+    priority: INFO
+    description: 'The power of the UPS could not be compared with the one of the reference server, although there are enough points: power, energy and cost are rough estimates. The power of the server must vary for the calibration to work, and its sensor must be readable. Disable this alert if the load of the server is always the same.'
+    tags:
+    - tag: scope
+      value: notice
+  - uuid: 9ff716494497481487407dac98f927d3
+    expression: last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.state)=1 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty,1h:now/h-1h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h-1h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty,1h:now/h)*100>{$NUT.ENERGY.UNCERTAINTY.MAX}*trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty,1h:now/h-1h)*100>{$NUT.ENERGY.UNCERTAINTY.MAX}*trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h-1h)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.state)=0 or (trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty,1h:now/h)*100<{$NUT.ENERGY.UNCERTAINTY.MAX}*0.8*trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h))
+    name: 'NUT Energy: Power figures are uncertain (more than {$NUT.ENERGY.UNCERTAINTY.MAX}% either way)'
+    opdata: 'Calibration: {ITEM.LASTVALUE1}, uncertainty: {ITEM.LASTVALUE2}, total: {ITEM.LASTVALUE3}'
+    priority: INFO
+    description: 'The calibration succeeded, but the UPS and the reference server do not agree well: energy and cost may be wrong by as much. The other devices may have a very variable power, or the load may be very low for this UPS. Often settles within a few days.'
+    tags:
+    - tag: scope
+      value: notice
+  - uuid: 01e542daf6a24d14bfcf37280e0832c3
+    expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)<-1*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>-0.5*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty)
+    name: 'NUT Energy: Reference server uses more than the UPS delivers'
+    opdata: 'Others: {ITEM.LASTVALUE1}, uncertainty: {ITEM.LASTVALUE2}'
+    priority: WARNING
+    description: 'Impossible if the server is entirely fed by this UPS: the power of the other devices becomes negative. One of its power supplies is plugged elsewhere, and is not protected by this UPS, or one of the two readings is wrong. Follow the power cables of the server first.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 8a9a81307ffe4ce291e7f03a75e23fc6
+    expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,24h:now/h-6d)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h-1h)>0 and abs(last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.scale)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.scale,168h:now/h-2h))<0.05*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.scale) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)*(1+{$NUT.ENERGY.OTHERS.RISE.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)>2*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h-1h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)*(1+{$NUT.ENERGY.OTHERS.RISE.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h-1h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)>2*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)>0 and (trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)<trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)*(1+0.5*{$NUT.ENERGY.OTHERS.RISE.MAX}/100) or trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)<last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty))
+    name: 'NUT Energy: Other devices use much more power than usual (>{$NUT.ENERGY.OTHERS.RISE.MAX}% above 7 days)'
+    opdata: 'Others: {ITEM.LASTVALUE1}, uncertainty: {ITEM.LASTVALUE3}'
+    priority: WARNING
+    description: 'Apart from the reference server, something uses more power than during the last 7 days, for 2 full hours. A device was plugged into the UPS, or one of them works harder. The runtime on battery is shorter: check it, and move what does not need the UPS. Closes by itself when this has become usual.'
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: e1e090de306f437f86ff02e80efacf6d
+    expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,24h:now/h-6d)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h-1h)>0 and abs(last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.scale)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.scale,168h:now/h-2h))<0.05*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.scale) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)<trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)*(1-{$NUT.ENERGY.OTHERS.DROP.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>2*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h-1h)<trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)*(1-{$NUT.ENERGY.OTHERS.DROP.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h-1h)>2*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)>0 and (trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)*(1-0.5*{$NUT.ENERGY.OTHERS.DROP.MAX}/100) or trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)<last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty))
+    name: 'NUT Energy: Other devices use much less power than usual (>{$NUT.ENERGY.OTHERS.DROP.MAX}% under 7 days)'
+    opdata: 'Others: {ITEM.LASTVALUE1}, uncertainty: {ITEM.LASTVALUE3}'
+    priority: WARNING
+    description: 'A device other than the reference server has probably stopped, for 2 full hours: switch, access point, disk enclosure. The load of the UPS hardly shows it, because the server hides it. Check what is plugged into the UPS. Closes by itself when this has become usual.'
+    dependencies:
+    - name: 'NUT Energy: Reference server uses more than the UPS delivers'
+      expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)<-1*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty)
+      recovery_expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>-0.5*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: bc9999fcaec54aa9a429ca5d88aa8066
+    expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,24h:now/h-6d)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h-1h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)*(1+{$NUT.ENERGY.POWER.RISE.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)>last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h-1h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)*(1+{$NUT.ENERGY.POWER.RISE.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h-1h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)>last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)<trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)*(1+0.5*{$NUT.ENERGY.POWER.RISE.MAX}/100)
+    name: 'NUT Energy: Total power is much higher than usual (>{$NUT.ENERGY.POWER.RISE.MAX}% above 7 days)'
+    opdata: 'Total: {ITEM.LASTVALUE1}, uncertainty: {ITEM.LASTVALUE2}'
+    priority: WARNING
+    description: 'For 2 full hours the UPS has delivered more power than during the last 7 days: more heat, higher cost, shorter runtime. The graph "Power breakdown" says whether it is the server. If so, look for a program that runs in a loop, fans at full speed or a power saving setting that was lost. Closes by itself when this has become usual.'
+    dependencies:
+    - name: 'NUT Energy: Other devices use much more power than usual (>{$NUT.ENERGY.OTHERS.RISE.MAX}% above 7 days)'
+      expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,24h:now/h-6d)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h-1h)>0 and abs(last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.scale)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.scale,168h:now/h-2h))<0.05*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.calibration.scale) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)*(1+{$NUT.ENERGY.OTHERS.RISE.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)>2*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h-1h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)*(1+{$NUT.ENERGY.OTHERS.RISE.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h-1h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)>2*last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty)
+      recovery_expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)>0 and (trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)<trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)*(1+0.5*{$NUT.ENERGY.OTHERS.RISE.MAX}/100) or trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,1h:now/h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.others,168h:now/h-2h)<last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty))
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: 32b71c6c43594ae5955dcb545f94d9f8
+    expression: dayofmonth()>=4 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,10d:now/M-10d)>0 and min(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.avg.month,1h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1M:now/M)*(1+{$NUT.ENERGY.MONTH.RISE.MAX}/100)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: dayofmonth()<4 or (trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1M:now/M)>0 and max(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.avg.month,1h)<trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1M:now/M)*(1+0.5*{$NUT.ENERGY.MONTH.RISE.MAX}/100))
+    name: 'NUT Energy: More power used this month than last month (>{$NUT.ENERGY.MONTH.RISE.MAX}% more)'
+    opdata: 'Average this month: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The average power since the start of the month is well above the one of last month, so the bill will be too. A slow rise is not seen by the alert about 7 days. Compare the two months in the graph "Power breakdown" to find when it started, and whether it is the server or the other devices.
+    dependencies:
+    - name: 'NUT Energy: Total power is much higher than usual (>{$NUT.ENERGY.POWER.RISE.MAX}% above 7 days)'
+      expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,24h:now/h-6d)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h-1h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)*(1+{$NUT.ENERGY.POWER.RISE.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)>last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h-1h)>trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)*(1+{$NUT.ENERGY.POWER.RISE.MAX}/100) and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h-1h)-trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)>last(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.uncertainty)
+      recovery_expression: trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)>0 and trendcount(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)>0 and trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,1h:now/h)<trendavg(/NUT Energy and Cost by Zabbix agent extended alerts/nut.energy.power.total,168h:now/h-2h)*(1+0.5*{$NUT.ENERGY.POWER.RISE.MAX}/100)
+    tags:
+    - tag: scope
+      value: performance
