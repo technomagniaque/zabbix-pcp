@@ -1,0 +1,36 @@
+# Reasons for every difference with ../../zabbix-templates/xikestor-sks8300/ (read by ../tools/compare_versions.py).
+added:
+  'item:sks8300.if.ports.up': computed from the interface walk of the standard version, no request to the switch; the only proof that this walk still arrives, and several ports lost at once
+  'item:sks8300.flash.config.size': read in the flash listing that the standard version already collects; nothing else tells that a restart would bring back the factory settings
+  'item:sks8300.flash.image.size': same listing; nothing else tells that the switch may not start again
+changed:
+  'item:sks8300.chip.name': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.cpu.util[1m]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'trigger:XikeStor SKS8300: High CPU utilization': silent when the processor is saturated
+  'item:sks8300.cpu.util[30s]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.cpu.util[5m]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.cpu.util[5s]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.flash.free': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.flash.total': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.flash.used': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.flash.util': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.memory.total': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.memory.used': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sks8300.memory.util': computed from the walk itself; the calculated item was unsupported before the first values, and went on with the last ones when the walk stopped
+  'trigger:XikeStor SKS8300: High memory utilization': silent when the memory is exhausted
+  'trigger:XikeStor SKS8300: Device has been restarted': silent when the alert about repeated restarts applies
+  'trigger:XikeStor SKS8300: No SNMP data collection': silent when the device answers to ping, a more precise alert applies
+  'discovery:sks8300.chassis.discovery': an unreadable answer is left out instead of an error; the discovered objects stay
+  'prototype:sks8300.chassis.model[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sks8300.chassis.serial[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sks8300.chassis.hardware[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sks8300.chassis.firmware[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sks8300.chassis.software[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'discovery:sks8300.if.discovery': an unreadable answer is left out instead of an error; the discovered objects stay
+  'prototype:sks8300.if.status[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it; stored at each reading, so that an alert can count several of them
+  'trigger:XikeStor SKS8300: Interface {#IFNAME}({#IFALIAS}): Link down': Information instead of Average, a computer that is switched off opens it; silent when an alert about an important port applies
+  'prototype:sks8300.if.admin[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it; stored at each reading, so that an alert can count several of them
+  'prototype:sks8300.if.speed[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it; stored at each reading, so that an alert can count several of them
+  'prototype:sks8300.if.duplex[{#IFNAME}]': stored at each reading, so that an alert can count several of them
+  'trigger:XikeStor SKS8300: Interface {#IFNAME}({#IFALIAS}): In half-duplex mode': several readings instead of the last values, which opened it for a second at each return of a link
+removed: {}
