@@ -88,7 +88,14 @@ def bridge(api, template):
     seen = {k: [n for _, n in opened(api, ids[k])] for k in names}
     print(f"  bridge cut for 10 minutes: {seen}")
     ok = len(seen["near"]) == 1 and "Wireless link down" in seen["near"][0] and not seen["far"] and any("Unavailable by ICMP ping" in n for n in seen["plain"])
-    return [] if ok else [f"bridge: expected one alert, from the near end: {seen}"]
+    errors = [] if ok else [f"bridge: expected one alert, from the near end: {seen}"]
+    ports = {t["description"].removeprefix(P): t["priority"] for t in api("trigger.get", {"hostids": ids["near"], "output": ["description", "priority"]})}
+    levels = {n: ports.get(f"Interface {n}: Link down") for n in ("eth0", "ath0", "br0")}
+    cable = sorted(n for n in ports if n.startswith("Wired link") or "speed degraded" in n)
+    print(f"  severity of Link down: {levels}; alerts of the cable: {cable}")
+    if levels != {"eth0": "4", "ath0": "1", "br0": "1"} or len(cable) != 4 or not all("eth0" in n for n in cable):
+        errors.append("overrides: wrong severity of Link down, or alerts of the cable on another interface")
+    return errors
 
 
 def fire_and_more(api, folder, filename, scenarios):
