@@ -140,7 +140,7 @@ def timeline(now: int) -> list[tuple]:
         clock = start - back * HOUR
         if back in (98, 96, 94, 70):  # three restarts in a day, then one that loses the settings
             boot = clock - 600
-        s.name = "switchdefault" if back <= 70 else "switch"
+        s.name = "switchdefault" if back <= 69 else "switch"
         s.name = "renamed" if back <= 50 else s.name
         s.serial = "SERIAL0001" if back <= 45 else s.serial
         s.saved = 2 if 90 >= back > 55 else 1
@@ -224,7 +224,7 @@ def bare_timeline(now: int) -> list[tuple]:
         up = i * MIN + 100_000 if i < restart else (i - restart) * MIN + 60
         values = reachable(33.3 if i % 4 == 0 else 0) | bare_discovery() | {
             g.UPTIME: up * 100, "sg300.cpu.get": text([(f"1.3.6.1.4.1.9.6.1.101.1.{c}.0", f"INTEGER: {v}") for c, v in ((6, 1), (7, 100), (8, 100), (9, 100))]),
-            g.IF_WALK: bare_interfaces(1 if i < total - 10 else 2), g.IF_CHANGE: f".{g.O_LASTCHANGE}.49 = Timeticks: ({min(up, 3000) * 100}) 0:50:00.00",
+            g.IF_WALK: bare_interfaces(1 if i < total - 10 else 2), g.IF_CHANGE: f".{g.O_LASTCHANGE}.49 = Timeticks: (500) 0:00:05.00",
             g.POE_PORT: f".{POE_PORT}.3 = {NONE}", g.POE_COUNTERS: f".{g.O_PSE_PORT}.8 = {NONE}", g.SAVED: f".{g.O_SAVED} = {NONE}"}
         if i % 50 == 0:
             values |= {"sg300.system.name": "switch", "sg300.system.location": "", "sg300.system.contact": ""}

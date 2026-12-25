@@ -171,7 +171,8 @@ def build(filename: str) -> dict:
     last1 = "{ITEM.LASTVALUE1}"
     uptime, ping, loss, cpu = r(UPTIME), r(PING), r(LOSS), r(CPU)
     # States are stored when they change and every 6 hours. The uptime comes every minute: with it in the expression, Zabbix evaluates the alert every minute.
-    clock = f"count({uptime},5m)>0"
+    # Always true: with ">0", an open alert closed and opened again when the switch came back after a silence.
+    clock = f"count({uptime},5m)>=0"
 
     def since(item: str, bad: str, good: str, time: str) -> str:
         """The state matches ``bad`` now, matched it ``time`` ago, and no reading in between was ``good``."""

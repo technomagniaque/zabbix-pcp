@@ -880,7 +880,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: f0b7c849790d4053a69a184a8149c5c9
-        expression: last(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}])=5 and count(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],7h:now-5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],#1:now-5m)=5 and count(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],5m,"ne","5")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0 and count(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],7d,"ne","5")>0
+        expression: last(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}])=5 and count(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],7h:now-5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],#1:now-5m)=5 and count(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],5m,"ne","5")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],7d,"ne","5")>0
         name: 'Cisco SG300: Fan {#FAN.DESCR}: Has disappeared'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: AVERAGE
@@ -890,7 +890,7 @@ zabbix_export:
         - tag: scope
           value: availability
       - uuid: 6e1b9dded0e342b0971478659c00f7c8
-        expression: count(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],1d)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],1d)>=4 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0
+        expression: count(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],1d)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.fan.status[{#SNMPINDEX}],1d)>=4 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0
         name: 'Cisco SG300: Fan {#FAN.DESCR}: State changes again and again'
         event_name: 'Cisco SG300: Fan {#FAN.DESCR}: State changes again and again (>=4 times in 24h)'
         opdata: 'State: {ITEM.LASTVALUE1}'
@@ -981,7 +981,7 @@ zabbix_export:
             value: availability
           dependencies:
           - name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Important port is down'
-            expression: '{$SG300.IF.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])<>1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],7h:now-2m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],#1:now-2m)<>1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],2m,"eq","1")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}])=1'
+            expression: '{$SG300.IF.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])<>1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],7h:now-2m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],#1:now-2m)<>1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],2m,"eq","1")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}])=1'
             recovery_expression: last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])=1 or last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}])<>1 or {$SG300.IF.CRITICAL:"{#IFNAME}"}<>1
           - name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Important port has been disabled'
             expression: '{$SG300.IF.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}])=2'
@@ -1130,7 +1130,7 @@ zabbix_export:
           value: network
       trigger_prototypes:
       - uuid: 4ac833437dce46729901b1ff4f27ed18
-        expression: '{$SG300.IF.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])<>1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],7h:now-2m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],#1:now-2m)<>1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],2m,"eq","1")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}])=1'
+        expression: '{$SG300.IF.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])<>1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],7h:now-2m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],#1:now-2m)<>1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],2m,"eq","1")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}])=1'
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])=1 or last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}])<>1 or {$SG300.IF.CRITICAL:"{#IFNAME}"}<>1
         name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Important port is down'
@@ -1152,7 +1152,7 @@ zabbix_export:
         - tag: scope
           value: availability
       - uuid: d5b67ced2db14276b220637acc71f35b
-        expression: '{$SG300.IFCONTROL:"{#IFNAME}"}=1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.lastchange[{#IFNAME}],1h)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.if.lastchange[{#IFNAME}],1h)>={$SG300.IF.CHANGES.HOUR:"{#IFNAME}"} and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0'
+        expression: '{$SG300.IFCONTROL:"{#IFNAME}"}=1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.lastchange[{#IFNAME}],1h)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.if.lastchange[{#IFNAME}],1h)>={$SG300.IF.CHANGES.HOUR:"{#IFNAME}"} and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0'
         name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Link keeps going down and up'
         event_name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Link keeps going down and up (>={$SG300.IF.CHANGES.HOUR:"{#IFNAME}"} changes in 1h)'
         opdata: 'Last change: {ITEM.LASTVALUE1}'
@@ -1165,7 +1165,7 @@ zabbix_export:
         - tag: scope
           value: availability
       - uuid: b7c6afb8536543f880596184af402ddf
-        expression: ({$SG300.IF.CRITICAL:"{#IFNAME}"}=1 or {$SG300.IF.SPEEDCONTROL:"{#IFNAME}"}=1) and last(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}])>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}])<max(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}],7d) and count(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}],7h:now-15m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}],#1:now-15m)=last(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}]) and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])=1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],15m,"ne","1")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0
+        expression: ({$SG300.IF.CRITICAL:"{#IFNAME}"}=1 or {$SG300.IF.SPEEDCONTROL:"{#IFNAME}"}=1) and last(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}])>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}])<max(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}],7d) and count(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}],7h:now-15m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}],#1:now-15m)=last(/Cisco SG300 by SNMP extended alerts/sg300.if.speed[{#IFNAME}]) and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])=1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],15m,"ne","1")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0
         name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Link is slower than before'
         event_name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Link is slower than before (for 15m)'
         opdata: 'Speed: {ITEM.LASTVALUE1}'
@@ -1309,7 +1309,7 @@ zabbix_export:
             value: availability
           dependencies:
           - name: 'Cisco SG300: Interface {#IFNAME}: Important powered device has no power'
-            expression: '{$SG300.POE.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],7h:now-3m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],#1:now-3m)<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],3m,"eq","3")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>1'
+            expression: '{$SG300.POE.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],7h:now-3m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],#1:now-3m)<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],3m,"eq","3")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>1'
             recovery_expression: last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])=3 or last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])=1 or {$SG300.POE.CRITICAL:"{#IFNAME}"}<>1
           - name: 'Cisco SG300: Interface {#IFNAME}: Power was cut by an overload or a short circuit'
             expression: (count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.overload[{#IFNAME}],1h)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.overload[{#IFNAME}])-min(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.overload[{#IFNAME}],1h)>0) or (count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.short[{#IFNAME}],1h)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.short[{#IFNAME}])-min(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.short[{#IFNAME}],1h)>0)
@@ -1326,7 +1326,7 @@ zabbix_export:
           - name: 'Cisco SG300: Interface {#IFNAME}: PoE fault'
             expression: last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])=4
           - name: 'Cisco SG300: Interface {#IFNAME}: Important powered device has no power'
-            expression: '{$SG300.POE.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],7h:now-3m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],#1:now-3m)<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],3m,"eq","3")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>1'
+            expression: '{$SG300.POE.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],7h:now-3m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],#1:now-3m)<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],3m,"eq","3")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>1'
             recovery_expression: last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])=3 or last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])=1 or {$SG300.POE.CRITICAL:"{#IFNAME}"}<>1
           - name: 'Cisco SG300: Interface {#IFNAME}: Power was cut by an overload or a short circuit'
             expression: (count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.overload[{#IFNAME}],1h)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.overload[{#IFNAME}])-min(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.overload[{#IFNAME}],1h)>0) or (count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.short[{#IFNAME}],1h)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.short[{#IFNAME}])-min(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.short[{#IFNAME}],1h)>0)
@@ -1484,7 +1484,7 @@ zabbix_export:
           description: Loose cable, or a device that restarts in a loop. The switch sees each cut, even those of a few seconds. Change the cable, then look at the log of the device.
           dependencies:
           - name: 'Cisco SG300: Interface {#IFNAME}: Important powered device has no power'
-            expression: '{$SG300.POE.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],7h:now-3m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],#1:now-3m)<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],3m,"eq","3")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>1'
+            expression: '{$SG300.POE.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],7h:now-3m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],#1:now-3m)<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],3m,"eq","3")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>1'
             recovery_expression: last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])=3 or last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])=1 or {$SG300.POE.CRITICAL:"{#IFNAME}"}<>1
           - name: 'Cisco SG300: Interface {#IFNAME}: Power was cut by an overload or a short circuit'
             expression: (count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.overload[{#IFNAME}],1h)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.overload[{#IFNAME}])-min(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.overload[{#IFNAME}],1h)>0) or (count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.short[{#IFNAME}],1h)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.short[{#IFNAME}])-min(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.short[{#IFNAME}],1h)>0)
@@ -1578,7 +1578,7 @@ zabbix_export:
           value: power
       trigger_prototypes:
       - uuid: d4dc422292594d398c3d0fc668d45d17
-        expression: '{$SG300.POE.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],7h:now-3m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],#1:now-3m)<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],3m,"eq","3")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>1'
+        expression: '{$SG300.POE.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],7h:now-3m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],#1:now-3m)<>3 and count(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}],3m,"eq","3")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0 and last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])<>1'
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])=3 or last(/Cisco SG300 by SNMP extended alerts/sg300.poe.port.status[{#IFNAME}])=1 or {$SG300.POE.CRITICAL:"{#IFNAME}"}<>1
         name: 'Cisco SG300: Interface {#IFNAME}: Important powered device has no power'
@@ -2005,7 +2005,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: 6bf6b78035044328a17dea8a398c3dd2
-        expression: last(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}])=5 and count(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],7h:now-5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],#1:now-5m)=5 and count(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],5m,"ne","5")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0 and count(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],7d,"ne","5")>0
+        expression: last(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}])=5 and count(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],7h:now-5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],#1:now-5m)=5 and count(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],5m,"ne","5")=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0 and count(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],7d,"ne","5")>0
         name: 'Cisco SG300: Power supply {#PSU.DESCR}: Has disappeared'
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: AVERAGE
@@ -2015,7 +2015,7 @@ zabbix_export:
         - tag: scope
           value: availability
       - uuid: efccb250761f4333927f0e4dcb15a9ad
-        expression: count(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],1d)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],1d)>=4 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>0
+        expression: count(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],1d)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.psu.status[{#SNMPINDEX}],1d)>=4 and count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,5m)>=0
         name: 'Cisco SG300: Power supply {#PSU.DESCR}: State changes again and again'
         event_name: 'Cisco SG300: Power supply {#PSU.DESCR}: State changes again and again (>=4 times in 24h)'
         opdata: 'State: {ITEM.LASTVALUE1}'
