@@ -164,6 +164,34 @@ class CompareTest(unittest.TestCase):
     def test_trigger_without_opdata_or_scope_is_reported(self) -> None:
         self.assertEqual(len(self.add_trigger(opdata=None, tags=[])), 2)
 
+    # --- windows of the trend functions
+    def windows(self, window: str, macro: str = "168h", field: str = "expression", key: str = "k.load") -> list[str]:
+        self.tpl["macros"].append({"macro": "{$X.WINDOW}", "value": macro, "description": "d"})
+        self.add_trigger(**{field: f"last(/H/{key})-trendmin(/H/{key},{window})>1"})
+        return cv.check_trend_windows(self.ext)
+
+    def test_trend_window_with_a_valid_unit_passes(self) -> None:
+        for window in ("168h:now/h", "7d:now/d", "1h:now/h-1h", "24h:now/d", "1M:now/M-1y", "{$X.WINDOW}:now/h", '{$X.WINDOW:"{#D}"}:now/h'):
+            self.setUp()
+            self.assertEqual(self.windows(window), [], window)
+
+    def test_trend_window_larger_than_its_shift_is_reported(self) -> None:
+        for window in ("7d:now/h", "1w:now/d", "1M:now/w", "1y:now/M", "{$X.WINDOW}:now/h", '{$X.WINDOW:"{#D}"}:now/h'):
+            self.setUp()
+            errors = self.windows(window, macro="7d")
+            self.assertEqual(len(errors), 1, window)
+            self.assertIn("Load is very high", errors[0])
+
+    def test_trend_window_in_a_recovery_expression_or_after_a_quoted_key_is_reported(self) -> None:
+        self.assertEqual(len(self.windows("7d:now/h", field="recovery_expression")), 1)
+        self.setUp()
+        self.assertEqual(len(self.windows("7d:now/h", key='k["a,b)",{#D}]')), 1)
+
+    def test_trend_window_that_cannot_be_read_is_reported(self) -> None:
+        for window in ("{$X.UNKNOWN}:now/h", "168h", "3600:now/h", "7d:now"):
+            self.setUp()
+            self.assertEqual(len(self.windows(window)), 1, window)
+
     # --- UUID
     def test_shared_uuid_is_reported(self) -> None:
         self.assertEqual(cv.check_uuids(self.base, self.ext), [])

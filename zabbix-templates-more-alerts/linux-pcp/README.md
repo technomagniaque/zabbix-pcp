@@ -57,14 +57,15 @@ The macros of the standard version are unchanged. Added ones:
 | `{$PCP.NVME.NODATA}` | `15m` | Time without SMART values of an NVMe drive, seen within the last day, before the alert. Keep it above {$PCP.NODATA.SLOW}. |
 | `{$PCP.NVME.EVENT.WINDOW}` | `1d` | Period in which new media errors and unsafe shutdowns are looked for. |
 | `{$PCP.NVME.WEAR.MAX.CRIT}` | `100` | High threshold for the NVMe endurance used, in %. It can exceed 100. |
-| `{$PCP.NVME.WEAR.WINDOW}` | `7d` | Period in which the speed of NVMe wear is measured, from the hourly trends. Full hours only. |
+| `{$PCP.NVME.WEAR.WINDOW}` | `168h` | Period in which the speed of NVMe wear is measured, from the hourly trends. Write it in hours, never in days: Zabbix would not evaluate the alert. |
 | `{$PCP.NVME.WEAR.SPEED.MAX}` | `2` | Warning threshold for the endurance used within {$PCP.NVME.WEAR.WINDOW}, in points of %. |
-| `{$PCP.NVME.SPARE.WINDOW}` | `7d` | Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Full hours only. |
+| `{$PCP.NVME.SPARE.WINDOW}` | `168h` | Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Write it in hours, never in days: Zabbix would not evaluate the alert. |
 | `{$PCP.NVME.SPARE.DROP.MAX}` | `3` | Warning threshold for the spare blocks lost within {$PCP.NVME.SPARE.WINDOW}, in points of %. |
 
 ## Tested
 
 - Every added alert was fired and closed on a disposable Zabbix 8.0 server, with simulated values.
+- `tools/live_defaults.py` also evaluated every alert with the **default** macros: none is in the unknown state, and the two alerts that read the trends fire.
 - The meaning of the NVMe values (totals, not rates) was checked in the source code of PCP.
 - **Not tested on a real host.** The thresholds were not compared with a real history, and the failures themselves were only simulated.
 
@@ -79,7 +80,8 @@ To fire every added alert on a disposable server, see the [guide](../README.md#f
 `tools/live_test.py`:
 
 ```bash
-../tools/disposable-zabbix.sh run python3 -u -B tools/run_live.py .   # about 20 minutes
+../tools/disposable-zabbix.sh run python3 -u -B tools/run_live.py .   # about 15 minutes
+../tools/disposable-zabbix.sh run python3 -u -B tools/live_defaults.py   # default macros, about 3 minutes
 ```
 
 ## License
