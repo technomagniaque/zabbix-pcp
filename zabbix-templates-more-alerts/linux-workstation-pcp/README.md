@@ -65,7 +65,7 @@ The macros of the standard version are unchanged. Added ones:
 ## Tested
 
 - Imported by the import code of Zabbix 7.0, 7.4 and 8.0.
-- Live test on a disposable Zabbix 8.0 server, passive and active versions: each of the 20 added alerts and the corrected one fired once and recovered. Nothing fired while the computer was switched off or starting.
+- Live test on a disposable Zabbix 8.0 server, passive and active versions: each of the 20 added alerts and "pmcd unreachable" fired once and recovered. Nothing fired while the computer was switched off or starting.
 - With the default macros, on a new host without any value and then with normal values: no trigger in the unknown state, no unsupported item, no problem.
 - The live test found that "Slow values stopped arriving" could fire when the linux module of pmcd came back. This is corrected.
 - The meaning of the NFS, SMART and module status values was checked in the source code of PCP.

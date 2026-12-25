@@ -307,6 +307,54 @@ def idrac(api) -> list[str]:
     return errors
 
 
+def workstation(api, filename="template_linux_workstation_pcp_agent2.yaml") -> list[str]:
+    """Start of the computer with the agent ready before pmcd, then pmcd really stopped, then a second start. NFS waited time."""
+    sc, name = scenarios_of("linux-workstation-pcp"), "pmcd unreachable"
+    h, errors = Host(api, "linux-workstation-pcp", filename), []
+
+    def document(ok: int = 1):
+        return lambda: [(sc.FAST, sc.fast({"ops.read.rtt": 12000}, ok=ok))]
+
+    def start(which: str) -> None:
+        before = h.problems(name)
+        h.push(*document(0)())
+        time.sleep(6)
+        h.feed(20, document(0))
+        h.feed(20, document())
+        if h.problems(name) != before:
+            errors.append(f"false alert at the {which} start: {name}")
+
+    start("first")
+    h.push((sc.g.NFS_RULE, sc.DISCOVERY[sc.g.NFS_RULE]))
+    lt.wait("discovery", lambda: h.items("pcp.ws.nfs.read.rtt"))
+    time.sleep(12)
+    h.feed(10, document())
+    waited = api("item.get", {"hostids": h.id, "search": {"key_": ".rtt["}, "output": ["name", "units", "lastvalue", "key_"]})
+    errors += [f"shown as a response time: {i['name']} ({i['units']})" for i in waited if i["units"] != "!ms/s" or "RTT" in i["name"]]
+    read = [float(i["lastvalue"]) for i in waited if i["key_"] == f"pcp.ws.nfs.read.rtt[{sc.MOUNTS[0]}]"]
+    if len(waited) != 4 or read != [12000]:
+        errors.append(f"waited time: {len(waited)} items, value {read}, expected 4 and 12000")
+    before, opened, begin = h.problems(name), None, time.time()
+    while time.time() - begin < 170:
+        h.push(*document(0)())
+        if opened is None and h.problems(name) > before:
+            opened = time.time() - begin
+        time.sleep(1)
+    if h.problems(name) != before + 1:
+        errors.append(f"{h.problems(name) - before} alert(s) for a stopped pmcd, expected 1")
+    print(f"  {filename}: alert {opened and round(opened)}s after pmcd stopped")
+    h.feed(10, document())
+    if not h.wait(name, False, 20):
+        errors.append(f"stays open after the return of pmcd: {name}")
+    time.sleep(130)  # switched off
+    start("second")
+    return errors + [f"unsupported {u}" for u in lt.unsupported(api, h.id)]
+
+
+def workstation_active(api) -> list[str]:
+    return workstation(api, "template_linux_workstation_pcp_agent2_active.yaml")
+
+
 def scripts(api) -> list[str]:
     """Values that a script cannot read are discarded: the item must not become unsupported."""
     nut, pg = scenarios_of("nut"), scenarios_of("zabbix-server-pg-web")
@@ -345,7 +393,7 @@ def scripts(api) -> list[str]:
     return sorted(set(errors))
 
 
-SCENARIOS = {f.__name__: f for f in (nodata_kernel, nodata_kernel_active, nodata_zfs, nodata_pg, hw_gpu, pg_stalled, docker, docker_active, idrac, scripts)}
+SCENARIOS = {f.__name__: f for f in (nodata_kernel, nodata_kernel_active, nodata_zfs, nodata_pg, hw_gpu, pg_stalled, docker, docker_active, idrac, scripts, workstation, workstation_active)}
 
 
 def reimport(api, previous: Path) -> list[str]:

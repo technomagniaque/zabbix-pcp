@@ -39,7 +39,7 @@ Toutes les macros : [README anglais](README.md#macros).
 ## Essais
 
 - Importé par le code d'import de Zabbix 7.0, 7.4 et 8.0.
-- Essai réel sur un Zabbix 8.0 jetable, versions passive et active : chacune des 20 alertes ajoutées et l'alerte corrigée sont parties une fois, puis se sont refermées. Rien n'est parti pendant que le poste était éteint ou démarrait.
+- Essai réel sur un Zabbix 8.0 jetable, versions passive et active : chacune des 20 alertes ajoutées et « pmcd unreachable » sont parties une fois, puis se sont refermées. Rien n'est parti pendant que le poste était éteint ou démarrait.
 - Avec les macros d'origine, sur un hôte neuf sans aucune valeur, puis avec des valeurs normales : aucun déclencheur en état inconnu, aucun élément non pris en charge, aucun problème.
 - L'essai réel a montré que « Slow values stopped arriving » pouvait partir au retour du module linux de pmcd. C'est corrigé.
 - Le sens des valeurs NFS, SMART et de l'état des modules a été vérifié dans le code source de PCP.

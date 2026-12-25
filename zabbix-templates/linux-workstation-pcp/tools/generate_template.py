@@ -145,9 +145,9 @@ def build(*, active: bool = False) -> dict:
             triggers=[trig(
                 "pmcd_down",
                 "PCP Workstation: pmcd unreachable by Agent 2 plugin",
-                f"max(/{thost}/pcp.ws.collector.pmcd.ok,30s)=0",
+                f"max(/{thost}/pcp.ws.collector.pmcd.ok,2m)=0 and count(/{thost}/pcp.ws.collector.pmcd.ok,2m)*{{$PCPWS.FAST.INTERVAL}}>=60",
                 "HIGH",
-                "The zabbix-agent2-plugin-pcp plugin cannot fetch from local pmcd.",
+                "The zabbix-agent2-plugin-pcp plugin has not been able to fetch from local pmcd for 2 minutes. At least one minute of readings is needed: when the computer starts, the agent may be ready before pmcd. Nothing else of this template is watched meanwhile. Look at systemctl status pmcd and at /var/log/pcp/pmcd/pmcd.log. If pmcd is running, check that the .metrics files are in /etc/zabbix/pcp-profiles/ and readable by the agent.",
                 opdata="pmcd_ok={ITEM.LASTVALUE1}",
                 scope="availability",
                 active=active,
@@ -290,8 +290,8 @@ def build(*, active: bool = False) -> dict:
                 proto("pcp.ws.nfs.write.bps[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): Write throughput", fast_key, [jp("$.metrics['nfsclient.bytes.write.server']['{#PCP.INST}']")], "NFS client write bytes/s for mount {#PCP.INST}.", units="B/s", comp="nfs"),
                 proto("pcp.ws.nfs.read.ops[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): Read ops/s", fast_key, [jp("$.metrics['nfsclient.ops.read.ops']['{#PCP.INST}']")], "NFS client READ RPC operations/s for mount {#PCP.INST}.", units="/s", comp="nfs"),
                 proto("pcp.ws.nfs.write.ops[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): Write ops/s", fast_key, [jp("$.metrics['nfsclient.ops.write.ops']['{#PCP.INST}']")], "NFS client WRITE RPC operations/s for mount {#PCP.INST}.", units="/s", comp="nfs"),
-                proto("pcp.ws.nfs.read.rtt[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): Read RTT", fast_key, [jp("$.metrics['nfsclient.ops.read.rtt']['{#PCP.INST}']")], "NFS client READ RPC round-trip latency in ms.", units="ms", comp="nfs"),
-                proto("pcp.ws.nfs.write.rtt[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): Write RTT", fast_key, [jp("$.metrics['nfsclient.ops.write.rtt']['{#PCP.INST}']")], "NFS client WRITE RPC round-trip latency in ms.", units="ms", comp="nfs"),
+                proto("pcp.ws.nfs.read.rtt[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): Read time waited by all requests", fast_key, [jp("$.metrics['nfsclient.ops.read.rtt']['{#PCP.INST}']")], "Milliseconds waited per second by all the READ requests together (rate of nfsclient.ops.read.rtt). It is not the response time of one request: divide it by Read ops/s to get that.", units="!ms/s", comp="nfs"),
+                proto("pcp.ws.nfs.write.rtt[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): Write time waited by all requests", fast_key, [jp("$.metrics['nfsclient.ops.write.rtt']['{#PCP.INST}']")], "Milliseconds waited per second by all the WRITE requests together (rate of nfsclient.ops.write.rtt). It is not the response time of one request: divide it by Write ops/s to get that.", units="!ms/s", comp="nfs"),
                 proto("pcp.ws.nfs.read.errors[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): Read errors/s", fast_key, [jp("$.metrics['nfsclient.ops.read.errors']['{#PCP.INST}']")], "NFS client READ RPC error rate.", units="/s", comp="nfs"),
                 proto("pcp.ws.nfs.write.errors[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): Write errors/s", fast_key, [jp("$.metrics['nfsclient.ops.write.errors']['{#PCP.INST}']")], "NFS client WRITE RPC error rate.", units="/s", comp="nfs"),
                 proto("pcp.ws.nfs.getattr.ops[{#PCP.INST}]", "PCP NFS [{#PCP.INST}] (1s): GETATTR ops/s", fast_key, [jp("$.metrics['nfsclient.ops.getattr.ops']['{#PCP.INST}']")], "NFS client GETATTR RPC operations/s.", units="/s", comp="nfs"),
@@ -349,7 +349,7 @@ def build(*, active: bool = False) -> dict:
                         "Linux workstation PCP telemetry via zabbix-agent2-plugin-pcp, including on-demand "
                         "NFSv4/RDMA client mount LLD, NUMA, SMART, Zswap, and PMDA health."
                     ),
-                    "vendor": {"name": "technomagniaque", "version": "7.0-0"},
+                    "vendor": {"name": "technomagniaque", "version": "7.0-1"},
                     "groups": [{"name": "Templates/Operating systems"}],
                     "items": items,
                     "discovery_rules": discovery_rules,

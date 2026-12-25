@@ -88,6 +88,13 @@ def validate_file(tpl_path: pathlib.Path) -> set[str]:
                 check_uuid(tp["uuid"], f"trigproto:{tp['name']}")
                 assert f"/{tname}/" in tp["expression"], f"trigproto missing template name: {tp['expression']}"
 
+    down = next(tr for it in t["items"] for tr in it.get("triggers", []) if "pmcd unreachable" in tr["name"])
+    assert re.search(r"count\(.*\)\*\{\$PCPWS\.FAST\.INTERVAL\}>=60$", down["expression"]), "pmcd unreachable must need one minute of readings"
+    waited = [ip for dr in t["discovery_rules"] for ip in dr["item_prototypes"] if ".rtt[" in ip["key"]]
+    assert len(waited) == 2, f"expected 2 NFS waited-time items, found {len(waited)}"
+    for ip in waited:  # rate of a sum of milliseconds, not a response time
+        assert ip.get("units") == "!ms/s" and "RTT" not in ip["name"], f"misleading name or unit: {ip['key']}"
+
     assert len(uuids) == len(set(uuids)), "duplicate UUIDs detected"
 
     used_macros = set(MACRO_RE.findall(raw))
