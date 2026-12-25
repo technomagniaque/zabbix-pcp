@@ -4,8 +4,10 @@
     ../tools/disposable-zabbix.sh run python3 -u -B ../tools/live_defaults.py FOLDER [--file TEMPLATE.yaml]
 
 live_test.py shortens some windows, so it cannot see a default value that Zabbix refuses to evaluate, such as the trend window 7d:now/h.
-Here the host has no macro of its own, and receives ordinary values. No trigger may be in the unknown state, and no item or discovery rule may
-be unsupported, in three cases: a new host without any value, the same host with its first values, and a host with 26 hours of history and trends.
+Here the host has no macro of its own, and receives ordinary values, in three cases: a new host without any value, the same host with its first
+values, and a host with 26 hours of history and trends. No item or discovery rule may be unsupported. A trigger may be in the unknown state only
+while it waits for data, which Zabbix does by design and which ends by itself; these are counted as "waiting". After 26 hours of history the only
+accepted reasons are a nodata() window that has not elapsed since the host was created, and an item that has no previous value to compare with.
 
 ``FOLDER/tools/live_scenarios.py`` gives the values. The first value of each key in ``timeline()`` is the ordinary one, then ``live(0)`` for
 the other keys. Optional: ``defaults()`` returns ({key: value}, [text of an alert]): pushed at the end of the third case, these values must
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import re
 import sys
 import time
 from pathlib import Path
@@ -29,6 +32,9 @@ import live_test as lt  # noqa: E402
 
 lt.COLLECTED = (*lt.COLLECTED, "SNMP_AGENT", "SNMP_TRAP", "SIMPLE", "INTERNAL")
 TRAPPER, HOURS = "2", 26
+NEW_ITEM = "item does not have enough data after server start or item creation"  # only given by nodata()
+NO_DATA = ("not enough data", "cannot get values from value cache")
+PREVIOUS = re.compile(r"function (?:change\(/[^/]+/(?P<a>.+)\)|last\(/[^/]+/(?P<b>.+),#2\)): ")
 
 
 def load_scenarios(folder: Path):
@@ -84,12 +90,26 @@ class Host:
     def problems(self) -> list[str]:
         return sorted(p["name"] for p in self.api("problem.get", {"hostids": self.id, "output": ["name"]}))
 
-    def check(self, step: str) -> list[str]:
+    def count(self, key: str) -> int:
+        item = self.api("item.get", {"hostids": self.id, "output": ["itemid", "value_type"], "filter": {"key_": key}})[0]
+        return len(self.api("history.get", {"itemids": item["itemid"], "history": item["value_type"], "output": ["clock"], "limit": 2}))
+
+    def waiting(self, error: str, history: bool) -> bool:
+        if NEW_ITEM in error:
+            return True
+        if not error.rstrip(".").endswith(NO_DATA):
+            return False
+        previous = PREVIOUS.search(error)
+        return not history or bool(previous) and self.count(previous["a"] or previous["b"]) < 2
+
+    def check(self, step: str, history: bool = False) -> list[str]:
         triggers = self.api("trigger.get", {"hostids": self.id, "output": ["description", "state", "error"]})
         items = self.api("item.get", {"hostids": self.id, "output": ["itemid"]})
-        bad = [f"{step}: unknown state: {t['description']}: {t['error']}" for t in triggers if t["state"] == "1"]
+        unknown = [t for t in triggers if t["state"] == "1"]
+        bad = [f"{step}: unknown state: {t['description']}: {t['error']}" for t in unknown if not self.waiting(t["error"], history)]
+        waiting = len(unknown) - len(bad)
         bad += [f"{step}: unsupported: {e}" for e in lt.unsupported(self.api, self.id)]
-        print(f"  {step}: {len(triggers)} triggers, {len(items)} items, {len(bad)} error(s); open: {self.problems()}")
+        print(f"  {step}: {len(triggers)} triggers, {len(items)} items, {waiting} waiting for data, {len(bad)} error(s); open: {self.problems()}")
         return bad
 
 
@@ -124,7 +144,7 @@ def run(api: lt.Api, folder: Path, path: Path) -> list[str]:
     for _ in range(12):
         host.push(time.time(), ordinary(sc, int(time.time())) | last)
         time.sleep(5)
-    errors += host.check(f"{HOURS} hours of history")
+    errors += host.check(f"{HOURS} hours of history", history=True)
     problems = host.problems()
     return errors + [f"never fired with the default macros: {w}" for w in wanted if not any(w in p for p in problems)]
 
