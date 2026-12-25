@@ -51,6 +51,7 @@ Each folder has a `COMPARISON.md` that lists every added alert with its severity
 | [`rmon/`](rmon/) — RMON by SNMP (RMON-MIB statistics group) | 16 | [COMPARISON.md](rmon/COMPARISON.md) |
 | [`tplink-eap225-outdoor/`](tplink-eap225-outdoor/) — TP-Link EAP225-Outdoor by SNMP | 16 | [COMPARISON.md](tplink-eap225-outdoor/COMPARISON.md) |
 | [`ubiquiti-airmax-ac/`](ubiquiti-airmax-ac/) — Ubiquiti airMAX AC by SNMP | 18 | [COMPARISON.md](ubiquiti-airmax-ac/COMPARISON.md) |
+| [`xikestor-sks8300/`](xikestor-sks8300/) — XikeStor SKS8300 by SNMP | 24 | [COMPARISON.md](xikestor-sks8300/COMPARISON.md) |
 | [`zabbix-server-pg-web/`](zabbix-server-pg-web/) — Zabbix Server PostgreSQL and Web by Zabbix agent | 44 | [COMPARISON.md](zabbix-server-pg-web/COMPARISON.md) |
 
 ## Move from one version to the other
