@@ -31,9 +31,11 @@ def opened(api, hostid, start=0, end=2**31 - 1):
     return [(int(e["clock"]), e["name"]) for e in api("event.get", {"hostids": hostid, "source": 0, "object": 0, "value": 1, "time_from": start, "time_till": end, "output": ["clock", "name"], "sortfield": "eventid"})]
 
 
-def shower(api):
+def shower(api, scenarios):
     host = api("host.get", {"search": {"host": "live-"}, "startSearch": True, "output": ["hostid"]})[-1]
-    names = opened(api, host["hostid"], *sc.RAIN)
+    names = opened(api, host["hostid"], *scenarios.RAIN)
+    for e in api("event.get", {"hostids": host["hostid"], "source": 0, "object": 0, "value": 1, "output": ["name", "opdata"], "sortfield": "eventid"}):
+        print(f"    {e['name']} | {e['opdata']}")
     print(f"  shower of 20 minutes: {len(names)} alert(s) opened")
     return [f"shower: opened {n}" for _, n in names]
 
@@ -56,6 +58,7 @@ def bare(api, doc, base, template):
         print("    standard:", e)
     errors = [f"bare station end: unsupported {e}" for e in lt.unsupported(api, hostid)]
     errors += [f"bare station end: not open: {n}" for n in sc.BARE_OPEN if not any(n in p for p in problems)]
+    errors += [f"bare station end: opened {n}" for _, n in opened(api, hostid) if any(c in n for c in sc.BARE_CLOSED)]
     return errors + [f"bare station end: unknown state: {e}" for e in unknown["added"]]
 
 
@@ -87,7 +90,7 @@ def fire_and_more(api, folder, filename, scenarios):
     errors = fire_all(api, folder, filename, scenarios)
     base, doc = (yaml.safe_load((d / filename).read_text(encoding="utf-8")) for d in (lt.cv.STANDARD / folder.name, folder))
     template = api.template_id(lt.trapper_copy(doc)[1])
-    return errors + shower(api) + bare(api, doc, base, template) + bridge(api, template)
+    return errors + shower(api, scenarios) + bare(api, doc, base, template) + bridge(api, template)
 
 
 lt.fire_all = fire_and_more

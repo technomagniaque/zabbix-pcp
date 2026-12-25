@@ -70,10 +70,11 @@ Give the same dependency to the ping alerts of the other devices of the far buil
 
 | Object | Change | Why |
 |---|---|---|
-| "Link down" | Needs 2 minutes. *High* on an Ethernet port, *Information* on the others. Also opens when the interface leaves the table | On the far end, the device answers through the radio while the building behind it is cut off. On the radio interfaces, "Wireless link down" already tells it |
+| "Link down" | Needs 3 minutes. *High* on an Ethernet port, *Information* on the others. Also opens when the interface leaves the table | On the far end, the device answers through the radio while the building behind it is cut off. On the radio interfaces, "Wireless link down" already tells it |
 | "Ethernet speed degraded" | Opens when the link runs below `{$AIRMAX.IF.SPEED.MIN}` Mbit/s for 5 minutes, and stays open as long as it does. Wired interfaces only | The standard version compares a value with the one before: the alert closes when the same slow speed is stored again, at most 6 hours later, and a cable that is bad from the first day is never told |
 | "Unavailable by ICMP ping" | The delay is a macro, by default the same 3 readings | See [both ends](#both-ends-of-a-bridge) |
 | "Weak wireless signal", "Device has been restarted", "No SNMP data collection" | Wait for the more precise alert | One cause raises one alert |
+| State and speed of the interfaces | Stored at each reading, not only when they change | An alert can then check that several readings agree, instead of opening on an old value |
 | SNR and memory utilization | Computed from the SNMP walk itself | As calculated items they are unsupported until the first values, and the SNR goes on with old values when the walk stops |
 | A value that is missing from an answer | Left out. In the standard version the item becomes unsupported | Zabbix does not evaluate an alert that reads an unsupported item |
 | A station or an interface that disappears | Keeps its items for 7 days | Zabbix disabled them at once, with their alerts |

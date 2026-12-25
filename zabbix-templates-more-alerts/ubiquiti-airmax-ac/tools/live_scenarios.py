@@ -168,6 +168,8 @@ def bare_discovery() -> dict[str, str]:
 
 BARE_OPEN = {"Signal is weaker than usual", "Packets are lost again and again", "Radio values are no longer read", "High CPU utilization"}
 
+BARE_CLOSED = {"Contact is lost"}  # three cuts, then a restart, which is a fourth one for the ping only
+
 
 def bare_timeline(now: int) -> list[tuple]:
     total, restart = 100, 50
@@ -177,6 +179,9 @@ def bare_timeline(now: int) -> list[tuple]:
     for n, clock in enumerate(clocks):
         i = (clock - start) // MIN
         since = clock - (start - 2000 * HOUR) if i < restart else (i - restart) * MIN + 60
+        if i in (10, 20, 30, 48, 49):
+            out += [(clock, k, v) for k, v in reachable(100).items()]
+            continue
         values = reachable(33.3 if i % 2 else 0) | AVAILABLE | {
             g.UPTIME: since * 100, g.FAST: bare_fast(-40 if i < -600 * MIN else -47), g.CONFIG: bare_config(), "airmax.system.name": "bridge-b",
             g.STATS: text([(f"{IF}.{c}.{p}", f"Counter32: {(n if i < restart else i - restart) * 300_000}") for c in (10, 16) for p in (2, 7)])}

@@ -117,6 +117,11 @@ def build(filename: str) -> dict:
             node["preprocessing"].insert(0, {"type": "MATCHES_REGEX", "parameters": [r"\.2\.2\.1\.8\.\d+ = "], "error_handler": "DISCARD_VALUE"})
         else:
             step |= {"error_handler": "DISCARD_VALUE"}
+    # The state and the speed of an interface are stored at each reading: an alert can then ask for several readings of the same item. Stored only when
+    # they change, they need a second item to be evaluated, and an alert opens and closes at once when that one arrives first with news of the end
+    for node in ports["item_prototypes"]:
+        if node["key"].startswith(("airmax.net.if.status", "airmax.net.if.speed")):
+            node["preprocessing"] = [s for s in node["preprocessing"] if s["type"] != "DISCARD_UNCHANGED_HEARTBEAT"]
     for d in (ports, peers):
         d["preprocessing"][0] |= {"error_handler": "DISCARD_VALUE"}
         d.pop("enabled_lifetime", None)
@@ -131,7 +136,7 @@ def build(filename: str) -> dict:
     # --- Added item
     x.tpl["items"].append({
         "uuid": x.uid(f"item/{IF_ROWS}"), "name": "Interfaces reported", "type": "DEPENDENT", "key": IF_ROWS, "history": m("HISTORY.SLOW"), "trends": "0",
-        "description": "Number of interfaces in the last walk of IF-MIB::ifTable. The states and speeds are stored only when they change: this number shows that they are still read.",
+        "description": "Number of interfaces in the last walk of IF-MIB::ifTable. This number shows that the states and speeds are still read, whatever the names of the interfaces.",
         "master_item": {"key": CONFIG}, "preprocessing": extend.script(JS_IF_ROWS), "tags": [{"tag": "component", "value": "network"}]})
 
     last1 = "{ITEM.LASTVALUE1}"
@@ -140,7 +145,13 @@ def build(filename: str) -> dict:
     signal, noise, chain0, chain1 = r("airmax.wl.signal"), r("airmax.wl.noise_floor"), r("airmax.radio.rssi.chain0"), r("airmax.radio.rssi.chain1")
     shared, not_shared = f'{m("LINK.CONTROL")}=1', f'{m("LINK.CONTROL")}<>1'
     # Values stored only when they change: with one that always comes, Zabbix evaluates the alert at each reading. Always true, it decides nothing.
-    clock, port_clock = f"count({uptime},5m)>=0", f"count({rows},5m)>=0"
+    clock = f"count({uptime},5m)>=0"
+
+    def without_restarts(item: str, n: str, settled: str) -> str:
+        """Number of falls of an item within 24 hours, without those of a restart. The new uptime may arrive later than the fall: one fall more
+        than the threshold is needed until things have settled."""
+        falls = f'changecount({item},24h,"dec")-changecount({uptime},24h,"dec")'
+        return f"count({item},24h)>=2 and count({uptime},24h)>=2 and ({falls}>{n} or ({falls}>={n} and {settled}))"
 
     # --- How long the ping must fail: longer on the far end of a bridge, so that the near end tells the cut first
     dead, window = standard("Unavailable by ICMP ping"), m("PING.WINDOW")
@@ -167,7 +178,7 @@ def build(filename: str) -> dict:
     hide(silent, "No SNMP data collection")
     n = m("CUTS.DAY")
     cuts = alert("Contact is lost and comes back again and again", f" (>={n} times in 24h, without a restart)",
-                 f'{shared} and count({ping},24h)>=2 and count({uptime},24h)>=2 and changecount({ping},24h,"dec")-changecount({uptime},24h,"dec")>={n}', "AVERAGE",
+                 f"{shared} and " + without_restarts(ping, n, f'count({ping},5m,"eq","0")=0 and count({uptime},2m)>0'), "AVERAGE",
                  "The device stays powered, but the way to it comes and goes, often too briefly for the other alerts. On the end that is near the Zabbix server, the first cause outdoors is water in the Ethernet "
                  "cable, the connector or the PoE injector: open the connectors, look for rust, make a new end or change the cable. On the far end, it is usually the radio link itself: look at the signal of both ends. "
                  "Closes after 6 hours without a cut.", f"Ping: {last1}",
@@ -233,7 +244,7 @@ def build(filename: str) -> dict:
 
     n, connected = m("LINK.DROPS.DAY"), peer("conn_time")
     alert(STA + "Link keeps dropping", f" (>={n} times in 24h)",
-          f'{shared} and count({connected},24h)>=2 and count({uptime},24h)>=2 and changecount({connected},24h,"dec")-changecount({uptime},24h,"dec")>={n}', "AVERAGE",
+          f"{shared} and " + without_restarts(connected, n, f"last({connected})>5m"), "AVERAGE",
           "The radio link was lost and made again several times, often too briefly for the other alerts. If the far end also says that it restarts, repair its power first. If not: weak signal, noise, antenna that moves "
           "in the wind, or radar on a DFS channel. Look at the signal and the noise at the time of the drops, then tighten the mast and the brackets. Closes after 6 hours without a drop.",
           f"Connected for: {last1}", rule=peers, recovery=f'(count({connected},6h)>=2 and changecount({connected},6h,"dec")=0) or {not_shared}', depends=(channel, loop))
@@ -273,25 +284,24 @@ def build(filename: str) -> dict:
         return f"({value}=2 or {value}=6 or {value}=7)"
 
     control = m("IFCONTROL", NAME)
-    before = f"last({status},#1:now-2m)"
-    link["expression"] = f'{control}=1 and {is_down(f"last({status})")} and count({status},13h:now-2m)>0 and {is_down(before)} and count({status},2m,"eq","1")=0 and {port_clock}'
+    link["expression"] = f'{control}=1 and {is_down(f"last({status})")} and count({status},3m)>=3 and count({status},3m,"eq","1")=0'
     link["recovery_expression"] = f"not {is_down(f'last({status})')} or {control}=0"
     link["priority"] = "HIGH"
     link["description"] = (
-        "The interface has been down, or gone from the table, for 2 minutes.\nOn an Ethernet port (High): the device still answers through the radio, but the building behind it is cut off. "
+        "The interface has been down, or gone from the table, for 3 minutes.\nOn an Ethernet port (High): the device still answers through the radio, but the building behind it is cut off. "
         "Check the switch and the PoE injector on that side, then the outdoor cable and its connectors.\n"
         "On the other interfaces it is an Information: the alert \"Wireless link down\" tells what matters. Set {$AIRMAX.IFCONTROL} to 0 with the name of the interface as context to ignore an unused port.")
     lowest = m("IF.SPEED.MIN", NAME)
     # In Mbit/s: Zabbix reads 1G as 1024^3, above the speed of a gigabit link
-    slow["expression"] = (f"last({speed})>0 and last({speed})<1000000*{lowest} and count({speed},13h:now-5m)>0 and last({speed},#1:now-5m)=last({speed}) and last({status})=1 and {port_clock}")
+    slow["expression"] = f"last({status})=1 and count({speed},5m)>=3 and min({speed},5m)>0 and max({speed},5m)<1000000*{lowest}"
     slow["description"] = (
         "The Ethernet link of the device runs below {$AIRMAX.IF.SPEED.MIN} Mbit/s, usually at 100 Mbit/s instead of 1 Gbit/s: most often one damaged or wet pair in the outdoor cable, and less than the radio can carry. "
         "Check the connectors for moisture and rust, then the cable, the PoE injector and the switch port. If your model or your PoE injector cannot do more than 100 Mbit/s, set the macro to 100.")
     n = m("IF.WIRED.CHANGES.DAY")
-    alert(wired + "Goes down and up", f" (>={n} changes in 24h)", f"count({status},24h)>=2 and changecount({status},24h)>={n} and {port_clock}", "WARNING",
+    alert(wired + "Goes down and up", f" (>={n} changes in 24h)", f"count({status},24h)>=2 and changecount({status},24h)>={n}", "WARNING",
           "The Ethernet link behind the device is lost and comes back, each time for too short to be told. Outdoors, look for water in the cable and its connectors, then try another PoE injector and another switch port. "
           "A switch that is restarted counts too. Closes after 12 hours without a change.", f"State: {last1}", rule=ports,
-          recovery=f"count({status},12h)>=1 and changecount({status},12h)=0 and {port_clock}", depends=(link, loop))
+          recovery=f"count({status},12h)>=1 and changecount({status},12h)=0", depends=(link, loop))
     n = m("IF.ERRORS.HOUR")
     alert(wired + "Frames are damaged all the time", f" (>={n} within 1h)",
           f'count({bad},20m,"gt","0")>0 and count({bad},20m:now-40m,"gt","0")>0 and 3600*avg({bad},1h)>={n}', "WARNING",
