@@ -10,7 +10,7 @@ zabbix_export:
     description: Monitors Docker daemon and containers via the upstream PCP docker PMDA (/usr/lib/pcp/pmdas/docker) and zabbix-agent2-plugin-pcp (0 forks/s). Zabbix Agent 2 never accesses /var/run/docker.sock directly.
     vendor:
       name: technomagniaque
-      version: 7.0-2
+      version: 7.0-3
     groups:
     - name: Templates/Applications
     items:
@@ -117,7 +117,11 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nif (st && st.docker !== undefined) {\n  return Number(st.docker) === 0 ? 1 : 0;\n}\nreturn m['docker.control.timing'] !== undefined ? 1 : 0;"
+        - "try {\n    var d = JSON.parse(value);\n    if (Number(d.pmcd_ok) !== 1) {\n      throw 'pmcd unreachable';\n    }\n    var m = d.metrics || {};\n    var st = m['pmcd.agent.status'];\n    if (st && st.docker !== undefined) {\n      return Number(st.docker) === 0 ? 1 : 0;\n    }\n    return m['docker.control.timing'] !== undefined ? 1 : 0;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: health
@@ -151,7 +155,11 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar st = (d.metrics || {})['pmcd.agent.status'];\nif (!st || st.docker === undefined) {\n  return 255;\n}\nreturn Number(st.docker);"
+        - "try {\n    var d = JSON.parse(value);\n    if (Number(d.pmcd_ok) !== 1) {\n      throw 'pmcd unreachable';\n    }\n    var st = (d.metrics || {})['pmcd.agent.status'];\n    if (!st || st.docker === undefined) {\n      return 255;\n    }\n    return Number(st.docker);\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: health
@@ -200,7 +208,7 @@ zabbix_export:
       units: s
       triggers:
       - uuid: d43d754b2583453381d9856c4825bb29
-        expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
         opdata: timing={ITEM.LASTVALUE3}s, version={ITEM.LASTVALUE4}
         priority: HIGH
@@ -228,7 +236,12 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'total';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        - "try {\n    var d = JSON.parse(value);\n    if (Number(d.pmcd_ok) !== 1) {\n      throw 'pmcd unreachable';\n    }\n    var m = d.metrics || {};\n    var st = m['pmcd.agent.status'];\n    var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\n    if (!ok) {\n      throw 'docker PMDA unavailable';\n    }\n    var running = m['docker.running'] || {};\n    var paused = m['docker.paused'] || {};\n    var restarting = m['docker.restarting'] || {};\n    var ids = Object.keys(running);\n    var mode = 'total';\n    if (mode === 'total') {\n      return ids.length;\n    }\n    var n = 0;\n    ids.forEach(function (id) {\n      var r = Number(running[id]) === 1;\n      var p = Number(paused[id]) > 0;\n      var rs = Number(restarting[id]) > 0;\n      if (mode === 'running' && r) n += 1;\n      else if (mode === 'stopped' && !r) n += 1;\n      else if (mode === 'paused' && p) n += 1;\n      else if (mode === 'restarting' && rs) n +=\
+          \ 1;\n    });\n    return n;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
@@ -247,7 +260,12 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'running';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        - "try {\n    var d = JSON.parse(value);\n    if (Number(d.pmcd_ok) !== 1) {\n      throw 'pmcd unreachable';\n    }\n    var m = d.metrics || {};\n    var st = m['pmcd.agent.status'];\n    var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\n    if (!ok) {\n      throw 'docker PMDA unavailable';\n    }\n    var running = m['docker.running'] || {};\n    var paused = m['docker.paused'] || {};\n    var restarting = m['docker.restarting'] || {};\n    var ids = Object.keys(running);\n    var mode = 'running';\n    if (mode === 'total') {\n      return ids.length;\n    }\n    var n = 0;\n    ids.forEach(function (id) {\n      var r = Number(running[id]) === 1;\n      var p = Number(paused[id]) > 0;\n      var rs = Number(restarting[id]) > 0;\n      if (mode === 'running' && r) n += 1;\n      else if (mode === 'stopped' && !r) n += 1;\n      else if (mode === 'paused' && p) n += 1;\n      else if (mode === 'restarting' && rs) n +=\
+          \ 1;\n    });\n    return n;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
@@ -266,7 +284,12 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'stopped';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        - "try {\n    var d = JSON.parse(value);\n    if (Number(d.pmcd_ok) !== 1) {\n      throw 'pmcd unreachable';\n    }\n    var m = d.metrics || {};\n    var st = m['pmcd.agent.status'];\n    var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\n    if (!ok) {\n      throw 'docker PMDA unavailable';\n    }\n    var running = m['docker.running'] || {};\n    var paused = m['docker.paused'] || {};\n    var restarting = m['docker.restarting'] || {};\n    var ids = Object.keys(running);\n    var mode = 'stopped';\n    if (mode === 'total') {\n      return ids.length;\n    }\n    var n = 0;\n    ids.forEach(function (id) {\n      var r = Number(running[id]) === 1;\n      var p = Number(paused[id]) > 0;\n      var rs = Number(restarting[id]) > 0;\n      if (mode === 'running' && r) n += 1;\n      else if (mode === 'stopped' && !r) n += 1;\n      else if (mode === 'paused' && p) n += 1;\n      else if (mode === 'restarting' && rs) n +=\
+          \ 1;\n    });\n    return n;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
@@ -285,7 +308,12 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'paused';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        - "try {\n    var d = JSON.parse(value);\n    if (Number(d.pmcd_ok) !== 1) {\n      throw 'pmcd unreachable';\n    }\n    var m = d.metrics || {};\n    var st = m['pmcd.agent.status'];\n    var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\n    if (!ok) {\n      throw 'docker PMDA unavailable';\n    }\n    var running = m['docker.running'] || {};\n    var paused = m['docker.paused'] || {};\n    var restarting = m['docker.restarting'] || {};\n    var ids = Object.keys(running);\n    var mode = 'paused';\n    if (mode === 'total') {\n      return ids.length;\n    }\n    var n = 0;\n    ids.forEach(function (id) {\n      var r = Number(running[id]) === 1;\n      var p = Number(paused[id]) > 0;\n      var rs = Number(restarting[id]) > 0;\n      if (mode === 'running' && r) n += 1;\n      else if (mode === 'stopped' && !r) n += 1;\n      else if (mode === 'paused' && p) n += 1;\n      else if (mode === 'restarting' && rs) n +=\
+          \ 1;\n    });\n    return n;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
@@ -304,12 +332,61 @@ zabbix_export:
       preprocessing:
       - type: JAVASCRIPT
         parameters:
-        - "var d = JSON.parse(value);\nif (Number(d.pmcd_ok) !== 1) {\n  throw 'pmcd unreachable';\n}\nvar m = d.metrics || {};\nvar st = m['pmcd.agent.status'];\nvar ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\nif (!ok) {\n  throw 'docker PMDA unavailable';\n}\nvar running = m['docker.running'] || {};\nvar paused = m['docker.paused'] || {};\nvar restarting = m['docker.restarting'] || {};\nvar ids = Object.keys(running);\nvar mode = 'restarting';\nif (mode === 'total') {\n  return ids.length;\n}\nvar n = 0;\nids.forEach(function (id) {\n  var r = Number(running[id]) === 1;\n  var p = Number(paused[id]) === 1;\n  var rs = Number(restarting[id]) === 1;\n  if (mode === 'running' && r) n += 1;\n  else if (mode === 'stopped' && !r) n += 1;\n  else if (mode === 'paused' && p) n += 1;\n  else if (mode === 'restarting' && rs) n += 1;\n});\nreturn n;"
+        - "try {\n    var d = JSON.parse(value);\n    if (Number(d.pmcd_ok) !== 1) {\n      throw 'pmcd unreachable';\n    }\n    var m = d.metrics || {};\n    var st = m['pmcd.agent.status'];\n    var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\n    if (!ok) {\n      throw 'docker PMDA unavailable';\n    }\n    var running = m['docker.running'] || {};\n    var paused = m['docker.paused'] || {};\n    var restarting = m['docker.restarting'] || {};\n    var ids = Object.keys(running);\n    var mode = 'restarting';\n    if (mode === 'total') {\n      return ids.length;\n    }\n    var n = 0;\n    ids.forEach(function (id) {\n      var r = Number(running[id]) === 1;\n      var p = Number(paused[id]) > 0;\n      var rs = Number(restarting[id]) > 0;\n      if (mode === 'running' && r) n += 1;\n      else if (mode === 'stopped' && !r) n += 1;\n      else if (mode === 'paused' && p) n += 1;\n      else if (mode === 'restarting' && rs)\
+          \ n += 1;\n    });\n    return n;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: summary
       - tag: collector
         value: pcp
+    - uuid: 478fe352b1054f87b3350b8d4351b6c8
+      name: 'Docker PCP: Counters are moving'
+      type: DEPENDENT
+      key: pcp.docker.stats.fresh
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: 1 when a counter moved since the previous sample, 0 when none did; no value without a running container. The PMDA reads the containers in turn, so 0 is usual between two rounds. When Docker stops, the PMDA repeats the last values for ever.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "try {\n    var d = JSON.parse(value), m = d.metrics || {};\n    var st = m['pmcd.agent.status'];\n    var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;\n    if (Number(d.pmcd_ok) !== 1 || !ok) throw 'docker PMDA unavailable';\n    var sys = m['docker.cpu_stats.system_cpu_usage'] || {}, running = m['docker.running'] || {};\n    if (Object.keys(sys).some(function (id) { return Number(sys[id]) > 0; })) return 1;\n    if (!Object.keys(running).some(function (id) { return Number(running[id]) === 1; })) throw 'no running container';\n    return 0;\n} catch (error) {\n    return 'no value: ' + error;\n}"
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 7e0d2254f51b4fdcb69028ac86f0a760
+        expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.stats.fresh,{$DOCKER.FROZEN.TIME})=0 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.stats.fresh,1m:now-{$DOCKER.FROZEN.TIME})>0
+        name: 'Docker: The daemon no longer answers, values are frozen (for {$DOCKER.FROZEN.TIME})'
+        opdata: 'Counters moving: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'No counter of any container has moved: the PMDA repeats the last values that Docker gave, so every graph and every other alert of this template is blind. Look at ''systemctl status docker'' and ''docker ps''. If Docker answers, restart the PMDA (''systemctl restart pmcd'').'
+        tags:
+        - tag: scope
+          value: availability
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.stats.fresh,2m)=1
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
     - uuid: 03654c49747343f78ba3795554d2f3d5
       name: 'Docker daemon (30s): API version'
       type: DEPENDENT
@@ -543,7 +620,7 @@ zabbix_export:
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - &id005
             name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
       - uuid: 393307db9ef84737949168c4a7d88dd4
         name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Running'
         type: DEPENDENT
@@ -602,6 +679,9 @@ zabbix_export:
           parameters:
           - $.metrics['docker.paused']['{#PCP.INST}']
           error_handler: DISCARD_VALUE
+        - type: JAVASCRIPT
+          parameters:
+          - 'return Number(value) > 0 ? 1 : 0;'
         tags:
         - tag: component
           value: state
@@ -635,6 +715,9 @@ zabbix_export:
           parameters:
           - $.metrics['docker.restarting']['{#PCP.INST}']
           error_handler: DISCARD_VALUE
+        - type: JAVASCRIPT
+          parameters:
+          - 'return Number(value) > 0 ? 1 : 0;'
         tags:
         - tag: component
           value: state
@@ -1424,8 +1507,8 @@ zabbix_export:
       value: 1h
       description: Discard-unchanged heartbeat for discovery and static metadata.
     - macro: '{$DOCKER.LLD.LIFETIME}'
-      value: 7d
-      description: Time before the items of a removed container are deleted with their history. They are disabled at once.
+      value: 1d
+      description: 'Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then: 38 to 50 KiB for each removed container (measured).'
     - macro: '{$DOCKER.HISTORY.FAST}'
       value: 60d
       description: History retention for fast (1s) metrics.
@@ -1441,6 +1524,9 @@ zabbix_export:
     - macro: '{$DOCKER.SLOW.NODATA.TIME}'
       value: 90s
       description: Window before triggering Docker daemon unreachable on slow metadata.
+    - macro: '{$DOCKER.FROZEN.TIME}'
+      value: 5m
+      description: 'Time during which no counter moves before Docker is said not to answer. The PMDA needs 1 to 2 seconds per container to read them all: raise it above 100 containers.'
     - macro: '{$DOCKER.STOPPED.TIME}'
       value: 30s
       description: Duration before alerting that a container is stopped or paused.

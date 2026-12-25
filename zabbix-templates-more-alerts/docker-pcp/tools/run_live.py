@@ -44,8 +44,8 @@ def push(api, host, values):
 
 live_test.push = push
 unsupported = live_test.unsupported
-# Standard alerts that never fired with the values of the PMDA (2 and 4 instead of 1): the corrected items must raise them.
-CORRECTED = ("Container is paused", "Container restarted or restarting")
+# Standard alerts that depend on the way the PMDA answers: 2 and 4 instead of 1, and frozen values when Docker stops.
+CORRECTED = ("Container is paused", "Container restarted or restarting", "values are frozen (for {$DOCKER.FROZEN.TIME})")
 
 
 def check(api, hostid):

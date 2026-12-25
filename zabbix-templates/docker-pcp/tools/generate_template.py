@@ -71,6 +71,23 @@ return Number(st.docker);
 """
 
 
+# The PMDA gives the bit of the flag instead of 1: 2 for a paused container, 4 for a restarting one (measured with PCP 6.3.8 and 7.2.4).
+JS_FLAG = "return Number(value) > 0 ? 1 : 0;"
+
+# When Docker stops, the PMDA repeats its last values for ever, so the rates become 0. The PMDA reads the containers in turn: 0 is usual
+# between two rounds. Without a running container nothing moves, and nothing can be said.
+JS_COUNTERS_MOVE = """
+var d = JSON.parse(value), m = d.metrics || {};
+var st = m['pmcd.agent.status'];
+var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+if (Number(d.pmcd_ok) !== 1 || !ok) throw 'docker PMDA unavailable';
+var sys = m['docker.cpu_stats.system_cpu_usage'] || {}, running = m['docker.running'] || {};
+if (Object.keys(sys).some(function (id) { return Number(sys[id]) > 0; })) return 1;
+if (!Object.keys(running).some(function (id) { return Number(running[id]) === 1; })) throw 'no running container';
+return 0;
+"""
+
+
 def js_container_count(mode: str) -> str:
     return f"""
 var d = JSON.parse(value);
@@ -94,8 +111,8 @@ if (mode === 'total') {{
 var n = 0;
 ids.forEach(function (id) {{
   var r = Number(running[id]) === 1;
-  var p = Number(paused[id]) === 1;
-  var rs = Number(restarting[id]) === 1;
+  var p = Number(paused[id]) > 0;
+  var rs = Number(restarting[id]) > 0;
   if (mode === 'running' && r) n += 1;
   else if (mode === 'stopped' && !r) n += 1;
   else if (mode === 'paused' && p) n += 1;
@@ -176,6 +193,16 @@ def jp(path: str, discard: bool = True) -> dict:
 
 def js(code: str) -> dict:
     return {"type": "JAVASCRIPT", "parameters": [code.strip()]}
+
+
+def js_or_nothing(code: str) -> list[dict]:
+    """JavaScript whose errors discard the value. Zabbix has no "custom on fail" for a JavaScript step: a script that throws makes the item
+    unsupported. The script therefore returns a marker, and the next step discards it."""
+    body = "\n".join(f"    {line}" if line else line for line in code.strip().split("\n"))
+    return [
+        js(f"try {{\n{body}\n}} catch (error) {{\n    return 'no value: ' + error;\n}}"),
+        {"type": "NOT_MATCHES_REGEX", "parameters": ["^no value: "], "error_handler": "DISCARD_VALUE"},
+    ]
 
 
 def matches_regex(pattern: str, discard: bool = True) -> dict:
@@ -277,6 +304,7 @@ def _trig_fn(
     scope: str = "availability",
     deps: list[dict] | None = None,
     manual_close: bool = False,
+    recovery: str | None = None,
     active: bool = False,
 ) -> dict:
     t: dict = {
@@ -288,6 +316,8 @@ def _trig_fn(
         "description": desc,
         "tags": [{"tag": "scope", "value": scope}],
     }
+    if recovery:
+        t |= {"recovery_mode": "RECOVERY_EXPRESSION", "recovery_expression": recovery}
     if deps:
         t["dependencies"] = deps
     if manual_close:
@@ -335,7 +365,8 @@ def build(*, active: bool = False) -> dict:
         "pmda_stalled",
         "Docker PCP: docker PMDA collector stalled or Docker daemon unreachable",
         (
-            f"last({ref('pcp.docker.collector.pmcd.ok')})=1 and last({ref('pcp.docker.pmda.present')})=1 and "
+            # count(#1) says the same as last(), but gives 0 on a host without any data, where last() makes the state of the alert unknown.
+            f"count({ref('pcp.docker.collector.pmcd.ok')},#1,\"eq\",1)=1 and count({ref('pcp.docker.pmda.present')},#1,\"eq\",1)=1 and "
             f"(nodata({ref('docker.control.timing')},{{$DOCKER.NODATA.TIME}})=1 or "
             f"nodata({ref('docker.version')},{{$DOCKER.SLOW.NODATA.TIME}})=1)"
         ),
@@ -343,6 +374,18 @@ def build(*, active: bool = False) -> dict:
         "The docker PMDA stopped updating docker.control.timing or could not read Docker version from /var/run/docker.sock.",
         opdata="timing={ITEM.LASTVALUE3}s, version={ITEM.LASTVALUE4}",
         deps=[dep_ref(tr_pmcd), dep_ref(tr_plugin_stalled), dep_ref(tr_pmda_absent)],
+    )
+
+    moving = ref("pcp.docker.stats.fresh")
+    tr_frozen = trig(
+        "daemon_frozen",
+        "Docker: The daemon no longer answers, values are frozen (for {$DOCKER.FROZEN.TIME})",
+        f"max({moving},{{$DOCKER.FROZEN.TIME}})=0 and count({moving},1m:now-{{$DOCKER.FROZEN.TIME}})>0",
+        "HIGH",
+        "No counter of any container has moved: the PMDA repeats the last values that Docker gave, so every graph and every other alert of this template is blind. Look at 'systemctl status docker' and 'docker ps'. If Docker answers, restart the PMDA ('systemctl restart pmcd').",
+        opdata="Counters moving: {ITEM.LASTVALUE1}",
+        deps=[dep_ref(tr_pmcd), dep_ref(tr_plugin_stalled), dep_ref(tr_pmda_absent), dep_ref(tr_pmda_stalled)],
+        recovery=f"max({moving},2m)=1",
     )
 
     items: list[dict] = [
@@ -393,7 +436,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.docker.pmda.present",
             "Docker PCP: docker PMDA present and active",
             FAST_MASTER,
-            [js(JS_PMDA_PRESENT)],
+            js_or_nothing(JS_PMDA_PRESENT),
             "1 when pmcd reports docker PMDA status 0 (or docker.control.timing is present), 0 when absent or failed.",
             value_type="UNSIGNED",
             comp="health",
@@ -403,7 +446,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.docker.pmda.status",
             "Docker PCP: docker PMDA agent status code",
             FAST_MASTER,
-            [js(JS_PMDA_STATUS)],
+            js_or_nothing(JS_PMDA_STATUS),
             "Raw pmcd.agent.status['docker'] code (0=active, >0=PMDA error bitmask, 255=not configured in pmcd).",
             value_type="UNSIGNED",
             comp="health",
@@ -433,7 +476,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.docker.containers.total",
             "Docker (1s): Total containers",
             FAST_MASTER,
-            [js(js_container_count("total"))],
+            js_or_nothing(js_container_count("total")),
             "Total number of containers known to the docker PMDA.",
             value_type="UNSIGNED",
             comp="summary",
@@ -442,7 +485,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.docker.containers.running",
             "Docker (1s): Running containers",
             FAST_MASTER,
-            [js(js_container_count("running"))],
+            js_or_nothing(js_container_count("running")),
             "Number of containers currently in running state.",
             value_type="UNSIGNED",
             comp="summary",
@@ -451,7 +494,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.docker.containers.stopped",
             "Docker (1s): Stopped containers",
             FAST_MASTER,
-            [js(js_container_count("stopped"))],
+            js_or_nothing(js_container_count("stopped")),
             "Number of containers currently stopped/exited.",
             value_type="UNSIGNED",
             comp="summary",
@@ -460,7 +503,7 @@ def build(*, active: bool = False) -> dict:
             "pcp.docker.containers.paused",
             "Docker (1s): Paused containers",
             FAST_MASTER,
-            [js(js_container_count("paused"))],
+            js_or_nothing(js_container_count("paused")),
             "Number of containers currently paused.",
             value_type="UNSIGNED",
             comp="summary",
@@ -469,10 +512,20 @@ def build(*, active: bool = False) -> dict:
             "pcp.docker.containers.restarting",
             "Docker (1s): Restarting containers",
             FAST_MASTER,
-            [js(js_container_count("restarting"))],
+            js_or_nothing(js_container_count("restarting")),
             "Number of containers currently restarting.",
             value_type="UNSIGNED",
             comp="summary",
+        ),
+        dep_item(
+            "pcp.docker.stats.fresh",
+            "Docker PCP: Counters are moving",
+            FAST_MASTER,
+            js_or_nothing(JS_COUNTERS_MOVE),
+            "1 when a counter moved since the previous sample, 0 when none did; no value without a running container. The PMDA reads the containers in turn, so 0 is usual between two rounds. When Docker stops, the PMDA repeats the last values for ever.",
+            value_type="UNSIGNED",
+            comp="health",
+            triggers=[tr_frozen],
         ),
         dep_item(
             "docker.api_version",
@@ -655,7 +708,7 @@ def build(*, active: bool = False) -> dict:
             f"docker.paused[{inst}]",
             f"{c_label} (1s): Paused",
             FAST_MASTER,
-            [jp(f"$.metrics['docker.paused']['{inst}']")],
+            [jp(f"$.metrics['docker.paused']['{inst}']"), js(JS_FLAG)],
             "1 when the container is paused, 0 otherwise.",
             value_type="UNSIGNED",
             comp="state",
@@ -665,7 +718,7 @@ def build(*, active: bool = False) -> dict:
             f"docker.restarting[{inst}]",
             f"{c_label} (1s): Restarting",
             FAST_MASTER,
-            [jp(f"$.metrics['docker.restarting']['{inst}']")],
+            [jp(f"$.metrics['docker.restarting']['{inst}']"), js(JS_FLAG)],
             "1 when the container is currently restarting, 0 otherwise.",
             value_type="UNSIGNED",
             comp="state",
@@ -1016,12 +1069,13 @@ def build(*, active: bool = False) -> dict:
         {"macro": "{$DOCKER.FAST.INTERVAL}", "value": "1s", "description": "Polling interval for fast (1s) Docker metrics."},
         {"macro": "{$DOCKER.SLOW.INTERVAL}", "value": "30s", "description": "Polling interval for slow (30s) Docker daemon metadata and memory breakdown."},
         {"macro": "{$DOCKER.LLD.HEARTBEAT}", "value": "1h", "description": "Discard-unchanged heartbeat for discovery and static metadata."},
-        {"macro": "{$DOCKER.LLD.LIFETIME}", "value": "7d", "description": "Time before the items of a removed container are deleted with their history. They are disabled at once."},
+        {"macro": "{$DOCKER.LLD.LIFETIME}", "value": "1d", "description": "Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then: 38 to 50 KiB for each removed container (measured)."},
         {"macro": "{$DOCKER.HISTORY.FAST}", "value": "60d", "description": "History retention for fast (1s) metrics."},
         {"macro": "{$DOCKER.HISTORY.SLOW}", "value": "60d", "description": "History retention for slow (30s) metrics."},
         {"macro": "{$DOCKER.TRENDS}", "value": "1095d", "description": "Trends retention period (3 years)."},
         {"macro": "{$DOCKER.NODATA.TIME}", "value": "30s", "description": "Window before triggering collector stalled, PMDA absent, or container missing alerts."},
         {"macro": "{$DOCKER.SLOW.NODATA.TIME}", "value": "90s", "description": "Window before triggering Docker daemon unreachable on slow metadata."},
+        {"macro": "{$DOCKER.FROZEN.TIME}", "value": "5m", "description": "Time during which no counter moves before Docker is said not to answer. The PMDA needs 1 to 2 seconds per container to read them all: raise it above 100 containers."},
         {"macro": "{$DOCKER.STOPPED.TIME}", "value": "30s", "description": "Duration before alerting that a container is stopped or paused."},
         {"macro": "{$DOCKER.RESTART.WINDOW}", "value": "5m", "description": "Window for detecting container restarts (PID changes or restarting state)."},
         {"macro": "{$DOCKER.MEM.WARN}", "value": "80", "description": "Warning threshold (%) for container memory usage relative to cgroup limit."},
@@ -1046,7 +1100,7 @@ def build(*, active: bool = False) -> dict:
                         "(/usr/lib/pcp/pmdas/docker) and zabbix-agent2-plugin-pcp (0 forks/s). "
                         "Zabbix Agent 2 never accesses /var/run/docker.sock directly."
                     ),
-                    "vendor": {"name": "technomagniaque", "version": "7.0-2"},
+                    "vendor": {"name": "technomagniaque", "version": "7.0-3"},
                     "groups": [{"name": GROUP_NAME}],
                     "items": items,
                     "discovery_rules": discovery_rules,

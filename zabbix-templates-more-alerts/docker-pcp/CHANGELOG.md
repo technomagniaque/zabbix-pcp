@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.0-2 (2026-12-25)
+
+- Generated from the standard version 7.0-3, which now has these corrections of version 7.0-1: paused and restarting containers, no unsupported item,
+  the alert about frozen values with its item and its macro, deletion after 1 day. So 15 added alerts instead of 16, and the same alerts in the end.
+- The item `pcp.docker.stats.fresh` and its alert keep their key and their name, but have a new UUID.
+
 ## 7.0-1 (2026-12-24)
 
 - First extended alerts version, generated from the standard version 7.0-2: same items and keys, 16 added alerts, 3 added items on the host.

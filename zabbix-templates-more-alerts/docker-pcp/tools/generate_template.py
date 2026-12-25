@@ -17,11 +17,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT.parent / "tools"))
 import extend  # noqa: E402
 
-VERSION = "7.0-1"
+VERSION = "7.0-2"
 FILES = ["template_docker_pcp_agent2.yaml", "template_docker_pcp_agent2_active.yaml"]
 FAST = "pcp.fetch[docker-fast]"
 RULE = "pcp.discovery[docker.name]"
-MISSING, FRESH, CHANGES = "pcp.docker.expected.missing", "pcp.docker.stats.fresh", "pcp.docker.containers.set"
+MISSING, CHANGES = "pcp.docker.expected.missing", "pcp.docker.containers.set"
 C = "Docker [{#CONTAINER.SHORT_ID}]"
 
 MACROS = [
@@ -29,7 +29,6 @@ MACROS = [
     ("EXPECTED.TIME", "3m", "Time an expected container may be missing, for example while it is updated."),
     ("NONE.TIME", "3m", "Time without any running container before the alert, on a host where at least one always runs."),
     ("USUAL.WINDOW", "24h", "Period whose lowest number of running containers is the usual number, from the hourly trends. Write it in hours: Zabbix cannot evaluate days here."),
-    ("FROZEN.TIME", "5m", "Time during which no counter moves before Docker is said not to answer. The PMDA needs 1 to 2 seconds per container to read them all: raise it above 100 containers."),
     ("STOPPED.MAX", "50", "Warning threshold for the stopped containers kept for 1 hour."),
     ("CHURN.WINDOW", "1d", "Period in which the containers created are counted."),
     ("CHURN.MAX", "50", "Warning threshold for the containers created within {$DOCKER.CHURN.WINDOW}, without the names ignored by {$DOCKER.NAME.NOT_MATCHES}."),
@@ -59,12 +58,6 @@ Object.keys(names).forEach(function (id) {
 var lost = '{$DOCKER.EXPECTED}'.split(',').map(function (n) { return n.trim(); }).filter(function (n) { return n && !up[n]; });
 return lost.length ? lost.join(', ').slice(0, 250) : 'none';
 """
-JS_FRESH = READ + """
-var sys = m['docker.cpu_stats.system_cpu_usage'] || {}, running = m['docker.running'] || {};
-if (Object.keys(sys).some(function (id) { return Number(sys[id]) > 0; })) return 1;
-if (!Object.keys(running).some(function (id) { return Number(running[id]) === 1; })) throw 'no running container';
-return 0;
-"""
 # The macro stands in a regular expression literal: a container name has no slash.
 JS_SET = READ + """
 var names = m['docker.name'] || {}, ignored = /(?:{$DOCKER.NAME.NOT_MATCHES})/, h = 5381;
@@ -89,35 +82,6 @@ def build(filename: str) -> dict:
     def standard(name: str) -> dict:
         return next(t for n in [*nodes.values(), rule, x.export] for t in n.get("triggers", []) + n.get("trigger_prototypes", []) if t["name"].endswith(name))
 
-    # last() has no value on a host without any data, and the state of this alert was unknown; count(#1) says the same and gives 0. The
-    # expression is also written in every dependency on this alert.
-    def replace(node, old: str, new: str):
-        if isinstance(node, dict):
-            return {k: replace(v, old, new) for k, v in node.items()}
-        if isinstance(node, list):
-            return [replace(v, old, new) for v in node]
-        return new if node == old else node
-
-    stalled = standard("docker PMDA collector stalled or Docker daemon unreachable")["expression"]
-    known_ok = re.sub(r"last\((/[^()]+?)\)=1", r'count(\1,#1,"eq",1)=1', stalled)
-    if known_ok == stalled:
-        raise ValueError("the standard alert about a stalled PMDA has changed")
-    for part in (x.tpl, x.export):
-        part |= {k: replace(v, stalled, known_ok) for k, v in part.items() if k != "templates"}
-    rule = next(r for r in x.tpl["discovery_rules"] if r["key"] == RULE)
-    nodes = {i["key"]: i for i in x.tpl["items"] + rule["item_prototypes"]}
-
-    # --- corrections of values: see "Corrected values" in COMPARISON.md
-    for item in x.tpl["items"]:
-        steps = item.get("preprocessing", [])
-        if len(steps) == 1 and steps[0]["type"] == "JAVASCRIPT":
-            code = steps[0]["parameters"][0]
-            for state in ("paused", "restarting"):
-                code = code.replace(f"Number({state}[id]) === 1", f"Number({state}[id]) > 0")
-            item["preprocessing"] = extend.script(code)
-    for state in ("paused", "restarting"):
-        nodes[f"docker.{state}[{{#PCP.INST}}]"]["preprocessing"].append({"type": "JAVASCRIPT", "parameters": ["return Number(value) > 0 ? 1 : 0;"]})
-
     def add_item(key: str, name: str, code: str, value_type: str, description: str, component: str, *steps: dict) -> None:
         nodes[key] = {"uuid": x.uid(f"item/{key}"), "name": name, "type": "DEPENDENT", "key": key, "value_type": value_type, "history": m("HISTORY.FAST"), "trends": "0",
                       "description": description, "master_item": {"key": FAST}, "preprocessing": [*extend.script(code), *steps],
@@ -130,9 +94,6 @@ def build(filename: str) -> dict:
     add_item(MISSING, "Docker: Expected containers that do not run", JS_MISSING, "CHAR",
              "Names of {$DOCKER.EXPECTED} that are absent, stopped or paused; 'none' when all of them run. Follows the name, so a container created again is the same one.",
              "summary", heartbeat("10s"))
-    add_item(FRESH, "Docker PCP: Counters are moving", JS_FRESH, "UNSIGNED",
-             "1 when a counter moved since the previous sample, 0 when none did; no value without a running container. The PMDA reads the containers in turn, so 0 is usual between two rounds. When Docker stops, the PMDA repeats the last values for ever.",
-             "health")
     add_item(CHANGES, "Docker: Fingerprint of the list of containers", JS_SET, "UNSIGNED",
              "A number that changes when a container is created or removed. The names ignored by {$DOCKER.NAME.NOT_MATCHES} are left out.",
              "summary", heartbeat(m("LLD.HEARTBEAT")))
@@ -185,10 +146,6 @@ def build(filename: str) -> dict:
                  f"avg({restarting},10m)>={m('LOOP.MANY')} and {filled(restarting, '10m')}", "HIGH",
                  "Several containers fail and start again without end, so the cause is probably common: full disk, lost network or volume, missing image or database. Look at 'df -h', 'docker ps -a' and the logs of one of them ('docker logs NAME').",
                  f"Restarting: {last1}", recovery=f"max({restarting},5m)<{m('LOOP.MANY')}")
-    alert(f"Docker: The daemon no longer answers, values are frozen (for {m('FROZEN.TIME')})",
-          f"max({r(FRESH)},{m('FROZEN.TIME')})=0 and {filled(r(FRESH), m('FROZEN.TIME'))}", "HIGH",
-          "No counter of any container has moved: the PMDA repeats the last values that Docker gave, so every graph and every other alert of this template is blind. Look at 'systemctl status docker' and 'docker ps'. If Docker answers, restart the PMDA ('systemctl restart pmcd').",
-          f"Counters moving: {last1}", recovery=f"max({r(FRESH)},2m)=1")
     alert(f"Docker: Stopped containers pile up (>{m('STOPPED.MAX')} for 1h)",
           f"min({r('pcp.docker.containers.stopped')},1h)>{m('STOPPED.MAX')} and {filled(r('pcp.docker.containers.stopped'), '1h')}", "WARNING",
           "Finished containers are kept with their disk space, and each of them keeps 33 items on the Zabbix server. Start the short-lived ones with 'docker run --rm'. 'docker ps -a --filter status=exited' lists them; 'docker container prune' deletes them all for good.",
@@ -247,9 +204,6 @@ def build(filename: str) -> dict:
           f"Active: {last1}, inactive: {last2}", proto=True, scope="capacity", manual_close=True)
 
     x.tpl["macros"] += [{"macro": m(n), **({"value": v} if v else {}), "description": d} for n, v, d in MACROS]
-    # Disabled items still use the configuration cache (measured: about 50 KiB for each removed container); only their deletion frees it.
-    lifetime = next(i for i in x.tpl["macros"] if i["macro"] == m("LLD.LIFETIME"))
-    lifetime |= {"value": "1d", "description": "Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then."}
     x.tpl["vendor"]["version"] = VERSION
     x.tpl["description"] += (
         "\n\nExtended alerts version: same items and same keys, more alerts. Link this version OR the standard one to a host, never both (duplicate keys).\n"

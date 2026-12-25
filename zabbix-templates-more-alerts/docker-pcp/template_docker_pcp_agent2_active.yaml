@@ -15,7 +15,7 @@ zabbix_export:
       A container that ends and is removed raises no alert.
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Applications
     items:
@@ -704,6 +704,62 @@ zabbix_export:
         tags:
         - tag: scope
           value: availability
+    - uuid: f6380a32631e470a9e268a6adbae1961
+      name: 'Docker PCP: Counters are moving'
+      type: DEPENDENT
+      key: pcp.docker.stats.fresh
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: 1 when a counter moved since the previous sample, 0 when none did; no value without a running container. The PMDA reads the containers in turn, so 0 is usual between two rounds. When Docker stops, the PMDA repeats the last values for ever.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value), m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+              if (Number(d.pmcd_ok) !== 1 || !ok) throw 'docker PMDA unavailable';
+              var sys = m['docker.cpu_stats.system_cpu_usage'] || {}, running = m['docker.running'] || {};
+              if (Object.keys(sys).some(function (id) { return Number(sys[id]) > 0; })) return 1;
+              if (!Object.keys(running).some(function (id) { return Number(running[id]) === 1; })) throw 'no running container';
+              return 0;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: b349c8edbaae44d096e29eaf22e00a53
+        expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.stats.fresh,{$DOCKER.FROZEN.TIME})=0 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.stats.fresh,1m:now-{$DOCKER.FROZEN.TIME})>0
+        name: 'Docker: The daemon no longer answers, values are frozen (for {$DOCKER.FROZEN.TIME})'
+        opdata: 'Counters moving: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'No counter of any container has moved: the PMDA repeats the last values that Docker gave, so every graph and every other alert of this template is blind. Look at ''systemctl status docker'' and ''docker ps''. If Docker answers, restart the PMDA (''systemctl restart pmcd'').'
+        tags:
+        - tag: scope
+          value: availability
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.stats.fresh,2m)=1
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
     - uuid: fbfeb48455ee44e48de3548f260348b2
       name: 'Docker daemon (30s): API version'
       type: DEPENDENT
@@ -892,63 +948,6 @@ zabbix_export:
         opdata: 'Not running: {ITEM.LASTVALUE1}'
         priority: HIGH
         description: 'A container listed in {$DOCKER.EXPECTED} is absent, stopped or paused: its service is down. Look at ''docker ps -a'' and ''docker logs NAME'', then start it again (''docker start NAME'' or ''docker compose up -d''). If it was removed on purpose, take its name out of the macro.'
-        dependencies:
-        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
-          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
-        - name: 'Docker PCP: Collector stalled (no data from plugin)'
-          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
-        - name: 'Docker PCP: docker PMDA absent or inactive'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
-        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
-        tags:
-        - tag: scope
-          value: availability
-    - uuid: e6a41f4ca6e1419e9f4470e2bd2d1443
-      name: 'Docker PCP: Counters are moving'
-      type: DEPENDENT
-      key: pcp.docker.stats.fresh
-      value_type: UNSIGNED
-      history: '{$DOCKER.HISTORY.FAST}'
-      trends: '0'
-      description: 1 when a counter moved since the previous sample, 0 when none did; no value without a running container. The PMDA reads the containers in turn, so 0 is usual between two rounds. When Docker stops, the PMDA repeats the last values for ever.
-      master_item:
-        key: pcp.fetch[docker-fast]
-      preprocessing:
-      - type: JAVASCRIPT
-        parameters:
-        - |-
-          try {
-              var d = JSON.parse(value), m = d.metrics || {};
-              var st = m['pmcd.agent.status'];
-              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
-              if (Number(d.pmcd_ok) !== 1 || !ok) throw 'docker PMDA unavailable';
-
-              var sys = m['docker.cpu_stats.system_cpu_usage'] || {}, running = m['docker.running'] || {};
-              if (Object.keys(sys).some(function (id) { return Number(sys[id]) > 0; })) return 1;
-              if (!Object.keys(running).some(function (id) { return Number(running[id]) === 1; })) throw 'no running container';
-              return 0;
-          } catch (error) {
-              return 'no value: ' + error;
-          }
-      - type: NOT_MATCHES_REGEX
-        parameters:
-        - '^no value: '
-        error_handler: DISCARD_VALUE
-      tags:
-      - tag: component
-        value: health
-      - tag: collector
-        value: pcp
-      triggers:
-      - uuid: 8b3f855d5fd143508ed75e3aebdfaca1
-        expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.stats.fresh,{$DOCKER.FROZEN.TIME})=0 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.stats.fresh,1m:now-{$DOCKER.FROZEN.TIME})>0
-        recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.stats.fresh,2m)=1
-        name: 'Docker: The daemon no longer answers, values are frozen (for {$DOCKER.FROZEN.TIME})'
-        opdata: 'Counters moving: {ITEM.LASTVALUE1}'
-        priority: HIGH
-        description: 'No counter of any container has moved: the PMDA repeats the last values that Docker gave, so every graph and every other alert of this template is blind. Look at ''systemctl status docker'' and ''docker ps''. If Docker answers, restart the PMDA (''systemctl restart pmcd'').'
         dependencies:
         - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
           expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
@@ -2217,7 +2216,7 @@ zabbix_export:
       description: Discard-unchanged heartbeat for discovery and static metadata.
     - macro: '{$DOCKER.LLD.LIFETIME}'
       value: 1d
-      description: Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then.
+      description: 'Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then: 38 to 50 KiB for each removed container (measured).'
     - macro: '{$DOCKER.HISTORY.FAST}'
       value: 60d
       description: History retention for fast (1s) metrics.
@@ -2233,6 +2232,9 @@ zabbix_export:
     - macro: '{$DOCKER.SLOW.NODATA.TIME}'
       value: 90s
       description: Window before triggering Docker daemon unreachable on slow metadata.
+    - macro: '{$DOCKER.FROZEN.TIME}'
+      value: 5m
+      description: 'Time during which no counter moves before Docker is said not to answer. The PMDA needs 1 to 2 seconds per container to read them all: raise it above 100 containers.'
     - macro: '{$DOCKER.STOPPED.TIME}'
       value: 30s
       description: Duration before alerting that a container is stopped or paused.
@@ -2268,9 +2270,6 @@ zabbix_export:
     - macro: '{$DOCKER.USUAL.WINDOW}'
       value: 24h
       description: 'Period whose lowest number of running containers is the usual number, from the hourly trends. Write it in hours: Zabbix cannot evaluate days here.'
-    - macro: '{$DOCKER.FROZEN.TIME}'
-      value: 5m
-      description: 'Time during which no counter moves before Docker is said not to answer. The PMDA needs 1 to 2 seconds per container to read them all: raise it above 100 containers.'
     - macro: '{$DOCKER.STOPPED.MAX}'
       value: '50'
       description: Warning threshold for the stopped containers kept for 1 hour.

@@ -290,6 +290,67 @@ def docker_active(api) -> list[str]:
     return docker(api, "template_docker_pcp_agent2_active.yaml")
 
 
+def docker_states(api, filename="template_docker_pcp_agent2.yaml") -> list[str]:
+    """Default macros: a host without data, a pause and a restart as the PMDA gives them (2 and 4), pmcd then the PMDA stopped, Docker stopped."""
+    errors, slow = [], "pcp.fetch[docker-slow]"
+    paused, restarted, frozen = "Container is paused", "Container restarted or restarting", "The daemon no longer answers"
+    h = Host(api, "docker-pcp", filename)
+
+    def unknown(step: str) -> list[str]:
+        triggers = api("trigger.get", {"hostids": h.id, "output": ["description", "state", "error"]})
+        return [f"{step}: unknown state: {t['description']}: {t['error']}" for t in triggers if t["state"] == "1"]
+
+    def document(status: int = 0, pmcd: int = 1, **change):
+        def values():
+            d = json.loads(fetch({WEB: "/web", BUILD: "/db"}, status))
+            for metric, value in change.items():
+                d["metrics"]["docker.cpu_stats.system_cpu_usage" if metric == "cpu" else f"docker.{metric}"] = dict.fromkeys((WEB, BUILD), 0) | value
+            if not pmcd:
+                d = {"pmcd_ok": 0, "metrics": {}}
+            return [(FAST, json.dumps(d)), (slow, json.dumps({"pmcd_ok": pmcd, "metrics": {"docker.version": "29.0"} if pmcd else {}}))]
+        return values
+
+    def number(key: str) -> str:
+        return api("item.get", {"hostids": h.id, "filter": {"key_": key}, "output": ["lastvalue"]})[0]["lastvalue"]
+
+    time.sleep(75)  # nodata() is evaluated every 30s, with windows of 30s and 90s
+    errors += unknown("no data")
+    h.feed(45, document())
+    errors += unknown("running") + [f"open while all is well: {p}" for p in h.open()]
+    h.feed(45, document(paused={WEB: 2}))
+    if not any(paused in p for p in h.open()):
+        errors.append("never opens for a paused container")
+    if number("pcp.docker.containers.paused") != "1":
+        errors.append(f"paused containers: {number('pcp.docker.containers.paused')}, expected 1")
+    h.feed(10, document(restarting={WEB: 4}))
+    if not any(restarted in p for p in h.open()):
+        errors.append("never opens for a restarting container")
+    if any(paused in p for p in h.open()):
+        errors.append("stays open after the pause")
+    if number("pcp.docker.containers.restarting") != "1":
+        errors.append(f"restarting containers: {number('pcp.docker.containers.restarting')}, expected 1")
+    for step, doc in (("pmcd stopped", document(pmcd=0)), ("PMDA stopped", document(status=1))):
+        h.feed(8, doc)
+        errors += [f"{step}: unsupported: {u}" for u in lt.unsupported(api, h.id)]
+    h.feed(320, document(running={}, cpu={}, pid={}))  # nothing runs: no counter moves, and nothing is wrong with Docker
+    if h.problems(frozen):
+        errors.append("opens although no container runs")
+    if any(restarted in p for p in h.open()):
+        errors.append("stays open after the restart")
+    h.feed(30, document())
+    h.feed(330, document(cpu={}))  # Docker stopped: the PMDA repeats its last values, so no counter moves
+    if not any(frozen in p for p in h.open()):
+        errors.append("never opens when Docker stops")
+    h.feed(15, document())
+    if any(frozen in p for p in h.open()):
+        errors.append("stays open after the return of Docker")
+    return errors + unknown("end")
+
+
+def docker_states_active(api) -> list[str]:
+    return docker_states(api, "template_docker_pcp_agent2_active.yaml")
+
+
 def idrac(api) -> list[str]:
     """The controller restarts, then its clock is set: sysUpTime (centiseconds) jumps 409 days ahead."""
     errors, name = [], "Controller has been restarted"
@@ -345,7 +406,7 @@ def scripts(api) -> list[str]:
     return sorted(set(errors))
 
 
-SCENARIOS = {f.__name__: f for f in (nodata_kernel, nodata_kernel_active, nodata_zfs, nodata_pg, hw_gpu, pg_stalled, docker, docker_active, idrac, scripts)}
+SCENARIOS = {f.__name__: f for f in (nodata_kernel, nodata_kernel_active, nodata_zfs, nodata_pg, hw_gpu, pg_stalled, docker, docker_active, docker_states, docker_states_active, idrac, scripts)}
 
 
 def reimport(api, previous: Path) -> list[str]:
