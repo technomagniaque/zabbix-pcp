@@ -163,7 +163,7 @@ def build(filename: str) -> dict:
 
     # --- The NAS
     n = m("RESTART.COUNT.MAX")
-    loop = alert(None, "NAS keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n}', "HIGH",
+    loop = alert(None, "NAS keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n} and changecount({uptime},6h,"dec")>0', "HIGH",
                  "Each restart cuts the files and the backups, and a restart during a write can damage a volume. Usual causes: failing power adapter, overheating, memory, firmware bug, "
                  "or a UPS that tells the NAS to stop. Read QuLog Center, feel the case, try another socket, then update QTS. Check the volumes afterwards. "
                  "The uptime is the one of the SNMP service: restarting only this service counts too. Closes after 6 hours without a restart.",

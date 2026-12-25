@@ -180,7 +180,7 @@ def build(filename: str) -> dict:
 
     # --- The switch
     n = m("RESTART.COUNT.MAX")
-    loop = alert(None, "Device keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n}', "HIGH",
+    loop = alert(None, "Device keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n} and changecount({uptime},6h,"dec")>0', "HIGH",
                  "Each restart cuts the network and every device powered by PoE. Usual causes: failing power adapter or socket, overheating, firmware bug, overload on a PoE port. "
                  "Read the log (Status and Statistics > View Log > Flash Memory), feel the case, plug it into another socket, then update the firmware. Closes after 6 hours without a restart.",
                  f"Uptime: {last1}", recovery=f'count({uptime},6h)>=2 and changecount({uptime},6h,"dec")=0')

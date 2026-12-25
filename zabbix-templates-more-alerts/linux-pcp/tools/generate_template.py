@@ -108,10 +108,11 @@ def build(filename: str) -> dict:
           "A running system always switches tasks. pmcd still answers, but its linux module gives the same values again and again: no alert of this template can be trusted. Run systemctl restart pmcd.",
           f"Context switches: {last1}", depends=(no_fast,))  # which itself waits for pmcd
     services = [r(f"exporter.{s}.active") for s in ("pmcd", "fast", "slow")]
+    recent = "(" + "+".join(f"changecount({s},30m)" for s in services) + ")"
     alert("", f"PCP collector services keep restarting (>={m('RESTARTS.MAX')} times in 1h)",
-          f"({' + '.join(f'changecount({s},1h)' for s in services)})/2>={m('RESTARTS.MAX')}".replace(" + ", "+"), "AVERAGE",
+          f"({' + '.join(f'changecount({s},1h)' for s in services)})/2>={m('RESTARTS.MAX')}".replace(" + ", "+") + f" and {recent}>0", "AVERAGE",
           "pmcd, pcp2zabbix@fast or pcp2zabbix@slow stops and starts again and again. The state is read every 30 seconds, so there are probably more restarts than counted. Look at systemctl status and journalctl -u of the three services.",
-          "pmcd: {ITEM.LASTVALUE1}, fast: {ITEM.LASTVALUE2}, slow: {ITEM.LASTVALUE3}", recovery="+".join(f"changecount({s},30m)" for s in services) + "=0")
+          "pmcd: {ITEM.LASTVALUE1}, fast: {ITEM.LASTVALUE2}, slow: {ITEM.LASTVALUE3}", recovery=f"{recent}=0")
 
     # --- Memory
     kills = r("linux.pcp.oom_kill_total")

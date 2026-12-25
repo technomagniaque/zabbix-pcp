@@ -131,6 +131,9 @@ To add a template:
    JavaScript steps have no *Custom on fail*: Zabbix drops their `error_handler` at import without a word, and an error makes the
    item unsupported, which also mutes the alerts that read it with other items. Use `extend.script()`, which discards the value in
    a second step; `compare_versions.py` refuses the setting where Zabbix ignores it.
+   Zabbix reads a recovery expression only once the problem expression is **false**. "3 times in 24h, closes after 6 quiet hours" thus needs both
+   periods in the problem expression: `changecount(x,24h)>=3 and changecount(x,6h)>0`. Without the second part, the alert stays open for up to 24 hours;
+   `compare_versions.py` refuses it.
 3. Copy `COMPARISON.template.md` to `<name>/COMPARISON.md` and fill it in. The check reads the first two columns.
 4. Write `<name>/tools/live_scenarios.py`: every added alert must fire once and recover.
    Add `UNREADABLE`, the values of a source that stops answering: no item may become unsupported (`tools/live_errors.py`).

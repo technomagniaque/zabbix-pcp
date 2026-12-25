@@ -1076,7 +1076,7 @@ zabbix_export:
         description: systemd restarts at least one service again and again; it is never seen in the failed state. Find it with "systemctl show '*' --type=service -p Id,NRestarts | grep -B1 -E 'NRestarts=[1-9]'", then read 'journalctl -u <service>'.
         dependencies:
         - name: 'Systemd: A service has been restarting in a loop (>={$LKH.RESTARTS.MAX.HIGH} times in 1h)'
-          expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,1h))>={$LKH.RESTARTS.MAX.HIGH}
+          expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,1h))>={$LKH.RESTARTS.MAX.HIGH} and (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,15m))>0
           recovery_expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,15m))=0
         - name: 'Linux kernel telemetry: No slow telemetry data'
           expression: nodata(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.failed_units,{$LKH.NODATA.SLOW})=1
@@ -1084,7 +1084,7 @@ zabbix_export:
         - tag: scope
           value: availability
       - uuid: 42dc971ae31349a88130f7ffec886e43
-        expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,1h))>={$LKH.RESTARTS.MAX.HIGH}
+        expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,1h))>={$LKH.RESTARTS.MAX.HIGH} and (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,15m))>0
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: (last(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts)-min(/Linux Kernel and Hardware Telemetry by Zabbix agent active extended alerts/linux.systemd.restarts,15m))=0
         name: 'Systemd: A service has been restarting in a loop (>={$LKH.RESTARTS.MAX.HIGH} times in 1h)'

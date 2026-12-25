@@ -97,10 +97,10 @@ zabbix_export:
           value: notice
         dependencies:
         - name: 'TP-Link EAP225: Device keeps restarting'
-          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX}
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX} and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")>0
           recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")=0
       - uuid: 5f255bbf3ca4472db8508372170b4951
-        expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX}
+        expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX} and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")>0
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")=0
         name: 'TP-Link EAP225: Device keeps restarting'
@@ -323,7 +323,7 @@ zabbix_export:
         - name: 'TP-Link EAP225: Unavailable by ICMP ping'
           expression: max(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,#3)=0
         - name: 'TP-Link EAP225: Contact is lost and comes back again and again'
-          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h,"dec")-changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.CUTS.DAY}
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h,"dec")-changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.CUTS.DAY} and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h,"dec")>0
           recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h,"eq","0")=0
         tags:
         - tag: scope
@@ -786,7 +786,7 @@ zabbix_export:
         description: 'The Wi-Fi of one band or more keeps disappearing for a moment, and each stop looks harmless. On 5 GHz, a radar nearby makes the access point change its channel: choose a channel from 36 to 48. On both bands: weak power supply, overheating or firmware bug.'
         dependencies:
         - name: 'TP-Link EAP225: Device keeps restarting'
-          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX}
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX} and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")>0
           recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")=0
         - name: 'TP-Link EAP225: Wi-Fi is off, no radio is in service'
           expression: '{$EAP225.WIFI.CONTROL}=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m)>=3 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m)=0 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,7d)>0'
@@ -1506,7 +1506,7 @@ zabbix_export:
     - tag: scope
       value: availability
   - uuid: d7ce3cb99d5840648f42099e40b3fdbc
-    expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h,"dec")-changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.CUTS.DAY}
+    expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h,"dec")-changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.CUTS.DAY} and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h,"dec")>0
     recovery_mode: RECOVERY_EXPRESSION
     recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h,"eq","0")=0
     name: 'TP-Link EAP225: Contact is lost and comes back again and again'
@@ -1516,7 +1516,7 @@ zabbix_export:
     description: The access point stays powered, but its network link comes and goes, often too briefly for the other alerts. Outdoors, the first cause is water in the cable, the connector or the PoE injector. Open the connectors, look for rust or moisture, make a new end or change the cable, then try another switch port. If other devices have the same cuts, look at what they share. Closes after 6 hours without a cut.
     dependencies:
     - name: 'TP-Link EAP225: Device keeps restarting'
-      expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX}
+      expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX} and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")>0
       recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")=0
     - name: 'TP-Link EAP225: Unavailable by ICMP ping'
       expression: max(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,#3)=0
@@ -1557,7 +1557,7 @@ zabbix_export:
     description: 'The access point itself saw its Ethernet link change several times, even for a cut of a second. Check the outdoor cable and its connectors for water, then the PoE source. Information only: this value was not checked on a real access point yet. Once you have seen it move when you unplug the cable, you can raise the severity.'
     dependencies:
     - name: 'TP-Link EAP225: Contact is lost and comes back again and again'
-      expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h,"dec")-changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.CUTS.DAY}
+      expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h,"dec")-changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.CUTS.DAY} and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h,"dec")>0
       recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h,"eq","0")=0
     tags:
     - tag: scope

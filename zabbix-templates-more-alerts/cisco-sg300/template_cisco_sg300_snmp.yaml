@@ -575,10 +575,10 @@ zabbix_export:
           value: notice
         dependencies:
         - name: 'Cisco SG300: Device keeps restarting'
-          expression: count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,24h)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,24h,"dec")>={$SG300.RESTART.COUNT.MAX}
+          expression: count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,24h)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,24h,"dec")>={$SG300.RESTART.COUNT.MAX} and changecount(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,6h,"dec")>0
           recovery_expression: count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,6h)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,6h,"dec")=0
       - uuid: 8d6d90ac43d14c18b8fc8af0e4e4b369
-        expression: count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,24h)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,24h,"dec")>={$SG300.RESTART.COUNT.MAX}
+        expression: count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,24h)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,24h,"dec")>={$SG300.RESTART.COUNT.MAX} and changecount(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,6h,"dec")>0
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: count(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,6h)>=2 and changecount(/Cisco SG300 by SNMP extended alerts/sg300.system.uptime,6h,"dec")=0
         name: 'Cisco SG300: Device keeps restarting'

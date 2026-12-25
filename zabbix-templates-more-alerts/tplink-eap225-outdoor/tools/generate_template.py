@@ -142,7 +142,7 @@ def build(filename: str) -> dict:
 
     # --- The access point
     n = m("RESTART.COUNT.MAX")
-    loop = alert("Device keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n}', "HIGH",
+    loop = alert("Device keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n} and changecount({uptime},6h,"dec")>0', "HIGH",
                  "Each restart cuts the Wi-Fi for a minute or two. Usual causes: PoE injector or switch port that is too weak or failing, outdoor cable or connector with water in it, overheating in the sun, "
                  "firmware bug. Try another PoE source first, then another cable, then update the firmware. A scheduled restart of the access point counts too. Closes after 6 hours without a restart.",
                  f"Uptime: {last1}", recovery=f'count({uptime},6h)>=2 and changecount({uptime},6h,"dec")=0')
@@ -154,7 +154,7 @@ def build(filename: str) -> dict:
     hide(silent, "No SNMP data collection")
     n = m("CUTS.DAY")
     cuts = alert("Contact is lost and comes back again and again", f" (>={n} times in 24h, without a restart)",
-                 f'count({ping},24h)>=2 and count({uptime},24h)>=2 and changecount({ping},24h,"dec")-changecount({uptime},24h,"dec")>={n}', "AVERAGE",
+                 f'count({ping},24h)>=2 and count({uptime},24h)>=2 and changecount({ping},24h,"dec")-changecount({uptime},24h,"dec")>={n} and changecount({ping},6h,"dec")>0', "AVERAGE",
                  "The access point stays powered, but its network link comes and goes, often too briefly for the other alerts. Outdoors, the first cause is water in the cable, the connector or the PoE injector. "
                  "Open the connectors, look for rust or moisture, make a new end or change the cable, then try another switch port. If other devices have the same cuts, look at what they share. "
                  "Closes after 6 hours without a cut.", f"Ping: {last1}",

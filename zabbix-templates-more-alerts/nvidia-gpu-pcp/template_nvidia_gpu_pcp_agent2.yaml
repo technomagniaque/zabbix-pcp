@@ -1934,7 +1934,7 @@ zabbix_export:
     - tag: scope
       value: availability
   - uuid: fee581baa8ba41e49da5f14591f835a2
-    expression: last(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.restarts)-min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.restarts,1h)>={$NVGPU.RESTARTS.MAX} and min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.gpu_present,1m)=1 and count(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.up,1h,"eq","0")*{$NVGPU.FAST.INTERVAL}<120
+    expression: last(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.restarts)-min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.restarts,1h)>={$NVGPU.RESTARTS.MAX} and last(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.restarts)-min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.restarts,30m)>0 and min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.gpu_present,1m)=1 and count(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.up,1h,"eq","0")*{$NVGPU.FAST.INTERVAL}<120
     recovery_mode: RECOVERY_EXPRESSION
     recovery_expression: last(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.restarts)-min(/NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 extended alerts/nvidiasmi.collector.restarts,30m)=0
     name: 'NVIDIA GPU: nvidia-smi keeps stopping (>={$NVGPU.RESTARTS.MAX} times in 1h)'

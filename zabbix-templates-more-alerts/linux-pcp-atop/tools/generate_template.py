@@ -174,7 +174,7 @@ def build(filename: str) -> dict:
           "A module of pmcd answers slowly and everybody waits for it. Values disappear once this takes longer than the timeout of Zabbix (3s by default). Find the module with the most processor time: ps -eo time,args | grep pmda. Then restart pmcd, or remove this module.",
           f"Last reading: {last1}", recovery=f'count({fetch},10m,"ge","{ms}")=0')
     lost = m("PMCD.LOST.MAX")
-    alert("", f"PCP atop: pmcd keeps being lost (>={lost} times in 1h)", f"changecount({ok},1h)>={lost}*2 and {mine}", "WARNING",
+    alert("", f"PCP atop: pmcd keeps being lost (>={lost} times in 1h)", f"changecount({ok},1h)>={lost}*2 and changecount({ok},30m)>0 and {mine}", "WARNING",
           "pmcd stops and starts again and again, too briefly for the alert about an unreachable pmcd. Each time leaves a hole and resets the rates. Look at systemctl status pmcd, /var/log/pcp/pmcd/pmcd.log and pmcd.log.prev.",
           f"Status: {last1}", scope="availability", recovery=f"changecount({ok},30m)=0")
 
@@ -242,8 +242,8 @@ def build(filename: str) -> dict:
     # --- NFS
     again, calls = r("rpc.client.retrans"), r("rpc.client.ops")
     alert("", f"PCP atop: NFS servers answer too late or not at all (>={m('NFS.CLIENT.RETRANS.PCT')}% of the requests sent again in 15m)",
-          f"sum({again},15m)*{FAST}>={m('NFS.CLIENT.RETRANS.MIN')} and sum({again},15m)*100>={m('NFS.CLIENT.RETRANS.PCT')}*sum({calls},15m) and {present(calls, '15m')} and {lasted(again, '15m')}", "AVERAGE",
-          "This computer sends NFS requests again because no answer came. Programs that use the share are frozen, and a session can be too. The counter covers all the shares: find the one that does not answer with nfsstat -m and ping. It closes about 15 minutes after the return of the server.",
+          f"sum({again},15m)*{FAST}>={m('NFS.CLIENT.RETRANS.MIN')} and sum({again},15m)*100>={m('NFS.CLIENT.RETRANS.PCT')}*sum({calls},15m) and sum({again},10m)*{FAST}>=1 and {present(calls, '15m')} and {lasted(again, '15m')}", "AVERAGE",
+          "This computer sends NFS requests again because no answer came. Programs that use the share are frozen, and a session can be too. The counter covers all the shares: find the one that does not answer with nfsstat -m and ping. It closes about 10 minutes after the return of the server.",
           f"Sent again per second: {last1}, requests per second: {{ITEM.LASTVALUE3}}", scope="availability", recovery=f"sum({again},10m)*{FAST}<1")
     errors, served = r("rpc.server.errors"), r("rpc.server.ops")
     alert("", f"PCP atop: This NFS server refuses requests (>={m('NFS.SERVER.ERRORS.PCT')}% in 10m)",
@@ -302,15 +302,15 @@ def build(filename: str) -> dict:
     bad_std, drop_std = (next(v for n, v in std.items() if s in n) for s in ("Interface errors", "Packet drops"))
     rx, tx = r(f"net.in.errors[{INST}]"), r(f"net.out.errors[{INST}]")
     limit = m("NET.ERRORS.MAX", INST)
-    alert(NET_RULE, f"{nic}: Damaged frames keep coming back (>={limit} in 1h)", f"(sum({rx},1h)+sum({tx},1h))*{FAST}>={limit}", "WARNING",
+    alert(NET_RULE, f"{nic}: Damaged frames keep coming back (>={limit} in 1h)", f"(sum({rx},1h)+sum({tx},1h))*{FAST}>={limit} and (sum({rx},15m)+sum({tx},15m))*{FAST}>=0.05*{limit}", "WARNING",
           "The standard alert wants errors at every second for a minute; a bad link gives them in bursts. Change the cable, then the port or the module, and look at ethtool -S.",
           f"Received: {last1}/s, sent: {last2}/s", recovery=f"(sum({rx},15m)+sum({tx},15m))*{FAST}<0.05*{limit}", depends=(bad_std,))
     lost_in, lost_out, packets = r(f"net.in.drops[{INST}]"), r(f"net.out.drops[{INST}]"), f"(sum({r(f'net.in.pps[{INST}]')},15m)+sum({r(f'net.out.pps[{INST}]')},15m))"
-    dropped = f"(sum({lost_in},15m)+sum({lost_out},15m))"
+    dropped, recent = f"(sum({lost_in},15m)+sum({lost_out},15m))", f"(sum({lost_in},5m)+sum({lost_out},5m))*{FAST}"
     limit = m("NET.DROPS.PCT", INST)
-    alert(NET_RULE, f"{nic}: Packets are lost (>={limit}% for 15m)", f"{dropped}*{FAST}>={m('NET.DROPS.MIN', INST)} and {dropped}*100>={limit}*{packets} and {lasted(lost_in, '15m')}", "WARNING",
+    alert(NET_RULE, f"{nic}: Packets are lost (>={limit}% for 15m)", f"{dropped}*{FAST}>={m('NET.DROPS.MIN', INST)} and {dropped}*100>={limit}*{packets} and {recent}>=0.1*{m('NET.DROPS.MIN', INST)} and {lasted(lost_in, '15m')}", "WARNING",
           "The computer throws packets away because it does not take them fast enough: transfers slow down. Look at ethtool -S and at ethtool -g (raise the size of the rings), and at the interrupts. Packets of an unknown protocol are counted too: raise the limit if a switch sends some all the time.",
-          f"Received: {last1}/s, sent: {last2}/s", recovery=f"(sum({lost_in},5m)+sum({lost_out},5m))*{FAST}<0.1*{m('NET.DROPS.MIN', INST)}", depends=(drop_std,))
+          f"Received: {last1}/s, sent: {last2}/s", recovery=f"{recent}<0.1*{m('NET.DROPS.MIN', INST)}", depends=(drop_std,))
     speed, limit, floor = r(f"net.speed[{INST}]"), m("NET.FULL.PCT", INST), m("NET.FULL.MIN")
     down_, up = r(f"net.in.bps[{INST}]"), r(f"net.out.bps[{INST}]")
     # Without any value of the speed (Wi-Fi), last(speed) is unknown: present() makes the whole expression 0.
@@ -319,7 +319,7 @@ def build(filename: str) -> dict:
           "Everything that uses this link slows down. Find the program with iftop or nethogs. If a copy or a backup is expected, limit its rate or move it to the night. A gigabit card that works at 100 Mbit/s is quickly full: look at ethtool and at the cable.",
           f"Received: {last1}, speed: {{ITEM.LASTVALUE3}}", scope="capacity", recovery=f"{absent(speed, '10m')} or (avg({down_},5m)*100<=({limit}-15)*last({speed}) and avg({up},5m)*100<=({limit}-15)*last({speed}))")
     link, limit = r(f"net.running[{INST}]"), m("NET.FLAPS.MAX", INST)
-    alert(NET_RULE, f"{nic}: Link keeps going down (>={limit} times in 1h)", f"changecount({link},1h)>={limit}*2", "WARNING",
+    alert(NET_RULE, f"{nic}: Link keeps going down (>={limit} times in 1h)", f"changecount({link},1h)>={limit}*2 and changecount({link},30m)>0", "WARNING",
           "The link is lost for a moment and comes back, and each time cuts the connections. Change the cable or the module, then try another port of the switch. For a wireless card, look at the signal and at the energy saving.",
           f"Link: {last1}", scope="availability", recovery=f"changecount({link},30m)=0")
 
