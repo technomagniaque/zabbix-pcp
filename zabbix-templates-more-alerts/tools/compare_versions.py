@@ -14,7 +14,9 @@ name in ``zabbix-templates/<name>/`` is the reference. The check fails when:
 * a preprocessing step has an ``error_handler`` that Zabbix ignores (JavaScript, trims, replace, throttling);
 * the period of a trend function, with the default macros, uses a larger unit than its shift: Zabbix never evaluates it;
 * an alert counts events over a long period and closes after a shorter quiet one that its problem expression does not ask for: Zabbix
-  reads the recovery expression only once the problem expression is false, so the alert would stay open for the long period.
+  reads the recovery expression only once the problem expression is false, so the alert would stay open for the long period;
+* an alert depends on another one, both read the same item, and all that it reads is stored only when it changes, with a heartbeat of more
+  than 5 minutes: when one value closes both, Zabbix closes the dependent one at the next stored value only.
 
 ``differences.yaml`` maps an object id (as printed by this tool) to a reason::
 
@@ -278,6 +280,43 @@ def check_quiet_periods(doc: dict) -> list[str]:
     return errors
 
 
+# When one value closes an alert and the one that depends on it, Zabbix evaluates the second while the first still counts as open, and
+# forgets its end until the next stored value (measured: 1000 times out of 1000).
+_KEY = re.compile(r'\(/[^/]+/([^\[,()]+(?:\[(?:"(?:\\.|[^"\\])*"|[^\]"])*\])?)')
+_CLOCK = re.compile(r"\b(?:nodata|now|time|date|dayofmonth|dayofweek)\(")  # evaluated by the server every 30 seconds
+LATE_CLOSING_MAX = 300
+
+
+def check_late_closing(doc: dict) -> list[str]:
+    """A dependent alert must not wait for more than 5 minutes for the value that closes it."""
+    objects = flatten(doc)
+    macros = {k.removeprefix("macro:"): str(v.get("value", "")) for k, v in objects.items() if k.startswith("macro:")}
+    stored: dict[str, float] = {}  # {key: longest time between two stored values, in seconds}
+    for oid, item in objects.items():
+        for step in item.get("preprocessing") or [] if oid.startswith(("item:", "prototype:")) else []:
+            if step["type"].startswith("DISCARD_UNCHANGED"):
+                text = str(step["parameters"][0]) if step["type"].endswith("HEARTBEAT") else ""
+                found = re.fullmatch(r"(\d+)([smhdw]?)", macros.get(text, text))
+                stored[oid.split(":", 1)[1]] = int(found[1]) * _SECONDS[found[2]] if found else float("inf")
+
+    def text_of(t: dict) -> str:
+        return f"{t['expression']} {t.get('recovery_expression') or ''}"
+
+    errors = []
+    for oid, t in objects.items():
+        if not oid.startswith("trigger:") or _CLOCK.search(text_of(t)):
+            continue
+        keys = set(_KEY.findall(text_of(t)))
+        if not keys or not keys <= set(stored) or min(stored[k] for k in keys) <= LATE_CLOSING_MAX:
+            continue
+        for name in t.get("dependencies", []):
+            other = objects.get(f"trigger:{name}")
+            common = sorted(keys & set(_KEY.findall(text_of(other)))) if other else []
+            if common:
+                errors.append(f"{oid}: may stay open long after \"{name}\", which one value of {common[0]} closes too: store each reading, or separate the two expressions")
+    return errors
+
+
 def _load(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
@@ -301,7 +340,7 @@ def check_folder(folder: Path, standard: Path = STANDARD) -> tuple[list[str], in
     for name in sorted(ours):
         base, extended = _load(theirs[name]), _load(ours[name])
         found = compare(base, extended, declared) + check_triggers(base, extended, text) + check_uuids(base, extended)
-        found += check_error_handlers(extended) + check_trend_windows(extended) + check_quiet_periods(extended)
+        found += check_error_handlers(extended) + check_trend_windows(extended) + check_quiet_periods(extended) + check_late_closing(extended)
         errors += [f"{name}: {e}" for e in found]
         count += len(added_triggers(base, extended))
     return errors, count

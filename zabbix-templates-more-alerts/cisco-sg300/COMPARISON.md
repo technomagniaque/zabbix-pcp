@@ -75,6 +75,7 @@ Adapt them with the macros after some normal days.
 |---|---|---|
 | "Link down" | *Information* instead of *Average* | It opens for any port, so every computer that is switched off in the evening opened an *Average* alert. The ports that you declare have a *High* one instead |
 | "In half-duplex mode" | Needs 5 minutes of link and half duplex, instead of the last values. The duplex is stored at each reading | A port without link answers "half duplex". When the link comes back, its state is stored just before its duplex, and the alert opened for a second at each return of a link |
+| State of a link, of the PoE of a port, of the PoE of the switch | Stored at each reading, instead of when it changes and every 6 hours | "Link down", "PoE fault", "PoE stopped delivering power", "PSE is faulty" and "PSE is off" wait for a more serious alert. When one value closes both, Zabbix closes the one that waits at the next stored value: it stayed open for up to 6 hours |
 | A value that is missing from an answer | Left out. In the standard version the item becomes unsupported | Zabbix does not evaluate an alert that reads an unsupported item: one missing column muted alerts about something else |
 | A fan or power supply that leaves the table | Counts as "notPresent", and its items stay for 7 days | Otherwise the loss switches off its own alert |
 | Models without PoE | The PoE discovery rules find nothing, without an error | In the standard version they must be disabled by hand |

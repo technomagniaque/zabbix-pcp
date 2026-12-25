@@ -143,6 +143,11 @@ def build(filename: str) -> dict:
     for key in (FAN_RULE, PSU_RULE, PSE_RULE):
         rules[key].pop("enabled_lifetime", None)
         rules[key]["enabled_lifetime_type"] = "DISABLE_NEVER"
+    # --- One value can close two alerts, one of which waits for the other. Zabbix then forgets the end of the one that waits, and closes it at
+    #     the next stored value: with a value stored when it changes, up to 6 hours later. These states are stored at each reading.
+    for node in (i for rule in rules.values() for i in rule["item_prototypes"]):
+        if node["key"].startswith(("sg300.if.status[", "sg300.poe.port.status[", "sg300.poe.pse.status[")):
+            node["preprocessing"] = [s for s in node["preprocessing"] if s["type"] != heartbeat]
     states = next(v for v in x.tpl["valuemaps"] if v["name"].endswith("RlEnvMonState"))
     states["mappings"] += [{"value": v, "newvalue": n} for v, n in (("7", "notAvailable"), ("8", "backingUp"), ("9", "readingFailed"))]
 
@@ -170,7 +175,7 @@ def build(filename: str) -> dict:
 
     last1 = "{ITEM.LASTVALUE1}"
     uptime, ping, loss, cpu = r(UPTIME), r(PING), r(LOSS), r(CPU)
-    # States are stored when they change and every 6 hours. The uptime comes every minute: with it in the expression, Zabbix evaluates the alert every minute.
+    # Some states are stored when they change and every 6 hours. The uptime comes every minute: with it in the expression, Zabbix evaluates the alert every minute.
     # Always true: with ">0", an open alert closed and opened again when the switch came back after a silence.
     clock = f"count({uptime},5m)>=0"
 

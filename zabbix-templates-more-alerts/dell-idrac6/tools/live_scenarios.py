@@ -30,7 +30,7 @@ def trap(number: int, oid: str | None = None) -> str:
 
 def timeline(now: int) -> list[tuple]:
     out: list[tuple] = []
-    t = now - 6 * DAY
+    t = now - 8 * DAY
     boot = t - 40 * DAY
 
     def put(key: str, value, step: int = 0) -> None:
@@ -104,6 +104,18 @@ def timeline(now: int) -> list[tuple]:
     health(3)
     expect("Health status changes again and again (>={$IDRAC6.STATUS.CHANGES.MAX} times in 24h)", 1)
 
+    # Warning, critical, then one value closes both. The warning waits for the critical state: it closes at the next reading, the same value.
+    t += DAY + HOUR
+    health(3)
+    health(4)
+    expect("System status is in warning state", 1)
+    health(5)
+    expect("System status is in critical state", 1)
+    health(3)
+    expect("System status is in critical state", 0)
+    health(3)
+    expect("System status is in warning state", 0)
+
     # Restarts: one more, then a third one within a day of the second
     t += DAY + HOUR
     alive()
@@ -158,7 +170,6 @@ START = 10 ** 8
 
 def live(second: int) -> list[tuple]:
     """Both answer; the health stops for 6 minutes; both answer; everything stops for 5 minutes; both answer."""
-    # The same status again would only be stored after 6 hours: it changes at each phase, and ends with 3.
     up, status = (g.UPTIME, START + second), (g.STATUS, 4 if 390 <= second < 740 else 3)
     if second < 30 or 390 <= second < 420 or second >= 740:
         return [up, status]

@@ -323,10 +323,6 @@ zabbix_export:
       description: 'MIB: Dell-RAC-MIB::drsGlobalSystemStatus (iDRAC6 rollup health status: 3=ok, 4=nonCritical, 5=critical, 6=nonRecoverable).'
       valuemap:
         name: IDRAC-MIB-SMIv2::ObjectStatusEnum
-      preprocessing:
-      - type: DISCARD_UNCHANGED_HEARTBEAT
-        parameters:
-        - 6h
       tags:
       - tag: component
         value: health
@@ -864,7 +860,7 @@ zabbix_export:
       description: Warning threshold for the number of changes of the overall health status within 24h.
     - macro: '{$IDRAC6.STATUS.NODATA}'
       value: 13h
-      description: Average threshold for the time without any health status while SNMP answers. Must be more than twice the heartbeat of the item (6h).
+      description: Average threshold for the time without any health status while SNMP answers. Must be much more than {$IDRAC6.INTERVAL.SLOW}.
     - macro: '{$IDRAC6.SILENT.TIME}'
       value: 30m
       description: Average threshold for the time without any SNMP answer.

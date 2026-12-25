@@ -27,7 +27,7 @@ the second group of alerts uses.
 | Dell iDRAC6: System has been in critical state for {$IDRAC6.CRITICAL.TIME} | HIGH | 10m | The standard alert is *Average*, for a passing state and for a dead part alike | Failed fan or power supply |
 | Dell iDRAC6: No SNMP answer for {$IDRAC6.SILENT.TIME}, remote management is lost | AVERAGE | 30m | The standard alert is a *Warning* after 5 minutes, and says nothing when the availability is unknown | **Seen in production**: silent for 26 hours, and for 1 hour |
 | Dell iDRAC6: Controller keeps restarting (>={$IDRAC6.RESTART.COUNT.MAX} times in 24h) | AVERAGE | 3 in 24h. Measured: 2 at most, during maintenance | Each restart is only an *Information* | Hung or failing iDRAC6 |
-| Dell iDRAC6: Health status is no longer reported | AVERAGE | 13h (the value is stored every 6h at least), while SNMP answers | The last state, often "ok", stays displayed | Internal service of the iDRAC6 stopped |
+| Dell iDRAC6: Health status is no longer reported | AVERAGE | 13h, while SNMP answers | The last state, often "ok", stays displayed | Internal service of the iDRAC6 stopped |
 | Dell iDRAC6: Health status is unknown | WARNING | "other", "unknown" or a value outside the MIB, more than 10 minutes after a start | No standard alert looks at these values | Sensors not read by the iDRAC6 |
 | Dell iDRAC6: Health status changes again and again (>={$IDRAC6.STATUS.CHANGES.MAX} times in 24h) | WARNING | 4 in 24h. Measured: 0 in 16 days | Each problem closes on its own | Loose cable, fan at the edge of its limit |
 | Dell iDRAC6: Management address has changed | WARNING | immediately, closes within 12h | After a reset to default settings, the password is the default one | Reset, wrong change, intrusion |
@@ -71,6 +71,7 @@ Thresholds are those of the server itself. Each alert shows the text of the even
 | Alert | Change | Reason |
 |---|---|---|
 | Dell iDRAC6: Controller has been restarted | silent when "Controller keeps restarting" applies | One alert for one fault |
+| Dell iDRAC6: System status is in warning state | closes at the next reading after "critical state", instead of up to 6 hours later: the health status is stored at each reading | When one value closes both alerts, Zabbix closes the one that waits for the other at the next stored value |
 
 ## One failure, sometimes several alerts
 

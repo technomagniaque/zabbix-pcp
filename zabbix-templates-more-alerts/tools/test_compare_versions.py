@@ -212,6 +212,33 @@ class CompareTest(unittest.TestCase):
             self.setUp()
             self.assertEqual(self.quiet(expression, recovery), [], expression)
 
+    # --- end of a dependent alert, lost until the next stored value
+    def late(self, steps: list[dict] | None, expression: str = "last(/H/k.load)>3", other: str = "last(/H/k.load)>5", recovery: str | None = None) -> list[str]:
+        self.items[0]["preprocessing"] = steps or []
+        self.add_trigger(name="Load is critical", expression=other)
+        self.add_trigger(name="Load is raised", expression=expression, recovery_expression=recovery, dependencies=[{"name": "Load is critical", "expression": other}])
+        return cv.check_late_closing(self.ext)
+
+    @staticmethod
+    def heartbeat(value: str) -> list[dict]:
+        return [{"type": "DISCARD_UNCHANGED_HEARTBEAT", "parameters": [value]}]
+
+    def test_dependent_alert_that_waits_for_a_rare_value_is_reported(self) -> None:
+        self.tpl["macros"].append({"macro": "{$X.HEARTBEAT}", "value": "1h", "description": "d"})
+        for steps in (self.heartbeat("6h"), self.heartbeat("301"), self.heartbeat("{$X.HEARTBEAT}"), self.heartbeat("{$X.UNKNOWN}"), [{"type": "DISCARD_UNCHANGED", "parameters": [""]}]):
+            self.items[0]["triggers"] = []
+            errors = self.late(steps)
+            self.assertEqual(len(errors), 1, steps)
+            self.assertIn("Load is raised", errors[0])
+
+    def test_dependent_alert_evaluated_often_passes(self) -> None:
+        rare = self.heartbeat("6h")
+        for steps, extra in ((None, {}), (self.heartbeat("1m"), {}), (self.heartbeat("5m"), {}), (rare, {"other": "last(/H/k.mem)>5"}),
+                             (rare, {"expression": "last(/H/k.load)>3 and last(/H/k.mem)>0"}), (rare, {"recovery": "last(/H/k.load)<3 or last(/H/k.mem)=0"}),
+                             (rare, {"expression": "last(/H/k.load)>3 and nodata(/H/k.load,1h)=0"})):
+            self.setUp()
+            self.assertEqual(self.late(steps, **extra), [], (steps, extra))
+
     # --- UUID
     def test_shared_uuid_is_reported(self) -> None:
         self.assertEqual(cv.check_uuids(self.base, self.ext), [])
