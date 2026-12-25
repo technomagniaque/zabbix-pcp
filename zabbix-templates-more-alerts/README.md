@@ -78,11 +78,24 @@ bash <name>/tools/run_checks.sh --static-only
 tools/disposable-zabbix.sh up
 tools/disposable-zabbix.sh run python3 -B tools/live_test.py <name>
 tools/disposable-zabbix.sh run python3 -B tools/live_errors.py <name>   # unreadable values
+tools/disposable-zabbix.sh run python3 -u -B tools/live_defaults.py <name>   # default macros, about 5 minutes per file
 tools/disposable-zabbix.sh down
 ```
 
 Play the live tests of the extended templates **one at a time**: several of them send one document per second and expect the server to
 keep up. With six at once on one disposable server, `nut`, `dell-idrac6` and `linux-hw-gpu` reported false failures.
+
+**`tools/live_defaults.py` must pass before a template is merged.** The other live tests shorten some macros, so they do not see a default
+value that Zabbix refuses to evaluate: two alerts that could never fire were merged that way. This one changes no macro. On a host without data, with
+its first values, then with 26 hours of history, no item may be unsupported and no alert may stay in the unknown state. "Waiting for data" is
+normal and ends by itself. The alerts it lists as open come from values that never change: read them, but they are not errors.
+
+- **Send values in the order of time.** After a value of now, older ones are not seen by functions such as `avg(1d:now-1h)`, which then answer
+  "not enough data" although the values are in the database.
+- **An open alert freezes the state of those that depend on it.** Zabbix does not record it until the first value after the open alert closes.
+  An unknown state can thus be hidden, or remain although it has ended. The tool removes the dependencies from its copy.
+- **Use a recent server.** Its caches fill up with the hosts of the previous tests. The tool stops when one is full. `ZBX_POD=<name>` in front of
+  each command of `disposable-zabbix.sh` starts and uses another server.
 
 With Docker instead of Podman, set `ENGINE=docker` for every command of `disposable-zabbix.sh`. The commands then run in a container of
 the image `zbx-live-tools`, which sees this repository only; its recipe is at the top of the script.
@@ -114,6 +127,8 @@ To add a template:
 3. Copy `COMPARISON.template.md` to `<name>/COMPARISON.md` and fill it in. The check reads the first two columns.
 4. Write `<name>/tools/live_scenarios.py`: every added alert must fire once and recover.
    Add `UNREADABLE`, the values of a source that stops answering: no item may become unsupported (`tools/live_errors.py`).
+   Optional: `defaults()`, the values that must open some alerts with the default macros, such as those that read trends (see `linux-pcp/`).
+5. Run `tools/live_defaults.py`, which is required before the merge.
 
 Rules for an added alert: it says what to do; it lasts long enough to ignore peaks; it recovers with a margin; one cause raises
 one alert (dependencies); its threshold is a macro based on measured values; it has operational data and a `scope` tag.

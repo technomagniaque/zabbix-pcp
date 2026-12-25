@@ -8,6 +8,7 @@ Here the host has no macro of its own, and receives ordinary values, in three ca
 values, and a host with 26 hours of history and trends. No item or discovery rule may be unsupported. A trigger may be in the unknown state only
 while it waits for data, which Zabbix does by design and which ends by itself; these are counted as "waiting". After 26 hours of history the only
 accepted reasons are a nodata() window that has not elapsed since the host was created, and an item that has no previous value to compare with.
+Dependencies between alerts are removed from the test copy, so more alerts are open than on a real host.
 
 ``FOLDER/tools/live_scenarios.py`` gives the values. The first value of each key in ``timeline()`` is the ordinary one, then ``live(0)`` for
 the other keys. Optional: ``defaults()`` returns ({key: value}, [text of an alert]): pushed at the end of the third case, these values must
@@ -64,6 +65,18 @@ def ordinary(sc, clock: int) -> dict[str, object]:
     if time.time() - started > 5:  # a very long scenario: its first values serve for every clock
         SLOW[sc.__file__] = values
     return values
+
+
+def without_dependencies(node) -> None:
+    """While the alert that a trigger depends on is open, Zabbix does not record the state of this trigger: it would hide an unknown state,
+    or keep one that has ended. Both were seen."""
+    if isinstance(node, dict):
+        if "expression" in node:
+            node.pop("dependencies", None)
+        node = list(node.values())
+    if isinstance(node, list):
+        for v in node:
+            without_dependencies(v)
 
 
 class Host:
@@ -134,6 +147,7 @@ def run(api: lt.Api, folder: Path, path: Path) -> list[str]:
     for node in tpl["items"] + [p for r in tpl.get("discovery_rules", []) for p in [r, *r["item_prototypes"]]]:
         if node.get("type") == "TRAP":
             node.pop("snmp_oid", None)
+    without_dependencies(copy)
     template = api.load(lt.extend.render(copy), name)
 
     new = Host(api, template)
