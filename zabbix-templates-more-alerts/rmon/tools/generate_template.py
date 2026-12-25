@@ -18,7 +18,7 @@ import extend  # noqa: E402
 VERSION = "7.0-1"
 FILES = ["template_rmon_snmp.yaml"]
 STATS, CONTROL, ENTRIES, RULE = "rmon.ether.stats.get", "rmon.ether.control.get", "rmon.ether.entries", "rmon.ether.discovery"
-UPTIME, STORM, ERRORS, TOTAL = "rmon.system.uptime[sysUpTime.0]", "rmon.ether.storm.ports", "rmon.ether.errors.ports", "rmon.ether.pkts.total"
+UPTIME, STORM, ERRORS, ACTIVE = "rmon.system.uptime[sysUpTime.0]", "rmon.ether.storm.ports", "rmon.ether.errors.ports", "rmon.ether.active.ports"
 WEEK = "168h:now/h-24h"  # hourly trends of 7 days; the last 24 hours are left out, or a surge would become its own reference
 NAME = "{#IFNAME}"
 
@@ -95,9 +95,9 @@ def build(filename: str) -> dict:
     bad = add_item(ERRORS, "Ports with frame errors",
                    "Number of ports whose frame errors, averaged over 5 minutes, are above {$RMON.CRC.WARN}.",
                    type="CALCULATED", delay="1m", params=f'count(avg_foreach(//{rate.format("errors")},5m),"gt",{m("CRC.WARN")})')
-    total = add_item(TOTAL, "Packets on all ports",
-                     "Sum of the last packet rate of all the ports. A packet that crosses the device is counted on each port that sees it.",
-                     type="CALCULATED", delay="1m", value_type="FLOAT", units="pps", params=f"sum(last_foreach(//{rate.format('pkts')},2m))")
+    # count(), not sum(): sum() of ports without a recent value is an error, and the item would become unsupported
+    active = add_item(ACTIVE, "Ports with traffic", "Number of ports whose last packet rate, read within 2 minutes, is above 0.",
+                      type="CALCULATED", delay="1m", params=f'count(last_foreach(//{rate.format("pkts")},2m),"gt",0)')
     x.tpl["items"].sort(key=lambda i: i["key"])
 
     last1 = "{ITEM.LASTVALUE1}"
@@ -127,10 +127,10 @@ def build(filename: str) -> dict:
           "Time one walk with snmpbulkwalk, then raise {$RMON.INTERVAL.FAST} above three times that duration. If the walk is short, look for lost packets on the way to the device.",
           f"Entries: {last1}", scope="performance", depends=(nodata,))
     frozen = alert("RMON: No packet is counted on any port", "RMON: No packet counted on any port for 4m",
-                   f'count({total},4m)>=3 and count({total},4m,"gt","0")=0 and count({total},1d:now-4m,"gt","0")>0 and count({entries},4m,"gt","0")>=3', "AVERAGE",
+                   f'count({active},4m)>=3 and count({active},4m,"gt","0")=0 and count({active},1d:now-4m,"gt","0")>0 and count({entries},4m,"gt","0")>=3', "AVERAGE",
                    "The device answers but its counters no longer move. Either nothing crosses it any more (look at its uplink), or its statistics are frozen, and then every storm and error alert is blind. "
                    "Compare with the counters on its command line; a restart of the device usually frees them. Closes by itself after 24 hours.",
-                   f"Packets: {last1}", depends=(nodata,), manual_close=True)
+                   f"Ports with traffic: {last1}", depends=(nodata,), manual_close=True)
     n = m("STORM.PORTS.MIN")
     loop = alert("RMON: Broadcast storm on several ports", f"RMON: Broadcast storm on several ports at once (>={n} ports above {m('BCAST.PPS.WARN')} pps)",
                  f'count({storm},90s)>=2 and min({storm},90s)>={n} and count({entries},5m,"gt","0")>0', "HIGH",

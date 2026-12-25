@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_template as g  # noqa: E402
 
 # nodata() reads the real time, and the values of the timeline are old: without this, "No statistics data" would hide all the others.
-MACROS = {"{$RMON.NODATA.TIMEOUT}": "40d", '{$RMON.IF.CRITICAL:"port2"}': "1", '{$RMON.IF.CRITICAL:"port3"}': "1"}
+# A pushed value older than the history period is dropped, trends included: the scenario needs four weeks of trends.
+MACROS = {"{$RMON.NODATA.TIMEOUT}": "40d", "{$RMON.HISTORY}": "60d", '{$RMON.IF.CRITICAL:"port2"}': "1", '{$RMON.IF.CRITICAL:"port3"}': "1"}
 MAX_PROBLEMS: dict[str, int] = {}
 LIVE_SECONDS = 60
 MIN, HOUR, HOURS = 60, 3600, 29 * 24
@@ -97,9 +98,9 @@ def timeline(now: int) -> list[tuple]:
     first = start - HOURS * HOUR
     switch, out = Switch(first), []
 
-    def values(clock: int, walk: str | None, storm: int = 0, bad: int = 0, total: float = 20000) -> None:
+    def values(clock: int, walk: str | None, storm: int = 0, bad: int = 0, active: int = 13) -> None:
         up = clock - first + 5000
-        out.extend((clock, k, v) for k, v in ((g.STATS, walk), (g.UPTIME, up * 100), (g.STORM, storm), (g.ERRORS, bad), (g.TOTAL, total)) if v is not None)
+        out.extend((clock, k, v) for k, v in ((g.STATS, walk), (g.UPTIME, up * 100), (g.STORM, storm), (g.ERRORS, bad), (g.ACTIVE, active)) if v is not None)
 
     out.append((first, g.CONTROL, control()))
     for h in range(HOURS):
@@ -122,7 +123,7 @@ def timeline(now: int) -> list[tuple]:
             walk = EMPTY
         elif what == "stopped" or what == "holes" and i % 3:
             walk = None
-        values(clock, walk, 3 if what == "loop" else 0, 4 if what == "errors" else 0, 0 if what in ("frozen", "stopped", "gone") else 20000)
+        values(clock, walk, 3 if what == "loop" else 0, 4 if what == "errors" else 0, 0 if what in ("frozen", "stopped", "gone") else 13)
     return out
 
 
@@ -154,5 +155,5 @@ def bare_timeline(now: int) -> list[tuple]:
                 if c.startswith("s") or p == 2 and c not in ("octets", "pkts", "bcast", "mcast"):
                     continue
                 lines.append(f".{ES}.{column}.{p} = Counter32: {int(USUAL.get(c, 0) * i * MIN)}")
-        out += [(clock, k, v) for k, v in ((g.STATS, "\n".join(lines)), (g.UPTIME, (1000 + i * MIN) * 100), (g.STORM, 0), (g.ERRORS, 0), (g.TOTAL, 2000))]
+        out += [(clock, k, v) for k, v in ((g.STATS, "\n".join(lines)), (g.UPTIME, (1000 + i * MIN) * 100), (g.STORM, 0), (g.ERRORS, 0), (g.ACTIVE, 2))]
     return out

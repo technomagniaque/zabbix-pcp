@@ -3,7 +3,7 @@ added:
   'item:rmon.system.uptime[sysUpTime.0]': one small SNMP request per minute; the only proof that the device still answers when the walk of its statistics does not
   'item:rmon.ether.storm.ports': computed by the server, no request to the device; a loop is seen on several ports, which no alert on one port can tell
   'item:rmon.ether.errors.ports': same, for a cause shared by several ports
-  'item:rmon.ether.pkts.total': same, for counters that no longer move
+  'item:rmon.ether.active.ports': same, for counters that no longer move
 changed:
   'trigger:RMON: No statistics data': silent when the device still answers, a more precise alert applies
   'trigger:RMON: etherStatsTable is empty': silent when the table had entries before, a more serious alert applies

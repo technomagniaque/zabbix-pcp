@@ -23,6 +23,19 @@ zabbix_export:
     groups:
     - name: Templates/Network devices
     items:
+    - uuid: 2359503b08584fe18df8210f4771db40
+      name: 'RMON: Ports with traffic'
+      key: rmon.ether.active.ports
+      history: 7d
+      description: Number of ports whose last packet rate, read within 2 minutes, is above 0.
+      type: CALCULATED
+      delay: 1m
+      params: count(last_foreach(//rmon.ether.pkts.rate[*],2m),"gt",0)
+      tags:
+      - tag: component
+        value: network
+      - tag: rmon
+        value: status
     - uuid: 14bfcd91b9f448b9a1a38a3fef959530
       name: 'RMON: Get etherStats control data'
       type: SNMP_AGENT
@@ -142,21 +155,6 @@ zabbix_export:
       type: CALCULATED
       delay: 1m
       params: count(avg_foreach(//rmon.ether.errors.rate[*],5m),"gt",{$RMON.CRC.WARN})
-      tags:
-      - tag: component
-        value: network
-      - tag: rmon
-        value: status
-    - uuid: 4446edf420a6412eb5e6d028952a3277
-      name: 'RMON: Packets on all ports'
-      key: rmon.ether.pkts.total
-      history: 7d
-      description: Sum of the last packet rate of all the ports. A packet that crosses the device is counted on each port that sees it.
-      type: CALCULATED
-      delay: 1m
-      value_type: FLOAT
-      units: pps
-      params: sum(last_foreach(//rmon.ether.pkts.rate[*],2m))
       tags:
       - tag: component
         value: network
@@ -1112,7 +1110,7 @@ zabbix_export:
           description: This port is declared as important with {$RMON.IF.CRITICAL}, and not one packet was counted. Even an idle link carries some broadcasts, so the link is down or the device at the other end is dead. Look at the cable, the module and the power of that device.
           dependencies:
           - name: 'RMON: No packet is counted on any port'
-            expression: count(/RMON by SNMP extended alerts/rmon.ether.pkts.total,4m)>=3 and count(/RMON by SNMP extended alerts/rmon.ether.pkts.total,4m,"gt","0")=0 and count(/RMON by SNMP extended alerts/rmon.ether.pkts.total,1d:now-4m,"gt","0")>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,4m,"gt","0")>=3
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.active.ports,4m)>=3 and count(/RMON by SNMP extended alerts/rmon.ether.active.ports,4m,"gt","0")=0 and count(/RMON by SNMP extended alerts/rmon.ether.active.ports,1d:now-4m,"gt","0")>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,4m,"gt","0")>=3
           - name: 'RMON: No statistics data'
             expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
           tags:
@@ -1886,10 +1884,10 @@ zabbix_export:
     - tag: scope
       value: availability
   - uuid: 1bc77b3dbdbf4c6094c4443261df7760
-    expression: count(/RMON by SNMP extended alerts/rmon.ether.pkts.total,4m)>=3 and count(/RMON by SNMP extended alerts/rmon.ether.pkts.total,4m,"gt","0")=0 and count(/RMON by SNMP extended alerts/rmon.ether.pkts.total,1d:now-4m,"gt","0")>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,4m,"gt","0")>=3
+    expression: count(/RMON by SNMP extended alerts/rmon.ether.active.ports,4m)>=3 and count(/RMON by SNMP extended alerts/rmon.ether.active.ports,4m,"gt","0")=0 and count(/RMON by SNMP extended alerts/rmon.ether.active.ports,1d:now-4m,"gt","0")>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,4m,"gt","0")>=3
     name: 'RMON: No packet is counted on any port'
     event_name: 'RMON: No packet counted on any port for 4m'
-    opdata: 'Packets: {ITEM.LASTVALUE1}'
+    opdata: 'Ports with traffic: {ITEM.LASTVALUE1}'
     priority: AVERAGE
     description: The device answers but its counters no longer move. Either nothing crosses it any more (look at its uplink), or its statistics are frozen, and then every storm and error alert is blind. Compare with the counters on its command line; a restart of the device usually frees them. Closes by itself after 24 hours.
     manual_close: 'YES'
