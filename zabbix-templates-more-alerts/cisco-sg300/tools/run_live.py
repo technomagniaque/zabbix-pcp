@@ -25,6 +25,12 @@ def fire_then_bare(api, folder, filename, scenarios):
     print(f"  computer switched off in the evening: {len(calm)} alerts checked, opened: {opened}")
     errors += [f"must stay calm: {n}" for n, p in opened.items() if p > 1] + ([] if calm and opened else ["the computer port was not tested"])
 
+    # Only the port that is really in half duplex: every other one loses its link and gets it back at some time
+    half = {t["description"] for t in api("trigger.get", {"hostids": filled["hostid"], "output": ["description"]}) if "half-duplex" in t["description"]
+            and api("event.get", {"objectids": t["triggerid"], "source": 0, "object": 0, "output": ["eventid"]})}
+    print(f"  half duplex opened: {sorted(half)}")
+    errors += [f"half duplex: opened {sorted(half)}"] if len(half) != 1 or f"gi{sc.HALF}(" not in "".join(half) else []
+
     base, doc = (yaml.safe_load((d / filename).read_text(encoding="utf-8")) for d in (lt.cv.STANDARD / folder.name, folder))
     added = lt.cv.added_triggers(base, doc)
     host = f"bare-{int(time.time())}"

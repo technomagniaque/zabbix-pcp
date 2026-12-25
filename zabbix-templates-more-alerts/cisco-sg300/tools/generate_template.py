@@ -336,6 +336,14 @@ def build(filename: str) -> dict:
     disabled = alert(IF_RULE, port_if + "Important port has been disabled", "", f"{critical}=1 and last({admin})=2", "AVERAGE",
                      "This port is declared as important with {$SG300.IF.CRITICAL}, but it is switched off in the configuration. If it was a mistake, enable it again. "
                      "If it is no longer used, remove the macro.", f"Administrative status: {last1}")
+    # A port without link answers half duplex. When the link comes back, its state is stored just before its duplex: with the last values
+    # only, the alert opened and closed within the same second at each return of a link. The duplex is stored at each reading to be counted.
+    duplex, half = r(f"sg300.if.duplex[{NAME}]"), standard(port_if + "In half-duplex mode")
+    for i in rules[IF_RULE]["item_prototypes"]:
+        if i["key"].startswith("sg300.if.duplex["):
+            i["preprocessing"] = [s for s in i["preprocessing"] if s["type"] != "DISCARD_UNCHANGED_HEARTBEAT"]
+    half["expression"] = (f'count({duplex},5m,"eq","2")>=3 and count({duplex},5m,"ne","2")=0 and last({status})=1 and count({status},13h:now-5m)>0'
+                          f' and last({status},#1:now-5m)=1 and count({status},5m,"ne","1")=0')
     link = standard(port_if + "Link down")
     link["priority"] = "INFO"
     link["description"] += ("\nInformation only in this version: a computer that is switched off does it every evening. Declare the ports that must never go down with {$SG300.IF.CRITICAL}.")

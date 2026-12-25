@@ -1074,9 +1074,6 @@ zabbix_export:
           - '0'
           error_handler: CUSTOM_VALUE
           error_handler_params: '1'
-        - type: DISCARD_UNCHANGED_HEARTBEAT
-          parameters:
-          - 6h
         master_item:
           key: sg300.if.walk
         tags:
@@ -1088,7 +1085,7 @@ zabbix_export:
           name: EtherLike-MIB::dot3StatsDuplexStatus
         trigger_prototypes:
         - uuid: 28d0123c7cb8407eb4add7b56f49e37c
-          expression: last(/Cisco SG300 by SNMP extended alerts/sg300.if.duplex[{#IFNAME}])=2 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])=1
+          expression: count(/Cisco SG300 by SNMP extended alerts/sg300.if.duplex[{#IFNAME}],5m,"eq","2")>=3 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.duplex[{#IFNAME}],5m,"ne","2")=0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}])=1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],13h:now-5m)>0 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],#1:now-5m)=1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.status[{#IFNAME}],5m,"ne","1")=0
           name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): In half-duplex mode'
           opdata: 'Duplex: {ITEM.LASTVALUE1}'
           priority: WARNING
