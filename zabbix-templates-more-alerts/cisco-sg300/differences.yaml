@@ -1,0 +1,54 @@
+# Reasons for every difference with ../../zabbix-templates/cisco-sg300/ (read by ../tools/compare_versions.py).
+added:
+  'item:sg300.config.saved[rlRunningCDBequalToStartupCDB]': one value every 10 minutes; nothing else tells that a restart would lose the last changes
+  'item:sg300.if.change.get': one value per port and per minute; a cut shorter than one minute is invisible in the state of the port
+  'item:sg300.if.ports.up': computed from the interface walk of the standard version, no request to the switch; the only proof that this walk still arrives, and several ports lost at once
+  'item:sg300.poe.counters.get': four values per port every 5 minutes; the state of a port does not tell why it was cut, nor a cut of a few seconds
+  'prototype:sg300.if.lastchange[{#IFNAME}]': unstable link
+  'prototype:sg300.poe.port.lost[{#IFNAME}]': powered device that restarts or is unplugged again and again
+  'prototype:sg300.poe.port.denied[{#IFNAME}]': power refused, shown only as searching in the state of the port
+  'prototype:sg300.poe.port.overload[{#IFNAME}]': port cut by the switch
+  'prototype:sg300.poe.port.short[{#IFNAME}]': same
+changed:
+  'item:sg300.cpu.measurement[rlCpuUtilEnable]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sg300.cpu.util[rlCpuUtilDuringLast5Minutes]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'trigger:Cisco SG300: High CPU utilization': silent when the processor is saturated
+  'item:sg300.cpu.util[rlCpuUtilDuringLastMinute]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:sg300.cpu.util[rlCpuUtilDuringLastSecond]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'trigger:Cisco SG300: Device has been restarted': silent when the alert about repeated restarts applies
+  'trigger:Cisco SG300: No SNMP data collection': silent when the device answers to ping, a more precise alert applies
+  'discovery:sg300.chassis.discovery': finds nothing instead of an error when the switch does not have this table
+  'prototype:sg300.chassis.model[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.chassis.serial[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.chassis.hardware[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.chassis.firmware[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.chassis.software[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'discovery:sg300.fan.discovery': a lost part keeps its items for 7 days, otherwise the loss would switch off its own alert
+  'prototype:sg300.fan.status[{#SNMPINDEX}]': a part that leaves the table counts as notPresent
+  'prototype:sg300.if.status[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'trigger:Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Link down': Information instead of Average, a computer that is switched off opens it; silent when an alert about an important port applies
+  'prototype:sg300.if.admin[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.if.speed[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'discovery:sg300.poe.port.discovery': finds nothing instead of an error when the switch does not have this table
+  'prototype:sg300.poe.port.admin[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.poe.port.status[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'trigger:Cisco SG300: Interface {#IFNAME}: PoE fault': silent when a more precise alert applies
+  'trigger:Cisco SG300: Interface {#IFNAME}: PoE stopped delivering power': same
+  'prototype:sg300.poe.port.class[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.poe.port.power[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.poe.port.voltage[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.poe.port.current[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'discovery:sg300.poe.pse.discovery': same, when the switch no longer gives its PoE table; finds nothing instead of an error on a model without PoE
+  'prototype:sg300.poe.pse.power[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.poe.pse.consumption[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.poe.pse.threshold[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:sg300.poe.pse.status[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'trigger:Cisco SG300: PoE PSE {#SNMPINDEX}: PSE is faulty': silent when the power is cut on all the ports
+  'trigger:Cisco SG300: PoE PSE {#SNMPINDEX}: PSE is off': same
+  'prototype:sg300.poe.pse.util[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'trigger:Cisco SG300: PoE PSE {#SNMPINDEX}: High power budget usage': silent when the budget is exhausted
+  'discovery:sg300.psu.discovery': a lost part keeps its items for 7 days, otherwise the loss would switch off its own alert
+  'prototype:sg300.psu.status[{#SNMPINDEX}]': a part that leaves the table counts as notPresent
+  'prototype:sg300.psu.source[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'valuemap:CISCOSB-HWENVIROMENT::RlEnvMonState': three states of the MIB that the standard version does not know
+removed: {}
