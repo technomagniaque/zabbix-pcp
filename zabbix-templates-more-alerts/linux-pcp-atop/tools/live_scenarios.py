@@ -116,7 +116,7 @@ def timeline(now: int) -> list[tuple]:
         # one value of three is not above the limit: the standard alerts, which want them all, stay silent
         if 420 <= t < 490:
             changes["kernel.cpu.util.idle"] = 11 if t % 3 == 0 else 1
-        if 60 <= t < 128:
+        if 70 <= t < 142:
             changes["disk.dev.util", "sdb"] = 89 if t % 3 == 0 else 99
         if 160 <= t < 173:
             changes["network.interface.running", "eth1"] = t % 2

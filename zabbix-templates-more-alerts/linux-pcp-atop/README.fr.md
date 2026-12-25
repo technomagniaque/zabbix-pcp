@@ -5,7 +5,7 @@ Template Zabbix (export `7.0`, pour Zabbix 7.0, 7.4 et 8.0) pour un serveur ou u
 retient ses écritures, cœur bloqué dans une boucle, programme qui prend toute la mémoire, serveur NFS disparu, lien réseau plein. C'est le
 [template normal](../../zabbix-templates/linux-pcp-atop/), avec les mêmes éléments et les mêmes clés, **35 alertes de plus** et un élément de plus.
 
-**Une machine éteinte, en veille ou qui démarre ne déclenche rien.** Une durée se compte en valeurs vraiment reçues, et une alerte sur des valeurs
+**Une machine éteinte, en veille ou qui démarre ne déclenche rien.** Une durée se compte en valeurs vraiment reçues (rien pendant les 4 premières minutes), et une alerte sur des valeurs
 absentes exige la preuve que la machine tourne.
 
 > Liez cette version **ou** la normale à un hôte, jamais les deux. Pour choisir, et pour passer de l'une à l'autre sans perdre
@@ -41,8 +41,9 @@ Toutes les macros : [README anglais](README.md#macros).
 ## Essais
 
 - Importé par le code d'import de Zabbix 7.0, 7.4 et 8.0.
+- Les expressions ont été calculées hors de Zabbix avec les valeurs de `tools/live_scenarios.py` : chacune des 35 alertes ajoutées et des 15 corrigées s'est ouverte une fois puis refermée, et rien ne s'est ouvert pendant que la machine était éteinte ou démarrait. Cela ne remplace pas l'essai ci-dessous.
 - **Pas encore fait** : essai réel sur un Zabbix jetable, et évaluation avec les macros d'origine.
-- **Pas d'essai sur un vrai hôte.** Les seuils n'ont pas été comparés à un vrai historique.
+- **Pas d'essai sur un vrai hôte.** Les seuils n'ont pas été comparés à un vrai historique. Le sens et l'unité des valeurs principales ont été lus avec `pminfo` sur une machine.
 
 ## Licence
 

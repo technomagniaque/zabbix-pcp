@@ -86,8 +86,9 @@ The macros of the standard version are unchanged. Added ones:
 ## Tested
 
 - Imported by the import code of Zabbix 7.0, 7.4 and 8.0.
+- The expressions were calculated outside Zabbix on the values of `tools/live_scenarios.py`: each of the 35 added alerts and the 15 corrected ones opened once and closed, and nothing opened while the computer was switched off or starting. This does not replace the test below.
 - **Not yet done**: live test on a disposable Zabbix server, and evaluation with the default macros.
-- **Not tested on a real host.** The thresholds were not compared with a real history.
+- **Not tested on a real host.** The thresholds were not compared with a real history. The meaning and the unit of the main values were read with `pminfo` on one computer.
 
 ## Validation
 

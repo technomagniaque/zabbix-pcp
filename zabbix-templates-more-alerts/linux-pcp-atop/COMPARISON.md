@@ -19,7 +19,7 @@ The thresholds were **not compared with the history of a real host**. They are m
 | Situation | What happens |
 |---|---|
 | Switched off, asleep, out of the network | nothing. An alert about missing values also needs recent values from pmcd |
-| Starting up, waking up | nothing during the first 5 minutes, even if everything is busy: durations are counted in values received |
+| Starting up, waking up | nothing during the first 4 minutes, even if everything is busy: durations are counted in values received. Exception: an interruption shorter than a minute is not seen as a start |
 | Agent ready before pmcd | nothing for the first minute (the standard version can raise a *High* alert) |
 | Problem already open when the computer is switched off | an alert about missing values closes, the others stay open until the next values |
 
@@ -109,7 +109,7 @@ these pairs remain:
 
 | Alerts | Change | Why |
 |---|---|---|
-| The 14 standard alerts that read a measure | They also need most of the values of their period, and 5 minutes of values within the last 10 | `min(x,3m)>90` is true with one value alone. When a computer starts or wakes up, the first busy second opened the alert |
+| The 14 standard alerts that read a measure | They also need most of the values of their period, and of the last 5 minutes | `min(x,3m)>90` is true with one value alone. When a computer starts or wakes up, the first busy second opened the alert |
 | PCP atop: pmcd unreachable by Agent 2 plugin | Two minutes without pmcd, with at least one minute of readings, instead of the maximum over 30 seconds. `{$ATOP.COLLECTOR.ALERTS}` can switch it off | Same reason, when the agent is ready before pmcd |
 
 When a host moves from one version to the other, the 15 previous alerts stay on it without a template: delete them by hand

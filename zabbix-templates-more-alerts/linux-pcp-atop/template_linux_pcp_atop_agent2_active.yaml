@@ -162,11 +162,11 @@ zabbix_export:
       units: '%'
       triggers:
       - uuid: ced9f09b553442f18184ebab2620083a
-        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: CPU utilization high (>{$ATOP.CPU.WARN}%)'
         opdata: '{ITEM.LASTVALUE1}%'
         priority: WARNING
-        description: Total CPU utilization stayed above {$ATOP.CPU.WARN}% for 3 minutes. The computer must have been running for 5 minutes.
+        description: Total CPU utilization stayed above {$ATOP.CPU.WARN}% for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: performance
@@ -174,7 +174,7 @@ zabbix_export:
         - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
           expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
         - name: 'PCP atop: CPU PSI pressure elevated'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
           expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
           recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
@@ -188,9 +188,9 @@ zabbix_export:
         description: The standard alert wants every second above the limit, and a single quiet second hides it. If no long job is expected, a program is stuck in a loop. Look at the item Top 5 CPU consumers (average since each process started) and at top.
         dependencies:
         - name: 'PCP atop: CPU utilization high (>{$ATOP.CPU.WARN}%)'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: CPU PSI pressure elevated'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
           expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
           recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
@@ -233,11 +233,11 @@ zabbix_export:
       units: '%'
       triggers:
       - uuid: 154cab7e84a64ad487f84fd8b8110077
-        expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
         opdata: '{ITEM.LASTVALUE1}%'
         priority: HIGH
-        description: Available Linux memory stayed below {$ATOP.MEM.AVAIL.PCT.CRIT}% of physical RAM for 3 minutes. The computer must have been running for 5 minutes.
+        description: Available Linux memory stayed below {$ATOP.MEM.AVAIL.PCT.CRIT}% of physical RAM for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: capacity
@@ -513,11 +513,11 @@ zabbix_export:
       units: '%'
       triggers:
       - uuid: e18f3cfabfb1442f860813d0698361db
-        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.wait,3m)>{$ATOP.IOWAIT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.wait,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.wait,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.wait,3m)>{$ATOP.IOWAIT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.wait,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.wait,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: CPU I/O wait high (>{$ATOP.IOWAIT.WARN}%)'
         opdata: '{ITEM.LASTVALUE1}%'
         priority: WARNING
-        description: CPU time spent waiting on block I/O stayed above {$ATOP.IOWAIT.WARN}% for 3 minutes. The computer must have been running for 5 minutes.
+        description: CPU time spent waiting on block I/O stayed above {$ATOP.IOWAIT.WARN}% for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: performance
@@ -525,7 +525,7 @@ zabbix_export:
         - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
           expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
         - name: 'PCP atop: I/O PSI full stall critical'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Programs wait for storage most of the time (>{$ATOP.PSI.IO.SOME.WARN}% for 30m)'
           expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.some.10s,30m)>{$ATOP.PSI.IO.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.some.10s,30m)*{$ATOP.FAST.INTERVAL}>=0.8*30m
           recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.some.10s,5m)<=0.7*{$ATOP.PSI.IO.SOME.WARN}
@@ -936,11 +936,11 @@ zabbix_export:
       units: /s
       triggers:
       - uuid: 7b044d3916464b979e3e57df40886c51
-        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.swap.pagesout,3m)>{$ATOP.SWAP.OUT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.swap.pagesout,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.swap.pagesout,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.swap.pagesout,3m)>{$ATOP.SWAP.OUT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.swap.pagesout,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.swap.pagesout,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: Active swap page-out activity'
         opdata: '{ITEM.LASTVALUE1} pages/s'
         priority: WARNING
-        description: Sustained swap page-out rate exceeded {$ATOP.SWAP.OUT.WARN}/s for 3 minutes. The computer must have been running for 5 minutes.
+        description: Sustained swap page-out rate exceeded {$ATOP.SWAP.OUT.WARN}/s for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: capacity
@@ -948,9 +948,9 @@ zabbix_export:
         - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
           expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
         - name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
-          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Memory PSI full stall critical'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Programs are slowed down by the lack of memory (>{$ATOP.PSI.MEM.SOME.WARN}% for 10m)'
           expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.some.10s,10m)>{$ATOP.PSI.MEM.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.some.10s,10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
           recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.some.10s,5m)<=0.5*{$ATOP.PSI.MEM.SOME.WARN}
@@ -1032,11 +1032,11 @@ zabbix_export:
         value: pcp
       triggers:
       - uuid: 99c91b3bf1b140a4ae74ca3473db6860
-        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: Uninterruptible (D-state) processes elevated'
         opdata: blocked={ITEM.LASTVALUE1}
         priority: WARNING
-        description: Number of processes blocked in uninterruptible I/O wait exceeded {$ATOP.PROC.BLOCKED.WARN} for 3 minutes. The computer must have been running for 5 minutes.
+        description: Number of processes blocked in uninterruptible I/O wait exceeded {$ATOP.PROC.BLOCKED.WARN} for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: performance
@@ -1047,7 +1047,7 @@ zabbix_export:
           expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)>{$ATOP.PROC.BLOCKED.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
           recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.BLOCKED.HIGH}/2
         - name: 'PCP atop: I/O PSI full stall critical'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Programs wait for storage most of the time (>{$ATOP.PSI.IO.SOME.WARN}% for 30m)'
           expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.some.10s,30m)>{$ATOP.PSI.IO.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.some.10s,30m)*{$ATOP.FAST.INTERVAL}>=0.8*30m
           recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.some.10s,5m)<=0.7*{$ATOP.PSI.IO.SOME.WARN}
@@ -1075,9 +1075,9 @@ zabbix_export:
           expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)>{$ATOP.PROC.BLOCKED.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
           recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.BLOCKED.HIGH}/2
         - name: 'PCP atop: Uninterruptible (D-state) processes elevated'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: I/O PSI full stall critical'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Programs wait for storage most of the time (>{$ATOP.PSI.IO.SOME.WARN}% for 30m)'
           expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.some.10s,30m)>{$ATOP.PSI.IO.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.some.10s,30m)*{$ATOP.FAST.INTERVAL}>=0.8*30m
           recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.some.10s,5m)<=0.7*{$ATOP.PSI.IO.SOME.WARN}
@@ -1166,11 +1166,11 @@ zabbix_export:
         value: pcp
       triggers:
       - uuid: 8604bd622a884a2fb7da52fda29ad1f2
-        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.defunct,5m)>{$ATOP.PROC.ZOMBIE.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.defunct,5m)*{$ATOP.FAST.INTERVAL}>=0.6*5m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.defunct,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.defunct,5m)>{$ATOP.PROC.ZOMBIE.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.defunct,5m)*{$ATOP.FAST.INTERVAL}>=0.6*5m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.defunct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: Zombie processes accumulated'
         opdata: zombies={ITEM.LASTVALUE1}
         priority: INFO
-        description: Number of zombie (defunct) processes exceeded {$ATOP.PROC.ZOMBIE.WARN} for 5 minutes. The computer must have been running for 5 minutes.
+        description: Number of zombie (defunct) processes exceeded {$ATOP.PROC.ZOMBIE.WARN} for 5 minutes. The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: availability
@@ -1339,11 +1339,11 @@ zabbix_export:
         value: pcp
       triggers:
       - uuid: 0d2168c5cea646089fafaf43a23737d8
-        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.load.1m,5m)>(last(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.hinv.ncpu)*{$ATOP.LOAD.PER_CPU.WARN}) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.load.1m,5m)*{$ATOP.FAST.INTERVAL}>=0.6*5m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.load.1m,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.load.1m,5m)>(last(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.hinv.ncpu)*{$ATOP.LOAD.PER_CPU.WARN}) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.load.1m,5m)*{$ATOP.FAST.INTERVAL}>=0.6*5m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.load.1m,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: Load average high per CPU'
         opdata: load={ITEM.LASTVALUE1}, ncpu={ITEM.LASTVALUE2}
         priority: WARNING
-        description: 1-minute load average exceeded {$ATOP.LOAD.PER_CPU.WARN} * CPU cores for 5 minutes. The computer must have been running for 5 minutes.
+        description: 1-minute load average exceeded {$ATOP.LOAD.PER_CPU.WARN} * CPU cores for 5 minutes. The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: performance
@@ -1354,19 +1354,19 @@ zabbix_export:
           expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.load.5m,15m)>{$ATOP.LOAD.PER_CPU.HIGH}*last(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.hinv.ncpu) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.load.5m,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
           recovery_expression: last(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.load.5m)<=0.7*{$ATOP.LOAD.PER_CPU.HIGH}*last(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.hinv.ncpu)
         - name: 'PCP atop: CPU utilization high (>{$ATOP.CPU.WARN}%)'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.cpu.util.total,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: CPU PSI pressure elevated'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
           expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
           recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
         - name: 'PCP atop: I/O PSI full stall critical'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Very many processes are blocked (>{$ATOP.PROC.BLOCKED.HIGH} for 5m)'
           expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)>{$ATOP.PROC.BLOCKED.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
           recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.BLOCKED.HIGH}/2
         - name: 'PCP atop: Uninterruptible (D-state) processes elevated'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
     - uuid: 5399e42429a94924813759b57596ea9b
       name: 'PCP atop (1s): Load average 5m'
       type: DEPENDENT
@@ -1430,11 +1430,11 @@ zabbix_export:
       units: '%'
       triggers:
       - uuid: 51d47d0216574867a3ac8421d71660b4
-        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.cpu.some.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: CPU PSI pressure elevated'
         opdata: cpu.some.avg10={ITEM.LASTVALUE1}%
         priority: WARNING
-        description: Linux PSI cpu some avg10 exceeded {$ATOP.PSI.CPU.WARN}% for 3 minutes. The computer must have been running for 5 minutes.
+        description: Linux PSI cpu some avg10 exceeded {$ATOP.PSI.CPU.WARN}% for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: performance
@@ -1509,9 +1509,9 @@ zabbix_export:
         description: The kernel spends its time freeing memory, or reading again what it has just freed. It is the step before a computer that freezes. Close programs, starting with the item Top 5 memory consumers, or add memory.
         dependencies:
         - name: 'PCP atop: Memory PSI full stall critical'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         - name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
-          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         tags:
         - tag: scope
           value: capacity
@@ -1538,11 +1538,11 @@ zabbix_export:
       units: '%'
       triggers:
       - uuid: 0691cc362a80437ea970652e6deaf12a
-        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: Memory PSI full stall critical'
         opdata: mem.full.avg10={ITEM.LASTVALUE1}%
         priority: HIGH
-        description: Linux PSI memory full avg10 exceeded {$ATOP.PSI.MEM.CRIT}% for 1 minute (thrashing). The computer must have been running for 5 minutes.
+        description: Linux PSI memory full avg10 exceeded {$ATOP.PSI.MEM.CRIT}% for 1 minute (thrashing). The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: capacity
@@ -1550,7 +1550,7 @@ zabbix_export:
         - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
           expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
         - name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
-          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
     - uuid: 124f1f4e23d543a69ceec2fd32b000e5
       name: 'PCP atop (1s): PSI I/O some (10s)'
       type: DEPENDENT
@@ -1583,7 +1583,7 @@ zabbix_export:
         description: Some programs are held up by a disk, a volume or a network share. The alerts about disks and volumes tell which one; iotop tells which program. A backup, a scrub or a large copy explains it.
         dependencies:
         - name: 'PCP atop: I/O PSI full stall critical'
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         tags:
         - tag: scope
           value: performance
@@ -1610,11 +1610,11 @@ zabbix_export:
       units: '%'
       triggers:
       - uuid: 7334d3b004ba4d4185d8df648a2cd9db
-        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         name: 'PCP atop: I/O PSI full stall critical'
         opdata: io.full.avg10={ITEM.LASTVALUE1}%
         priority: HIGH
-        description: Linux PSI io full avg10 exceeded {$ATOP.PSI.IO.CRIT}% for 1 minute. The computer must have been running for 5 minutes.
+        description: Linux PSI io full avg10 exceeded {$ATOP.PSI.IO.CRIT}% for 1 minute. The computer must have been running for 4 of the last 5 minutes.
         tags:
         - tag: scope
           value: performance
@@ -1922,11 +1922,11 @@ zabbix_export:
         units: ms
         trigger_prototypes:
         - uuid: 223873520ce040e6984a285c0914f73b
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)>{$ATOP.DISK.AWAIT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)>{$ATOP.DISK.AWAIT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
           name: 'PCP atop Disk [{#PCP.INST}]: Latency await high (>{$ATOP.DISK.AWAIT.WARN} ms)'
           opdata: '{ITEM.LASTVALUE1} ms'
           priority: WARNING
-          description: Average block device I/O await latency exceeded {$ATOP.DISK.AWAIT.WARN} ms for 3 minutes. The computer must have been running for 5 minutes.
+          description: Average block device I/O await latency exceeded {$ATOP.DISK.AWAIT.WARN} ms for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
           tags:
           - tag: scope
             value: performance
@@ -2063,11 +2063,11 @@ zabbix_export:
         units: '%'
         trigger_prototypes:
         - uuid: 615f2ffd46324646808ceec7ba9c7278
-          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)>{$ATOP.DISK.UTIL.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)>{$ATOP.DISK.UTIL.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
           name: 'PCP atop Disk [{#PCP.INST}]: Utilization high (>{$ATOP.DISK.UTIL.WARN}%)'
           opdata: '{ITEM.LASTVALUE1}%'
           priority: WARNING
-          description: Disk busy percentage exceeded {$ATOP.DISK.UTIL.WARN}% for 3 minutes. The computer must have been running for 5 minutes.
+          description: Disk busy percentage exceeded {$ATOP.DISK.UTIL.WARN}% for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
           tags:
           - tag: scope
             value: performance
@@ -2078,7 +2078,7 @@ zabbix_export:
             expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
             recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],1m)=0
           - name: 'PCP atop Disk [{#PCP.INST}]: Latency await high (>{$ATOP.DISK.AWAIT.WARN} ms)'
-            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)>{$ATOP.DISK.AWAIT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=5m
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)>{$ATOP.DISK.AWAIT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.await[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
           - name: 'PCP atop Disk [{#PCP.INST}]: Reads are extremely slow (>{$ATOP.DISK.READ.MS.HIGH:"{#PCP.INST}"}ms)'
             expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
             recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
@@ -2098,7 +2098,7 @@ zabbix_export:
           description: 'The standard alert wants every second above the limit, and a single quiet second hides it. Find the program with iotop. A scrub, a RAID check or a backup explains it. An NVMe drive can show 100% and still have room: look at its latency.'
           dependencies:
           - name: 'PCP atop Disk [{#PCP.INST}]: Utilization high (>{$ATOP.DISK.UTIL.WARN}%)'
-            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)>{$ATOP.DISK.UTIL.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=5m
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)>{$ATOP.DISK.UTIL.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.util[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
           - name: 'PCP atop Disk [{#PCP.INST}]: Reads are slow (>{$ATOP.DISK.READ.MS.WARN:"{#PCP.INST}"}ms)'
             expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
             recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
@@ -2547,11 +2547,11 @@ zabbix_export:
         units: /s
         trigger_prototypes:
         - uuid: 216dbd7b64f5418a9e92b5e9ff717ca7
-          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)>0 or min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],1m)>0) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)>0 or min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],1m)>0) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
           name: 'PCP atop NIC [{#PCP.INST}]: Interface errors detected'
           opdata: rx={ITEM.LASTVALUE1}/s tx={ITEM.LASTVALUE2}/s
           priority: WARNING
-          description: Network interface sustained RX or TX hardware/driver errors over 1 minute. The computer must have been running for 5 minutes.
+          description: Network interface sustained RX or TX hardware/driver errors over 1 minute. The computer must have been running for 4 of the last 5 minutes.
           tags:
           - tag: scope
             value: availability
@@ -2602,11 +2602,11 @@ zabbix_export:
         units: /s
         trigger_prototypes:
         - uuid: 94eda785724b4e14a94b04348bbc49c0
-          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN} or min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN}) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN} or min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN}) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
           name: 'PCP atop NIC [{#PCP.INST}]: Packet drops detected'
           opdata: rx={ITEM.LASTVALUE1}/s tx={ITEM.LASTVALUE2}/s
           priority: WARNING
-          description: Network interface packet drops exceeded {$ATOP.NET.DROPS.WARN}/s over 1 minute. The computer must have been running for 5 minutes.
+          description: Network interface packet drops exceeded {$ATOP.NET.DROPS.WARN}/s over 1 minute. The computer must have been running for 4 of the last 5 minutes.
           tags:
           - tag: scope
             value: performance
@@ -2734,7 +2734,7 @@ zabbix_export:
         description: The standard alert wants errors at every second for a minute; a bad link gives them in bursts. Change the cable, then the port or the module, and look at ethtool -S.
         dependencies:
         - name: 'PCP atop NIC [{#PCP.INST}]: Interface errors detected'
-          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)>0 or min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],1m)>0) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)>0 or min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],1m)>0) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         tags:
         - tag: scope
           value: performance
@@ -2748,7 +2748,7 @@ zabbix_export:
         description: 'The computer throws packets away because it does not take them fast enough: transfers slow down. Look at ethtool -S and at ethtool -g (raise the size of the rings), and at the interrupts. Packets of an unknown protocol are counted too: raise the limit if a switch sends some all the time.'
         dependencies:
         - name: 'PCP atop NIC [{#PCP.INST}]: Packet drops detected'
-          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN} or min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN}) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=5m
+          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN} or min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN}) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
         tags:
         - tag: scope
           value: performance
@@ -3069,7 +3069,7 @@ zabbix_export:
       expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)>{$ATOP.PROC.BLOCKED.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
       recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.BLOCKED.HIGH}/2
     - name: 'PCP atop: I/O PSI full stall critical'
-      expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+      expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
     tags:
     - tag: scope
       value: performance
@@ -3083,9 +3083,9 @@ zabbix_export:
     description: 'It may be a leak: the kernel will end up killing a program, not always this one. Its name is in the item Top 5 memory consumers. Look at the graph: memory that only goes up is a leak, restart the program. For a database or a virtual machine sized that way, raise the limit.'
     dependencies:
     - name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
-      expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,10m)*{$ATOP.FAST.INTERVAL}>=5m
+      expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
     - name: 'PCP atop: Memory PSI full stall critical'
-      expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,10m)*{$ATOP.FAST.INTERVAL}>=5m
+      expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 active extended alerts/pcp.atop.psi.memory.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
     tags:
     - tag: scope
       value: capacity

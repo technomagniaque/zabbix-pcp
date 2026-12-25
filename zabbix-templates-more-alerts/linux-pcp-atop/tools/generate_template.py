@@ -80,8 +80,8 @@ def lasted(ref: str, window: str) -> str:
 
 
 def running(ref: str, window: str) -> str:
-    """Guard of the standard alerts: most of their short window, and 5 minutes of use within the last 10 (start-up, wake-up)."""
-    return f"count({ref},{window})*{FAST}>=0.6*{window} and count({ref},10m)*{FAST}>=5m"
+    """Guard of the standard alerts: most of their short window, and 4 of the last 5 minutes, so that a quick restart counts as a start."""
+    return f"count({ref},{window})*{FAST}>=0.6*{window} and count({ref},5m)*{FAST}>=0.8*5m"
 
 
 def build(filename: str) -> dict:
@@ -126,7 +126,7 @@ def build(filename: str) -> dict:
         ref, window = re.search(r"(/" + re.escape(x.host) + r"/(?:[^\[,)]|\[[^\]]*\])+),(\d+m)\)", t["expression"]).groups()
         body = f"({t['expression']})" if " or " in t["expression"] else t["expression"]
         t["expression"] = f"{body} and {running(ref, window)}"
-        t["description"] += " The computer must have been running for 5 minutes."
+        t["description"] += " The computer must have been running for 4 of the last 5 minutes."
     down = x.trigger_named("PCP atop: pmcd unreachable by Agent 2 plugin")
     down["description"] += (" Nothing else of this template is watched meanwhile. Look at systemctl status pmcd and at /var/log/pcp/pmcd/pmcd.log. "
                             "If pmcd is running, check that the .metrics files are in /etc/zabbix/pcp-profiles/ and readable by the agent.")
