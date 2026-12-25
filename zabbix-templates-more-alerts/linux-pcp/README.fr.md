@@ -32,7 +32,7 @@ Toutes les macros : [README anglais](README.md#macros).
 ## Essais
 
 - Chaque alerte ajoutée a été déclenchée puis fermée sur un Zabbix 8.0 jetable, avec des valeurs simulées.
-- `tools/live_defaults.py` a aussi évalué chaque alerte avec les macros **d'origine** : aucune n'est dans un état inconnu, et les deux alertes qui lisent les tendances se déclenchent.
+- `../tools/live_defaults.py` a aussi évalué chaque alerte avec les macros **d'origine** : aucune n'est dans un état inconnu, et les deux alertes qui lisent les tendances se déclenchent.
 - Le sens des valeurs NVMe (totaux, et non débits) a été vérifié dans le code source de PCP.
 - **Pas d'essai sur un vrai hôte.** Les seuils n'ont pas été comparés à un vrai historique, et les pannes elles-mêmes ont seulement été simulées.
 
