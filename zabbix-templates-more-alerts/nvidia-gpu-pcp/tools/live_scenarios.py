@@ -49,10 +49,10 @@ def cards(usual: dict, changes: dict | None, lack: tuple = (), only: tuple = ())
     return out
 
 
-def fast(changes: dict | None = None, up: int = 1, age: float = 0.5, ok: int = 1, lack: tuple = ()) -> str:
+def fast(changes: dict | None = None, up: int | None = 1, age: float = 0.5, ok: int = 1, lack: tuple = ()) -> str:
     found = cards(FAST_CARD, changes, lack, only=("identity",))
     n = len(CARDS) - len(lack)
-    return answer({"nvidiasmi.numcards": n, "nvidiasmi.collector.up": up, "nvidiasmi.collector.gpu_present": int(n > 0), **({"nvidiasmi.collector.age": age} if n else {}), **found}, ok)
+    return answer({"nvidiasmi.numcards": n, **({} if up is None else {"nvidiasmi.collector.up": up}), "nvidiasmi.collector.gpu_present": int(n > 0), **({"nvidiasmi.collector.age": age} if n else {}), **found}, ok)
 
 
 def slow(changes: dict | None = None, restarts: int = 0, error: str = "", ok: int = 1, lack: tuple = ()) -> str:
@@ -65,7 +65,8 @@ def cut(restarts: int = 0) -> list[tuple]:
     return [(FAST, fast(up=0, lack=tuple(CARDS))), (SLOW, slow(restarts=restarts, error=NO_DRIVER, lack=tuple(CARDS)))]
 
 
-DISCOVERY = {FAST: fast()}
+# Without collector.up: with one value a minute, this document alone would prove that the collector is running, and every card would "disappear".
+DISCOVERY = {FAST: fast(up=None)}
 
 
 def timeline(now: int) -> list[tuple]:
