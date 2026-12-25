@@ -13,7 +13,8 @@ changed:
   'item:pcp.docker.containers.restarting': same, and counts the containers for which the PMDA answers 4 (measured) instead of 1
   'prototype:docker.paused[{#PCP.INST}]': the PMDA answers 2 (measured) for a paused container; the value becomes 1, which the standard alert expects
   'prototype:docker.restarting[{#PCP.INST}]': the PMDA answers 4 (measured) for a restarting container; the value becomes 1, which the standard alert expects
+  'trigger:Docker PCP: docker PMDA collector stalled or Docker daemon unreachable': count(#1) instead of last(), whose state was unknown on a host without any data
   'trigger:Docker [{#CONTAINER.SHORT_ID}]: Container is paused': depends on the new "was left paused" alert, so that one pause raises one alert
   'trigger:Docker [{#CONTAINER.SHORT_ID}]: Container restarted or restarting': depends on the new "restarts in a loop" alert, so that one failure raises one alert
-  'macro:{$DOCKER.LLD.LIFETIME}': 1 day instead of 7, because the disabled items of removed containers still use the configuration cache (measured, 38 KiB each) until they are deleted
+  'macro:{$DOCKER.LLD.LIFETIME}': 1 day instead of 7, because the disabled items of removed containers still use the configuration cache (measured, 46 KiB each) until they are deleted
 removed: {}

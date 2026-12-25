@@ -104,7 +104,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: performance
@@ -146,7 +146,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: performance
@@ -218,7 +218,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: availability
@@ -294,7 +294,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: notice
@@ -321,7 +321,7 @@ zabbix_export:
       units: s
       triggers:
       - uuid: 4257aecb7caa4dffbeaf4b3c24cfbd3e
-        expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
         opdata: timing={ITEM.LASTVALUE3}s, version={ITEM.LASTVALUE4}
         priority: HIGH
@@ -466,7 +466,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: availability
@@ -487,7 +487,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         - name: 'Docker: No container runs any more (for {$DOCKER.NONE.TIME})'
           expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.containers.running,{$DOCKER.NONE.TIME})=0 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.containers.running,1m:now-{$DOCKER.NONE.TIME})>0 and trendcount(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.containers.running,1h:now/h-{$DOCKER.USUAL.WINDOW})>0 and trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-1h)>0
           recovery_expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.containers.running,2m)>0
@@ -567,7 +567,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: capacity
@@ -700,7 +700,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: availability
@@ -900,7 +900,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: availability
@@ -957,7 +957,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: availability
@@ -1019,7 +1019,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: capacity
@@ -1114,7 +1114,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
           - name: 'Docker [{#CONTAINER.SHORT_ID}]: {#CONTAINER.NAME} restarts in a loop'
             expression: (countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.pid[{#PCP.INST}],15m,"gt",0)>={$DOCKER.LOOP.STARTS} or avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.restarting[{#PCP.INST}],10m)>=0.5) and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.restarting[{#PCP.INST}],1m:now-10m)>0
             recovery_expression: countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.pid[{#PCP.INST}],15m,"gt",0)<=2 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.restarting[{#PCP.INST}],10m)=0
@@ -1158,7 +1158,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         - uuid: 33efc87a468f4be9892e4dd3be713df2
           expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.running[{#PCP.INST}],{$DOCKER.NODATA.TIME})=1
           name: 'Docker [{#CONTAINER.SHORT_ID}]: Container metrics disappeared'
@@ -1176,7 +1176,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
       - uuid: 5bd0ae2b557640699c168b8baf80f0d0
         name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Paused'
         type: DEPENDENT
@@ -1220,7 +1220,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
           - name: 'Docker [{#CONTAINER.SHORT_ID}]: {#CONTAINER.NAME} was left paused (for {$DOCKER.PAUSED.LONG})'
             expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.paused[{#PCP.INST}],{$DOCKER.PAUSED.LONG})=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.paused[{#PCP.INST}],1m:now-{$DOCKER.PAUSED.LONG})>0
         - uuid: a928726077a74679b9789f86bad5e294
@@ -1237,7 +1237,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
           tags:
           - tag: scope
             value: availability
@@ -1409,7 +1409,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
       - uuid: 7d5efc10e62540418b8204be572d18b8
         name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): CFS enforcement periods/s'
         type: DEPENDENT
@@ -1613,7 +1613,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         - uuid: c5e552c452004003ab1be88020002fe4
           expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.memory_stats.usage.pct[{#PCP.INST}],1m)>{$DOCKER.MEM.WARN}
           name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory usage high (>{$DOCKER.MEM.WARN}%)'
@@ -1633,7 +1633,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
       - uuid: 4a2448571cb64683acd4f3b8e9799916
         name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory limit fail count'
         type: DEPENDENT
@@ -1674,7 +1674,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
       - uuid: 223fa599788049868711d4ffb56d264d
         name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory RSS (cgroup v1)'
         type: DEPENDENT
@@ -1807,7 +1807,7 @@ zabbix_export:
           - name: 'Docker PCP: docker PMDA absent or inactive'
             expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
           - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
           - name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory usage critical (>{$DOCKER.MEM.CRIT}%)'
             expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.memory_stats.usage.pct[{#PCP.INST}],1m)>{$DOCKER.MEM.CRIT}
           tags:
@@ -2161,7 +2161,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         - name: 'Docker: Several containers restart in a loop (>={$DOCKER.LOOP.MANY} for 10m)'
           expression: avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.containers.restarting,10m)>={$DOCKER.LOOP.MANY} and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.containers.restarting,1m:now-10m)>0
           recovery_expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.containers.restarting,5m)<{$DOCKER.LOOP.MANY}
@@ -2182,7 +2182,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: availability
@@ -2201,7 +2201,7 @@ zabbix_export:
         - name: 'Docker PCP: docker PMDA absent or inactive'
           expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
         - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
-          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok)=1 and last(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 active extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
         tags:
         - tag: scope
           value: capacity

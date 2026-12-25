@@ -21,10 +21,14 @@ values of the **host**: the list of the names you expect, and the usual number o
 
 `tools/live_ephemeral.py` starts and removes 240 containers with the default macros: no alert, no item left enabled.
 
-Disabling is not enough for the server: in that test, the disabled items of the 240 removed containers still used 9 MiB of the configuration
-cache (38 KiB each), and only their deletion gave it back. This version therefore deletes them after **1 day** instead of 7
+Disabling is not enough for the server: in that test, the disabled items of the 240 removed containers still used 11 MiB of the configuration
+cache (46 KiB each, 38 KiB with the standard version), and only their deletion gave it back. This version therefore deletes them after **1 day** instead of 7
 (`{$DOCKER.LLD.LIFETIME}`). The history of a removed container goes with its items: raise the macro to keep it longer. The best protection
 is to ignore the short-lived containers with `{$DOCKER.NAME.NOT_MATCHES}`: they then use nothing.
+
+The **trend cache** of the server matters too: every number keeps an entry there until the end of the hour, even if its container has ended.
+With the default `TrendCacheSize` of 4 MiB, a test server stopped ("out of memory") after a few of these tests within one hour, at about
+41,000 blocks. On a server that monitors many short-lived containers, watch `zabbix[wcache,trend,pused]`.
 
 ## Added alerts
 
@@ -71,6 +75,7 @@ on a host that used the standard version; "measured" means that the case was rep
 |---|---|---|
 | Container restarted or restarting | Depends on "restarts in a loop" | One failure raises one alert |
 | Container is paused | Depends on "was left paused" | One pause raises one alert |
+| docker PMDA collector stalled or Docker daemon unreachable | `count(…,#1,"eq",1)=1` instead of `last(…)=1` | Same meaning, but its state was unknown on a host without any data |
 
 ## What this template cannot see
 

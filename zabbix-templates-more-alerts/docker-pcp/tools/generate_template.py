@@ -86,6 +86,27 @@ def build(filename: str) -> dict:
     nodes = {i["key"]: i for i in x.tpl["items"] + rule["item_prototypes"]}
     last1, last2 = "{ITEM.LASTVALUE1}", "{ITEM.LASTVALUE2}"
 
+    def standard(name: str) -> dict:
+        return next(t for n in [*nodes.values(), rule, x.export] for t in n.get("triggers", []) + n.get("trigger_prototypes", []) if t["name"].endswith(name))
+
+    # last() has no value on a host without any data, and the state of this alert was unknown; count(#1) says the same and gives 0. The
+    # expression is also written in every dependency on this alert.
+    def replace(node, old: str, new: str):
+        if isinstance(node, dict):
+            return {k: replace(v, old, new) for k, v in node.items()}
+        if isinstance(node, list):
+            return [replace(v, old, new) for v in node]
+        return new if node == old else node
+
+    stalled = standard("docker PMDA collector stalled or Docker daemon unreachable")["expression"]
+    known_ok = re.sub(r"last\((/[^()]+?)\)=1", r'count(\1,#1,"eq",1)=1', stalled)
+    if known_ok == stalled:
+        raise ValueError("the standard alert about a stalled PMDA has changed")
+    for part in (x.tpl, x.export):
+        part |= {k: replace(v, stalled, known_ok) for k, v in part.items() if k != "templates"}
+    rule = next(r for r in x.tpl["discovery_rules"] if r["key"] == RULE)
+    nodes = {i["key"]: i for i in x.tpl["items"] + rule["item_prototypes"]}
+
     # --- corrections of values: see "Corrected values" in COMPARISON.md
     for item in x.tpl["items"]:
         steps = item.get("preprocessing", [])
@@ -123,9 +144,6 @@ def build(filename: str) -> dict:
 
     def c(metric: str) -> str:
         return r(f"docker.{metric}[{{#PCP.INST}}]")
-
-    def standard(name: str) -> dict:
-        return next(t for n in [*nodes.values(), rule, x.export] for t in n.get("triggers", []) + n.get("trigger_prototypes", []) if t["name"].endswith(name))
 
     base = tuple(standard(n) for n in ("pmcd unreachable by Agent 2 plugin", "Collector stalled (no data from plugin)", "docker PMDA absent or inactive",
                                        "docker PMDA collector stalled or Docker daemon unreachable"))
@@ -229,7 +247,7 @@ def build(filename: str) -> dict:
           f"Active: {last1}, inactive: {last2}", proto=True, scope="capacity", manual_close=True)
 
     x.tpl["macros"] += [{"macro": m(n), **({"value": v} if v else {}), "description": d} for n, v, d in MACROS]
-    # Disabled items still use the configuration cache (measured: 38 KiB for each removed container); only their deletion frees it.
+    # Disabled items still use the configuration cache (measured: 46 KiB for each removed container); only their deletion frees it.
     lifetime = next(i for i in x.tpl["macros"] if i["macro"] == m("LLD.LIFETIME"))
     lifetime |= {"value": "1d", "description": "Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then."}
     x.tpl["vendor"]["version"] = VERSION

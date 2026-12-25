@@ -43,7 +43,8 @@ def main() -> int:
 
             few = s.NAMES if not hours else s.NAMES[:4]
             if hours is not None:
-                lt.push(api, host, [(now, k, v) for k, v in s.DISCOVERY.items()])
+                # Older than the other values: it counts one more container, which would hide that fewer run now.
+                lt.push(api, host, [(now - (hours + 10) * 3600, k, v) for k, v in s.DISCOVERY.items()])
                 lt.wait("discovery", lambda: len(api("item.get", {"hostids": hostid, "filter": {"flags": 4}, "output": ["key_"]})) >= 33)
                 time.sleep(12)
                 for h in range(hours * 2, 0, -1):
@@ -57,7 +58,9 @@ def main() -> int:
                     time.sleep(1)
             else:
                 time.sleep(60)
-            triggers = api("trigger.get", {"hostids": hostid, "output": ["description", "state", "error"]})
+            triggers = api("trigger.get", {"hostids": hostid, "output": ["description", "state", "error"], "selectItems": ["status"]})
+            # The items of a removed container are disabled: its triggers are no longer evaluated and keep their last state.
+            triggers = [t for t in triggers if all(i["status"] == "0" for i in t["items"])]
             bad = [f"{step}: unknown state: {t['description']}: {t['error']}" for t in triggers if t["state"] == "1"]
             bad += [f"{step}: unsupported {u}" for u in lt.unsupported(api, hostid)]
             problems = sorted(p["name"] for p in api("problem.get", {"hostids": hostid, "output": ["name"]}))
