@@ -41,8 +41,9 @@ Toutes les macros : [README anglais](README.md#macros).
 ## Essais
 
 - Importé par le code d'import de Zabbix 7.0, 7.4 et 8.0.
-- Les expressions ont été calculées hors de Zabbix avec les valeurs de `tools/live_scenarios.py` : chacune des 35 alertes ajoutées et des 15 corrigées s'est ouverte une fois puis refermée, et rien ne s'est ouvert pendant que la machine était éteinte ou démarrait. Elles ont aussi été calculées sans les métriques que certaines machines n'ont pas (vitesse d'un lien Wi-Fi, swap, PSI, NFS, device mapper) : aucune alerte ne reste à l'état inconnu. Cela ne remplace pas l'essai ci-dessous.
-- **Pas encore fait** : essai réel sur un Zabbix jetable, et évaluation avec les macros d'origine.
+- Essai réel sur un Zabbix 8.0 jetable, versions passive et active : chacune des 35 alertes ajoutées et des 15 corrigées est partie une fois puis s'est refermée. Rien n'est parti pendant que la machine était éteinte ou démarrait.
+- Avec les macros d'origine, sur un hôte neuf sans aucune valeur, puis avec 26 heures d'historique : aucun déclencheur en état inconnu, aucun élément non pris en charge, aucun problème. Valeurs illisibles : aucun élément non pris en charge.
+- L'essai réel a montré que « Link is full » restait en état inconnu pour une carte Wi-Fi, dont la vitesse n'est pas connue : Zabbix calcule aussi l'expression de retour quand l'alerte est fermée. C'est corrigé.
 - **Pas d'essai sur un vrai hôte.** Les seuils n'ont pas été comparés à un vrai historique. Le sens et l'unité des valeurs principales ont été lus avec `pminfo` sur une machine.
 
 ## Licence

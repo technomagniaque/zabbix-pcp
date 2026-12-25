@@ -86,8 +86,9 @@ The macros of the standard version are unchanged. Added ones:
 ## Tested
 
 - Imported by the import code of Zabbix 7.0, 7.4 and 8.0.
-- The expressions were calculated outside Zabbix on the values of `tools/live_scenarios.py`: each of the 35 added alerts and the 15 corrected ones opened once and closed, and nothing opened while the computer was switched off or starting. They were also calculated without the metrics that some computers do not have (speed of a Wi-Fi link, swap, PSI, NFS, device mapper): no alert stays in the unknown state. This does not replace the test below.
-- **Not yet done**: live test on a disposable Zabbix server, and evaluation with the default macros.
+- Live test on a disposable Zabbix 8.0 server, passive and active versions: each of the 35 added alerts and the 15 corrected ones fired once and recovered. Nothing fired while the computer was switched off or starting.
+- With the default macros, on a new host without any value and then with 26 hours of history: no trigger in the unknown state, no unsupported item, no problem. Unreadable values: no unsupported item.
+- The live test found that "Link is full" stayed in the unknown state for a Wi-Fi card, whose speed is not known: Zabbix also evaluates the recovery expression while the alert is closed. This is corrected.
 - **Not tested on a real host.** The thresholds were not compared with a real history. The meaning and the unit of the main values were read with `pminfo` on one computer.
 
 ## Validation
