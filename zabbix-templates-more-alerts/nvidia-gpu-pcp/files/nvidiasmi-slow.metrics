@@ -1,0 +1,28 @@
+# Slow PCP metrics profile (30s) for NVIDIA GPUs via nvidiasmi PMDA and zabbix-agent2-plugin-pcp
+# Deploy to: /etc/zabbix/pcp-profiles/nvidiasmi-slow.metrics
+nvidiasmi.driver_version
+nvidiasmi.collector.restarts:raw
+nvidiasmi.collector.samples:raw
+nvidiasmi.collector.last_error
+nvidiasmi.gpu.pci_bus_id
+nvidiasmi.gpu.driver_version
+nvidiasmi.gpu.vbios_version
+nvidiasmi.gpu.serial
+nvidiasmi.gpu.memory.reserved
+nvidiasmi.gpu.power.limit
+nvidiasmi.gpu.power.enforced_limit
+nvidiasmi.gpu.power.default_limit
+nvidiasmi.gpu.power.max_limit
+nvidiasmi.gpu.power.effective_limit
+nvidiasmi.gpu.clocks.max_graphics
+nvidiasmi.gpu.clocks.max_sm
+nvidiasmi.gpu.clocks.max_memory
+nvidiasmi.gpu.pcie.gen_max
+nvidiasmi.gpu.pcie.width_max
+nvidiasmi.gpu.ecc.mode
+nvidiasmi.gpu.ecc.corrected_volatile:raw
+nvidiasmi.gpu.ecc.uncorrected_volatile:raw
+nvidiasmi.gpu.ecc.corrected_aggregate:raw
+nvidiasmi.gpu.ecc.uncorrected_aggregate:raw
+nvidiasmi.gpu.persistence_mode
+nvidiasmi.gpu.compute_processes

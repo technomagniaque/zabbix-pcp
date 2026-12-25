@@ -45,6 +45,8 @@ Each folder has a `COMPARISON.md` that lists every added alert with its severity
 | [`mikrotik-mib/`](mikrotik-mib/) — MikroTik RouterOS by SNMP (MIKROTIK-MIB) | 43 | [COMPARISON.md](mikrotik-mib/COMPARISON.md) |
 | [`nut/`](nut/) — NUT UPS by Zabbix agent | 28 | [COMPARISON.md](nut/COMPARISON.md) |
 | [`nut-energy/`](nut-energy/) — NUT Energy and Cost by Zabbix agent | 12 | [COMPARISON.md](nut-energy/COMPARISON.md) |
+| [`nvidia-gpu-pcp/`](nvidia-gpu-pcp/) — NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 (passive and active) | 13 | [COMPARISON.md](nvidia-gpu-pcp/COMPARISON.md) |
+| [`rmon/`](rmon/) — RMON by SNMP (RMON-MIB statistics group) | 16 | [COMPARISON.md](rmon/COMPARISON.md) |
 | [`zabbix-server-pg-web/`](zabbix-server-pg-web/) — Zabbix Server PostgreSQL and Web by Zabbix agent | 44 | [COMPARISON.md](zabbix-server-pg-web/COMPARISON.md) |
 
 ## Move from one version to the other
