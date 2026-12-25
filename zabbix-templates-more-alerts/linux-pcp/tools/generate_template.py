@@ -45,9 +45,9 @@ MACROS = [
     ("NVME.NODATA", "15m", "Time without SMART values of an NVMe drive, seen within the last day, before the alert. Keep it above {$PCP.NODATA.SLOW}."),
     ("NVME.EVENT.WINDOW", "1d", "Period in which new media errors and unsafe shutdowns are looked for."),
     ("NVME.WEAR.MAX.CRIT", "100", "High threshold for the NVMe endurance used, in %. It can exceed 100."),
-    ("NVME.WEAR.WINDOW", "7d", "Period in which the speed of NVMe wear is measured, from the hourly trends. Full hours only."),
+    ("NVME.WEAR.WINDOW", "168h", "Period in which the speed of NVMe wear is measured, from the hourly trends. Write it in hours, never in days: Zabbix would not evaluate the alert."),
     ("NVME.WEAR.SPEED.MAX", "2", "Warning threshold for the endurance used within {$PCP.NVME.WEAR.WINDOW}, in points of %."),
-    ("NVME.SPARE.WINDOW", "7d", "Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Full hours only."),
+    ("NVME.SPARE.WINDOW", "168h", "Period in which the loss of NVMe spare blocks is measured, from the hourly trends. Write it in hours, never in days: Zabbix would not evaluate the alert."),
     ("NVME.SPARE.DROP.MAX", "3", "Warning threshold for the spare blocks lost within {$PCP.NVME.SPARE.WINDOW}, in points of %."),
 ]
 
@@ -208,8 +208,9 @@ def build(filename: str) -> dict:
           "The drive was not told to stop before it lost power: power cut, host crash, forced power off, or drive that disconnects by itself. If the host did not restart (uptime), suspect the drive, its slot or its power supply. Otherwise look for the reason of the crash and check the file systems.",
           f"Unsafe shutdowns: {last1}")
     # Trends and not history: 7 days of values every 30s would fill the value cache of the server.
+    # trendcount() first: without it the trigger is in the unknown state until the first hourly trend exists.
     alert(rule, f"NVMe {NVME}: Spare blocks are being used up (>={m('NVME.SPARE.DROP.MAX')} points in {m('NVME.SPARE.WINDOW')})",
-          f"trendmax({spare},{m('NVME.SPARE.WINDOW')}:now/h)-last({spare})>={m('NVME.SPARE.DROP.MAX')}", "WARNING",
+          f"trendcount({spare},{m('NVME.SPARE.WINDOW')}:now/h)>0 and trendmax({spare},{m('NVME.SPARE.WINDOW')}:now/h)-last({spare})>={m('NVME.SPARE.DROP.MAX')}", "WARNING",
           "The drive replaces memory blocks that fail, and more of them fail now. It is an early sign, long before the limit. Check the backups and plan a replacement.",
           f"Spare: {last1}", scope="capacity")
     silence("NVMe wear >=", alert(
@@ -217,7 +218,7 @@ def build(filename: str) -> dict:
         "The drive has written more than its maker guarantees. It can work for a long time or become read-only at any moment. Replace it now, while it can still be copied.",
         f"Used: {last1}", scope="capacity"))
     alert(rule, f"NVMe {NVME}: The drive wears out too fast (>={m('NVME.WEAR.SPEED.MAX')} points in {m('NVME.WEAR.WINDOW')})",
-          f"last({wear})-trendmin({wear},{m('NVME.WEAR.WINDOW')}:now/h)>={m('NVME.WEAR.SPEED.MAX')}", "WARNING",
+          f"trendcount({wear},{m('NVME.WEAR.WINDOW')}:now/h)>0 and last({wear})-trendmin({wear},{m('NVME.WEAR.WINDOW')}:now/h)>={m('NVME.WEAR.SPEED.MAX')}", "WARNING",
           "At this speed the endurance of a new drive is used up in about a year. Something writes a lot: database, logs, swap, or backup. Find it with iotop -ao, then reduce it or move it to another drive.",
           f"Used: {last1}", scope="capacity")
     alert(rule, f"NVMe {NVME}: The drive no longer gives any value (for {m('NVME.NODATA')})",
