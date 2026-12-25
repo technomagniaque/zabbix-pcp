@@ -1,0 +1,18 @@
+# Reasons for every difference with ../../zabbix-templates/rmon/ (read by ../tools/compare_versions.py).
+added:
+  'item:rmon.system.uptime[sysUpTime.0]': one small SNMP request per minute; the only proof that the device still answers when the walk of its statistics does not
+  'item:rmon.ether.storm.ports': computed by the server, no request to the device; a loop is seen on several ports, which no alert on one port can tell
+  'item:rmon.ether.errors.ports': same, for a cause shared by several ports
+  'item:rmon.ether.pkts.total': same, for counters that no longer move
+changed:
+  'trigger:RMON: No statistics data': silent when the device still answers, a more precise alert applies
+  'trigger:RMON: etherStatsTable is empty': silent when the table had entries before, a more serious alert applies
+  'trigger:RMON [{#IFNAME}]: Broadcast storm': silent when several ports have a storm (loop)
+  'trigger:RMON [{#IFNAME}]: High broadcast rate': same
+  'trigger:RMON [{#IFNAME}]: CRC/alignment errors': silent when many frames are damaged, with a duplex mismatch, or with errors on several ports
+  'trigger:RMON [{#IFNAME}]: Fragments': same
+  'trigger:RMON [{#IFNAME}]: Undersize frames (runts)': silent when many frames are damaged, or with errors on several ports
+  'trigger:RMON [{#IFNAME}]: Jabbers': same
+  'trigger:RMON [{#IFNAME}]: Collisions': silent with a duplex mismatch
+  'trigger:RMON [{#IFNAME}]: Abnormal broadcast rate compared to previous weeks': silent when the rate is above all the last 7 days
+removed: {}
