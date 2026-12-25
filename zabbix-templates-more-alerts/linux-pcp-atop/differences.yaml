@@ -1,0 +1,20 @@
+# Reasons for every difference with ../../zabbix-templates/linux-pcp-atop/ (read by ../tools/compare_versions.py).
+added:
+  item:pcp.atop.proc.top_mem.first: memory of the largest process as a number, for the alert about it; the standard item is a text
+changed:
+  'trigger:PCP atop: pmcd unreachable by Agent 2 plugin': needs one minute of readings, because the agent can be ready before pmcd; a macro leaves it to linux-workstation-pcp
+  'trigger:PCP atop: CPU utilization high (>{$ATOP.CPU.WARN}%)': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop: CPU I/O wait high (>{$ATOP.IOWAIT.WARN}%)': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop: Active swap page-out activity': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop: Uninterruptible (D-state) processes elevated': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop: Zombie processes accumulated': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop: Load average high per CPU': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop: CPU PSI pressure elevated': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop: Memory PSI full stall critical': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop: I/O PSI full stall critical': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop Disk [{#PCP.INST}]: Latency await high (>{$ATOP.DISK.AWAIT.WARN} ms)': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop Disk [{#PCP.INST}]: Utilization high (>{$ATOP.DISK.UTIL.WARN}%)': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop NIC [{#PCP.INST}]: Interface errors detected': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+  'trigger:PCP atop NIC [{#PCP.INST}]: Packet drops detected': fires on the first value alone after a start or a wake-up of the computer; this one also needs most of the values of its period and 5 minutes of values within 10
+removed: {}

@@ -1,0 +1,93 @@
+# Fast PCP metrics profile (1s) for atop-style system telemetry via zabbix-agent2-plugin-pcp
+# Deploy to: /etc/zabbix/pcp-profiles/atop-fast.metrics
+# Global CPU & load (PCP derived cpu-util percentages + interrupts + load averages)
+kernel.cpu.util.user
+kernel.cpu.util.nice
+kernel.cpu.util.sys
+kernel.cpu.util.idle
+kernel.cpu.util.wait
+kernel.cpu.util.intr
+kernel.cpu.util.steal
+kernel.all.intr
+kernel.all.load
+
+# Per-CPU utilization counters (ms/s -> *0.1 = %)
+kernel.percpu.cpu.user
+kernel.percpu.cpu.sys
+kernel.percpu.cpu.wait.total
+kernel.percpu.cpu.idle
+
+# Memory, paging & swap
+mem.physmem
+mem.util.used
+mem.util.free
+mem.util.cached
+mem.util.bufmem
+mem.util.available
+mem.util.committed_AS
+mem.util.commitLimit
+mem.vmstat.pgpgin
+mem.vmstat.pgpgout
+swap.length
+swap.free
+swap.pagesin
+swap.pagesout
+
+# Linux PSI pressure (10s & 60s averages; ignored cleanly on kernels without PSI)
+kernel.all.pressure.cpu.some.avg
+kernel.all.pressure.memory.some.avg
+kernel.all.pressure.memory.full.avg
+kernel.all.pressure.io.some.avg
+kernel.all.pressure.io.full.avg
+
+# Block devices (physical disks / NVMe)
+disk.dev.read
+disk.dev.write
+disk.dev.read_bytes
+disk.dev.write_bytes
+disk.dev.await
+disk.dev.r_await
+disk.dev.w_await
+disk.dev.util
+disk.dev.avg_qlen
+disk.dev.inflight
+
+# LVM / Device Mapper (ignored cleanly when absent)
+disk.dm.read
+disk.dm.write
+disk.dm.read_bytes
+disk.dm.write_bytes
+disk.dm.await
+disk.dm.util
+disk.dm.avg_qlen
+
+# Network interfaces
+network.interface.in.bytes
+network.interface.out.bytes
+network.interface.in.packets
+network.interface.out.packets
+network.interface.in.errors
+network.interface.out.errors
+network.interface.in.drops
+network.interface.out.drops
+network.interface.up
+network.interface.running
+
+# Process totals & states (O(1) scalar counters, 0 forks)
+proc.nprocs
+proc.runq.runnable
+proc.runq.blocked
+proc.runq.sleeping
+proc.runq.stopped
+proc.runq.swapped
+proc.runq.defunct
+
+# RPC / NFS summary (ignored cleanly if nfsclient PMDA absent)
+rpc.client.rpccnt
+rpc.client.rpcretrans
+rpc.server.rpccnt
+rpc.server.rpcerr
+rpc.server.io_read
+rpc.server.io_write
+nfsclient.bytes.read.server
+nfsclient.bytes.write.server
