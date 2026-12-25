@@ -365,14 +365,13 @@ zabbix_export:
       units: B
     - uuid: 9c215527049f417baec7baf9d28b4636
       name: 'Memory: Utilization'
-      type: CALCULATED
+      type: DEPENDENT
       key: qnap.memory.util
-      delay: '{$QNAP.INTERVAL.FAST}'
+      delay: '0'
       history: '{$QNAP.HISTORY.FAST}'
       trends: '{$QNAP.TRENDS}'
       value_type: FLOAT
       units: '%'
-      params: 100-(last(//qnap.memory.available)/last(//qnap.memory.total)*100)
       tags:
       - tag: component
         value: memory
@@ -392,6 +391,33 @@ zabbix_export:
         opdata: 'Used: {ITEM.LASTVALUE1}'
         priority: HIGH
         description: Fires when even the lowest memory utilization over 15 minutes is at or above {$QNAP.MEM.UTIL.CRIT}%. Check which applications and services use memory and stop or restart the faulty one before the NAS starts failing.
+      master_item:
+        key: qnap.fast.get
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              // Percentage from two values of the walk
+              function read(oid) {
+                  var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(\\d+)').exec(value);
+                  if (!m) {
+                      throw 'missing ' + oid;
+                  }
+                  return Number(m[1]);
+              }
+              var part = read('1.3.6.1.2.1.25.2.3.1.5.11'), whole = read('1.3.6.1.2.1.25.2.3.1.5.1');
+              if (whole <= 0) {
+                  throw 'the size is 0';
+              }
+              return 100 - 100 * part / whole;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
     - uuid: 2c169a7e88e74cdcae8dce9f95c167c6
       name: 'Storage: Disks, RAID groups, pools and volumes reported'
       type: DEPENDENT
@@ -1696,14 +1722,13 @@ zabbix_export:
         units: B
       - uuid: b14cd8bca7a344609f26f94e61dfb3b2
         name: 'Pool #{#POOL.ID}: Free space in %'
-        type: CALCULATED
+        type: DEPENDENT
         key: qnap.pool.freepct[{#SNMPINDEX}]
-        delay: '{$QNAP.INTERVAL.SLOW}'
+        delay: '0'
         history: '{$QNAP.HISTORY.SLOW}'
         trends: '{$QNAP.TRENDS}'
         value_type: FLOAT
         units: '%'
-        params: 100*last(//qnap.pool.free[{#SNMPINDEX}])/(last(//qnap.pool.capacity[{#SNMPINDEX}])+(last(//qnap.pool.capacity[{#SNMPINDEX}])=0))+100*(last(//qnap.pool.capacity[{#SNMPINDEX}])=0)
         tags:
         - tag: component
           value: pool
@@ -1726,6 +1751,33 @@ zabbix_export:
           opdata: 'Free: {ITEM.LASTVALUE1}'
           priority: HIGH
           description: Fires when the free space of the storage pool is below {$QNAP.POOL.FREE.CRIT}%. Free space or extend the pool right away to avoid write failures.
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                // Percentage from two values of the walk
+                function read(oid) {
+                    var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(\\d+)').exec(value);
+                    if (!m) {
+                        throw 'missing ' + oid;
+                    }
+                    return Number(m[1]);
+                }
+                var part = read('1.3.6.1.4.1.55062.1.10.7.1.4.{#SNMPINDEX}'), whole = read('1.3.6.1.4.1.55062.1.10.7.1.3.{#SNMPINDEX}');
+                if (whole <= 0) {
+                    throw 'the size is 0';
+                }
+                return 100 * part / whole;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
       - uuid: d340126afbf74721a773cdaf2ca44699
         name: 'Pool #{#POOL.ID}: Status'
         type: DEPENDENT
@@ -1850,14 +1902,13 @@ zabbix_export:
         units: B
       - uuid: 2305591f494e435487fda3ae665fa338
         name: 'Volume {#VOL.NAME} (#{#VOL.ID}): Free space in %'
-        type: CALCULATED
+        type: DEPENDENT
         key: qnap.volume.freepct[{#SNMPINDEX}]
-        delay: '{$QNAP.INTERVAL.SLOW}'
+        delay: '0'
         history: '{$QNAP.HISTORY.SLOW}'
         trends: '{$QNAP.TRENDS}'
         value_type: FLOAT
         units: '%'
-        params: 100*last(//qnap.volume.free[{#SNMPINDEX}])/(last(//qnap.volume.capacity[{#SNMPINDEX}])+(last(//qnap.volume.capacity[{#SNMPINDEX}])=0))+100*(last(//qnap.volume.capacity[{#SNMPINDEX}])=0)
         tags:
         - tag: component
           value: volume
@@ -1883,6 +1934,33 @@ zabbix_export:
           opdata: 'Free: {ITEM.LASTVALUE1}'
           priority: HIGH
           description: Fires when the free space of the volume is below {$QNAP.VOLUME.FREE.CRIT}%. Free space or extend the volume right away to avoid write failures.
+        master_item:
+          key: qnap.slow.get
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                // Percentage from two values of the walk
+                function read(oid) {
+                    var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(\\d+)').exec(value);
+                    if (!m) {
+                        throw 'missing ' + oid;
+                    }
+                    return Number(m[1]);
+                }
+                var part = read('1.3.6.1.4.1.55062.1.10.9.1.4.{#SNMPINDEX}'), whole = read('1.3.6.1.4.1.55062.1.10.9.1.3.{#SNMPINDEX}');
+                if (whole <= 0) {
+                    throw 'the size is 0';
+                }
+                return 100 * part / whole;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
       - uuid: 944d5083b21f4f29b2eab71cd4c5a309
         name: 'Volume {#VOL.NAME} (#{#VOL.ID}): State'
         type: DEPENDENT

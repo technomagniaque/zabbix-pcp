@@ -3,6 +3,7 @@ added:
   'item:qnap.storage.rows': 'computed from the slow walk of the standard version, no request to the NAS; the only proof that the storage tables still arrive'
   'item:qnap.smart.rows': 'computed from the SMART walk of the standard version, no request to the NAS; the only proof that the SMART table still arrives'
 changed:
+  'item:qnap.memory.util': 'computed from the walk itself; the calculated item was in error until the first walk, which put its alerts in the unknown state'
   'trigger:No SNMP data collection': 'silent when a more precise alert applies'
   'trigger:{HOST.NAME} has been restarted (uptime < 10m)': 'silent when a more precise alert applies'
   'item:qnap.cpu.util': 'a text without a number is left out; it made the item unsupported'
@@ -21,10 +22,10 @@ changed:
   'discovery:qnap.smart.attr.discovery': 'each added alert is created only for the SMART attributes that it is about'
   'discovery:qnap.raid.discovery': 'a lost part keeps its items for 7 days, otherwise the loss would switch off its own alert'
   'discovery:qnap.pool.discovery': 'a lost part keeps its items for 7 days, otherwise the loss would switch off its own alert'
-  'prototype:qnap.pool.freepct[{#SNMPINDEX}]': 'a locked volume can have a size of 0; the division made the item unsupported'
+  'prototype:qnap.pool.freepct[{#SNMPINDEX}]': 'computed from the walk itself; the calculated item was in error until the first walk, and when a locked volume has a size of 0'
   'trigger:Pool #{#POOL.ID}: Low free space (<{$QNAP.POOL.FREE.WARN}%)': 'silent when a more precise alert applies'
   'prototype:qnap.pool.status[{#SNMPINDEX}]': 'the standard version lost its component tag in a comment'
   'discovery:qnap.volume.discovery': 'a lost part keeps its items for 7 days, otherwise the loss would switch off its own alert'
-  'prototype:qnap.volume.freepct[{#SNMPINDEX}]': 'a locked volume can have a size of 0; the division made the item unsupported'
+  'prototype:qnap.volume.freepct[{#SNMPINDEX}]': 'computed from the walk itself; the calculated item was in error until the first walk, and when a locked volume has a size of 0'
   'trigger:Volume {#VOL.NAME}: Low free space (<{$QNAP.VOLUME.FREE.WARN}%)': 'silent when a more precise alert applies'
 removed: {}

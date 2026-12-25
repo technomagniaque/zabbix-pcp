@@ -62,6 +62,22 @@ if (!/(^|\\n)\\.?1\\.3\\.\\d/.test(value)) {
 return (value.match(/(^|\\n)\\.?1\\.3\\.6\\.1\\.4\\.1\\.55062\\.1\\.10\\.(?:%s)\\.1\\.2\\.\\d+ = (?!No )/g) || []).length;
 """
 
+JS_PERCENT = """
+// Percentage from two values of the walk
+function read(oid) {
+    var m = new RegExp('(?:^|\\\\n)\\\\.?' + oid.replace(/\\./g, '\\\\.') + ' = (?:[A-Za-z0-9-]+: )?(\\\\d+)').exec(value);
+    if (!m) {
+        throw 'missing ' + oid;
+    }
+    return Number(m[1]);
+}
+var part = read('%s'), whole = read('%s');
+if (whole <= 0) {
+    throw 'the size is 0';
+}
+return %s;
+"""
+
 
 def m(name: str, context: str = "") -> str:
     return "{$QNAP." + name + (f':"{context}"' if context else "") + "}"
@@ -114,9 +130,15 @@ def build(filename: str) -> dict:
     for key in ("fan.speed", "psu.fan", "psu.temp", "enc.temp", "disk.temp", "disk.iops", "disk.latency"):
         node(f"qnap.{key}[{IDX}]")["preprocessing"].insert(1, skip | {"parameters": ["^\\s*-"]})  # -1: not measured
     next(s for s in node(CPU)["preprocessing"] if s["type"] == "REGEX")["error_handler"] = "DISCARD_VALUE"
-    for kind in ("pool", "volume"):  # a capacity of 0 divided by zero; 100% keeps the space alerts silent
-        free, size = (f"last(//qnap.{kind}.{k}[{IDX}])" for k in ("free", "capacity"))
-        node(f"qnap.{kind}.freepct[{IDX}]")["params"] = f"100*{free}/({size}+({size}=0))+100*({size}=0)"
+    # Percentages: calculated items are in error until the first walk arrives, and when a size is 0. Here they come from the walk itself.
+    memory, vol_oid, pool_oid = "1.3.6.1.2.1.25.2.3.1.5", "1.3.6.1.4.1.55062.1.10.9.1", "1.3.6.1.4.1.55062.1.10.7.1"
+    for key, master, part_of, whole, result in (
+            ("qnap.memory.util", FAST, f"{memory}.11", f"{memory}.1", "100 - 100 * part / whole"),
+            (f"qnap.pool.freepct[{IDX}]", SLOW, f"{pool_oid}.4.{IDX}", f"{pool_oid}.3.{IDX}", "100 * part / whole"),
+            (f"qnap.volume.freepct[{IDX}]", SLOW, f"{vol_oid}.4.{IDX}", f"{vol_oid}.3.{IDX}", "100 * part / whole")):
+        i = node(key)
+        del i["params"]
+        i |= {"type": "DEPENDENT", "delay": "0", "master_item": {"key": master}, "preprocessing": extend.script(JS_PERCENT % (part_of, whole, result))}
     status = node(f"qnap.disk.status.str[{IDX}]")["preprocessing"]
     status.insert(1, skip | {"parameters": ["^\\W*$"]})  # "--": empty bay
     status[-1]["parameters"] = ["5m"]

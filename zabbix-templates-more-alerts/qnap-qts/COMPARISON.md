@@ -94,7 +94,7 @@ enclosure, disk, RAID group, pool and volume that went with it: Zabbix has no de
 | Object | Change | Why |
 |---|---|---|
 | Disk, RAID group, pool, volume, enclosure, fan or power supply that leaves its table | Its items stay for 7 days instead of being disabled at once | Otherwise the loss switches off its own alert |
-| Free space in % of a pool or volume whose size is 0 | 100% instead of an error | A locked volume can have a size of 0: the division made the item unsupported. The state has its own alert |
+| Memory utilization, free space in % of a pool or volume | Computed from the SNMP walk itself instead of a separate calculated item; left out when the size is 0 | The calculated item was in error until the first walk, and when a locked volume has a size of 0: its alerts were then in the unknown state |
 | Speeds and temperatures of -1 ("not measured") | Left out | They made the item unsupported |
 | Disk status text | `--` (empty bay) is left out; kept every 5 minutes instead of every hour | Needed to see within 15 minutes that a disk is gone |
 | "Has been restarted", "No SNMP data collection", "Low free space" of a pool or volume | Wait for the more precise alert | One cause raises one alert |
