@@ -3,7 +3,7 @@
 | | [Standard version](../../zabbix-templates/linux-workstation-pcp/) | Extended alerts version (this folder) |
 |---|---|---|
 | Items and keys of the standard version | yes | **the same**, checked by `tools/run_checks.sh` |
-| Alerts of the standard version | yes, 3 | the same, with one [correction](#changed-alert-and-rule) |
+| Alerts of the standard version | yes, 3 | the same, unchanged |
 | Added alerts | — | 20 (6 on the collector, 2 per PCP module, 4 per NFS share, 8 per SATA or SAS disk) |
 | Added items | — | none |
 | Changes on the monitored host | — | none |
@@ -74,14 +74,11 @@ then one "no longer gives any value" per disk.
 The names `sda` and `sdb` can be swapped at a start of the computer. New replacements are therefore looked for only within one hour without any
 interruption; a disk that replaces a sector during a shorter session is still reported by "Disk has replaced sectors".
 
-## Changed alert and rule
+## Changed rule
 
-| Alert or rule | Change | Why |
+| Rule | Change | Why |
 |---|---|---|
-| PCP Workstation: pmcd unreachable by Agent 2 plugin | Two minutes without pmcd, with at least one minute of readings, instead of the maximum over 30 seconds | After a start of the computer, the first reading is alone in the 30 seconds. If the agent is ready before pmcd, the standard version raises a *High* alert |
 | PCP SMART disk discovery | A lost disk is no longer disabled at once | Zabbix would disable the alert about its loss with it |
-
-When a host moves from one version to the other, the previous "pmcd unreachable" alert stays on it: delete it by hand.
 
 ## Cost of the long windows
 
@@ -110,5 +107,5 @@ Nothing is repeated from the templates below: link them to the same host.
 | Uncorrectable sectors found offline, verdict of the disk on itself | No item for them in this template. *SMART by Zabbix agent 2* has them |
 | Load of each NUMA node | No alert: the template does not know the number of processors of a node |
 
-The items "Read RTT" and "Write RTT" are not the response time of one request, although their unit is `ms`: they are the milliseconds waited per
-second by all the requests together. The alerts divide them by the number of requests.
+The items "Read time waited by all requests" and "Write time waited by all requests" are not the response time of one request: they are the
+milliseconds waited per second by all the requests together. The alerts divide them by the number of requests.

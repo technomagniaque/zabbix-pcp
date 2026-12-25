@@ -10,7 +10,7 @@ zabbix_export:
     description: Linux workstation PCP telemetry via zabbix-agent2-plugin-pcp, including on-demand NFSv4/RDMA client mount LLD, NUMA, SMART, Zswap, and PMDA health.
     vendor:
       name: technomagniaque
-      version: 7.0-0
+      version: 7.0-1
     groups:
     - name: Templates/Operating systems
     items:
@@ -63,11 +63,11 @@ zabbix_export:
         value: pcp
       triggers:
       - uuid: e9dcf3ecd69d49c78a18209a36df7de5
-        expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2/pcp.ws.collector.pmcd.ok,30s)=0
+        expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2/pcp.ws.collector.pmcd.ok,2m)=0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2/pcp.ws.collector.pmcd.ok,2m)*{$PCPWS.FAST.INTERVAL}>=60
         name: 'PCP Workstation: pmcd unreachable by Agent 2 plugin'
         opdata: pmcd_ok={ITEM.LASTVALUE1}
         priority: HIGH
-        description: The zabbix-agent2-plugin-pcp plugin cannot fetch from local pmcd.
+        description: 'The zabbix-agent2-plugin-pcp plugin has not been able to fetch from local pmcd for 2 minutes. At least one minute of readings is needed: when the computer starts, the agent may be ready before pmcd. Nothing else of this template is watched meanwhile. Look at systemctl status pmcd and at /var/log/pcp/pmcd/pmcd.log. If pmcd is running, check that the .metrics files are in /etc/zabbix/pcp-profiles/ and readable by the agent.'
         tags:
         - tag: scope
           value: availability
@@ -844,13 +844,13 @@ zabbix_export:
           value: pcp
         units: /s
       - uuid: a1213429eeb84d899fc5c7751d420c0a
-        name: 'PCP NFS [{#PCP.INST}] (1s): Read RTT'
+        name: 'PCP NFS [{#PCP.INST}] (1s): Read time waited by all requests'
         type: DEPENDENT
         key: pcp.ws.nfs.read.rtt[{#PCP.INST}]
         value_type: FLOAT
         history: '{$PCPWS.HISTORY.FAST}'
         trends: '{$PCPWS.TRENDS}'
-        description: NFS client READ RPC round-trip latency in ms.
+        description: 'Milliseconds waited per second by all the READ requests together (rate of nfsclient.ops.read.rtt). It is not the response time of one request: divide it by Read ops/s to get that.'
         master_item:
           key: pcp.fetch[workstation-fast]
         preprocessing:
@@ -863,15 +863,15 @@ zabbix_export:
           value: nfs
         - tag: collector
           value: pcp
-        units: ms
+        units: '!ms/s'
       - uuid: 33a358aedfdf4786998a9a094a4a0abe
-        name: 'PCP NFS [{#PCP.INST}] (1s): Write RTT'
+        name: 'PCP NFS [{#PCP.INST}] (1s): Write time waited by all requests'
         type: DEPENDENT
         key: pcp.ws.nfs.write.rtt[{#PCP.INST}]
         value_type: FLOAT
         history: '{$PCPWS.HISTORY.FAST}'
         trends: '{$PCPWS.TRENDS}'
-        description: NFS client WRITE RPC round-trip latency in ms.
+        description: 'Milliseconds waited per second by all the WRITE requests together (rate of nfsclient.ops.write.rtt). It is not the response time of one request: divide it by Write ops/s to get that.'
         master_item:
           key: pcp.fetch[workstation-fast]
         preprocessing:
@@ -884,7 +884,7 @@ zabbix_export:
           value: nfs
         - tag: collector
           value: pcp
-        units: ms
+        units: '!ms/s'
       - uuid: a8aac3e40f0149deb316e9889ef31608
         name: 'PCP NFS [{#PCP.INST}] (1s): Read errors/s'
         type: DEPENDENT

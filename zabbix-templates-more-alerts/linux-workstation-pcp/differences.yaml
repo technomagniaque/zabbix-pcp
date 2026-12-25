@@ -1,6 +1,5 @@
 # Reasons for every difference with ../../zabbix-templates/linux-workstation-pcp/ (read by ../tools/compare_versions.py).
 added: {}
 changed:
-  'trigger:PCP Workstation: pmcd unreachable by Agent 2 plugin': the standard one fires on the first reading alone, so at a start of the computer when the agent is ready before pmcd; this one needs one minute of readings
   'discovery:pcp.discovery[smart.attributes.temperature_celsius.raw]': a lost disk stays enabled until the end of its lifetime, otherwise Zabbix disables the alert about its loss with it
 removed: {}

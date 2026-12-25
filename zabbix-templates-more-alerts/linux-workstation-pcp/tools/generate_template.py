@@ -77,11 +77,6 @@ def build(filename: str) -> dict:
     ok, fetch, switches, alive = r("collector.pmcd.ok"), r("collector.fetch_ms"), r("kernel.pswitch"), r("vfs.inodes")
 
     # --- Collector
-    down = x.trigger_named("PCP Workstation: pmcd unreachable by Agent 2 plugin")
-    # At start-up the first reading is alone in the window and pmcd is not ready yet: the standard expression fires at once.
-    down["expression"] = f"max({ok},2m)=0 and count({ok},2m)*{fast}>=60"
-    down["description"] += (" Nothing else of this template is watched meanwhile. Look at systemctl status pmcd and at /var/log/pcp/pmcd/pmcd.log. "
-                            "If pmcd is running, check that the .metrics files are in /etc/zabbix/pcp-profiles/ and readable by the agent.")
     # nodata() is also evaluated while the computer is off: "nodata(ok)=0" and the count of values prove that it is running, and for long enough.
     def running(window: str) -> str:
         return f'nodata({ok},1m)=0 and count({ok},{window},"eq","1")*{fast}>={window}/2'
