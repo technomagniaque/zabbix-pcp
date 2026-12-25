@@ -1,0 +1,2507 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 36bff6c29af64692839d077febfc7079
+    name: Templates/Network devices
+  templates:
+  - uuid: 42a933782ef0410b9ca69a70f8b0ff79
+    template: Ubiquiti airMAX AC by SNMP extended alerts
+    name: Ubiquiti airMAX AC by SNMP extended alerts
+    description: |
+      Extended alerts version of "Ubiquiti airMAX AC by SNMP": same items and same keys, more alerts.
+      Link this version OR the standard one to a host, never both (duplicate keys).
+
+      When both ends of a bridge are monitored, set {$AIRMAX.LINK.CONTROL} to 0 and {$AIRMAX.PING.WINDOW} to 4m on the far end, and make its ping alert depend on the near end (see the README).
+      If the Ethernet link cannot do 1 Gbit/s, set {$AIRMAX.IF.SPEED.MIN} to 100.
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Network devices
+    items:
+    - uuid: c5c0434290b142a1816401d72b8f9389
+      name: System description
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.1.0]
+      key: airmax.system.descr
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysDescr. Kernel and airOS build banner.'
+      inventory_link: OS
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: 69ac9bd7e3dc4a3d9e5321788f1b20bb
+        expression: change(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.descr)=1 and length(last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.descr))>0
+        name: 'Ubiquiti airMAX: System description / firmware has changed'
+        event_name: 'Ubiquiti airMAX: System description changed ({ITEM.VALUE})'
+        opdata: 'Banner: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The airMAX sysDescr changed, typically after a firmware upgrade. Acknowledge to close manually.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: d5ae739af9914da1b50e2670b71e80fc
+      name: System object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: airmax.system.objectid
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysObjectID. Enterprise hardware identifier.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: e96a18ba8c544452846f15386d8d8dc5
+      name: System uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: airmax.system.uptime
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      trends: '0'
+      units: uptime
+      description: 'MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds).'
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: 42a7ea6ca41e48f398a8a0253051e2ee
+        expression: last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime)<10m
+        name: 'Ubiquiti airMAX: Device has been restarted'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: Device uptime is under 10 minutes, indicating a recent reboot or power interruption.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+        dependencies:
+        - name: 'Ubiquiti airMAX: Device keeps restarting'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
+          recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
+      - uuid: 343858d86a9841648bff211ac6542fe2
+        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
+        name: 'Ubiquiti airMAX: Device keeps restarting'
+        event_name: 'Ubiquiti airMAX: Device keeps restarting (>={$AIRMAX.RESTART.COUNT.MAX} times in 24h)'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'Each restart cuts the bridge for a minute or two, and everything behind it. Usual causes: PoE injector that is too weak or failing, outdoor cable or connector with water in it, unstable mains in the building, firmware bug. Try another PoE injector first, then another cable, then update airOS. The ping watchdog of airOS also restarts the device when the address it watches stops answering: look at Services > Ping Watchdog. Closes after 6 hours without a restart.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 63fa64d919384ca088657a60565254eb
+      name: System contact
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.4.0]
+      key: airmax.system.contact
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysContact. Contact configured on the airMAX device.'
+      inventory_link: CONTACT
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: 15654f24862949468271ce81cee8aeac
+      name: System name
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.5.0]
+      key: airmax.system.name
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysName. Administratively assigned device name.'
+      inventory_link: NAME
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: a129e8fc0d4a47339daeef885b7a32c1
+        expression: change(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.name)=1 and length(last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.name))>0
+        name: 'Ubiquiti airMAX: System name has changed'
+        event_name: 'Ubiquiti airMAX: System name changed ({ITEM.VALUE})'
+        opdata: 'Name: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The configured SNMP sysName changed. Acknowledge to close manually.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: c42746830d164f4d860213af3707ce43
+      name: System location
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.6.0]
+      key: airmax.system.location
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysLocation. Configured physical location.'
+      inventory_link: LOCATION
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: 0af8cadfb6d64248a6fe7651158669cf
+      name: ICMP ping
+      type: SIMPLE
+      key: icmpping
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      trends: '{$AIRMAX.TRENDS}'
+      description: ICMP reachability probe to the airMAX management IP.
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: a990f67b07584cd78fec41c9310b8be7
+        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})>=3 and max(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})=0
+        name: 'Ubiquiti airMAX: Unavailable by ICMP ping'
+        opdata: 'Ping state: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The airMAX radio did not respond to 3 consecutive ICMP probes. Check PoE, Ethernet cable and wireless link.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: a5e4b417d0314eb986cf07802d61092e
+      name: ICMP loss
+      type: SIMPLE
+      key: icmppingloss
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      trends: '{$AIRMAX.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Percentage of lost ICMP packets.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 4385daafe2c844a0b2a441d65dced9b7
+        expression: min(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,5m)>{$AIRMAX.ICMP.LOSS.WARN} and min(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,5m)<100
+        name: 'Ubiquiti airMAX: High ICMP ping loss'
+        opdata: 'Loss: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: ICMP packet loss exceeded {$AIRMAX.ICMP.LOSS.WARN}% over 5 minutes.
+        dependencies:
+        - name: 'Ubiquiti airMAX: Unavailable by ICMP ping'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})>=3 and max(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: fb74af901e484ed8831a2fe9b96621c3
+        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,1h,"gt","0")-count(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,1h,"ge","100")>={$AIRMAX.ICMP.LOSS.READINGS}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,1h,"gt","0")-count(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,1h,"ge","100")<{$AIRMAX.ICMP.LOSS.READINGS}/3
+        name: 'Ubiquiti airMAX: Packets are lost again and again'
+        event_name: 'Ubiquiti airMAX: Packets are lost again and again ({$AIRMAX.ICMP.LOSS.READINGS} readings or more within 1h)'
+        opdata: 'Loss: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The device answers, but some packets are lost all the time: calls, video and remote desktops suffer. On the far end, look at the radio link (signal, noise, air time); on the near end, at the cable, the switch port, or a loop. Readings without any answer are not counted: other alerts cover them.'
+        dependencies:
+        - name: 'Ubiquiti airMAX: High ICMP ping loss'
+          expression: min(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,5m)>{$AIRMAX.ICMP.LOSS.WARN} and min(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,5m)<100
+        - name: 'Ubiquiti airMAX: Unavailable by ICMP ping'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})>=3 and max(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})=0
+        - name: 'Ubiquiti airMAX: Contact is lost and comes back again and again'
+          expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>{$AIRMAX.CUTS.DAY} or (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.CUTS.DAY} and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,5m,"eq","0")=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,2m)>0)) and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h,"dec")>0'
+          recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h,"eq","0")=0) or {$AIRMAX.LINK.CONTROL}<>1
+        - name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
+          expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: d79f371e63b949dead544f4f413ccb16
+      name: ICMP response time
+      type: SIMPLE
+      key: icmppingsec
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      trends: '{$AIRMAX.TRENDS}'
+      value_type: FLOAT
+      units: s
+      description: Average ICMP round-trip latency.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: dbe7c883dc564122ad9241231e14a3e5
+        expression: avg(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingsec,5m)>{$AIRMAX.ICMP.RESPONSE.TIME.WARN}
+        name: 'Ubiquiti airMAX: High ICMP ping response time'
+        opdata: 'Latency: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Average ICMP latency exceeded {$AIRMAX.ICMP.RESPONSE.TIME.WARN}s over 5 minutes.
+        dependencies:
+        - name: 'Ubiquiti airMAX: High ICMP ping loss'
+          expression: min(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,5m)>{$AIRMAX.ICMP.LOSS.WARN} and min(/Ubiquiti airMAX AC by SNMP extended alerts/icmppingloss,5m)<100
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 155d342a03eb4bc89329108d5d68ad70
+      name: SNMP agent availability
+      type: INTERNAL
+      key: zabbix[host,snmp,available]
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      trends: '0'
+      description: Availability of the SNMP agent on the airMAX device (0=not available, 1=available, 2=unknown).
+      valuemap:
+        name: zabbix.host.available
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 12388ef65965489fbf31443e0867181e
+        expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/zabbix[host,snmp,available],{$AIRMAX.SNMP.TIMEOUT})=0
+        name: 'Ubiquiti airMAX: No SNMP data collection'
+        opdata: 'Current state: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: SNMP polling failed for {$AIRMAX.SNMP.TIMEOUT}. Verify SNMPv1 community and reachability.
+        dependencies:
+        - name: 'Ubiquiti airMAX: Unavailable by ICMP ping'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})>=3 and max(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})=0
+        - name: 'Ubiquiti airMAX: No SNMP data although the device answers to ping'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,15m,"eq","1")>=10 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,15m)=0
+          recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 1fac2ce658fe483e9b0d0d565cb3a456
+      name: airMAX radio and stations fast walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.41112.1.4.2.1.2,1.3.6.1.4.1.41112.1.4.5.1,1.3.6.1.4.1.41112.1.4.7.1,1.3.6.1.4.1.41112.1.4.8.3]
+      key: airmax.radio.fast.walk
+      delay: '{$AIRMAX.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master SNMP walk for fast-changing UBNT-AirMAX-MIB wireless, station and CPU load metrics.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: a9e85c2557aa4f5b9a49ce6800bf5a4e
+      name: airMAX config, stations discovery and system resources walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.41112.1.4.1.1,1.3.6.1.4.1.41112.1.4.5.1,1.3.6.1.4.1.41112.1.4.7.1,1.3.6.1.4.1.41112.1.4.8.2,1.3.6.1.4.1.10002.1.1.1.1,1.3.6.1.4.1.10002.1.1.1.4.2.1.3]
+      key: airmax.radio.slow.walk
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master SNMP walk for UBNT-AirMAX-MIB configuration, station inventory and FROGFOOT-RESOURCES-MIB memory/load.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 69a6fa45bc4d4c75805c8159deefd288
+      name: Interfaces config and discovery walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.3,1.3.6.1.2.1.2.2.1.4,1.3.6.1.2.1.2.2.1.5,1.3.6.1.2.1.2.2.1.6,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
+      key: airmax.net.if.config.walk
+      delay: '{$AIRMAX.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master SNMP walk for IF-MIB interface descriptors, MTU, speed, MAC and admin/oper states.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 8763e5cd62c54637a5391ea4ce12cf38
+      name: Interfaces counters walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.2.2.1.10,1.3.6.1.2.1.2.2.1.11,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.16,1.3.6.1.2.1.2.2.1.17,1.3.6.1.2.1.2.2.1.19,1.3.6.1.2.1.2.2.1.20]
+      key: airmax.net.if.stats.walk
+      delay: '{$AIRMAX.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master SNMP walk at 1s for 32-bit IF-MIB byte, packet, discard and error counters.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: a1d4d4dfb3be4afea049ec0c885b907a
+      name: Radio operating mode
+      type: DEPENDENT
+      key: airmax.radio.mode
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntRadioMode (1=sta, 2=ap, 3=aprepeater, 4=apwds).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.1.1.2.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      trends: '0'
+      valuemap:
+        name: UBNT::ubntRadioMode
+    - uuid: 24db1559c8ca4f0cbc6dd98fd9476f31
+      name: Radio frequency
+      type: DEPENDENT
+      key: airmax.radio.frequency
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntRadioFreq. Operating center frequency in MHz.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.1.1.4.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      trends: '0'
+      units: '!MHz'
+    - uuid: 347ab0d8938a4eb8acf5d99b8f59021c
+      name: Radio DFS enabled
+      type: DEPENDENT
+      key: airmax.radio.dfs
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntRadioDfsEnabled (1=true, 2=false).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.1.1.5.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      trends: '0'
+      valuemap:
+        name: SNMPv2-TC::TruthValue
+    - uuid: bc0ace65e07244d382202774ab3c80ae
+      name: Radio TX power
+      type: DEPENDENT
+      key: airmax.radio.tx_power
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntRadioTxPower. Conducted transmit power in dBm (can be negative on high-gain dishes).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.1.1.6.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+      units: dBm
+    - uuid: 62813cc4f2864f97b43cccb7bf2748f7
+      name: Radio chainmask
+      type: DEPENDENT
+      key: airmax.radio.chainmask
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntRadioChainmask. Active MIMO chain bitmask (3 = 2x2).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.1.1.8.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      trends: '0'
+    - uuid: 5e54b8bdb8294b9e9bbf1c185a4ed842
+      name: Radio antenna gain / model
+      type: DEPENDENT
+      key: airmax.radio.antenna
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntRadioAntenna. Configured antenna gain/description.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.1.1.9.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: CHAR
+    - uuid: 06048f5b767349f9b4887a0f611e7ad3
+      name: Wireless SSID
+      type: DEPENDENT
+      key: airmax.wl.ssid
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatSsid. Configured wireless link SSID.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.2.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: CHAR
+    - uuid: 71d72d80f7034913b53425c4804fab26
+      name: Wireless AP MAC address
+      type: DEPENDENT
+      key: airmax.wl.ap_mac
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatApMac. Associated Access Point MAC address.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.4.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: CHAR
+    - uuid: 5df3e20b0cbc47509ab582b29646eff4
+      name: Wireless security mode
+      type: DEPENDENT
+      key: airmax.wl.security
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatSecurity. Wireless encryption mode (e.g. WPA2).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.11.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: CHAR
+    - uuid: c19a45aa0f0341ef90bd83985498edf6
+      name: Wireless WDS enabled
+      type: DEPENDENT
+      key: airmax.wl.wds
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatWdsEnabled. Transparent L2 bridge WDS mode (1=true, 2=false).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.12.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      trends: '0'
+      valuemap:
+        name: SNMPv2-TC::TruthValue
+    - uuid: bee1b06d98164e869ef875fd3b00d866
+      name: Wireless channel width
+      type: DEPENDENT
+      key: airmax.wl.channel_width
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatChanWidth. Channel bandwidth in MHz.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.14.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: wireless
+      trends: '0'
+      units: '!MHz'
+    - uuid: 8795b6f66e464caea373ba9a93592871
+      name: Host network role
+      type: DEPENDENT
+      key: airmax.host.netrole
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntHostNetrole (0=unknown, 1=bridge, 2=router, 3=soho).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.8.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: system
+      trends: '0'
+      valuemap:
+        name: UBNT::ubntHostNetrole
+    - uuid: 0b4e7490ac90481789b8c9f189e3ee2b
+      name: Wireless signal strength
+      type: DEPENDENT
+      key: airmax.wl.signal
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatSignal. Current wireless signal strength in dBm.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.5.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+      units: dBm
+      triggers:
+      - uuid: 18ce6d2fa84c43e0a219b44aa469bbda
+        expression: avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,5m)<{$AIRMAX.SIGNAL.WARN}
+        name: 'Ubiquiti airMAX: Weak wireless signal'
+        opdata: 'Signal: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Average wireless signal fell below {$AIRMAX.SIGNAL.WARN} dBm over 5 minutes. Check alignment and Fresnel zone.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
+          expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
+    - uuid: 25ec37a52d1847d29282b3412a934558
+      name: Wireless noise floor
+      type: DEPENDENT
+      key: airmax.wl.noise_floor
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatNoiseFloor. Measured RF noise floor in dBm.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.8.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+      units: dBm
+      triggers:
+      - uuid: 572b879135774c97a4c20e9059a05b9e
+        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,6h:now/h)>0 and ((trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,6h:now/h)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)+{$AIRMAX.NOISE.RISE} and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)+{$AIRMAX.NOISE.RISE}) or (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,6h:now/h)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)+{$AIRMAX.NOISE.RISE} and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)+{$AIRMAX.NOISE.RISE}))
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>0 and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)+{$AIRMAX.NOISE.RISE}/2) and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)+{$AIRMAX.NOISE.RISE}/2))
+        name: 'Ubiquiti airMAX: Noise is higher than usual'
+        event_name: 'Ubiquiti airMAX: Noise is higher than usual (+{$AIRMAX.NOISE.RISE} dB or more for 6h)'
+        opdata: 'Noise: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'A new transmitter is close to the frequency of the bridge: a neighbour, another bridge, or an access point of yours. The link still holds but has less margin for bad weather. Open airView to see the spectrum and choose a quieter channel. Compared with the previous week and with 4 weeks ago. If the new level is normal, raise the macro on this host; the alert closes by itself after 5 weeks at most.'
+        dependencies:
+        - name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
+          expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
+        - name: 'Ubiquiti airMAX: Noise almost covers the signal'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)>=3 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>=3 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)<{$AIRMAX.SNR.MIN}
+          recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>0 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>{$AIRMAX.SNR.MIN}+3
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 8b2cf3fc7f3c4bc1a71d2dd3cc02681e
+      name: Wireless SNR (calculated)
+      type: DEPENDENT
+      key: airmax.wl.snr
+      history: '{$AIRMAX.HISTORY.FAST}'
+      trends: '{$AIRMAX.TRENDS}'
+      value_type: FLOAT
+      units: dB
+      description: Calculated Signal-to-Noise Ratio (ubntWlStatSignal - ubntWlStatNoiseFloor) in dB.
+      tags:
+      - tag: component
+        value: wireless
+      master_item:
+        key: airmax.radio.fast.walk
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              // Signal minus noise floor, both from the same walk
+              function read(oid, missing) {
+                  var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(-?\\d+)').exec(value);
+                  if (!m && missing === undefined) {
+                      throw 'missing ' + oid;
+                  }
+                  return m ? Number(m[1]) : missing;
+              }
+              return read('1.3.6.1.4.1.41112.1.4.5.1.5.1') - read('1.3.6.1.4.1.41112.1.4.5.1.8.1');
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+    - uuid: 05fa371ca1d340a4bcd7763520d0e8ee
+      name: Wireless RSSI
+      type: DEPENDENT
+      key: airmax.wl.rssi
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatRssi. Combined RSSI indicator.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.6.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+      units: dB
+    - uuid: bc3380a55e594652af056c240306123c
+      name: Radio Chain 0 RSSI
+      type: DEPENDENT
+      key: airmax.radio.rssi.chain0
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntRadioRssi (.1.1). Chain 0 receive signal indicator.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.2.1.2.1.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+      units: dB
+    - uuid: 43cc746bbc4345fab0c0e1301573e99c
+      name: Radio Chain 1 RSSI
+      type: DEPENDENT
+      key: airmax.radio.rssi.chain1
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntRadioRssi (.1.2). Chain 1 receive signal indicator.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.2.1.2.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+      units: dB
+    - uuid: 5c9a3c0014fa4129945526eaf7a110ed
+      name: Wireless link quality / CINR index
+      type: DEPENDENT
+      key: airmax.wl.ccq
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatCcq. Link quality / CINR value reported by airOS 8.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.7.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: wireless
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+    - uuid: 42c8486a900641189b6a6ec2e9099294
+      name: Wireless TX data rate
+      type: DEPENDENT
+      key: airmax.wl.tx_rate
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatTxRate. Current wireless modulation TX rate in bps.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.9.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: wireless
+      trends: '{$AIRMAX.TRENDS}'
+      units: bps
+    - uuid: 790cd41bb5c24554a8866429efd29ef4
+      name: Wireless RX data rate
+      type: DEPENDENT
+      key: airmax.wl.rx_rate
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatRxRate. Current wireless modulation RX rate in bps.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.10.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: wireless
+      trends: '{$AIRMAX.TRENDS}'
+      units: bps
+    - uuid: 528e9758673940438789f5062215c876
+      name: Connected wireless stations
+      type: DEPENDENT
+      key: airmax.wl.sta_count
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntWlStatStaCount. Number of associated peer stations.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.5.1.15.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: wireless
+      trends: '{$AIRMAX.TRENDS}'
+      units: stations
+      triggers:
+      - uuid: 943e6dc86ded48348b55a3552086ae0b
+        expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
+        name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
+        opdata: 'Stations: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: Connected station count stayed below {$AIRMAX.STA.MIN} for 2 minutes, indicating a PtP/PtMP wireless link drop.
+        dependencies:
+        - name: 'Ubiquiti airMAX: No SNMP data collection'
+          expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/zabbix[host,snmp,available],{$AIRMAX.SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 588e4e53425742a3afb4abf681607130
+        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,15m)>=3 and max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,15m)>={$AIRMAX.STA.MIN} and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,168h:now/h)>0 and max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,15m)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,168h:now/h)-0.5
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,15m)>0 and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,168h:now/h)=0 or max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,15m)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,168h:now/h)-0.5)
+        name: 'Ubiquiti airMAX: A station is missing'
+        event_name: 'Ubiquiti airMAX: A station is missing (for 15m)'
+        opdata: 'Stations: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'This access point serves several stations and one of them is gone: its building has no network any more. The items of the missing station have stopped: look for its name in Latest data. Check its power first, then its antenna. For a bridge between two points, the alert "Wireless link down" tells the same. If you removed it on purpose, wait: the alert closes by itself within a few days.'
+        dependencies:
+        - name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
+          expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 62c2b77b1f9e4b0290795c737da857b6
+      name: CPU utilization
+      type: DEPENDENT
+      key: airmax.cpu.util
+      history: '{$AIRMAX.HISTORY.FAST}'
+      description: 'MIB: UBNT-AirMAX-MIB::ubntHostCpuLoad (hundredths of a percent multiplied by 0.01).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.41112.1.4.8.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      master_item:
+        key: airmax.radio.fast.walk
+      tags:
+      - tag: component
+        value: system
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+      units: '%'
+      triggers:
+      - uuid: 2664ea12185c491ea06c7737d101330f
+        expression: min(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.cpu.util,5m)>{$AIRMAX.CPU.UTIL.WARN}
+        name: 'Ubiquiti airMAX: High CPU utilization'
+        opdata: 'CPU: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Host CPU utilization exceeded {$AIRMAX.CPU.UTIL.WARN}% continuously for 5 minutes.
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: ef4a9729c05c4131a2e40809adf0c97a
+      name: Load average (1m)
+      type: DEPENDENT
+      key: airmax.cpu.load.1m
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: FROGFOOT-RESOURCES-MIB::loadValue.1 (Linux 1-minute load average * 100, multiplied by 0.01).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.10002.1.1.1.4.2.1.3.1
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: system
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+    - uuid: 9f227b64fec649cfbcc77a4a77afc518
+      name: Load average (5m)
+      type: DEPENDENT
+      key: airmax.cpu.load.5m
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: FROGFOOT-RESOURCES-MIB::loadValue.2 (Linux 5-minute load average * 100, multiplied by 0.01).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.10002.1.1.1.4.2.1.3.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: system
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+    - uuid: 23d05b7494fa415c8c03cc753d4fc147
+      name: Load average (15m)
+      type: DEPENDENT
+      key: airmax.cpu.load.15m
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: FROGFOOT-RESOURCES-MIB::loadValue.3 (Linux 15-minute load average * 100, multiplied by 0.01).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.10002.1.1.1.4.2.1.3.3
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: system
+      value_type: FLOAT
+      trends: '{$AIRMAX.TRENDS}'
+    - uuid: 58ba6e2fa9744dc3bea4e8496a8b0e85
+      name: Total memory
+      type: DEPENDENT
+      key: airmax.memory.total
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: FROGFOOT-RESOURCES-MIB::memTotal (KB multiplied by 1024 to bytes).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.10002.1.1.1.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: system
+      trends: '{$AIRMAX.TRENDS}'
+      units: B
+    - uuid: a7281941f1e2426fad2dbc9ad8ad1169
+      name: Free memory
+      type: DEPENDENT
+      key: airmax.memory.free
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: FROGFOOT-RESOURCES-MIB::memFree (KB multiplied by 1024 to bytes).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.10002.1.1.1.1.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: system
+      trends: '{$AIRMAX.TRENDS}'
+      units: B
+    - uuid: a650b5e9c562432d8e779a54c1566115
+      name: Buffers memory
+      type: DEPENDENT
+      key: airmax.memory.buffers
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: FROGFOOT-RESOURCES-MIB::memBuffer (KB multiplied by 1024 to bytes).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.10002.1.1.1.1.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: system
+      trends: '{$AIRMAX.TRENDS}'
+      units: B
+    - uuid: cc1245896eae4aefb0c78bed11b12c6e
+      name: Cached memory
+      type: DEPENDENT
+      key: airmax.memory.cached
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      description: 'MIB: FROGFOOT-RESOURCES-MIB::memCache (KB multiplied by 1024 to bytes).'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.10002.1.1.1.1.4.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      master_item:
+        key: airmax.radio.slow.walk
+      tags:
+      - tag: component
+        value: system
+      trends: '{$AIRMAX.TRENDS}'
+      units: B
+    - uuid: 1a43775469254b0cb595acd76df0704b
+      name: Memory utilization
+      type: DEPENDENT
+      key: airmax.memory.util
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      trends: '{$AIRMAX.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Calculated used memory percentage excluding free, buffers and cache.
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: afdf813fc6684d98b82414ffd621af7b
+        expression: min(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.memory.util,5m)>{$AIRMAX.MEMORY.UTIL.WARN}
+        name: 'Ubiquiti airMAX: High memory utilization'
+        opdata: 'Memory used: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Memory utilization exceeded {$AIRMAX.MEMORY.UTIL.WARN}% for 5 minutes.
+        tags:
+        - tag: scope
+          value: capacity
+      master_item:
+        key: airmax.radio.slow.walk
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              // Used memory without buffers and cache, in %. A firmware may leave out the last two
+              function read(oid, missing) {
+                  var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(-?\\d+)').exec(value);
+                  if (!m && missing === undefined) {
+                      throw 'missing ' + oid;
+                  }
+                  return m ? Number(m[1]) : missing;
+              }
+              var total = read('1.3.6.1.4.1.10002.1.1.1.1.1.0');
+              if (total <= 0) {
+                  throw 'the size is 0';
+              }
+              return 100 * (total - read('1.3.6.1.4.1.10002.1.1.1.1.2.0') - read('1.3.6.1.4.1.10002.1.1.1.1.3.0', 0) - read('1.3.6.1.4.1.10002.1.1.1.1.4.0', 0)) / total;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+    - uuid: 603115a555b04b6e9c3317dad4d03e8e
+      name: Interfaces reported
+      type: DEPENDENT
+      key: airmax.net.if.rows
+      history: '{$AIRMAX.HISTORY.SLOW}'
+      trends: '0'
+      description: Number of interfaces in the last walk of IF-MIB::ifTable. This number shows that the states and speeds are still read, whatever the names of the interfaces.
+      master_item:
+        key: airmax.net.if.config.walk
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              // Number of interfaces whose ifOperStatus is in the walk
+              var rows = value.match(/(?:^|\n)\.?1\.3\.6\.1\.2\.1\.2\.2\.1\.8\.\d+ = (?:[A-Za-z0-9-]+: )?(?:[a-zA-Z]+\()?\d/g);
+              if (!rows) {
+                  throw 'no interface states in the walk';
+              }
+              return rows.length;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+    discovery_rules:
+    - uuid: 7e4e03fd594f4f31887dcc96bde6db77
+      name: Associated wireless stations discovery (UBNT-AirMAX-MIB)
+      type: DEPENDENT
+      key: airmax.sta.discovery
+      lifetime: 7d
+      description: Discovers connected airMAX peer stations from UBNT-AirMAX-MIB::ubntStaTable.
+      item_prototypes:
+      - uuid: 1b3750e84068470187abded2ca635cf3
+        name: 'Station {#STA.NAME} ({#STA.IP}): Signal strength'
+        type: DEPENDENT
+        key: airmax.sta.signal[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        value_type: FLOAT
+        units: dBm
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaSignal for peer {#STA.NAME} ({#STA.IP}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+        trigger_prototypes:
+        - uuid: 553b4f2df4a94d7f9a6352a1d490d03e
+          expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)>0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],6h:now/h)>0 and ((trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],6h:now/h)<=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)-{$AIRMAX.SIGNAL.DROP} and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)<=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)-{$AIRMAX.SIGNAL.DROP}) or (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],6h:now/h)<=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)-{$AIRMAX.SIGNAL.DROP} and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)<=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)-{$AIRMAX.SIGNAL.DROP}))'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)>0 and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)>trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)-{$AIRMAX.SIGNAL.DROP}/2) and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)>trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)-{$AIRMAX.SIGNAL.DROP}/2)) or {$AIRMAX.LINK.CONTROL}<>1
+          name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Signal is weaker than usual'
+          event_name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Signal is weaker than usual (-{$AIRMAX.SIGNAL.DROP} dB or more for 6h)'
+          opdata: 'Signal: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The link still works, but it has lost much of its margin: the next storm may cut it. A shower passes in less time than this alert needs. Usual causes: antenna moved by the wind, snow or ice on the dish, leaves or a branch that grew into the path, something new between the two buildings, or a lower output power. Look at both antennas, clear them, then align them again. Compared with the previous week and with 4 weeks ago, to see a slow drift too. If the new level is normal, raise the macro on this host; the alert closes by itself after 5 weeks at most.'
+          dependencies:
+          - name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
+            expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
+          - name: 'Ubiquiti airMAX: Weak wireless signal'
+            expression: avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,5m)<{$AIRMAX.SIGNAL.WARN}
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 6ae0059f0b0342e69b9d7ba234a27126
+        name: 'Station {#STA.NAME} ({#STA.IP}): Noise floor'
+        type: DEPENDENT
+        key: airmax.sta.noise[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        value_type: FLOAT
+        units: dBm
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaNoiseFloor for peer {#STA.NAME} ({#STA.IP}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: 9aa4670abbd2418999a170e11236d5fb
+        name: 'Station {#STA.NAME} ({#STA.IP}): Local CINR'
+        type: DEPENDENT
+        key: airmax.sta.cinr[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        value_type: FLOAT
+        units: dB
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaLocalCINR. Carrier-to-Interference-plus-Noise Ratio in dB.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.16.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: a932050718ca436db53d4b22cbc412a5
+        name: 'Station {#STA.NAME} ({#STA.IP}): TX rate'
+        type: DEPENDENT
+        key: airmax.sta.tx_rate[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: bps
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaTxRate for peer {#STA.NAME} ({#STA.IP}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.11.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: 6722b2c374fd4081be1728ed6ddc4650
+        name: 'Station {#STA.NAME} ({#STA.IP}): RX rate'
+        type: DEPENDENT
+        key: airmax.sta.rx_rate[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: bps
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaRxRate for peer {#STA.NAME} ({#STA.IP}).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.12.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: 873279fd3a6f4f3380708993aeac808f
+        name: 'Station {#STA.NAME} ({#STA.IP}): TX capacity'
+        type: DEPENDENT
+        key: airmax.sta.tx_capacity[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: bps
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaTxCapacity (Kbps multiplied by 1000 to bps).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.17.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000'
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: 11f8696969d44e13b2447e25cf246130
+        name: 'Station {#STA.NAME} ({#STA.IP}): RX capacity'
+        type: DEPENDENT
+        key: airmax.sta.rx_capacity[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: bps
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaRxCapacity (Kbps multiplied by 1000 to bps).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.18.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000'
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: 992226f708304883a68352d2cbe41708
+        name: 'Station {#STA.NAME} ({#STA.IP}): Bits sent (Counter64)'
+        type: DEPENDENT
+        key: airmax.sta.tx_bps[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: bps
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaTxBytes (64-bit counter converted to bps).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: 2c43ccf69b454d44a01b7adfe7a419e2
+        name: 'Station {#STA.NAME} ({#STA.IP}): Bits received (Counter64)'
+        type: DEPENDENT
+        key: airmax.sta.rx_bps[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: bps
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaRxBytes (64-bit counter converted to bps).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: 87f7c958d23648c3bf9c7323e4ddec69
+        name: 'Station {#STA.NAME} ({#STA.IP}): TX airtime'
+        type: DEPENDENT
+        key: airmax.sta.tx_airtime[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaTxAirtime (tenths of a percent multiplied by 0.1).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: f7af30b78f6c488992e3bd0813011098
+        name: 'Station {#STA.NAME} ({#STA.IP}): RX airtime'
+        type: DEPENDENT
+        key: airmax.sta.rx_airtime[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        value_type: FLOAT
+        units: '%'
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaRxAirtime (tenths of a percent multiplied by 0.1).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: 0344f73bc6b04d90aa4588510efde9fb
+        name: 'Station {#STA.NAME} ({#STA.IP}): TX latency'
+        type: DEPENDENT
+        key: airmax.sta.tx_latency[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        value_type: FLOAT
+        units: ms
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaTxLatency. Uplink radio latency in milliseconds.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.21.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: airmax.radio.fast.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      - uuid: c99e6782fe1f4fcda2aa6e3565989615
+        name: 'Station {#STA.NAME} ({#STA.IP}): Connection uptime'
+        type: DEPENDENT
+        key: airmax.sta.conn_time[{#SNMPINDEX}]
+        history: '{$AIRMAX.HISTORY.SLOW}'
+        trends: '0'
+        units: uptime
+        description: 'MIB: UBNT-AirMAX-MIB::ubntStaConnTime (TimeTicks multiplied by 0.01 to seconds).'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.41112.1.4.7.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.01'
+        master_item:
+          key: airmax.radio.slow.walk
+        tags:
+        - tag: component
+          value: wireless
+        - tag: station
+          value: '{#STA.IP}'
+      graph_prototypes:
+      - uuid: 7937eaef746749f38b8210d1eb593562
+        name: 'Station {#STA.NAME} ({#STA.IP}): Radio traffic (Counter64)'
+        graph_items:
+        - sortorder: '0'
+          drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.rx_bps[{#SNMPINDEX}]
+        - sortorder: '1'
+          drawtype: GRADIENT_LINE
+          color: 2774A4
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.tx_bps[{#SNMPINDEX}]
+      - uuid: 4d193b6b9ef948ed95a3d702e57cf6c8
+        name: 'Station {#STA.NAME} ({#STA.IP}): Link capacity & modulation rate'
+        graph_items:
+        - sortorder: '0'
+          color: 1A7C11
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.tx_capacity[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 2774A4
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.rx_capacity[{#SNMPINDEX}]
+        - sortorder: '2'
+          color: F63100
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.tx_rate[{#SNMPINDEX}]
+        - sortorder: '3'
+          color: A54F10
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.rx_rate[{#SNMPINDEX}]
+      - uuid: 0c2f509b916342d3922cab56845de7a7
+        name: 'Station {#STA.NAME} ({#STA.IP}): Signal, noise floor & CINR'
+        graph_items:
+        - sortorder: '0'
+          color: 1A7C11
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.signal[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.noise[{#SNMPINDEX}]
+        - sortorder: '2'
+          color: 2774A4
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.cinr[{#SNMPINDEX}]
+      - uuid: d53f634dafe44753867f4a23722c42e6
+        name: 'Station {#STA.NAME} ({#STA.IP}): TX / RX airtime'
+        graph_items:
+        - sortorder: '0'
+          drawtype: GRADIENT_LINE
+          color: 2774A4
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.tx_airtime[{#SNMPINDEX}]
+        - sortorder: '1'
+          drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.sta.rx_airtime[{#SNMPINDEX}]
+      master_item:
+        key: airmax.radio.slow.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#STA.NAME}'
+        - 1.3.6.1.4.1.41112.1.4.7.1.2
+        - '0'
+        - '{#STA.IP}'
+        - 1.3.6.1.4.1.41112.1.4.7.1.10
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: 62f46d1d340547da88ab54aa03777186
+        expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],24h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>{$AIRMAX.LINK.DROPS.DAY} or (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.LINK.DROPS.DAY} and last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}])>5m)) and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],6h,"dec")>0'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.conn_time[{#SNMPINDEX}],6h,"dec")=0) or {$AIRMAX.LINK.CONTROL}<>1
+        name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Link keeps dropping'
+        event_name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Link keeps dropping (>={$AIRMAX.LINK.DROPS.DAY} times in 24h)'
+        opdata: 'Connected for: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The radio link was lost and made again several times, often too briefly for the other alerts. If the far end also says that it restarts, repair its power first. If not: weak signal, noise, antenna that moves in the wind, or radar on a DFS channel. Look at the signal and the noise at the time of the drops, then tighten the mast and the brackets. Closes after 6 hours without a drop.'
+        dependencies:
+        - name: 'Ubiquiti airMAX: Radio channel keeps changing'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>={$AIRMAX.CHANNEL.CHANGES.DAY} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
+          recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)>=1 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
+        - name: 'Ubiquiti airMAX: Device keeps restarting'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
+          recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 3c576d02d1f1415184a550edb366a1c6
+        expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)+count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)>0 and ((count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)>0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],12h:now/h)>0 and ((trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],12h:now/h)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)*{$AIRMAX.CAPACITY.MIN.PCT}/100 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)*{$AIRMAX.CAPACITY.MIN.PCT}/100))) or (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)>0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],12h:now/h)>0 and ((trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],12h:now/h)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)*{$AIRMAX.CAPACITY.MIN.PCT}/100 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)*{$AIRMAX.CAPACITY.MIN.PCT}/100))))'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: ((count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)>0 and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)*({$AIRMAX.CAPACITY.MIN.PCT}+10)/100)) and (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)>0 and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)*({$AIRMAX.CAPACITY.MIN.PCT}+10)/100))) or {$AIRMAX.LINK.CONTROL}<>1
+        name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Capacity is lower than usual'
+        event_name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Capacity is lower than usual (<{$AIRMAX.CAPACITY.MIN.PCT}% for 12h)'
+        opdata: 'To the station: {ITEM.LASTVALUE1}, from it: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'The radio link can carry much less than usual, in one direction at least, although no alert explains it by the signal, the noise or a polarization of this end. Look at the same values on the far end: its own noise or a chain of its radio lowers the capacity seen here. A narrower channel width chosen on purpose does it too: the alert then closes by itself after 8 days at most.'
+        dependencies:
+        - name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
+          expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
+        - name: 'Ubiquiti airMAX: Weak wireless signal'
+          expression: avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,5m)<{$AIRMAX.SIGNAL.WARN}
+        - name: 'Ubiquiti airMAX: Noise almost covers the signal'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)>=3 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>=3 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)<{$AIRMAX.SNR.MIN}
+          recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>0 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>{$AIRMAX.SNR.MIN}+3
+        - name: 'Ubiquiti airMAX: Noise is higher than usual'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,6h:now/h)>0 and ((trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,6h:now/h)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)+{$AIRMAX.NOISE.RISE} and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)+{$AIRMAX.NOISE.RISE}) or (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,6h:now/h)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)+{$AIRMAX.NOISE.RISE} and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)+{$AIRMAX.NOISE.RISE}))
+          recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>0 and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-24h)+{$AIRMAX.NOISE.RISE}/2) and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,168h:now/h-672h)+{$AIRMAX.NOISE.RISE}/2))
+        - name: 'Ubiquiti airMAX: One polarization is much weaker than the other'
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain0,30m)>=3 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain1,30m)>=3 and abs(avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain0,30m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain1,30m))>{$AIRMAX.CHAIN.DIFF.MAX} and (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.chainmask,13h)=0 or bitand(last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.chainmask),3)=3)
+          recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain0,30m)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain1,30m)>0 and abs(avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain0,30m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain1,30m))<{$AIRMAX.CHAIN.DIFF.MAX}-2
+        - name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Signal is weaker than usual'
+          expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)>0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],6h:now/h)>0 and ((trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],6h:now/h)<=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)-{$AIRMAX.SIGNAL.DROP} and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)<=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)-{$AIRMAX.SIGNAL.DROP}) or (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],6h:now/h)<=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)-{$AIRMAX.SIGNAL.DROP} and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)<=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)-{$AIRMAX.SIGNAL.DROP}))'
+          recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)>0 and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)>trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-24h)-{$AIRMAX.SIGNAL.DROP}/2) and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],15m)>trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.signal[{#SNMPINDEX}],168h:now/h-672h)-{$AIRMAX.SIGNAL.DROP}/2)) or {$AIRMAX.LINK.CONTROL}<>1
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 5defd53299294584b087da187332846a
+        expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_airtime[{#SNMPINDEX}],15m)>=3 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_airtime[{#SNMPINDEX}],15m)>=3 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_airtime[{#SNMPINDEX}],15m)+avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_airtime[{#SNMPINDEX}],15m)>{$AIRMAX.AIRTIME.MAX}'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_airtime[{#SNMPINDEX}],15m)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_airtime[{#SNMPINDEX}],15m)>0 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_airtime[{#SNMPINDEX}],15m)+avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_airtime[{#SNMPINDEX}],15m)<{$AIRMAX.AIRTIME.MAX}-10) or {$AIRMAX.LINK.CONTROL}<>1
+        name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Radio link is saturated'
+        event_name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Radio link is saturated (>{$AIRMAX.AIRTIME.MAX}% of the air time for 15m)'
+        opdata: 'To the station: {ITEM.LASTVALUE1}, from it: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'The bridge is the bottleneck: everything that crosses it waits. Look for the copy, the backup or the video stream that fills it, and move it to the night. If the traffic is not higher than usual, the link itself has become slower: look at its capacity and its signal.'
+        dependencies:
+        - name: 'Ubiquiti airMAX: Station {#STA.NAME} ({#STA.IP}): Capacity is lower than usual'
+          expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)+count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)>0 and ((count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)>0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],12h:now/h)>0 and ((trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],12h:now/h)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)*{$AIRMAX.CAPACITY.MIN.PCT}/100 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)*{$AIRMAX.CAPACITY.MIN.PCT}/100))) or (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)>0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],12h:now/h)>0 and ((trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)>0 and trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],12h:now/h)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)*{$AIRMAX.CAPACITY.MIN.PCT}/100 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)<trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)*{$AIRMAX.CAPACITY.MIN.PCT}/100))))'
+          recovery_expression: ((count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)>0 and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],15m)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.tx_capacity[{#SNMPINDEX}],168h:now/h-24h)*({$AIRMAX.CAPACITY.MIN.PCT}+10)/100)) and (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)>0 and (trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)=0 or avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],15m)>=trendavg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.sta.rx_capacity[{#SNMPINDEX}],168h:now/h-24h)*({$AIRMAX.CAPACITY.MIN.PCT}+10)/100))) or {$AIRMAX.LINK.CONTROL}<>1
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 9e9aea10a5c64d8aaf59f54a7e4166d2
+      name: Network interfaces discovery (IF-MIB)
+      type: DEPENDENT
+      key: airmax.net.if.discovery
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFNAME}'
+          value: '{$AIRMAX.IF.MATCHES}'
+        - macro: '{#IFNAME}'
+          value: '{$AIRMAX.IF.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+      lifetime: 7d
+      description: Discovers network and wireless interfaces exposed via IF-MIB::ifTable (eth0, ath0, br0, wifi0, wifi1).
+      item_prototypes:
+      - uuid: f8ecf4e3b123474590dae4be094368ad
+        name: 'Interface {#IFNAME}: Operational status'
+        type: DEPENDENT
+        key: airmax.net.if.status[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.SLOW}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifOperStatus for interface {#IFNAME}.'
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        preprocessing:
+        - type: MATCHES_REGEX
+          parameters:
+          - '\.2\.2\.1\.8\.\d+ = '
+          error_handler: DISCARD_VALUE
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: CUSTOM_VALUE
+          error_handler_params: '6'
+        master_item:
+          key: airmax.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trigger_prototypes:
+        - uuid: 4015a1f9c30c4a73ad7fc39e359e022a
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],24h)>={$AIRMAX.IF.WIRED.CHANGES.DAY} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],12h)>0
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],12h)>=1 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],12h)=0
+          name: 'Ubiquiti airMAX: Wired link {#IFNAME}: Goes down and up'
+          event_name: 'Ubiquiti airMAX: Wired link {#IFNAME}: Goes down and up (>={$AIRMAX.IF.WIRED.CHANGES.DAY} changes in 24h)'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: The Ethernet link behind the device is lost and comes back, each time for too short to be told. Outdoors, look for water in the cable and its connectors, then try another PoE injector and another switch port. A switch that is restarted counts too. Closes after 12 hours without a change.
+          dependencies:
+          - name: 'Ubiquiti airMAX: Interface {#IFNAME}: Link down'
+            expression: '{$AIRMAX.IFCONTROL:"{#IFNAME}"}=1 and (last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=2 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=6 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=7) and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],3m)>=3 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],3m,"eq","1")=0'
+            recovery_expression: not (last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=2 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=6 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=7) or {$AIRMAX.IFCONTROL:"{#IFNAME}"}=0
+          - name: 'Ubiquiti airMAX: Device keeps restarting'
+            expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
+            recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: ba54f43d21344744af33b1c8a9504d62
+        name: 'Interface {#IFNAME}: Admin status'
+        type: DEPENDENT
+        key: airmax.net.if.admin[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.SLOW}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifAdminStatus for interface {#IFNAME}.'
+        valuemap:
+          name: IF-MIB::ifAdminStatus
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: airmax.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 9a3ed344f9ca4d3e8060c4360f0b46a7
+        name: 'Interface {#IFNAME}: Speed'
+        type: DEPENDENT
+        key: airmax.net.if.speed[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.SLOW}'
+        trends: '0'
+        units: bps
+        description: 'MIB: IF-MIB::ifSpeed for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        master_item:
+          key: airmax.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: e347e3c5da6c46c4b4afd60fb2290784
+        name: 'Interface {#IFNAME}: MTU'
+        type: DEPENDENT
+        key: airmax.net.if.mtu[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.SLOW}'
+        trends: '0'
+        units: B
+        description: 'MIB: IF-MIB::ifMtu for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: airmax.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 26b5f774005346c7b2417bd962807958
+        name: 'Interface {#IFNAME}: MAC address'
+        type: DEPENDENT
+        key: airmax.net.if.mac[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.SLOW}'
+        value_type: CHAR
+        description: 'MIB: IF-MIB::ifPhysAddress hardware address of interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: airmax.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 92a0956ebc904e3895e18d5dca12b3b6
+        name: 'Interface {#IFNAME}: Bits received'
+        type: DEPENDENT
+        key: airmax.net.if.in[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: bps
+        description: 'MIB: IF-MIB::ifInOctets rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        master_item:
+          key: airmax.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 1145f6097bc94a0bb5a86111aa9a6ea0
+        name: 'Interface {#IFNAME}: Bits sent'
+        type: DEPENDENT
+        key: airmax.net.if.out[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: bps
+        description: 'MIB: IF-MIB::ifOutOctets rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.16.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        master_item:
+          key: airmax.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 2054e033d50f466a9055080c9bb4f737
+        name: 'Interface {#IFNAME}: Unicast packets in /s'
+        type: DEPENDENT
+        key: airmax.net.if.in.ucast[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifInUcastPkts rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.11.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: airmax.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 639e2caa8a8c43d6b69f5f5b1d843f92
+        name: 'Interface {#IFNAME}: Unicast packets out /s'
+        type: DEPENDENT
+        key: airmax.net.if.out.ucast[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifOutUcastPkts rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.17.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: airmax.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 68e9b7284804459b97b881fc969dce04
+        name: 'Interface {#IFNAME}: Inbound discards /s'
+        type: DEPENDENT
+        key: airmax.net.if.in.discards[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifInDiscards rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: airmax.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 9057c1de23a34be0a1ec47f749aa6fd0
+        name: 'Interface {#IFNAME}: Outbound discards /s'
+        type: DEPENDENT
+        key: airmax.net.if.out.discards[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifOutDiscards rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: airmax.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: ed3089ce44b14874865b18d94ce94744
+        name: 'Interface {#IFNAME}: Inbound errors /s'
+        type: DEPENDENT
+        key: airmax.net.if.in.errors[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifInErrors rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: airmax.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trigger_prototypes:
+        - uuid: e8c013b409624e71af14bb23add1bf34
+          expression: min(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in.errors[{#IFNAME}],5m)>{$AIRMAX.IF.ERRORS.WARN}
+          name: 'Ubiquiti airMAX: Interface {#IFNAME}: High inbound error rate'
+          opdata: 'Errors: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Inbound packet errors exceeded {$AIRMAX.IF.ERRORS.WARN}/s for 5 minutes on {#IFNAME}.
+          tags:
+          - tag: scope
+            value: error
+        - uuid: a5f883a36fec4fbf82c59dee633927bc
+          expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in.errors[{#IFNAME}],20m,"gt","0")>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in.errors[{#IFNAME}],20m:now-40m,"gt","0")>0 and 3600*avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in.errors[{#IFNAME}],1h)>={$AIRMAX.IF.ERRORS.HOUR}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in.errors[{#IFNAME}],1h)=0 or 3600*avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in.errors[{#IFNAME}],1h)<{$AIRMAX.IF.ERRORS.HOUR}/2
+          name: 'Ubiquiti airMAX: Wired link {#IFNAME}: Frames are damaged all the time'
+          event_name: 'Ubiquiti airMAX: Wired link {#IFNAME}: Frames are damaged all the time (>={$AIRMAX.IF.ERRORS.HOUR} within 1h)'
+          opdata: 'Errors: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: The cable damages some of the frames, too few for the standard alert, but all along the hour. Outdoors this is how water in a cable or a rusty connector starts, long before the link fails. Make a new end or change the cable, keep it away from power lines, then try another switch port.
+          dependencies:
+          - name: 'Ubiquiti airMAX: Interface {#IFNAME}: High inbound error rate'
+            expression: min(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in.errors[{#IFNAME}],5m)>{$AIRMAX.IF.ERRORS.WARN}
+          tags:
+          - tag: scope
+            value: error
+      - uuid: 7df0b8dcfd4049ab9225b4351743d22c
+        name: 'Interface {#IFNAME}: Outbound errors /s'
+        type: DEPENDENT
+        key: airmax.net.if.out.errors[{#IFNAME}]
+        history: '{$AIRMAX.HISTORY.FAST}'
+        trends: '{$AIRMAX.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifOutErrors rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: airmax.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trigger_prototypes:
+        - uuid: 484c9eafa07f464ab45caa1b32f2f270
+          expression: min(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.out.errors[{#IFNAME}],5m)>{$AIRMAX.IF.ERRORS.WARN}
+          name: 'Ubiquiti airMAX: Interface {#IFNAME}: High outbound error rate'
+          opdata: 'Errors: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Outbound packet errors exceeded {$AIRMAX.IF.ERRORS.WARN}/s for 5 minutes on {#IFNAME}.
+          tags:
+          - tag: scope
+            value: error
+      graph_prototypes:
+      - uuid: 57a1e3c839d547d0b3c74f78ff833b4f
+        name: 'Interface {#IFNAME}: Network traffic'
+        graph_items:
+        - sortorder: '0'
+          drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.net.if.in[{#IFNAME}]
+        - sortorder: '1'
+          drawtype: GRADIENT_LINE
+          color: 2774A4
+          item:
+            host: Ubiquiti airMAX AC by SNMP extended alerts
+            key: airmax.net.if.out[{#IFNAME}]
+      master_item:
+        key: airmax.net.if.config.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFTYPE}'
+        - 1.3.6.1.2.1.2.2.1.3
+        - '0'
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFOPERSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: aea36a9ba97042829401c81f131dd504
+        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.speed[{#IFNAME}],5m)>=3 and min(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.speed[{#IFNAME}],5m)>0 and max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.speed[{#IFNAME}],5m)<1000000*{$AIRMAX.IF.SPEED.MIN:"{#IFNAME}"} and last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=1
+        name: 'Ubiquiti airMAX: Interface {#IFNAME}: Ethernet speed degraded'
+        opdata: 'Speed: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The Ethernet link of the device runs below {$AIRMAX.IF.SPEED.MIN} Mbit/s, usually at 100 Mbit/s instead of 1 Gbit/s: most often one damaged or wet pair in the outdoor cable, and less than the radio can carry. Check the connectors for moisture and rust, then the cable, the PoE injector and the switch port. If your model or your PoE injector cannot do more than 100 Mbit/s, set the macro to 100.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 90c605f5d300483e990af1d50453a9cb
+        expression: '{$AIRMAX.IFCONTROL:"{#IFNAME}"}=1 and (last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=2 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=6 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=7) and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],3m)>=3 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}],3m,"eq","1")=0'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: not (last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=2 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=6 or last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.status[{#IFNAME}])=7) or {$AIRMAX.IFCONTROL:"{#IFNAME}"}=0
+        name: 'Ubiquiti airMAX: Interface {#IFNAME}: Link down'
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: |-
+          The interface has been down, or gone from the table, for 3 minutes.
+          On an Ethernet port (High): the device still answers through the radio, but the building behind it is cut off. Check the switch and the PoE injector on that side, then the outdoor cable and its connectors.
+          On the other interfaces it is an Information: the alert "Wireless link down" tells what matters. Set {$AIRMAX.IFCONTROL} to 0 with the name of the interface as context to ignore an unused port.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: a52baa69814342578e1e661b417e26e3
+        expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in[{#IFNAME}],15m)=0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in[{#IFNAME}],24h:now/h)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,15m)>=10 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.rows,15m)>=10
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.in[{#IFNAME}],5m)>0
+        name: 'Ubiquiti airMAX: Wired link {#IFNAME}: Traffic counters are no longer read'
+        event_name: 'Ubiquiti airMAX: Wired link {#IFNAME}: Traffic counters are no longer read although the device answers SNMP (15m)'
+        opdata: 'Received: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The device answers the other SNMP questions but not the walk of its counters, so traffic and errors are no longer watched. This walk is read every second: raise {$AIRMAX.INTERVAL.FAST} to 5s to lighten the load.'
+        tags:
+        - tag: scope
+          value: notice
+      overrides:
+      - name: Alerts of the wired link only
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#IFNAME}'
+            value: '{$AIRMAX.IF.WIRED.MATCHES}'
+            operator: NOT_MATCHES_REGEX
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Wired link
+          discover: NO_DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Ethernet speed degraded
+          discover: NO_DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Link down
+          severity: INFO
+    tags:
+    - tag: class
+      value: network
+    - tag: target
+      value: ubiquiti
+    - tag: target
+      value: airmax-ac
+    macros:
+    - macro: '{$AIRMAX.CPU.UTIL.WARN}'
+      value: '85'
+      description: Warning threshold for airMAX host CPU utilization percentage.
+    - macro: '{$AIRMAX.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for 1s fast radio and network metrics.
+    - macro: '{$AIRMAX.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for 30s metadata, status, memory and ICMP metrics.
+    - macro: '{$AIRMAX.ICMP.LOSS.WARN}'
+      value: '20'
+      description: Warning threshold for ICMP packet loss percentage.
+    - macro: '{$AIRMAX.ICMP.RESPONSE.TIME.WARN}'
+      value: '0.15'
+      description: Warning threshold for ICMP response time in seconds.
+    - macro: '{$AIRMAX.IF.ERRORS.WARN}'
+      value: '2'
+      description: Warning threshold (errors/s over 5m) for interface error triggers.
+    - macro: '{$AIRMAX.IF.MATCHES}'
+      value: ^.*$
+      description: Regex of interface names to include in IF-MIB discovery.
+    - macro: '{$AIRMAX.IF.NOT_MATCHES}'
+      value: ^(lo|gre0|teql0|sit0|airview1)$
+      description: Regex of virtual/loopback interfaces excluded by default.
+    - macro: '{$AIRMAX.IFCONTROL}'
+      value: '1'
+      description: Enable Link down trigger on discovered interfaces (1=enabled, 0=disabled).
+    - macro: '{$AIRMAX.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for fast radio/station and IF-MIB traffic counters.
+    - macro: '{$AIRMAX.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for system metadata, CPU/memory, radio config and ICMP.
+    - macro: '{$AIRMAX.MEMORY.UTIL.WARN}'
+      value: '90'
+      description: Warning threshold for memory utilization percentage.
+    - macro: '{$AIRMAX.SIGNAL.WARN}'
+      value: '-72'
+      description: Warning threshold for weak wireless signal strength in dBm.
+    - macro: '{$AIRMAX.SNMP.TIMEOUT}'
+      value: 5m
+      description: Evaluation window for the SNMP availability trigger.
+    - macro: '{$AIRMAX.STA.MIN}'
+      value: '1'
+      description: Minimum expected connected stations on the wireless link.
+    - macro: '{$AIRMAX.TRENDS}'
+      value: 1095d
+      description: Trends retention period for numeric metrics.
+    - macro: '{$AIRMAX.LINK.CONTROL}'
+      value: '1'
+      description: 'Set to 0 on one end when both ends of the bridge are monitored: the alerts about the shared radio link then come from the other end only.'
+    - macro: '{$AIRMAX.PING.WINDOW}'
+      value: '#3'
+      description: How long the ping must fail before the device counts as unavailable. Set it to 4m on the far end of a bridge.
+    - macro: '{$AIRMAX.RESTART.COUNT.MAX}'
+      value: '3'
+      description: High threshold for the number of restarts within 24 hours.
+    - macro: '{$AIRMAX.CUTS.DAY}'
+      value: '4'
+      description: Average threshold for the number of times the device stops answering to ping within 24 hours, without its restarts.
+    - macro: '{$AIRMAX.ICMP.LOSS.READINGS}'
+      value: '20'
+      description: Warning threshold for the number of readings with some lost packets within 1 hour. Readings without any answer are not counted.
+    - macro: '{$AIRMAX.LINK.DROPS.DAY}'
+      value: '4'
+      description: Average threshold for the number of times a station connects again within 24 hours, without the restarts of this device.
+    - macro: '{$AIRMAX.SIGNAL.DROP}'
+      value: '6'
+      description: Warning threshold for the loss of signal, in dB below the usual level, during 6 hours. 6 dB is a quarter of the power.
+    - macro: '{$AIRMAX.NOISE.RISE}'
+      value: '6'
+      description: Warning threshold for the rise of the noise, in dB above the usual level, during 6 hours.
+    - macro: '{$AIRMAX.SNR.MIN}'
+      value: '15'
+      description: Average threshold for the distance between the signal and the noise, in dB, on average for 15 minutes.
+    - macro: '{$AIRMAX.CHAIN.DIFF.MAX}'
+      value: '6'
+      description: Warning threshold for the difference between the two chains (polarizations), in dB, on average for 30 minutes.
+    - macro: '{$AIRMAX.CAPACITY.MIN.PCT}'
+      value: '60'
+      description: Warning threshold for the capacity of the radio link, in % of its usual value, during 12 hours.
+    - macro: '{$AIRMAX.AIRTIME.MAX}'
+      value: '90'
+      description: Warning threshold for the air time used in both directions by one station, in %, on average for 15 minutes.
+    - macro: '{$AIRMAX.CHANNEL.CHANGES.DAY}'
+      value: '3'
+      description: Warning threshold for the changes of the radio frequency within 24 hours.
+    - macro: '{$AIRMAX.IF.WIRED.MATCHES}'
+      value: ^eth[0-9]+$
+      description: Regex of the names of the wired interfaces.
+    - macro: '{$AIRMAX.IF.SPEED.MIN}'
+      value: '1000'
+      description: Lowest normal speed of the Ethernet link, in Mbit/s. Set it to 100 if the device, the PoE injector or the switch cannot do more.
+    - macro: '{$AIRMAX.IF.WIRED.CHANGES.DAY}'
+      value: '6'
+      description: Warning threshold for the changes of state of the Ethernet link within 24 hours. A cut and its return count for two.
+    - macro: '{$AIRMAX.IF.ERRORS.HOUR}'
+      value: '100'
+      description: Warning threshold for the damaged frames received on the Ethernet link within 1 hour, when they are spread over the hour.
+    valuemaps:
+    - uuid: 853220c551c84b5fa671c6b658f82b89
+      name: IF-MIB::ifAdminStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+    - uuid: ef41a83543d94394911b4ebb60a1015e
+      name: IF-MIB::ifOperStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+      - value: '4'
+        newvalue: unknown
+      - value: '5'
+        newvalue: dormant
+      - value: '6'
+        newvalue: notPresent
+      - value: '7'
+        newvalue: lowerLayerDown
+    - uuid: e4fcf9e610b94b09812ee62fad5c2b51
+      name: Service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
+    - uuid: 0fe84ead3f20497fb0e450b81cf8d773
+      name: zabbix.host.available
+      mappings:
+      - value: '0'
+        newvalue: not available
+      - value: '1'
+        newvalue: available
+      - value: '2'
+        newvalue: unknown
+    - uuid: d64deae9f27d4b83a624882c62a2a179
+      name: SNMPv2-TC::TruthValue
+      mappings:
+      - value: '1'
+        newvalue: 'true'
+      - value: '2'
+        newvalue: 'false'
+    - uuid: dbeb224631e14d0d9f4b02fe24bcf7aa
+      name: UBNT::ubntRadioMode
+      mappings:
+      - value: '1'
+        newvalue: sta
+      - value: '2'
+        newvalue: ap
+      - value: '3'
+        newvalue: aprepeater
+      - value: '4'
+        newvalue: apwds
+    - uuid: 2adf963391da49ae96931bf693123f62
+      name: UBNT::ubntHostNetrole
+      mappings:
+      - value: '0'
+        newvalue: unknown
+      - value: '1'
+        newvalue: bridge
+      - value: '2'
+        newvalue: router
+      - value: '3'
+        newvalue: soho
+  graphs:
+  - uuid: f4404a7ecfcc48c5a618fa6a592a1bb2
+    name: 'Ubiquiti airMAX: Wireless signal, noise floor & SNR'
+    graph_items:
+    - sortorder: '0'
+      color: 1A7C11
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.wl.signal
+    - sortorder: '1'
+      color: F63100
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.wl.noise_floor
+    - sortorder: '2'
+      color: 2774A4
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.wl.snr
+  - uuid: f82107cd8436408d9e93f03b0008ed1a
+    name: 'Ubiquiti airMAX: Per-chain RSSI (Chain 0 / Chain 1)'
+    graph_items:
+    - sortorder: '0'
+      color: 1A7C11
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.radio.rssi.chain0
+    - sortorder: '1'
+      color: 2774A4
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.radio.rssi.chain1
+    - sortorder: '2'
+      color: A54F10
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.wl.rssi
+  - uuid: eebf85ad920246d7a33d6c62068dad2c
+    name: 'Ubiquiti airMAX: Wireless TX / RX modulation rates'
+    graph_items:
+    - sortorder: '0'
+      drawtype: GRADIENT_LINE
+      color: 1A7C11
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.wl.tx_rate
+    - sortorder: '1'
+      drawtype: GRADIENT_LINE
+      color: 2774A4
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.wl.rx_rate
+  - uuid: 9d57f349f74f48778bba292a5e54a09b
+    name: 'Ubiquiti airMAX: CPU utilization & load averages'
+    graph_items:
+    - sortorder: '0'
+      drawtype: GRADIENT_LINE
+      color: 1A7C11
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.cpu.util
+    - sortorder: '1'
+      color: 2774A4
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.cpu.load.1m
+    - sortorder: '2'
+      color: F63100
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.cpu.load.5m
+    - sortorder: '3'
+      color: A54F10
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.cpu.load.15m
+  - uuid: e1d2d2408d7d45329c9b583f8af412b7
+    name: 'Ubiquiti airMAX: Memory usage'
+    graph_items:
+    - sortorder: '0'
+      drawtype: GRADIENT_LINE
+      color: 1A7C11
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.memory.free
+    - sortorder: '1'
+      color: 2774A4
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.memory.buffers
+    - sortorder: '2'
+      color: A54F10
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.memory.cached
+    - sortorder: '3'
+      color: F63100
+      item:
+        host: Ubiquiti airMAX AC by SNMP extended alerts
+        key: airmax.memory.total
+  triggers:
+  - uuid: 2fcbc1cec52940c5ba74fcb7f342ff84
+    expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,15m,"eq","1")>=10 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,15m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>0
+    name: 'Ubiquiti airMAX: No SNMP data although the device answers to ping'
+    event_name: 'Ubiquiti airMAX: No SNMP data although the device answers to ping (15m)'
+    opdata: 'Ping: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'The device is alive but this template is blind: no alert about the radio link can open. Usual causes: SNMP agent switched off or community changed (Services > SNMP Agent), interface of the Zabbix host not set to SNMPv1, or a return to the factory settings. Check first that the bridge still carries the traffic.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 52550bb473c4421aab5ca1171c7d7ce1
+    expression: '{$AIRMAX.LINK.CONTROL}=1 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>{$AIRMAX.CUTS.DAY} or (changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,24h,"dec")-changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.CUTS.DAY} and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,5m,"eq","0")=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,2m)>0)) and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h,"dec")>0'
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h)>=2 and count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,6h,"eq","0")=0) or {$AIRMAX.LINK.CONTROL}<>1
+    name: 'Ubiquiti airMAX: Contact is lost and comes back again and again'
+    event_name: 'Ubiquiti airMAX: Contact is lost and comes back again and again (>={$AIRMAX.CUTS.DAY} times in 24h, without a restart)'
+    opdata: 'Ping: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'The device stays powered, but the way to it comes and goes, often too briefly for the other alerts. On the end that is near the Zabbix server, the first cause outdoors is water in the Ethernet cable, the connector or the PoE injector: open the connectors, look for rust, make a new end or change the cable. On the far end, it is usually the radio link itself: look at the signal of both ends. Closes after 6 hours without a cut.'
+    dependencies:
+    - name: 'Ubiquiti airMAX: Device keeps restarting'
+      expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,24h,"dec")>={$AIRMAX.RESTART.COUNT.MAX} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")>0
+      recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,6h,"dec")=0
+    - name: 'Ubiquiti airMAX: Unavailable by ICMP ping'
+      expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})>=3 and max(/Ubiquiti airMAX AC by SNMP extended alerts/icmpping,{$AIRMAX.PING.WINDOW})=0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 4aea87de24034ea0b2419d5f0623b93c
+    expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,15m)>=10 and ((count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.cpu.util,15m)=0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.cpu.util,24h:now/h)>0) or (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.cpu.load.1m,15m)=0 and trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.cpu.load.1m,24h:now/h)>0))
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.cpu.util,5m)>0 or trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.cpu.util,24h:now/h)=0) and (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.cpu.load.1m,5m)>0 or trendcount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.cpu.load.1m,24h:now/h)=0)
+    name: 'Ubiquiti airMAX: Radio values are no longer read'
+    event_name: 'Ubiquiti airMAX: Radio values are no longer read although the device answers SNMP (15m)'
+    opdata: 'Uptime: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'The device answers a simple SNMP question but not one of the two walks of its radio tables: a signal that falls, or a bridge that is down, would not be told any more. Usual causes: device too busy, SNMP timeout too short for a slow or lossy link, airOS update that changed the tables. Raise {$AIRMAX.INTERVAL.FAST} to 5s to lighten the load, then try snmpwalk -v1 from the Zabbix server.'
+    tags:
+    - tag: scope
+      value: notice
+  - uuid: 9108cc90bd064902a05ccc03260a0d5f
+    expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,15m)>=10 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.rows,15m)=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.rows,1d)>0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.net.if.rows,5m)>0
+    name: 'Ubiquiti airMAX: Interface states are no longer read'
+    event_name: 'Ubiquiti airMAX: Interface states are no longer read although the device answers SNMP (15m)'
+    opdata: 'Uptime: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'The device answers a simple SNMP question but not the walk of its interfaces: an Ethernet link that is down or slow would not be told any more. Usual causes: device too busy, SNMP timeout too short, airOS update that changed the table. Raise {$AIRMAX.INTERVAL.FAST} to 5s to lighten the load, then try snmpwalk -v1 from the Zabbix server.'
+    tags:
+    - tag: scope
+      value: notice
+  - uuid: 2789dfe6facf456aa3a8e74920eb4a96
+    expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)>=3 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>=3 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)<{$AIRMAX.SNR.MIN}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>0 and avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,15m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.noise_floor,15m)>{$AIRMAX.SNR.MIN}+3
+    name: 'Ubiquiti airMAX: Noise almost covers the signal'
+    event_name: 'Ubiquiti airMAX: Noise almost covers the signal (<{$AIRMAX.SNR.MIN} dB apart for 15m)'
+    opdata: 'Signal: {ITEM.LASTVALUE1}, noise: {ITEM.LASTVALUE2}'
+    priority: AVERAGE
+    description: 'The signal is strong enough, but the noise around it is nearly as strong: the link slows down and may drop. Another transmitter uses the same frequency or one next to it. Open airView on the device to see the spectrum, then choose a quieter channel on the access point end, or a narrower channel width.'
+    dependencies:
+    - name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
+      expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
+    - name: 'Ubiquiti airMAX: Weak wireless signal'
+      expression: avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.signal,5m)<{$AIRMAX.SIGNAL.WARN}
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: 7f1637ef25c64ffaa9de3b1a61b82c14
+    expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain0,30m)>=3 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain1,30m)>=3 and abs(avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain0,30m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain1,30m))>{$AIRMAX.CHAIN.DIFF.MAX} and (count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.chainmask,13h)=0 or bitand(last(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.chainmask),3)=3)
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain0,30m)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain1,30m)>0 and abs(avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain0,30m)-avg(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.rssi.chain1,30m))<{$AIRMAX.CHAIN.DIFF.MAX}-2
+    name: 'Ubiquiti airMAX: One polarization is much weaker than the other'
+    event_name: 'Ubiquiti airMAX: One polarization is much weaker than the other (>{$AIRMAX.CHAIN.DIFF.MAX} dB apart for 30m)'
+    opdata: 'Chain 0: {ITEM.LASTVALUE1}, chain 1: {ITEM.LASTVALUE2}'
+    priority: WARNING
+    description: 'The radio sends two streams, one vertical and one horizontal, and one of them arrives much weaker: the link loses up to half of its capacity. Usual causes: antenna that turned on its mast, water in the feed, an obstacle such as a branch or a metal edge, or a failing radio. Check that both antennas are straight and point at each other. If the two values never were close, turn one antenna slowly around its axis while you read them in airOS.'
+    dependencies:
+    - name: 'Ubiquiti airMAX: Wireless link down (fewer than {$AIRMAX.STA.MIN} station)'
+      expression: max(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.wl.sta_count,2m)<{$AIRMAX.STA.MIN}
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: b7f99ea66d35455fa80f92271b88df55
+    expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>=2 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,24h)>={$AIRMAX.CHANNEL.CHANGES.DAY} and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)>0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)>=1 and changecount(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.radio.frequency,12h)=0 and count(/Ubiquiti airMAX AC by SNMP extended alerts/airmax.system.uptime,5m)>=0
+    name: 'Ubiquiti airMAX: Radio channel keeps changing'
+    event_name: 'Ubiquiti airMAX: Radio channel keeps changing (>={$AIRMAX.CHANNEL.CHANGES.DAY} times in 24h)'
+    opdata: 'Frequency: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: Each change cuts the bridge, for a minute or more on the channels shared with radars (DFS), where the device must leave as soon as it hears one. Choose a fixed channel outside the DFS range that your country allows, usually below 5250 MHz or above 5725 MHz. Closes after 12 hours without a change.
+    tags:
+    - tag: scope
+      value: availability

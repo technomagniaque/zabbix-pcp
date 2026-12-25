@@ -1,0 +1,70 @@
+# Reasons for every difference with ../../zabbix-templates/ubiquiti-airmax-ac/ (read by ../tools/compare_versions.py).
+added:
+  'item:airmax.net.if.rows': computed from the interface walk of the standard version, no request to the device; the only proof that this walk still arrives, because an item without values raises nothing by itself
+changed:
+  'trigger:Ubiquiti airMAX: Device has been restarted': silent when the alert about repeated restarts applies
+  'trigger:Ubiquiti airMAX: Unavailable by ICMP ping': the delay is a macro, by default the same 3 readings; the far end of a bridge must wait for the alert of the near end
+  'trigger:Ubiquiti airMAX: No SNMP data collection': silent when the device answers to ping, a more precise alert applies
+  'item:airmax.radio.mode': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.radio.frequency': unit written as 5180 MHz instead of 5.18 KMHz; a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.radio.dfs': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.radio.tx_power': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.radio.chainmask': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.radio.antenna': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.ssid': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.ap_mac': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.security': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.wds': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.channel_width': unit written as 5180 MHz instead of 5.18 KMHz; a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.host.netrole': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.signal': a missing value is left out; an unsupported item would mute the alerts that read it
+  'trigger:Ubiquiti airMAX: Weak wireless signal': silent when the link is down
+  'item:airmax.wl.noise_floor': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.snr': computed from the walk; the calculated item is unsupported until the first values and goes on with old ones when the walk stops
+  'item:airmax.wl.rssi': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.radio.rssi.chain0': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.radio.rssi.chain1': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.ccq': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.tx_rate': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.rx_rate': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.wl.sta_count': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.cpu.util': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.cpu.load.1m': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.cpu.load.5m': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.cpu.load.15m': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.memory.total': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.memory.free': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.memory.buffers': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.memory.cached': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:airmax.memory.util': computed from the walk; the calculated item is unsupported until the first values, and for good on a firmware that leaves out the buffers or the cache
+  'discovery:airmax.sta.discovery': a station that disappears keeps its items for 7 days; an empty or unreadable table is left out
+  'prototype:airmax.sta.signal[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.noise[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.cinr[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.tx_rate[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.rx_rate[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.tx_capacity[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.rx_capacity[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.tx_bps[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.rx_bps[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.tx_airtime[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.rx_airtime[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.tx_latency[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.sta.conn_time[{#SNMPINDEX}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'discovery:airmax.net.if.discovery': an interface that leaves the table keeps its items for 7 days; the alerts of the wired link exist for the wired interfaces only, and Link down is an Information on the others; an unreadable answer is left out
+  'prototype:airmax.net.if.status[{#IFNAME}]': an interface that leaves the table counts as notPresent, unless the whole table is missing; stored at each reading, so that Link down can check several readings of one item
+  'trigger:Ubiquiti airMAX: Interface {#IFNAME}: Link down': needs 3 minutes and is High on an Ethernet port, because the far end still answers through the radio while its building is cut off; also covers lowerLayerDown and notPresent
+  'prototype:airmax.net.if.admin[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.speed[{#IFNAME}]': stored at each reading, so that Ethernet speed degraded can check several readings of one item; a missing value is left out
+  'trigger:Ubiquiti airMAX: Interface {#IFNAME}: Ethernet speed degraded': stays open as long as the link is slow; the standard one closes at the next value, which is the same slow speed, and never opens for a link that was always slow
+  'prototype:airmax.net.if.mtu[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.mac[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.in[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.out[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.in.ucast[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.out.ucast[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.in.discards[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.out.discards[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.in.errors[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:airmax.net.if.out.errors[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+removed: {}
