@@ -11,7 +11,7 @@ zabbix_export:
       Extended alerts version of "TP-Link EAP225-Outdoor by SNMP": same items and same keys, more alerts.
       Link this version OR the standard one to a host, never both (duplicate keys).
 
-      If the Ethernet link cannot do 1 Gbit/s, set {$EAP225.IF.SPEED.MIN} to 100M. If the Wi-Fi is switched off on a schedule, set {$EAP225.WIFI.CONTROL} to 0.
+      If the Ethernet link cannot do 1 Gbit/s, set {$EAP225.IF.SPEED.MIN} to 100. If the Wi-Fi is switched off on a schedule, set {$EAP225.WIFI.CONTROL} to 0.
 
       Author: technomagniaque
       License: MIT
@@ -1306,11 +1306,11 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: 8360ad1c1b634ac792a10cf2eeb7caff
-        expression: last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])<{$EAP225.IF.SPEED.MIN:"{#IFNAME}"} and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],13h:now-5m)>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],#1:now-5m)=last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}]) and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.status[{#IFNAME}])=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,5m)>=0
+        expression: last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])<1000000*{$EAP225.IF.SPEED.MIN:"{#IFNAME}"} and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],13h:now-5m)>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],#1:now-5m)=last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}]) and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.status[{#IFNAME}])=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,5m)>=0
         name: 'TP-Link EAP225: Interface {#IFNAME}: Ethernet speed degraded'
         opdata: 'Speed: {ITEM.LASTVALUE1}'
         priority: WARNING
-        description: 'The Ethernet link of the access point runs below {$EAP225.IF.SPEED.MIN}, usually at 100 Mbit/s instead of 1 Gbit/s: most often one damaged or wet pair in the outdoor cable. Check the connectors for moisture and rust, then the cable, the PoE injector and the switch port. If your PoE source cannot do more than 100 Mbit/s, set the macro to 100M.'
+        description: 'The Ethernet link of the access point runs below {$EAP225.IF.SPEED.MIN} Mbit/s, usually at 100 Mbit/s instead of 1 Gbit/s: most often one damaged or wet pair in the outdoor cable. Check the connectors for moisture and rust, then the cable, the PoE injector and the switch port. If your PoE source cannot do more than 100 Mbit/s, set the macro to 100.'
         manual_close: 'YES'
         tags:
         - tag: scope
@@ -1326,7 +1326,7 @@ zabbix_export:
         description: 'The cable is the bottleneck: everybody on the Wi-Fi waits. If the link runs at 100 Mbit/s, repair or replace what slows it down; if not, look for the client that copies or streams so much.'
         dependencies:
         - name: 'TP-Link EAP225: Interface {#IFNAME}: Ethernet speed degraded'
-          expression: last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])<{$EAP225.IF.SPEED.MIN:"{#IFNAME}"} and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],13h:now-5m)>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],#1:now-5m)=last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}]) and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.status[{#IFNAME}])=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,5m)>=0
+          expression: last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])<1000000*{$EAP225.IF.SPEED.MIN:"{#IFNAME}"} and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],13h:now-5m)>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],#1:now-5m)=last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}]) and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.status[{#IFNAME}])=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,5m)>=0
         tags:
         - tag: scope
           value: capacity
@@ -1432,8 +1432,8 @@ zabbix_export:
       value: ^eth[0-9]+$
       description: Regex of the names of the wired interfaces.
     - macro: '{$EAP225.IF.SPEED.MIN}'
-      value: 1G
-      description: Lowest normal speed of the Ethernet link, in bit/s. Set it to 100M if the PoE injector or the switch cannot do more.
+      value: '1000'
+      description: Lowest normal speed of the Ethernet link, in Mbit/s. Set it to 100 if the PoE injector or the switch cannot do more.
     - macro: '{$EAP225.IF.WIRED.CHANGES.DAY}'
       value: '6'
       description: Information threshold for the changes of the Ethernet link within 24 hours, without those of a restart.

@@ -49,7 +49,7 @@ No threshold comes from the history of a real access point: they are usual value
 
 | Object | Change | Why |
 |---|---|---|
-| "Ethernet speed degraded" | Opens when the link runs below `{$EAP225.IF.SPEED.MIN}` for 5 minutes, and stays open as long as it does. Wired interfaces only | The standard version compares a value with the one before: the alert closes when the same slow speed is stored again, at most 12 hours later, and a cable that is bad from the first day is never told |
+| "Ethernet speed degraded" | Opens when the link runs below `{$EAP225.IF.SPEED.MIN}` Mbit/s for 5 minutes, and stays open as long as it does. Wired interfaces only | The standard version compares a value with the one before: the alert closes when the same slow speed is stored again, at most 12 hours later, and a cable that is bad from the first day is never told |
 | "Link down" | *Information* instead of *Average* | One radio that stops takes down two interfaces, hence two alerts for one cause. The alerts about the radios replace it |
 | An interface that leaves the table | Counts as "notPresent", and its items stay for 7 days | Zabbix disabled them at once: nobody could see which one is missing |
 | A value that is missing from an answer | Left out. In the standard version the item becomes unsupported | Zabbix does not evaluate an alert that reads an unsupported item |

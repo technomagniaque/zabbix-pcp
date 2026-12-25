@@ -35,7 +35,7 @@ MACROS = [
     ("CUTS.DAY", "4", "Average threshold for the number of times the access point stops answering to ping within 24 hours, without its restarts."),
     ("ICMP.LOSS.READINGS", "20", "Warning threshold for the number of readings with some lost packets within 1 hour. Readings without any answer are not counted."),
     ("IF.WIRED.MATCHES", "^eth[0-9]+$", "Regex of the names of the wired interfaces."),
-    ("IF.SPEED.MIN", "1G", "Lowest normal speed of the Ethernet link, in bit/s. Set it to 100M if the PoE injector or the switch cannot do more."),
+    ("IF.SPEED.MIN", "1000", "Lowest normal speed of the Ethernet link, in Mbit/s. Set it to 100 if the PoE injector or the switch cannot do more."),
     ("IF.WIRED.CHANGES.DAY", "6", "Information threshold for the changes of the Ethernet link within 24 hours, without those of a restart."),
     ("IF.ERRORS.HOUR", "100", "Warning threshold for the damaged frames received on the Ethernet link within 1 hour, when they are spread over the hour."),
     ("IF.BROADCAST.MAX", "1000", "Warning threshold for the broadcast and multicast frames received on the Ethernet link, per second, for 5 minutes."),
@@ -217,11 +217,12 @@ def build(filename: str) -> dict:
             if not i["trigger_prototypes"]:
                 del i["trigger_prototypes"]
     rule.setdefault("trigger_prototypes", []).append(slow)
+    # In Mbit/s: Zabbix reads 1G as 1024^3, above the speed of a gigabit link
     slowest = m("IF.SPEED.MIN", NAME)
-    slow["expression"] = (f"last({speed})>0 and last({speed})<{slowest} and count({speed},13h:now-5m)>0 and last({speed},#1:now-5m)=last({speed}) and last({status})=1 and {clock}")
+    slow["expression"] = (f"last({speed})>0 and last({speed})<1000000*{slowest} and count({speed},13h:now-5m)>0 and last({speed},#1:now-5m)=last({speed}) and last({status})=1 and {clock}")
     slow["description"] = (
-        "The Ethernet link of the access point runs below {$EAP225.IF.SPEED.MIN}, usually at 100 Mbit/s instead of 1 Gbit/s: most often one damaged or wet pair in the outdoor cable. "
-        "Check the connectors for moisture and rust, then the cable, the PoE injector and the switch port. If your PoE source cannot do more than 100 Mbit/s, set the macro to 100M.")
+        "The Ethernet link of the access point runs below {$EAP225.IF.SPEED.MIN} Mbit/s, usually at 100 Mbit/s instead of 1 Gbit/s: most often one damaged or wet pair in the outdoor cable. "
+        "Check the connectors for moisture and rust, then the cable, the PoE injector and the switch port. If your PoE source cannot do more than 100 Mbit/s, set the macro to 100.")
     link = standard(port + "Link down")
     link["priority"] = "INFO"
     link["description"] += ("\nInformation only in this version: it tells which interface is down. The alerts about the radios say what it means for the Wi-Fi, "
@@ -266,7 +267,7 @@ def build(filename: str) -> dict:
     x.tpl["description"] = (
         "Extended alerts version of \"" + x.host.removesuffix(" " + extend.SUFFIX) + "\": same items and same keys, more alerts.\n"
         "Link this version OR the standard one to a host, never both (duplicate keys).\n\n"
-        "If the Ethernet link cannot do 1 Gbit/s, set {$EAP225.IF.SPEED.MIN} to 100M. If the Wi-Fi is switched off on a schedule, set {$EAP225.WIFI.CONTROL} to 0.\n\n"
+        "If the Ethernet link cannot do 1 Gbit/s, set {$EAP225.IF.SPEED.MIN} to 100. If the Wi-Fi is switched off on a schedule, set {$EAP225.WIFI.CONTROL} to 0.\n\n"
         "Author: technomagniaque\nLicense: MIT\nTemplate version: " + VERSION + "\n")
     return x.doc
 

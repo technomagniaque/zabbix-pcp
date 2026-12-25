@@ -103,7 +103,7 @@ def timeline(now: int) -> list[tuple]:
         send(clock, reachable(100 if back in (70, 68, 66, 64) else 0) | AVAILABLE | IDENTITY | ap.answers(clock - boot))
     for i, what in enumerate(minutes):
         clock = start + i * MIN
-        ap.pass_minute(octets=7_200_000_000 if what == "saturated" else 1_000_000, broadcast=120_000 if what == "flood" else 300, errors=6 if i in ERRORS else 0)
+        ap.pass_minute(octets=7_200_000_000 if what == "saturated" else 1_000_000, broadcast=120_000 if what == "flood" else 300, errors=60 if i in ERRORS and i % 5 == 0 else 0)
         ap.speed[ETH] = 100_000_000 if what == "slow" else 1_000_000_000
         ap.clients = CROWD.get(what, 10)
         half = what == "one off" or (what == "flap" and i % 2)

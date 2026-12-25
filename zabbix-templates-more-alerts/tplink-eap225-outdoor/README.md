@@ -17,7 +17,7 @@ can connect any more, that the access point keeps restarting or that its outdoor
 
 | Your situation | Macro on the host |
 | --- | --- |
-| The PoE injector or the switch port cannot do more than 100 Mbit/s | `{$EAP225.IF.SPEED.MIN}` = `100M`, or "Ethernet speed degraded" stays open |
+| The PoE injector or the switch port cannot do more than 100 Mbit/s | `{$EAP225.IF.SPEED.MIN}` = `100`, or "Ethernet speed degraded" stays open |
 | The Wi-Fi is switched off on a schedule, for example at night | `{$EAP225.WIFI.CONTROL}` = `0`, or an alert opens every evening |
 
 ## Macros
@@ -35,7 +35,7 @@ The macros of the standard version keep their values. Keep `{$EAP225.INTERVAL.SL
 | `{$EAP225.CUTS.DAY}` | `4` | Average threshold for the number of times the access point stops answering to ping within 24 hours, without its restarts. |
 | `{$EAP225.ICMP.LOSS.READINGS}` | `20` | Warning threshold for the number of readings with some lost packets within 1 hour. Readings without any answer are not counted. |
 | `{$EAP225.IF.WIRED.MATCHES}` | `^eth[0-9]+$` | Regex of the names of the wired interfaces. |
-| `{$EAP225.IF.SPEED.MIN}` | `1G` | Lowest normal speed of the Ethernet link, in bit/s. Set it to 100M if the PoE injector or the switch cannot do more. |
+| `{$EAP225.IF.SPEED.MIN}` | `1000` | Lowest normal speed of the Ethernet link, in Mbit/s. Set it to 100 if the PoE injector or the switch cannot do more. |
 | `{$EAP225.IF.WIRED.CHANGES.DAY}` | `6` | Information threshold for the changes of the Ethernet link within 24 hours, without those of a restart. |
 | `{$EAP225.IF.ERRORS.HOUR}` | `100` | Warning threshold for the damaged frames received on the Ethernet link within 1 hour, when they are spread over the hour. |
 | `{$EAP225.IF.BROADCAST.MAX}` | `1000` | Warning threshold for the broadcast and multicast frames received on the Ethernet link, per second, for 5 minutes. |
@@ -47,6 +47,7 @@ Good to know:
 - "No client, unlike the last 3 weeks at this hour" needs 3 weeks of history. It opens only for an hour when somebody was connected all the time during each of these weeks: an empty night opens nothing.
 - With fewer than 5 usual clients, "All the clients left at the same time" never opens: the alert above does that work, one hour later.
 - When an access point goes back to its factory settings, it no longer answers SNMP: "No SNMP data although the device answers to ping" is then the only sign.
+- Keep `{$EAP225.INTERVAL.FAST}` at `1s` if you can: the rates are stored as whole numbers, so with a longer interval one damaged frame now and then counts as zero.
 - Added load on the access point: one walk of two values per interface, once a minute.
 - If the access point is powered by a switch that you also monitor, both templates tell a cut of the cable, each from its side.
 

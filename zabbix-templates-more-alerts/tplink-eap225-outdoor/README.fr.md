@@ -17,7 +17,7 @@ personne ne peut s'y connecter, que le point d'accès redémarre sans cesse ou q
 
 | Votre cas | Macro sur l'hôte |
 | --- | --- |
-| L'injecteur PoE ou le port du commutateur ne dépasse pas 100 Mbit/s | `{$EAP225.IF.SPEED.MIN}` = `100M`, sinon « Ethernet speed degraded » reste ouverte |
+| L'injecteur PoE ou le port du commutateur ne dépasse pas 100 Mbit/s | `{$EAP225.IF.SPEED.MIN}` = `100`, sinon « Ethernet speed degraded » reste ouverte |
 | Le Wi-Fi est coupé à heures fixes, par exemple la nuit | `{$EAP225.WIFI.CONTROL}` = `0`, sinon une alerte s'ouvre chaque soir |
 
 Toutes les autres macros : [README anglais](README.md#macros).
@@ -28,6 +28,7 @@ Toutes les autres macros : [README anglais](README.md#macros).
   toujours connecté, chacune de ces semaines : une nuit vide n'ouvre rien.
 - Avec moins de 5 clients d'habitude, « Tous les clients sont partis en même temps » ne s'ouvre jamais : l'alerte précédente fait ce travail, une heure plus tard.
 - Un point d'accès revenu à ses réglages d'usine ne répond plus en SNMP : « SNMP muet alors que le ping répond » est alors le seul signe.
+- Gardez `{$EAP225.INTERVAL.FAST}` à `1s` si possible : les débits sont stockés en nombres entiers, et avec un intervalle plus long, une trame abîmée de temps en temps compte pour zéro.
 - Charge ajoutée au point d'accès : une lecture de deux valeurs par interface, une fois par minute.
 - Le processeur, la mémoire, la température, le canal et le signal ne sont pas donnés par SNMP : ce template ne peut pas les surveiller.
 
