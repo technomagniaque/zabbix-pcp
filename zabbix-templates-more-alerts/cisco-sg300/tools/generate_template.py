@@ -356,9 +356,10 @@ def build(filename: str) -> dict:
           f' and last({status})=1 and count({status},15m,"ne","1")=0 and {clock}', "WARNING",
           "The port negotiated less than its best speed of the last 7 days, for example 100 Mbit/s instead of 1 Gbit/s: most often one damaged pair in the cable. "
           "Change the cable, then check the speed setting of both sides. Closes after 7 days.", f"Speed: {last1}", scope="performance")
-    alert(IF_RULE, port_if + "Port has been disabled", "", f"count({admin},#2)=2 and last({admin},#1)=2 and last({admin},#2)=1", "INFO",
+    # The same value opens and closes this alert and the one of an important port. With a dependency, the end of this one may be lost
+    alert(IF_RULE, port_if + "Port has been disabled", "", f"{critical}<>1 and count({admin},#2)=2 and last({admin},#1)=2 and last({admin},#2)=1", "INFO",
           "Someone switched this port off in the configuration. Nothing to do if this was wanted. Closes within 6 hours.", f"Administrative status: {last1}", scope="notice",
-          manual_close=True, depends=(disabled,))
+          manual_close=True)
 
     x.tpl["macros"] += [{"macro": m(n), "value": v, "description": d} for n, v, d in MACROS]
     x.tpl["vendor"]["version"] = VERSION

@@ -1022,15 +1022,12 @@ zabbix_export:
           - tag: scope
             value: availability
         - uuid: 47e64df5d73449fab59ce42db1d28590
-          expression: count(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}],#2)=2 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}],#1)=2 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}],#2)=1
+          expression: '{$SG300.IF.CRITICAL:"{#IFNAME}"}<>1 and count(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}],#2)=2 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}],#1)=2 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}],#2)=1'
           name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Port has been disabled'
           opdata: 'Administrative status: {ITEM.LASTVALUE1}'
           priority: INFO
           description: Someone switched this port off in the configuration. Nothing to do if this was wanted. Closes within 6 hours.
           manual_close: 'YES'
-          dependencies:
-          - name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Important port has been disabled'
-            expression: '{$SG300.IF.CRITICAL:"{#IFNAME}"}=1 and last(/Cisco SG300 by SNMP extended alerts/sg300.if.admin[{#IFNAME}])=2'
           tags:
           - tag: scope
             value: notice
