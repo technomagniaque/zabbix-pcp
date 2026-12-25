@@ -1,0 +1,39 @@
+# Reasons for every difference with ../../zabbix-templates/tplink-eap225-outdoor/ (read by ../tools/compare_versions.py).
+added:
+  'item:eap.net.if.change.get': two values per interface and per minute; a cut of the cable shorter than one reading is invisible elsewhere
+  'item:eap.net.wired.lastchange': unstable outdoor cable
+  'item:eap.wifi.if.up': computed from the interface walk of the standard version, no request to the access point; one alert for a radio that stops instead of one per interface, and the only proof that this walk still arrives
+changed:
+  'trigger:TP-Link EAP225: Device has been restarted': silent when the alert about repeated restarts applies
+  'trigger:TP-Link EAP225: No SNMP data collection': silent when the device answers to ping, a more precise alert applies
+  'item:eap.ip.in_receives': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.ip.out_requests': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.ip.in_hdr_errors': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.ip.in_discards': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.tcp.curr_estab': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.tcp.in_segs': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.tcp.out_segs': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.tcp.retrans_segs': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.udp.in_datagrams': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.udp.out_datagrams': a missing value is left out; an unsupported item would mute the alerts that read it
+  'item:eap.udp.in_errors': a missing value is left out; an unsupported item would mute the alerts that read it
+  'discovery:eap.net.if.discovery': an interface that leaves the table keeps its items for 7 days; the alerts of the wired link exist for the wired interfaces only; an unreadable answer is left out
+  'prototype:eap.net.if.status[{#IFNAME}]': an interface that leaves the table counts as notPresent
+  'trigger:TP-Link EAP225: Interface {#IFNAME}: Link down': Information instead of Average, a radio that stops takes down two interfaces; the alerts about the radios replace it
+  'prototype:eap.net.if.admin[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.speed[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'trigger:TP-Link EAP225: Interface {#IFNAME}: Ethernet speed degraded': stays open as long as the link is slow; the standard one closes at the next value, which is the same slow speed, and never opens for a link that was always slow
+  'prototype:eap.net.if.mtu[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.type[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.mac[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.in[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.out[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.in.ucast[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.out.ucast[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.in.nucast[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.out.nucast[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.in.discards[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.out.discards[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.in.errors[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+  'prototype:eap.net.if.out.errors[{#IFNAME}]': a missing value is left out; an unsupported item would mute the alerts that read it
+removed: {}
