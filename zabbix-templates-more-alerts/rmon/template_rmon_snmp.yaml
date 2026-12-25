@@ -1627,7 +1627,7 @@ zabbix_export:
       description: History storage period of the per-interface rate items.
     - macro: '{$RMON.TRENDS}'
       value: 365d
-      description: Trend storage period of the per-interface rate items. Must cover at least {$RMON.ANOMALY.SEASONS} weeks for the anomaly triggers.
+      description: Trend storage period of the per-interface rate items. Must cover at least 4 weeks for the anomaly triggers.
     - macro: '{$RMON.NODATA.TIMEOUT}'
       value: 5m
       description: Raise 'no RMON data' when nothing was received for this period.
@@ -1706,12 +1706,12 @@ zabbix_export:
     - macro: '{$RMON.STORM.UTIL.CRIT}'
       value: '90'
       description: '... while the link carries at least this % of its speed (preamble and inter-frame gap included). If the device counts both directions in etherStats (common on full duplex switch ports), up to 200% is possible: adapt it.'
-    - macro: '{$RMON.ANOMALY.SEASONS}'
-      value: '4'
-      description: Not used by the extended alerts version, which always compares with the last 4 weeks.
-    - macro: '{$RMON.ANOMALY.STDDEV.MAX}'
+    - macro: '{$RMON.ANOMALY.CONTROL}'
+      value: '1'
+      description: Set to 0, with the interface name as context, to switch off the comparisons with the previous weeks for a port.
+    - macro: '{$RMON.ANOMALY.RATIO}'
       value: '3'
-      description: 'Not used by the extended alerts version: see {$RMON.ANOMALY.RATIO}.'
+      description: A rate is abnormal when it is above this number of times the highest of the same hours of the last 4 weeks.
     - macro: '{$RMON.ANOMALY.BITS.MIN}'
       value: '10000000'
       description: Traffic anomalies are ignored below this hourly average (bits per second).
@@ -1757,12 +1757,6 @@ zabbix_export:
     - macro: '{$RMON.BCAST.PEAK.MIN}'
       value: '100'
       description: Below this broadcast rate (pps), a rate higher than usual is ignored.
-    - macro: '{$RMON.ANOMALY.CONTROL}'
-      value: '1'
-      description: Set to 0, with the interface name as context, to switch off the comparisons with the previous weeks for a port.
-    - macro: '{$RMON.ANOMALY.RATIO}'
-      value: '3'
-      description: A rate is abnormal when it is above this number of times the highest of the same hours of the last 4 weeks.
     - macro: '{$RMON.SMALL.PCT}'
       value: '80'
       description: Warning threshold for the share of 64 octet frames over 5 minutes, in % of all packets.

@@ -3,7 +3,7 @@
 Template Zabbix (export `7.0`, pour Zabbix 7.0, 7.4 et 8.0) pour les commutateurs, routeurs et sondes qui ont le groupe « statistics » de RMON
 (RFC 2819, et RFC 3273 pour les compteurs 64 bits). Il vous dit qu'une boucle, un câble, un réglage de duplex, un lien saturé ou les statistiques
 elles-mêmes ont un problème, et quoi faire. C'est le [template normal](../../zabbix-templates/rmon/), avec les mêmes éléments et les mêmes clés,
-et **16 alertes de plus**. Cinq alertes qui ne pouvaient pas partir sont [corrigées](COMPARISON.md#changed-alerts).
+et **16 alertes de plus**.
 
 > Liez cette version **ou** la normale à un hôte, jamais les deux. Pour choisir, et pour passer de l'une à l'autre sans perdre
 > l'historique, lisez le [guide](../README.md). Chaque alerte ajoutée, son seuil et sa raison : [COMPARISON.md](COMPARISON.md) (en anglais).

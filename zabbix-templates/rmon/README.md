@@ -8,14 +8,14 @@ traffic, packet, broadcast/multicast, frame-error and frame-size rates, and aler
 
 - Author: technomagniaque — <https://github.com/technomagniaque/zabbix-template-rmon>
 - License: MIT
-- Template version: `7.0-1` (export format 7.0)
+- Template version: `7.0-4` (export format 7.0)
 - Version française : [README.fr.md](https://github.com/technomagniaque/zabbix-template-rmon/blob/main/README.fr.md)
 
 ## Requirements
 
 | | |
 | --- | --- |
-| Zabbix | **7.0 or newer** (tested by CI against the import pipeline of 7.0, 7.4 and 8.0). `walk[]` items and the *SNMP walk* preprocessing steps exist since 6.4; `baselinedev`/`baselinewma` since 6.0; `trendavg` since 5.4. |
+| Zabbix | **7.0 or newer** (tested by CI against the import pipeline of 7.0, 7.4 and 8.0). `walk[]` items and the *SNMP walk* preprocessing steps exist since 6.4; `trendavg` since 5.4. |
 | Device | SNMP v1/v2c/v3 agent exposing `etherStatsTable` (`1.3.6.1.2.1.16.1.1`). `etherStatsHighCapacityTable` (`1.3.6.1.2.1.16.1.7`) and IF-MIB names (`ifName`, `ifDescr`, `ifAlias`, `ifHighSpeed`) are used when present. |
 | Host | An **SNMP interface**. Community or SNMPv3 credentials are set on the interface (usually `{$SNMP_COMMUNITY}` at host or global level; the template does not define it, so no credential ships with it). Prefer SNMPv3 `authPriv`, never `public`. |
 
@@ -80,7 +80,7 @@ under a second (time it with `snmpbulkwalk` first).
 | `{$RMON.INTERVAL.SLOW}` | `30s` | Polling interval of the discovery walk (etherStats control columns + IF-MIB names and speeds). |
 | `{$RMON.LLD.HEARTBEAT}` | `1h` | The discovery data is processed only when it changes, or at least once per this period. |
 | `{$RMON.HISTORY}` | `7d` | History storage period of the per-interface rate items. |
-| `{$RMON.TRENDS}` | `365d` | Trend storage period of the per-interface rate items. Must cover at least {$RMON.ANOMALY.SEASONS} weeks for the anomaly triggers. |
+| `{$RMON.TRENDS}` | `365d` | Trend storage period of the per-interface rate items. Must cover at least 4 weeks for the anomaly triggers. |
 | `{$RMON.NODATA.TIMEOUT}` | `5m` | Raise 'no RMON data' when nothing was received for this period. |
 | `{$RMON.LLD.FILTER.IFNAME.MATCHES}` | `.*` | Discover only etherStats entries whose interface name matches. |
 | `{$RMON.LLD.FILTER.IFNAME.NOT_MATCHES}` | `CHANGE_IF_NEEDED` | Ignore etherStats entries whose interface name matches. |
@@ -107,8 +107,8 @@ under a second (time it with `snmpbulkwalk` first).
 | `{$RMON.MCAST.PCT.HIGH}` | `80` | Multicast share of all packets (%) for a HIGH storm. |
 | `{$RMON.STORM.SHARE.CRIT}` | `50` | DISASTER storm: broadcast + multicast share of all packets (%) ... |
 | `{$RMON.STORM.UTIL.CRIT}` | `90` | ... while the link carries at least this % of its speed (preamble and inter-frame gap included). If the device counts both directions in etherStats (common on full duplex switch ports), up to 200% is possible: adapt it. |
-| `{$RMON.ANOMALY.SEASONS}` | `4` | Number of previous weeks used as the baseline (same hour of the same weekday). |
-| `{$RMON.ANOMALY.STDDEV.MAX}` | `3` | Anomaly when the last full hour deviates from the baseline by more than this many standard deviations. |
+| `{$RMON.ANOMALY.CONTROL}` | `1` | Set to 0, with the interface name as context, to switch off the comparisons with the previous weeks for a port. |
+| `{$RMON.ANOMALY.RATIO}` | `3` | A rate is abnormal when it is above this number of times the highest of the same hours of the last 4 weeks. |
 | `{$RMON.ANOMALY.BITS.MIN}` | `10000000` | Traffic anomalies are ignored below this hourly average (bits per second). |
 | `{$RMON.ANOMALY.PKTS.MIN}` | `1000` | Packet-rate anomalies are ignored below this hourly average (pps). |
 | `{$RMON.ANOMALY.BCAST.MIN}` | `50` | Broadcast anomalies are ignored below this hourly average (pps). |
@@ -155,28 +155,30 @@ depends on the higher one, everything depends on *No statistics data*.
 | Oversize frames | Info | > 1 /s | idem | No data |
 | RMON probe is dropping packets | Warning | > 0.1 /s | idem | No data |
 | etherStats entry is not valid | Info | EntryStatus ≠ valid | valid | No data |
-| Abnormal broadcast / multicast rate compared to previous weeks | Warning | see below | next normal hour | High broadcast / High multicast rate |
-| Abnormal frame error rate compared to previous weeks | Warning | see below | next normal hour | CRC, fragments, runts, jabbers |
-| Abnormal traffic / packet rate compared to previous weeks | Info | see below | next normal hour | Disaster storm |
+| Abnormal broadcast / multicast rate compared to previous weeks | Warning | see below | below 80 % of the threshold | High broadcast / High multicast rate |
+| Abnormal frame error rate compared to previous weeks | Warning | see below | below 80 % of the threshold | CRC, fragments, runts, jabbers |
+| Abnormal traffic / packet rate compared to previous weeks | Info | see below | below 80 % of the threshold | Disaster storm |
 
 Percentage conditions are ignored below `{$RMON.STORM.PPS.MIN}` packets/s. The storm saturation
 trigger never fires when the interface speed is unknown (no `ifHighSpeed`/`ifSpeed`).
 
-### Anomaly detection (trend baselines)
+### Anomaly detection (trends)
 
 ```
-baselinedev(item, 1h:now/h, "w", {$RMON.ANOMALY.SEASONS}) > {$RMON.ANOMALY.STDDEV.MAX}
-and trendavg(item, 1h:now/h) > baselinewma(item, 1h:now/h, "w", {$RMON.ANOMALY.SEASONS})
-and trendavg(item, 1h:now/h) > {$RMON.ANOMALY.<X>.MIN}
+trendavg(item, 1h:now/h) > {$RMON.ANOMALY.RATIO} * max(trendavg of the same hour 1, 2, 3 and 4 weeks ago)
+and avg(item, 15m)       > the same value
+and both                 > {$RMON.ANOMALY.<X>.MIN}
 ```
 
-The last full hour is compared with **the same hour of the same weekday** of the previous 4 weeks:
-more than 3 standard deviations above the weighted baseline, and above a floor that ignores
-near-idle links. These triggers only use trend functions, so Zabbix evaluates them **once per hour**
-(at the end of each hour); they need `{$RMON.ANOMALY.SEASONS}` weeks of trends before they can fire
-and stay silent (or *unknown*) until then. Trend functions need `{$RMON.TRENDS}` > 0 and are cached
-by the server (`TrendFunctionCacheSize`). Minimum Zabbix version for these functions: 6.0
-(`baselinedev`, `baselinewma`), 5.4 (`trendavg`); this template as a whole needs 7.0.
+The last full hour, and the last 15 minutes, are compared with **the same hour of the same weekday** of the previous 4 weeks: above 3 times
+the highest of them, and above a floor that ignores near-idle links. A rise already seen once at that hour (weekly backup) does not open
+them. They recover at 80 % of the threshold. They stay silent as long as one of these 4 hours has no data. Trend functions need
+`{$RMON.TRENDS}` > 0 and are cached by the server (`TrendFunctionCacheSize`).
+
+They tell what is unusual, not what is broken: a large copy or a new device opens them too. Set `{$RMON.ANOMALY.CONTROL:"<interface>"}` to
+`0` for a port where this is common.
+
+`baselinedev()` is not used: it counts the abnormal hour in its own standard deviation, so with 4 weeks its result never exceeds 2.
 
 ## Tuning
 
@@ -244,7 +246,7 @@ community-template requirements (<https://www.zabbix.com/documentation/guideline
 | Dependencies to avoid duplicate alerts | OK (see the trigger table) |
 | `scope` tag on every trigger | OK |
 | Problem mode single, OK event closes all problems | OK (defaults) |
-| Manual close only for special cases | OK — only the anomaly triggers, which are evaluated hourly and can be closed once explained |
+| Manual close only for special cases | OK — only the anomaly triggers, which can be closed once explained |
 | Severity Disaster avoided in default templates | **Deviation**: one Disaster trigger, the storm that saturates the link, an explicit requirement of this template (a switching loop takes the segment down). Change its severity on the host if your policy forbids Disaster in templates |
 | Graph names prefixed | OK |
 | Dashboard for Full HD with problems widget and severity palette | OK (honeycomb, problems, 4 graph prototypes) ; no gauge/pie chart: no meaningful single value for a multi-port device |
