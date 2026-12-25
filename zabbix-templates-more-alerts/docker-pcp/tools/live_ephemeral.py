@@ -8,6 +8,7 @@ no alert may be in unknown state. Prints the configuration cache that each versi
 """
 from __future__ import annotations
 
+import itertools
 import sys
 import time
 from pathlib import Path
@@ -20,6 +21,8 @@ import live_scenarios as s  # noqa: E402
 import live_test as lt  # noqa: E402
 
 ROUNDS, EACH = 6, 40
+# New UUIDs for each import: a copy of the standard template would otherwise replace the extended one, whose UUIDs are derived in the same way.
+_uid, _stamp = lt.extend.uid, itertools.count(int(time.time()))
 CACHE = "zabbix[rcache,buffer,used]"
 
 
@@ -30,6 +33,8 @@ def cache(api) -> int:
 
 
 def play(api, folder: Path, filename: str) -> list[str]:
+    stamp = next(_stamp)
+    lt.extend.uid = lambda seed: _uid(f"{stamp}/{seed}")
     doc, name = lt.trapper_copy(yaml.safe_load((folder / filename).read_text(encoding="utf-8")))
     before = cache(api)
     host = f"ephemeral-{int(time.time())}"
@@ -42,6 +47,7 @@ def play(api, folder: Path, filename: str) -> list[str]:
             time.sleep(1)
 
     feed(s.NAMES, 20)
+    alive = cache(api)
     for n in range(ROUNDS):
         feed([*s.NAMES, *(f"eph{n * EACH + i}" for i in range(EACH))], 25)
         feed(s.NAMES, 5)
@@ -57,7 +63,16 @@ def play(api, folder: Path, filename: str) -> list[str]:
     events = api("event.get", {"hostids": hostid, "source": 0, "object": 0, "value": 1, "output": ["name"]})
     errors += [f"alert raised: {n}" for n in sorted({e["name"] for e in events})]
     errors += lt.unsupported(api, hostid)
-    print(f"  {folder.parent.name}: {len(items)} items, {len(triggers)} triggers, configuration cache +{(cache(api) - before) / 1024:.0f} KiB")
+    dead = cache(api)
+    # The items of removed containers are deleted at once with a lifetime of 0: shows what they still used while disabled.
+    api("usermacro.create", {"hostid": hostid, "macro": "{$DOCKER.LLD.LIFETIME}", "value": "0"})
+    time.sleep(12)
+    feed([*s.NAMES, "eph9999"], 5)
+    feed(s.NAMES, 20)
+    left = len(api("item.get", {"hostids": hostid, "output": ["itemid"], "search": {"key_": "e" * 52}}))
+    gone = cache(api)
+    print(f"  {folder.parent.name}: configuration cache in KiB: {len(s.NAMES)} containers +{(alive - before) // 1024}, then {ROUNDS * EACH} removed ones "
+          f"({len(items)} disabled items, {len(triggers)} triggers in all) +{(dead - alive) // 1024}, once deleted ({left} items left) {(gone - dead) // 1024}")
     return errors
 
 

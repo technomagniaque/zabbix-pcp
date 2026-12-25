@@ -59,4 +59,13 @@ def check(api, hostid):
 
 
 live_test.unsupported = check
+fire_all = live_test.fire_all
+
+
+def fire(*args):
+    """A build container without any value yet has an unknown nodata() over the 100h of this test; live_ephemeral.py checks the default window."""
+    return [e for e in fire_all(*args) if not ("Container metrics disappeared" in e and "100h" in e)]
+
+
+live_test.fire_all = fire
 raise SystemExit(live_test.main())

@@ -7,7 +7,7 @@ FAST, SLOW = "pcp.fetch[docker-fast]", "pcp.fetch[docker-slow]"
 # One value a minute stands for the 1s collection. The windows of the standard "no data" alerts are out of reach: these values are old, and
 # these alerts hide the others. Every other macro keeps its default, but the day in which new containers are counted.
 MACROS = {"{$DOCKER.NODATA.TIME}": "100h", "{$DOCKER.SLOW.NODATA.TIME}": "100h", "{$DOCKER.GAPS.MIN.COUNT}": "5", "{$DOCKER.CHURN.WINDOW}": "2h",
-          "{$DOCKER.EXPECTED}": "web, api"}
+          "{$DOCKER.EXPECTED}": "web, api", "{$DOCKER.STATS.NODATA}": "10m"}
 LIVE_MACROS = {"{$DOCKER.STATS.NODATA}": "1m"}
 LIVE_SECONDS = 240
 MAX_PROBLEMS = {"Docker: Expected container does not run (for {$DOCKER.EXPECTED.TIME})": 2}  # api is paused, then everything stops

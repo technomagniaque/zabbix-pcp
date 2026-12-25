@@ -14,7 +14,8 @@ C'est le [template normal](../../zabbix-templates/docker-pcp/), avec les mêmes 
 - **Encombrement** : conteneurs arrêtés qui s'accumulent, conteneurs éphémères qui remplissent le serveur Zabbix.
 - **Collecte** : données lentes ou irrégulières, PMDA qui tombe, statistiques absentes.
 
-Un conteneur qui se termine et est retiré ne déclenche **aucune** alerte, et ses éléments sont désactivés tout de suite.
+Un conteneur qui se termine et est retiré ne déclenche **aucune** alerte, et ses éléments sont désactivés tout de suite, puis
+supprimés après un jour (`{$DOCKER.LLD.LIFETIME}`, 7 jours dans la version normale) : même désactivés, ils occupent le cache du serveur.
 
 ## Installation
 

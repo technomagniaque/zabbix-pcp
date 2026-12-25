@@ -15,4 +15,5 @@ changed:
   'prototype:docker.restarting[{#PCP.INST}]': the PMDA answers 4 (measured) for a restarting container; the value becomes 1, which the standard alert expects
   'trigger:Docker [{#CONTAINER.SHORT_ID}]: Container is paused': depends on the new "was left paused" alert, so that one pause raises one alert
   'trigger:Docker [{#CONTAINER.SHORT_ID}]: Container restarted or restarting': depends on the new "restarts in a loop" alert, so that one failure raises one alert
+  'macro:{$DOCKER.LLD.LIFETIME}': 1 day instead of 7, because the disabled items of removed containers still use the configuration cache (measured, 38 KiB each) until they are deleted
 removed: {}

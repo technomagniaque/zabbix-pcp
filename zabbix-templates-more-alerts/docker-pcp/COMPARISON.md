@@ -6,6 +6,7 @@
 | Alerts of the standard version | yes | the same; two of them [wait for a more serious one](#changed-alerts) |
 | Added alerts | — | 16 (11 on the host, 5 on each container) |
 | Added items | — | 3 on the host, none per container |
+| Items of a removed container | disabled at once, deleted after 7 days | disabled at once, deleted after **1 day** |
 | Changes on the monitored host | — | none |
 | Suits | build and test hosts, containers that nobody waits for | hosts whose containers give a service |
 
@@ -19,6 +20,11 @@ alerts can sound. This also means that the items of a container can never tell t
 values of the **host**: the list of the names you expect, and the usual number of running containers.
 
 `tools/live_ephemeral.py` starts and removes 240 containers with the default macros: no alert, no item left enabled.
+
+Disabling is not enough for the server: in that test, the disabled items of the 240 removed containers still used 9 MiB of the configuration
+cache (38 KiB each), and only their deletion gave it back. This version therefore deletes them after **1 day** instead of 7
+(`{$DOCKER.LLD.LIFETIME}`). The history of a removed container goes with its items: raise the macro to keep it longer. The best protection
+is to ignore the short-lived containers with `{$DOCKER.NAME.NOT_MATCHES}`: they then use nothing.
 
 ## Added alerts
 

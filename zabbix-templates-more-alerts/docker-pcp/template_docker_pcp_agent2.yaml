@@ -473,7 +473,7 @@ zabbix_export:
       - uuid: a69b3182184141bda9e165a170d2f9c8
         expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,10m)<trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-1h) and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,1m:now-10m)>0 and trendcount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,1h:now/h-{$DOCKER.USUAL.WINDOW})>0
         recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,5m)>=trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-{$DOCKER.USUAL.WINDOW})
+        recovery_expression: trendcount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-{$DOCKER.USUAL.WINDOW})=0 or min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,5m)>=trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-{$DOCKER.USUAL.WINDOW})
         name: 'Docker: Fewer containers run than usual (for 10m)'
         opdata: 'Running: {ITEM.LASTVALUE1}'
         priority: WARNING
@@ -2216,8 +2216,8 @@ zabbix_export:
       value: 1h
       description: Discard-unchanged heartbeat for discovery and static metadata.
     - macro: '{$DOCKER.LLD.LIFETIME}'
-      value: 7d
-      description: Time before the items of a removed container are deleted with their history. They are disabled at once.
+      value: 1d
+      description: Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then.
     - macro: '{$DOCKER.HISTORY.FAST}'
       value: 60d
       description: History retention for fast (1s) metrics.

@@ -162,7 +162,7 @@ def build(filename: str) -> dict:
     alert("Docker: Fewer containers run than usual (for 10m)",
           f"max({running},10m)<trendmin({running},{usual}:now/h-1h) and {filled(running, '10m')} and {known}", "WARNING",
           "Fewer containers run than at any moment of the last {$DOCKER.USUAL.WINDOW}: a permanent container is gone. Short-lived containers do not count, since they were not always there. Look at 'docker ps -a'. If it was removed on purpose, close the problem; it closes by itself after a day.",
-          f"Running: {last1}", recovery=f"min({running},5m)>=trendmin({running},{usual}:now/h-{usual})", manual_close=True, depends=(none,))
+          f"Running: {last1}", recovery=f"trendcount({running},{usual}:now/h-{usual})=0 or min({running},5m)>=trendmin({running},{usual}:now/h-{usual})", manual_close=True, depends=(none,))
     many = alert(f"Docker: Several containers restart in a loop (>={m('LOOP.MANY')} for 10m)",
                  f"avg({restarting},10m)>={m('LOOP.MANY')} and {filled(restarting, '10m')}", "HIGH",
                  "Several containers fail and start again without end, so the cause is probably common: full disk, lost network or volume, missing image or database. Look at 'df -h', 'docker ps -a' and the logs of one of them ('docker logs NAME').",
@@ -229,6 +229,9 @@ def build(filename: str) -> dict:
           f"Active: {last1}, inactive: {last2}", proto=True, scope="capacity", manual_close=True)
 
     x.tpl["macros"] += [{"macro": m(n), **({"value": v} if v else {}), "description": d} for n, v, d in MACROS]
+    # Disabled items still use the configuration cache (measured: 38 KiB for each removed container); only their deletion frees it.
+    lifetime = next(i for i in x.tpl["macros"] if i["macro"] == m("LLD.LIFETIME"))
+    lifetime |= {"value": "1d", "description": "Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then."}
     x.tpl["vendor"]["version"] = VERSION
     x.tpl["description"] += (
         "\n\nExtended alerts version: same items and same keys, more alerts. Link this version OR the standard one to a host, never both (duplicate keys).\n"

@@ -14,7 +14,7 @@ It is the [standard template](../../zabbix-templates/docker-pcp/) with the same 
 - **Clutter**: stopped containers that pile up, short-lived containers that fill the Zabbix server.
 - **Collection**: slow or irregular data, PMDA that fails, missing statistics.
 
-A container that ends and is removed raises **no** alert, and its items are disabled at once.
+A container that ends and is removed raises **no** alert, and its items are disabled at once, then deleted after a day.
 
 ## Requirements and installation
 
@@ -37,7 +37,8 @@ Same as the [standard version](../../zabbix-templates/docker-pcp/README.md#deplo
 
 ## Added macros
 
-The macros of the standard version are unchanged.
+The macros of the standard version are unchanged, except `{$DOCKER.LLD.LIFETIME}`: `1d` instead of `7d`, because the items of a removed
+container use the configuration cache of the server until they are deleted, even disabled.
 
 | Macro | Default | Description |
 | --- | --- | --- |
@@ -70,6 +71,7 @@ bash tools/run_checks.sh --versions "7.0 7.4 8.0"     # import checks, needs php
 ../tools/disposable-zabbix.sh up
 ../tools/disposable-zabbix.sh run python3 -u -B tools/run_live.py .         # fire and recover every added alert
 ../tools/disposable-zabbix.sh run python3 -u -B tools/live_ephemeral.py     # 240 short-lived containers, default macros
+../tools/disposable-zabbix.sh run python3 -u -B tools/live_defaults.py      # default macros, without data and with two days of trends
 ../tools/disposable-zabbix.sh down
 ```
 
