@@ -1,0 +1,1564 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 36bff6c29af64692839d077febfc7079
+    name: Templates/Network devices
+  templates:
+  - uuid: 3c11d3054d134fbb9a87adaa9f6b41c0
+    template: TP-Link EAP225-Outdoor by SNMP extended alerts
+    name: TP-Link EAP225-Outdoor by SNMP extended alerts
+    description: |
+      Extended alerts version of "TP-Link EAP225-Outdoor by SNMP": same items and same keys, more alerts.
+      Link this version OR the standard one to a host, never both (duplicate keys).
+
+      If the Ethernet link cannot do 1 Gbit/s, set {$EAP225.IF.SPEED.MIN} to 100. If the Wi-Fi is switched off on a schedule, set {$EAP225.WIFI.CONTROL} to 0.
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Network devices
+    items:
+    - uuid: 6e778e432ef44660a8a6dc121648662c
+      name: System description
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.1.0]
+      key: eap.system.descr
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysDescr. Kernel and firmware banner of the EAP225-Outdoor.'
+      inventory_link: OS
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: f66a0a3302e64cadbe510388458f4a94
+        expression: change(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.descr)=1 and length(last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.descr))>0
+        name: 'TP-Link EAP225: System description / firmware has changed'
+        event_name: 'TP-Link EAP225: System description changed ({ITEM.VALUE})'
+        opdata: 'Banner: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The EAP225 sysDescr changed, typically after a firmware upgrade. Acknowledge to close manually.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 7e1476f649a049c3850c3a30fb7f102e
+      name: System object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: eap.system.objectid
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysObjectID. TP-Link EAP enterprise hardware identifier.'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: a115764632f7497691072716228fb4dc
+      name: System uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: eap.system.uptime
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      trends: '0'
+      units: uptime
+      description: 'MIB: SNMPv2-MIB::sysUpTime (centiseconds multiplied by 0.01 to seconds).'
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: a6a0ef6d9aff453394c353b78157f34d
+        expression: last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime)<10m
+        name: 'TP-Link EAP225: Device has been restarted'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: Access point uptime is under 10 minutes, indicating a recent reboot or power interruption.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+        dependencies:
+        - name: 'TP-Link EAP225: Device keeps restarting'
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX}
+          recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")=0
+      - uuid: 5f255bbf3ca4472db8508372170b4951
+        expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")=0
+        name: 'TP-Link EAP225: Device keeps restarting'
+        event_name: 'TP-Link EAP225: Device keeps restarting (>={$EAP225.RESTART.COUNT.MAX} times in 24h)'
+        opdata: 'Uptime: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'Each restart cuts the Wi-Fi for a minute or two. Usual causes: PoE injector or switch port that is too weak or failing, outdoor cable or connector with water in it, overheating in the sun, firmware bug. Try another PoE source first, then another cable, then update the firmware. A scheduled restart of the access point counts too. Closes after 6 hours without a restart.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: a8a26b83e12d44b789304d8db7fa151b
+      name: System contact
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.4.0]
+      key: eap.system.contact
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysContact. Contact configured on the access point.'
+      inventory_link: CONTACT
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: f1c963db17f2439a95d7f3c689ae3866
+      name: System name
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.5.0]
+      key: eap.system.name
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysName. Administratively assigned host name.'
+      inventory_link: NAME
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: 25bed4c2ecbc4cdda3b054a1f2afd688
+        expression: change(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.name)=1 and length(last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.name))>0
+        name: 'TP-Link EAP225: System name has changed'
+        event_name: 'TP-Link EAP225: System name changed ({ITEM.VALUE})'
+        opdata: 'Name: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The configured SNMP sysName changed. Acknowledge to close manually.
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: aa40959a73284137bd8fa265027e1136
+      name: System location
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.6.0]
+      key: eap.system.location
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      value_type: CHAR
+      description: 'MIB: SNMPv2-MIB::sysLocation. Configured physical location.'
+      inventory_link: LOCATION
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 12h
+      tags:
+      - tag: component
+        value: system
+    - uuid: ce4cb2437a7f485db2b930beaa7ca4ab
+      name: SNMP engine time
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.6.3.10.2.1.3.0]
+      key: eap.snmp.engine_time
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      trends: '0'
+      units: uptime
+      description: 'MIB: SNMP-FRAMEWORK-MIB::snmpEngineTime. Seconds since SNMP engine initialized.'
+      tags:
+      - tag: component
+        value: system
+    - uuid: 3c23c3d55d9c46da8528168920097c18
+      name: SNMP engine boots
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.6.3.10.2.1.2.0]
+      key: eap.snmp.engine_boots
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      trends: '{$EAP225.TRENDS}'
+      description: 'MIB: SNMP-FRAMEWORK-MIB::snmpEngineBoots. Count of SNMP engine re-initializations.'
+      tags:
+      - tag: component
+        value: system
+    - uuid: 5bc38e7c7d084b44b855fffcc2febcf4
+      name: Wi-Fi connected clients count
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.11863.10.1.1.1.0]
+      key: eap.wifi.clients.count
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      trends: '{$EAP225.TRENDS}'
+      units: clients
+      description: 'TP-Link EAP enterprise OID 1.3.6.1.4.1.11863.10.1.1.1.0: total associated wireless stations.'
+      tags:
+      - tag: component
+        value: wireless
+      triggers:
+      - uuid: 88eff8f7450c48af9e43d2eb52c7779b
+        expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,1h)>=30 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,1h)=0 and trendcount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,2h:now/h-167h)>=2 and trendcount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,2h:now/h-335h)>=2 and trendcount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,2h:now/h-503h)>=2 and trendmin(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,2h:now/h-167h)>={$EAP225.CLIENTS.USUAL.MIN} and trendmin(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,2h:now/h-335h)>={$EAP225.CLIENTS.USUAL.MIN} and trendmin(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,2h:now/h-503h)>={$EAP225.CLIENTS.USUAL.MIN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,5m,"gt","0")>0
+        name: 'TP-Link EAP225: No client, unlike the last 3 weeks at this hour'
+        event_name: 'TP-Link EAP225: No client, unlike the last 3 weeks at this hour (for 1h)'
+        opdata: 'Clients: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: On the same day and at the same hour, somebody was connected all the time during each of the last 3 weeks, and nobody is now. Holidays explain it; if not, try to connect with a phone, then restart the access point. An hour that is usually empty, such as the night, never opens this alert. Closes when a client comes back.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'TP-Link EAP225: Wi-Fi is off, no radio is in service'
+          expression: '{$EAP225.WIFI.CONTROL}=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m)>=3 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m)=0 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,7d)>0'
+          recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m,"gt","0")>0 or {$EAP225.WIFI.CONTROL}<>1
+        - name: 'TP-Link EAP225: A radio or a wireless network has stopped'
+          expression: '{$EAP225.WIFI.CONTROL}=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)>=10 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)>0 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)<max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,7d)'
+        - name: 'TP-Link EAP225: All the clients left at the same time'
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,5m)>=3 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,5m)=0 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,30m:now-15m)>=15 and min(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,30m:now-15m)>={$EAP225.CLIENTS.LOST.MIN} and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime)>60m and (count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,10m)=0 or min(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,10m)>=max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,1h))
+          recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,5m,"gt","0")>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 7d410070571a45fe9e21c05b7133614b
+        expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,15m)>=10 and min(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,15m)>{$EAP225.CLIENTS.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,15m)<=0.8*{$EAP225.CLIENTS.MAX}
+        name: 'TP-Link EAP225: Too many clients'
+        event_name: 'TP-Link EAP225: Too many clients (>{$EAP225.CLIENTS.MAX} for 15m)'
+        opdata: 'Clients: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'All the clients of a band share its air time: with so many, everything becomes slow for everybody. Move the fixed devices to the cable, put the fast ones on 5 GHz, or add an access point.'
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: d8f5954fa9c64bde971724291e6ad9e7
+      name: Wi-Fi secondary status counter
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.11863.10.1.2.1.0]
+      key: eap.wifi.extra.count
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      trends: '{$EAP225.TRENDS}'
+      description: TP-Link EAP enterprise OID 1.3.6.1.4.1.11863.10.1.2.1.0 exposed by EAP225 firmware.
+      tags:
+      - tag: component
+        value: wireless
+    - uuid: f24858c699144a5a93c96fb5da4d14d3
+      name: ICMP ping
+      type: SIMPLE
+      key: icmpping
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      trends: '{$EAP225.TRENDS}'
+      description: ICMP reachability probe to the access point management IP.
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: f54969924df44821bed5660dca0cdaca
+        expression: max(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,#3)=0
+        name: 'TP-Link EAP225: Unavailable by ICMP ping'
+        opdata: 'Ping state: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: The access point did not respond to 3 consecutive ICMP probes. Check PoE/link and switch port.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 0bc47db620ce481a8591dc016b905fd0
+      name: ICMP loss
+      type: SIMPLE
+      key: icmppingloss
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      trends: '{$EAP225.TRENDS}'
+      value_type: FLOAT
+      units: '%'
+      description: Percentage of lost ICMP packets.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 06169d6bb9d34de6ad529673607601f9
+        expression: min(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,5m)>{$EAP225.ICMP.LOSS.WARN} and min(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,5m)<100
+        name: 'TP-Link EAP225: High ICMP ping loss'
+        opdata: 'Loss: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: ICMP packet loss exceeded {$EAP225.ICMP.LOSS.WARN}% over 5 minutes.
+        dependencies:
+        - name: 'TP-Link EAP225: Unavailable by ICMP ping'
+          expression: max(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,#3)=0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: e1b053febc85434a9d5d5fa9ae1a0e07
+        expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,1h,"gt","0")-count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,1h,"ge","100")>={$EAP225.ICMP.LOSS.READINGS}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,1h,"gt","0")-count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,1h,"ge","100")<{$EAP225.ICMP.LOSS.READINGS}/3
+        name: 'TP-Link EAP225: Packets are lost again and again'
+        event_name: 'TP-Link EAP225: Packets are lost again and again ({$EAP225.ICMP.LOSS.READINGS} readings or more within 1h)'
+        opdata: 'Loss: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The access point answers, but some packets are lost all the time: Wi-Fi calls and video suffer. Look for a damaged or wet cable, a loop, or a saturated link on the way to it. Readings without any answer are not counted: other alerts cover them.'
+        dependencies:
+        - name: 'TP-Link EAP225: High ICMP ping loss'
+          expression: min(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,5m)>{$EAP225.ICMP.LOSS.WARN} and min(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,5m)<100
+        - name: 'TP-Link EAP225: Unavailable by ICMP ping'
+          expression: max(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,#3)=0
+        - name: 'TP-Link EAP225: Contact is lost and comes back again and again'
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h,"dec")-changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.CUTS.DAY}
+          recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h,"eq","0")=0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 95eef5bc793142e7abd5be69975e8c4e
+      name: ICMP response time
+      type: SIMPLE
+      key: icmppingsec
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      trends: '{$EAP225.TRENDS}'
+      value_type: FLOAT
+      units: s
+      description: Average ICMP round-trip latency.
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 684ba6231fd94bee992faf0048ead132
+        expression: avg(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingsec,5m)>{$EAP225.ICMP.RESPONSE.TIME.WARN}
+        name: 'TP-Link EAP225: High ICMP ping response time'
+        opdata: 'Latency: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Average ICMP latency exceeded {$EAP225.ICMP.RESPONSE.TIME.WARN}s over 5 minutes.
+        dependencies:
+        - name: 'TP-Link EAP225: High ICMP ping loss'
+          expression: min(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,5m)>{$EAP225.ICMP.LOSS.WARN} and min(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmppingloss,5m)<100
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 77901bc7fdea43c79ea8852183950a34
+      name: SNMP agent availability
+      type: INTERNAL
+      key: zabbix[host,snmp,available]
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '{$EAP225.HISTORY.SLOW}'
+      trends: '0'
+      description: Availability of the SNMP agent on the access point (0=not available, 1=available, 2=unknown).
+      valuemap:
+        name: zabbix.host.available
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 40d92085bf78427aadd57fd01702f6c5
+        expression: max(/TP-Link EAP225-Outdoor by SNMP extended alerts/zabbix[host,snmp,available],{$EAP225.SNMP.TIMEOUT})=0
+        name: 'TP-Link EAP225: No SNMP data collection'
+        opdata: 'Current state: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: SNMP polling to EAP225 failed for {$EAP225.SNMP.TIMEOUT}. Verify SNMPv2 community and connectivity.
+        dependencies:
+        - name: 'TP-Link EAP225: Unavailable by ICMP ping'
+          expression: max(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,#3)=0
+        - name: 'TP-Link EAP225: No SNMP data although the device answers to ping'
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,15m,"eq","1")>=10 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,15m)=0
+          recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,5m)>0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 9e91239cff3844728e2c574e411a8c04
+      name: Interfaces config and discovery walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.3,1.3.6.1.2.1.2.2.1.4,1.3.6.1.2.1.2.2.1.5,1.3.6.1.2.1.2.2.1.6,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
+      key: eap.net.if.config.walk
+      delay: '{$EAP225.INTERVAL.SLOW}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master bulk walk for IF-MIB interface descriptors, MTU, speed, MAC and admin/oper states.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 8cec080df4e64459a60dee66cd6b5616
+      name: Interfaces counters walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.2.2.1.10,1.3.6.1.2.1.2.2.1.11,1.3.6.1.2.1.2.2.1.12,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.16,1.3.6.1.2.1.2.2.1.17,1.3.6.1.2.1.2.2.1.18,1.3.6.1.2.1.2.2.1.19,1.3.6.1.2.1.2.2.1.20]
+      key: eap.net.if.stats.walk
+      delay: '{$EAP225.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master bulk walk at 1s for 32-bit IF-MIB byte, packet, discard and error counters (safe against wrap at 1 Gbps).
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 54c3dc10d1bb41f68e980df3de55b242
+      name: IP / TCP / UDP counters walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.4.3.0,1.3.6.1.2.1.4.4.0,1.3.6.1.2.1.4.8.0,1.3.6.1.2.1.4.10.0,1.3.6.1.2.1.6.9.0,1.3.6.1.2.1.6.10.0,1.3.6.1.2.1.6.11.0,1.3.6.1.2.1.6.12.0,1.3.6.1.2.1.7.1.0,1.3.6.1.2.1.7.3.0,1.3.6.1.2.1.7.4.0]
+      key: eap.net.proto.walk
+      delay: '{$EAP225.INTERVAL.FAST}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Master bulk walk for MIB-II IP, TCP and UDP scalar counters.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: cf3fd1c00cba4b6c8064c29cf87dde3e
+      name: IP packets received /s
+      type: DEPENDENT
+      key: eap.ip.in_receives
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: IP-MIB::ipInReceives rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.4.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: 539a83ea0c4c495b9b02309cd289e076
+      name: IP packets sent /s
+      type: DEPENDENT
+      key: eap.ip.out_requests
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: IP-MIB::ipOutRequests rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.4.10.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: 737d57c1ac754d8dbe0b6ab0bf358a72
+      name: IP header errors /s
+      type: DEPENDENT
+      key: eap.ip.in_hdr_errors
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: IP-MIB::ipInHdrErrors rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.4.4.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: c3948ba961be49efb13ff9879222ec1f
+      name: IP input discards /s
+      type: DEPENDENT
+      key: eap.ip.in_discards
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: IP-MIB::ipInDiscards rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.4.8.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: 6916fca6d72e4fc1b077f63120e0117a
+      name: TCP established connections
+      type: DEPENDENT
+      key: eap.tcp.curr_estab
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      description: 'MIB: TCP-MIB::tcpCurrEstab. Current TCP connections in ESTABLISHED/CLOSE-WAIT state.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.6.9.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: e346f1cd04bf4831b0f71e39a12ab912
+      name: TCP segments in /s
+      type: DEPENDENT
+      key: eap.tcp.in_segs
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: TCP-MIB::tcpInSegs rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.6.10.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: e56c9e733ff2493dad2b81e11d37def5
+      name: TCP segments out /s
+      type: DEPENDENT
+      key: eap.tcp.out_segs
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: TCP-MIB::tcpOutSegs rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.6.11.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: e8979b927e8d47e7b16773d6f1b0facc
+      name: TCP retransmitted segments /s
+      type: DEPENDENT
+      key: eap.tcp.retrans_segs
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: TCP-MIB::tcpRetransSegs rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.6.12.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: d5f50d17632c4e6191ecf56375398bf1
+      name: UDP datagrams in /s
+      type: DEPENDENT
+      key: eap.udp.in_datagrams
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: UDP-MIB::udpInDatagrams rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.7.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: cab48fb0f492429a921efcf20646dad7
+      name: UDP datagrams out /s
+      type: DEPENDENT
+      key: eap.udp.out_datagrams
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: UDP-MIB::udpOutDatagrams rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.7.4.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: 5d91a57d403a4dfbb00da11bbed6ead5
+      name: UDP input errors /s
+      type: DEPENDENT
+      key: eap.udp.in_errors
+      history: '{$EAP225.HISTORY.FAST}'
+      trends: '{$EAP225.TRENDS}'
+      units: pps
+      description: 'MIB: UDP-MIB::udpInErrors rate per second.'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.7.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: eap.net.proto.walk
+      tags:
+      - tag: component
+        value: network
+    - uuid: be94bd9affe8417fb2e5f8bf46dbd26a
+      name: Get time of the last link changes
+      key: eap.net.if.change.get
+      history: '0'
+      description: Walk of IF-MIB::ifDescr and IF-MIB::ifLastChange, two values per interface.
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.9]
+      delay: '{$EAP225.INTERVAL.CHANGE}'
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+    - uuid: fab655c426dd467db683b3b0236ad4a9
+      name: 'Wired link: Uptime of the access point at the last link change'
+      key: eap.net.wired.lastchange
+      history: '{$EAP225.HISTORY.SLOW}'
+      description: |-
+        MIB: IF-MIB
+        ifLastChange of the first ethN interface. It also moves for a cut that is shorter than the polling interval.
+      type: DEPENDENT
+      trends: '0'
+      units: uptime
+      master_item:
+        key: eap.net.if.change.get
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              // ifLastChange of the first wired interface (ethN), in seconds.
+              var wired, m = /\.2\.2\.1\.2\.(\d+) = (?:[A-Za-z0-9-]+: )?"?eth\d+"?\s*$/m.exec(value);
+              if (!m) {
+                  throw 'no wired interface in the walk';
+              }
+              wired = new RegExp('\\.2\\.2\\.1\\.9\\.' + m[1] + ' = (?:Timeticks: )?\\(?(\\d+)').exec(value);
+              if (!wired) {
+                  throw 'no ifLastChange for the wired interface';
+              }
+              return wired[1] / 100;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 6h
+      tags:
+      - tag: component
+        value: network
+    - uuid: 5aa6e8eb36d84b8d98e9878f19cdca52
+      name: Wi-Fi interfaces in service
+      key: eap.wifi.if.up
+      history: '{$EAP225.HISTORY.SLOW}'
+      description: Number of radios (wifiN) and wireless networks (athN) whose IF-MIB::ifOperStatus is up, computed from the walk of the interface states.
+      type: DEPENDENT
+      trends: '0'
+      master_item:
+        key: eap.net.if.config.walk
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              // Number of Wi-Fi interfaces (radios wifiN, networks athN) whose ifOperStatus is up, from the walk of the interface states.
+              var name = {}, state = {}, m, re = /^\.?1\.3\.6\.1\.2\.1\.2\.2\.1\.([28])\.(\d+) = (?:[A-Za-z0-9-]+: )?"?([^"\r]*)/;
+              value.split('\n').forEach(function (line) {
+                  if ((m = re.exec(line))) {
+                      (m[1] === '2' ? name : state)[m[2]] = m[3];
+                  }
+              });
+              if (!Object.keys(name).length || !Object.keys(state).length) {
+                  throw 'no interface states in the walk';
+              }
+              return Object.keys(name).filter(function (i) {
+                  return /^(wifi|ath)\d+$/.test(name[i]) && state[i] === '1';
+              }).length;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: wireless
+      triggers:
+      - uuid: 946064e429a84484994198a00274e5e6
+        expression: '{$EAP225.WIFI.CONTROL}=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m)>=3 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m)=0 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,7d)>0'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m,"gt","0")>0 or {$EAP225.WIFI.CONTROL}<>1
+        name: 'TP-Link EAP225: Wi-Fi is off, no radio is in service'
+        event_name: 'TP-Link EAP225: Wi-Fi is off, no radio is in service (for 5m)'
+        opdata: 'Wi-Fi interfaces in service: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'The access point answers on the cable, but neither its radios nor its wireless networks are up: nobody can connect. Open its web page and look at Wireless; if the radios are enabled there, restart the access point. If the Wi-Fi is off on purpose, close this alert by hand; if it is switched off on a schedule, set {$EAP225.WIFI.CONTROL} to 0.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 20d7f3ea1c84433a91553181f790459d
+        expression: '{$EAP225.WIFI.CONTROL}=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)>=10 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)>0 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)<max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,7d)'
+        name: 'TP-Link EAP225: A radio or a wireless network has stopped'
+        event_name: 'TP-Link EAP225: A radio or a wireless network has stopped (for 15m)'
+        opdata: 'Wi-Fi interfaces in service: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fewer Wi-Fi interfaces are in service than during the last 7 days: one band, or one network, is off. To know which one, look at the operational status of the interfaces in Latest data: wifi0 and ath0 to ath9 are the 2.4 GHz band, wifi1 and ath10 to ath19 the 5 GHz band. After a restart or the detection of a radar, the 5 GHz band may legally stay silent for some minutes. If you removed a network on purpose, close this alert by hand; it closes by itself after 7 days.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 004e8f0b0f8049ff9acec63c7d9dc014
+        expression: '{$EAP225.WIFI.CONTROL}=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,1h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,1h)>={$EAP225.WIFI.CHANGES.HOUR}'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,1h)<{$EAP225.WIFI.CHANGES.HOUR}/3 or {$EAP225.WIFI.CONTROL}<>1
+        name: 'TP-Link EAP225: Radios stop and start again and again'
+        event_name: 'TP-Link EAP225: Radios stop and start again and again (>={$EAP225.WIFI.CHANGES.HOUR} changes in 1h)'
+        opdata: 'Wi-Fi interfaces in service: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The Wi-Fi of one band or more keeps disappearing for a moment, and each stop looks harmless. On 5 GHz, a radar nearby makes the access point change its channel: choose a channel from 36 to 48. On both bands: weak power supply, overheating or firmware bug.'
+        dependencies:
+        - name: 'TP-Link EAP225: Device keeps restarting'
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX}
+          recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")=0
+        - name: 'TP-Link EAP225: Wi-Fi is off, no radio is in service'
+          expression: '{$EAP225.WIFI.CONTROL}=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m)>=3 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m)=0 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,7d)>0'
+          recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m,"gt","0")>0 or {$EAP225.WIFI.CONTROL}<>1
+        - name: 'TP-Link EAP225: A radio or a wireless network has stopped'
+          expression: '{$EAP225.WIFI.CONTROL}=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)>=10 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)>0 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)<max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,7d)'
+        tags:
+        - tag: scope
+          value: availability
+    discovery_rules:
+    - uuid: 27b713f15498437fa895854c55c93d27
+      name: Network interfaces discovery (IF-MIB)
+      type: DEPENDENT
+      key: eap.net.if.discovery
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFNAME}'
+          value: '{$EAP225.IF.MATCHES}'
+        - macro: '{#IFNAME}'
+          value: '{$EAP225.IF.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+      lifetime: 7d
+      description: Discovers network and wireless interfaces exposed via IF-MIB::ifTable (eth0, br0, wifi0, wifi1, ath0, ath10).
+      item_prototypes:
+      - uuid: d2fd8b964ae64d43a2eec4924aa21934
+        name: 'Interface {#IFNAME}: Operational status'
+        type: DEPENDENT
+        key: eap.net.if.status[{#IFNAME}]
+        history: '{$EAP225.HISTORY.SLOW}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifOperStatus for interface {#IFNAME}.'
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: CUSTOM_VALUE
+          error_handler_params: '6'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: eap.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trigger_prototypes:
+        - uuid: d987112e6ed14456bec0289a5d507091
+          expression: '{$EAP225.IFCONTROL:"{#IFNAME}"}=1 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.status[{#IFNAME}])=2'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.status[{#IFNAME}])<>2 or {$EAP225.IFCONTROL:"{#IFNAME}"}=0
+          name: 'TP-Link EAP225: Interface {#IFNAME}: Link down'
+          opdata: 'State: {ITEM.LASTVALUE1}'
+          priority: INFO
+          description: |-
+            Operational link state for {#IFNAME} is down (2). Check Ethernet/radio interface or mute with {$EAP225.IFCONTROL:"{#IFNAME}"}=0.
+            Information only in this version: it tells which interface is down. The alerts about the radios say what it means for the Wi-Fi, and without its Ethernet link the access point does not answer at all.
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 67fb0131620c4d369e5f90968c1f8bc1
+        name: 'Interface {#IFNAME}: Admin status'
+        type: DEPENDENT
+        key: eap.net.if.admin[{#IFNAME}]
+        history: '{$EAP225.HISTORY.SLOW}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifAdminStatus for interface {#IFNAME}.'
+        valuemap:
+          name: IF-MIB::ifAdminStatus
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: eap.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 317dd82a587d4572b0fda65cc6418eb8
+        name: 'Interface {#IFNAME}: Speed'
+        type: DEPENDENT
+        key: eap.net.if.speed[{#IFNAME}]
+        history: '{$EAP225.HISTORY.SLOW}'
+        trends: '0'
+        units: bps
+        description: 'MIB: IF-MIB::ifSpeed for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 6h
+        master_item:
+          key: eap.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: a7dc690f0a3d45c1adf883e2d535af15
+        name: 'Interface {#IFNAME}: MTU'
+        type: DEPENDENT
+        key: eap.net.if.mtu[{#IFNAME}]
+        history: '{$EAP225.HISTORY.SLOW}'
+        trends: '0'
+        units: B
+        description: 'MIB: IF-MIB::ifMtu for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: eap.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 238b24d2f9054958920a39e570bd7507
+        name: 'Interface {#IFNAME}: Type'
+        type: DEPENDENT
+        key: eap.net.if.type[{#IFNAME}]
+        history: '{$EAP225.HISTORY.SLOW}'
+        trends: '0'
+        description: 'MIB: IF-MIB::ifType IANA interface type code for {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: eap.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: d1e5b7f3bf0e4037a2232c48f0b9bd11
+        name: 'Interface {#IFNAME}: MAC address'
+        type: DEPENDENT
+        key: eap.net.if.mac[{#IFNAME}]
+        history: '{$EAP225.HISTORY.SLOW}'
+        trends: '0'
+        value_type: CHAR
+        description: 'MIB: IF-MIB::ifPhysAddress hardware address of interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 12h
+        master_item:
+          key: eap.net.if.config.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 91ac9f701de24ffc9258dae1de9ff8a4
+        name: 'Interface {#IFNAME}: Bits received'
+        type: DEPENDENT
+        key: eap.net.if.in[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: bps
+        description: 'MIB: IF-MIB::ifInOctets rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: ef9562398589416fbc40a30b492fc363
+        name: 'Interface {#IFNAME}: Bits sent'
+        type: DEPENDENT
+        key: eap.net.if.out[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: bps
+        description: 'MIB: IF-MIB::ifOutOctets rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.16.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 0e638acb92304de29bc7464809d0c63a
+        name: 'Interface {#IFNAME}: Unicast packets in /s'
+        type: DEPENDENT
+        key: eap.net.if.in.ucast[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifInUcastPkts rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.11.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 8b274509c30841268a11ec65f3ea530c
+        name: 'Interface {#IFNAME}: Unicast packets out /s'
+        type: DEPENDENT
+        key: eap.net.if.out.ucast[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifOutUcastPkts rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.17.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 2f93da6769294f639f665882dab6dc73
+        name: 'Interface {#IFNAME}: Non-unicast packets in /s'
+        type: DEPENDENT
+        key: eap.net.if.in.nucast[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifInNUcastPkts rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.12.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trigger_prototypes:
+        - uuid: 422c6ea68cff4674813e9f1a5d2f5df3
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.nucast[{#IFNAME}],5m)>=3 and min(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.nucast[{#IFNAME}],5m)>{$EAP225.IF.BROADCAST.MAX}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.nucast[{#IFNAME}],5m)=0 or max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.nucast[{#IFNAME}],5m)<{$EAP225.IF.BROADCAST.MAX}/2
+          name: 'TP-Link EAP225: Wired link {#IFNAME}: Flood of broadcast frames'
+          event_name: 'TP-Link EAP225: Wired link {#IFNAME}: Flood of broadcast frames (>{$EAP225.IF.BROADCAST.MAX}/s for 5m)'
+          opdata: 'Broadcast and multicast: {ITEM.LASTVALUE1}/s'
+          priority: WARNING
+          description: The cable brings far too many broadcast or multicast frames. The access point sends them again on the air at the lowest speed, which alone can stop the Wi-Fi. Look for a loop on the switches first, then for a video stream in multicast without IGMP snooping.
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: a6dc01fb59fb4db1835541f02fe35861
+        name: 'Interface {#IFNAME}: Non-unicast packets out /s'
+        type: DEPENDENT
+        key: eap.net.if.out.nucast[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifOutNUcastPkts rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.18.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: bf592591864a4e3eb8233b743d098747
+        name: 'Interface {#IFNAME}: Inbound discards /s'
+        type: DEPENDENT
+        key: eap.net.if.in.discards[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifInDiscards rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 4da1cc2a28df43a2b97d36849bad7e82
+        name: 'Interface {#IFNAME}: Outbound discards /s'
+        type: DEPENDENT
+        key: eap.net.if.out.discards[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifOutDiscards rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: df5204ab9704468eb18451794b96f7e4
+        name: 'Interface {#IFNAME}: Inbound errors /s'
+        type: DEPENDENT
+        key: eap.net.if.in.errors[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifInErrors rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trigger_prototypes:
+        - uuid: dc0f11934e974d45bbd66ea82ca7116f
+          expression: min(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.errors[{#IFNAME}],5m)>{$EAP225.IF.ERRORS.WARN}
+          name: 'TP-Link EAP225: Interface {#IFNAME}: High inbound error rate'
+          opdata: 'Errors: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Inbound packet errors exceeded {$EAP225.IF.ERRORS.WARN}/s for 5 minutes on {#IFNAME}.
+          tags:
+          - tag: scope
+            value: error
+        - uuid: 143365d4a33e41338217c850b6e4673b
+          expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.errors[{#IFNAME}],20m,"gt","0")>0 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.errors[{#IFNAME}],20m:now-40m,"gt","0")>0 and 3600*avg(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.errors[{#IFNAME}],1h)>={$EAP225.IF.ERRORS.HOUR}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.errors[{#IFNAME}],1h)=0 or 3600*avg(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.errors[{#IFNAME}],1h)<{$EAP225.IF.ERRORS.HOUR}/2
+          name: 'TP-Link EAP225: Wired link {#IFNAME}: Frames are damaged all the time'
+          event_name: 'TP-Link EAP225: Wired link {#IFNAME}: Frames are damaged all the time (>={$EAP225.IF.ERRORS.HOUR} within 1h)'
+          opdata: 'Errors: {ITEM.LASTVALUE1}/s'
+          priority: WARNING
+          description: The cable damages some of the frames, too few for the standard alert, but all along the hour. Outdoors this is how water in a cable or a rusty connector starts, long before the link fails. Make a new end or change the cable, keep it away from power lines, then try another switch port.
+          dependencies:
+          - name: 'TP-Link EAP225: Interface {#IFNAME}: High inbound error rate'
+            expression: min(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in.errors[{#IFNAME}],5m)>{$EAP225.IF.ERRORS.WARN}
+          tags:
+          - tag: scope
+            value: error
+      - uuid: 703a24b3c27248f3a8e5d657f8fb6adf
+        name: 'Interface {#IFNAME}: Outbound errors /s'
+        type: DEPENDENT
+        key: eap.net.if.out.errors[{#IFNAME}]
+        history: '{$EAP225.HISTORY.FAST}'
+        trends: '{$EAP225.TRENDS}'
+        units: pps
+        description: 'MIB: IF-MIB::ifOutErrors rate for interface {#IFNAME}.'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        master_item:
+          key: eap.net.if.stats.walk
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trigger_prototypes:
+        - uuid: 1fb6a6fcfd1e4e2ca7ae39f76305443f
+          expression: min(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.out.errors[{#IFNAME}],5m)>{$EAP225.IF.ERRORS.WARN}
+          name: 'TP-Link EAP225: Interface {#IFNAME}: High outbound error rate'
+          opdata: 'Errors: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Outbound packet errors exceeded {$EAP225.IF.ERRORS.WARN}/s for 5 minutes on {#IFNAME}.
+          tags:
+          - tag: scope
+            value: error
+      graph_prototypes:
+      - uuid: 8224068684f64cff8eec02e34e97e6bf
+        name: 'Interface {#IFNAME}: Network traffic'
+        graph_items:
+        - sortorder: '0'
+          drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: TP-Link EAP225-Outdoor by SNMP extended alerts
+            key: eap.net.if.in[{#IFNAME}]
+        - sortorder: '1'
+          drawtype: GRADIENT_LINE
+          color: 2774A4
+          item:
+            host: TP-Link EAP225-Outdoor by SNMP extended alerts
+            key: eap.net.if.out[{#IFNAME}]
+      master_item:
+        key: eap.net.if.config.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFTYPE}'
+        - 1.3.6.1.2.1.2.2.1.3
+        - '0'
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFOPERSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: 8360ad1c1b634ac792a10cf2eeb7caff
+        expression: last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])<1000000*{$EAP225.IF.SPEED.MIN:"{#IFNAME}"} and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],13h:now-5m)>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],#1:now-5m)=last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}]) and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.status[{#IFNAME}])=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,5m)>=0
+        name: 'TP-Link EAP225: Interface {#IFNAME}: Ethernet speed degraded'
+        opdata: 'Speed: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The Ethernet link of the access point runs below {$EAP225.IF.SPEED.MIN} Mbit/s, usually at 100 Mbit/s instead of 1 Gbit/s: most often one damaged or wet pair in the outdoor cable. Check the connectors for moisture and rust, then the cable, the PoE injector and the switch port. If your PoE source cannot do more than 100 Mbit/s, set the macro to 100.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 21ae35a345db4fee8634afe733d77d50
+        expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],13h)>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])>0 and ((count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in[{#IFNAME}],15m)>=10 and 100*avg(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in[{#IFNAME}],15m)>{$EAP225.IF.UTIL.MAX}*last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])) or (count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.out[{#IFNAME}],15m)>=10 and 100*avg(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.out[{#IFNAME}],15m)>{$EAP225.IF.UTIL.MAX}*last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])))
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],13h)=0 or last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])=0 or ((count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in[{#IFNAME}],5m)=0 or 100*avg(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in[{#IFNAME}],5m)<({$EAP225.IF.UTIL.MAX}-10)*last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])) and (count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.out[{#IFNAME}],5m)=0 or 100*avg(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.out[{#IFNAME}],5m)<({$EAP225.IF.UTIL.MAX}-10)*last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])))
+        name: 'TP-Link EAP225: Wired link {#IFNAME}: Link is saturated'
+        event_name: 'TP-Link EAP225: Wired link {#IFNAME}: Link is saturated (>{$EAP225.IF.UTIL.MAX}% for 15m)'
+        opdata: 'Speed: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The cable is the bottleneck: everybody on the Wi-Fi waits. If the link runs at 100 Mbit/s, repair or replace what slows it down; if not, look for the client that copies or streams so much.'
+        dependencies:
+        - name: 'TP-Link EAP225: Interface {#IFNAME}: Ethernet speed degraded'
+          expression: last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}])<1000000*{$EAP225.IF.SPEED.MIN:"{#IFNAME}"} and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],13h:now-5m)>0 and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}],#1:now-5m)=last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.speed[{#IFNAME}]) and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.status[{#IFNAME}])=1 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,5m)>=0
+        tags:
+        - tag: scope
+          value: capacity
+      - uuid: b0d1810c18804efe99a531b3b93cc545
+        expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in[{#IFNAME}],15m)=0 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in[{#IFNAME}],1h:now-15m)>0 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,15m)>=10 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.if.in[{#IFNAME}],5m)>0
+        name: 'TP-Link EAP225: Wired link {#IFNAME}: Traffic counters are no longer read'
+        event_name: 'TP-Link EAP225: Wired link {#IFNAME}: Traffic counters are no longer read although the device answers SNMP (15m)'
+        opdata: 'Received: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The access point answers the other SNMP questions but not the walk of its counters, so traffic and errors are no longer watched. This walk is read every second: raise {$EAP225.INTERVAL.FAST} to 5s to lighten the load.'
+        tags:
+        - tag: scope
+          value: notice
+      overrides:
+      - name: Alerts of the wired link only
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#IFNAME}'
+            value: '{$EAP225.IF.WIRED.MATCHES}'
+            operator: NOT_MATCHES_REGEX
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Wired link
+          discover: NO_DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Ethernet speed degraded
+          discover: NO_DISCOVER
+    tags:
+    - tag: class
+      value: network
+    - tag: target
+      value: tp-link
+    - tag: target
+      value: eap225
+    macros:
+    - macro: '{$EAP225.HISTORY.FAST}'
+      value: 60d
+      description: History retention period for 1s fast network/protocol counters.
+    - macro: '{$EAP225.HISTORY.SLOW}'
+      value: 60d
+      description: History retention period for 30s status, metadata and ICMP items.
+    - macro: '{$EAP225.ICMP.LOSS.WARN}'
+      value: '20'
+      description: Warning threshold for ICMP packet loss percentage.
+    - macro: '{$EAP225.ICMP.RESPONSE.TIME.WARN}'
+      value: '0.15'
+      description: Warning threshold for ICMP response time in seconds.
+    - macro: '{$EAP225.IF.ERRORS.WARN}'
+      value: '2'
+      description: Warning threshold (errors/s over 5m) for interface error triggers.
+    - macro: '{$EAP225.IF.MATCHES}'
+      value: ^.*$
+      description: Regex of interface names to include in IF-MIB discovery.
+    - macro: '{$EAP225.IF.NOT_MATCHES}'
+      value: ^(lo|sit0)$
+      description: Regex of loopback/tunnel interface names excluded by default.
+    - macro: '{$EAP225.IFCONTROL}'
+      value: '1'
+      description: Enable Link down trigger on discovered interfaces (1=enabled, 0=disabled).
+    - macro: '{$EAP225.INTERVAL.FAST}'
+      value: 1s
+      description: Polling interval for interface and IP/TCP/UDP counters (prevents 32-bit wrap at 1 Gbps).
+    - macro: '{$EAP225.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval for system metadata, wireless client count and interface status.
+    - macro: '{$EAP225.SNMP.TIMEOUT}'
+      value: 5m
+      description: Evaluation window for the SNMP availability trigger.
+    - macro: '{$EAP225.TRENDS}'
+      value: 1095d
+      description: Trends retention period for numeric metrics.
+    - macro: '{$EAP225.WIFI.CONTROL}'
+      value: '1'
+      description: 'Set to 0 if the Wi-Fi is switched off on a schedule: the three alerts about stopped Wi-Fi interfaces are then off.'
+    - macro: '{$EAP225.CLIENTS.LOST.MIN}'
+      value: '5'
+      description: Warning threshold for the number of clients that all leave within about 10 minutes.
+    - macro: '{$EAP225.CLIENTS.USUAL.MIN}'
+      value: '1'
+      description: Number of clients that were always connected at the same hour of the last 3 weeks, from which their absence is told.
+    - macro: '{$EAP225.CLIENTS.MAX}'
+      value: '50'
+      description: Warning threshold for the number of clients during 15 minutes.
+    - macro: '{$EAP225.WIFI.CHANGES.HOUR}'
+      value: '6'
+      description: Warning threshold for the changes of the number of Wi-Fi interfaces in service within 1 hour. A stop and its return count for two.
+    - macro: '{$EAP225.RESTART.COUNT.MAX}'
+      value: '3'
+      description: High threshold for the number of restarts within 24 hours.
+    - macro: '{$EAP225.CUTS.DAY}'
+      value: '4'
+      description: Average threshold for the number of times the access point stops answering to ping within 24 hours, without its restarts.
+    - macro: '{$EAP225.ICMP.LOSS.READINGS}'
+      value: '20'
+      description: Warning threshold for the number of readings with some lost packets within 1 hour. Readings without any answer are not counted.
+    - macro: '{$EAP225.IF.WIRED.MATCHES}'
+      value: ^eth[0-9]+$
+      description: Regex of the names of the wired interfaces.
+    - macro: '{$EAP225.IF.SPEED.MIN}'
+      value: '1000'
+      description: Lowest normal speed of the Ethernet link, in Mbit/s. Set it to 100 if the PoE injector or the switch cannot do more.
+    - macro: '{$EAP225.IF.WIRED.CHANGES.DAY}'
+      value: '6'
+      description: Information threshold for the changes of the Ethernet link within 24 hours, without those of a restart.
+    - macro: '{$EAP225.IF.ERRORS.HOUR}'
+      value: '100'
+      description: Warning threshold for the damaged frames received on the Ethernet link within 1 hour, when they are spread over the hour.
+    - macro: '{$EAP225.IF.BROADCAST.MAX}'
+      value: '1000'
+      description: Warning threshold for the broadcast and multicast frames received on the Ethernet link, per second, for 5 minutes.
+    - macro: '{$EAP225.IF.UTIL.MAX}'
+      value: '90'
+      description: Warning threshold for the usage of the Ethernet link, in % of its speed, on average for 15 minutes.
+    - macro: '{$EAP225.INTERVAL.CHANGE}'
+      value: 1m
+      description: Polling interval of the time of the last link changes (two values per interface). At most 30m.
+    valuemaps:
+    - uuid: 21dedc34d07a4e3c8fc0375b98bb8d5f
+      name: IF-MIB::ifAdminStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+    - uuid: 49fb7e93934f413c96a3811628d37017
+      name: IF-MIB::ifOperStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+      - value: '4'
+        newvalue: unknown
+      - value: '5'
+        newvalue: dormant
+      - value: '6'
+        newvalue: notPresent
+      - value: '7'
+        newvalue: lowerLayerDown
+    - uuid: 77f2c5d2d6344bd499cb309e18b1da7b
+      name: Service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
+    - uuid: 0389078b5c1442a88e59a4cc66848028
+      name: zabbix.host.available
+      mappings:
+      - value: '0'
+        newvalue: not available
+      - value: '1'
+        newvalue: available
+      - value: '2'
+        newvalue: unknown
+  triggers:
+  - uuid: 2c7d5a9648e74a76af05728e02ef748e
+    expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,15m,"eq","1")>=10 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,15m)=0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,5m)>0
+    name: 'TP-Link EAP225: No SNMP data although the device answers to ping'
+    event_name: 'TP-Link EAP225: No SNMP data although the device answers to ping (15m)'
+    opdata: 'Ping: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'The access point is alive but this template is blind: no other alert about its Wi-Fi can open. Usual causes: SNMP switched off or community changed, by hand, by an Omada controller that took over the access point, or by a return to the factory settings. In that last case the Wi-Fi networks are lost too: check first that yours are still on the air.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: d7ce3cb99d5840648f42099e40b3fdbc
+    expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h,"dec")-changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.CUTS.DAY}
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h,"eq","0")=0
+    name: 'TP-Link EAP225: Contact is lost and comes back again and again'
+    event_name: 'TP-Link EAP225: Contact is lost and comes back again and again (>={$EAP225.CUTS.DAY} times in 24h, without a restart)'
+    opdata: 'Ping: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: The access point stays powered, but its network link comes and goes, often too briefly for the other alerts. Outdoors, the first cause is water in the cable, the connector or the PoE injector. Open the connectors, look for rust or moisture, make a new end or change the cable, then try another switch port. If other devices have the same cuts, look at what they share. Closes after 6 hours without a cut.
+    dependencies:
+    - name: 'TP-Link EAP225: Device keeps restarting'
+      expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.RESTART.COUNT.MAX}
+      recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,6h,"dec")=0
+    - name: 'TP-Link EAP225: Unavailable by ICMP ping'
+      expression: max(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,#3)=0
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: a929c8e7e3f449268c4baa246d62c442
+    expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,15m)=0 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,1d)>0 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,15m)>=10
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,5m)>0
+    name: 'TP-Link EAP225: Interface states are no longer read'
+    event_name: 'TP-Link EAP225: Interface states are no longer read although the device answers SNMP (15m)'
+    opdata: 'Wi-Fi interfaces in service: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'The access point answers a simple SNMP question but not the walk of its interfaces: no alert about a radio or the Ethernet link can open any more. Usual causes: overloaded access point, SNMP timeout too short, firmware update that changed the table. Raise {$EAP225.INTERVAL.FAST} to lighten the load, then try snmpbulkwalk from the Zabbix server.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 6fb8db2a59d946af814cd427c3dbbc68
+    expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,5m)>=3 and max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,5m)=0 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,30m:now-15m)>=15 and min(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,30m:now-15m)>={$EAP225.CLIENTS.LOST.MIN} and last(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime)>60m and (count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,10m)=0 or min(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,10m)>=max(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.if.up,1h))
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.wifi.clients.count,5m,"gt","0")>0
+    name: 'TP-Link EAP225: All the clients left at the same time'
+    event_name: 'TP-Link EAP225: All the clients left at the same time ({$EAP225.CLIENTS.LOST.MIN} or more, within about 10m)'
+    opdata: 'Clients: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'The radios say that they are up, but nobody is connected any more. Try to connect with a phone. If it fails, restart the access point, then look at the password server (RADIUS), the VLAN and the DHCP server. If everybody really left at the same time, there is nothing to do: the alert closes when a client comes back.'
+    manual_close: 'YES'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: d789bac26c594b73a1141e6ca52b0db1
+    expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.wired.lastchange,1d)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,1d)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.net.wired.lastchange,1d)-3*changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,1d,"dec")>={$EAP225.IF.WIRED.CHANGES.DAY}
+    name: 'TP-Link EAP225: Wired link goes down and up'
+    event_name: 'TP-Link EAP225: Wired link goes down and up (>={$EAP225.IF.WIRED.CHANGES.DAY} changes in 24h)'
+    opdata: 'Last change: {ITEM.LASTVALUE1}'
+    priority: INFO
+    description: 'The access point itself saw its Ethernet link change several times, even for a cut of a second. Check the outdoor cable and its connectors for water, then the PoE source. Information only: this value was not checked on a real access point yet. Once you have seen it move when you unplug the cable, you can raise the severity.'
+    dependencies:
+    - name: 'TP-Link EAP225: Contact is lost and comes back again and again'
+      expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h)>=2 and changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,24h,"dec")-changecount(/TP-Link EAP225-Outdoor by SNMP extended alerts/eap.system.uptime,24h,"dec")>={$EAP225.CUTS.DAY}
+      recovery_expression: count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h)>=2 and count(/TP-Link EAP225-Outdoor by SNMP extended alerts/icmpping,6h,"eq","0")=0
+    tags:
+    - tag: scope
+      value: availability
