@@ -10,6 +10,7 @@
 #   RUN_IMAGE  docker only: image with python3, PyYAML and curl (default zbx-live-tools), made once with:
 #                printf 'FROM debian:13\nRUN apt-get update && apt-get install -y python3-yaml curl git nodejs php-cli php-xml php-mbstring\n' | docker build -t zbx-live-tools -
 #   ZBX_TAG    tag of the Zabbix images (default alpine-8.0-latest)
+#   ZBX_POD    name of the server (default zbx-live); another name starts a second one
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 ZBX_TAG="${ZBX_TAG:-alpine-8.0-latest}"
@@ -38,7 +39,7 @@ case "${1:-}" in
     fi
     "$ENGINE" run -d --rm "${net_db[@]}" --name "$POD-db" --memory 1g "${DB[@]}" docker.io/library/postgres:17-alpine >/dev/null
     "$ENGINE" run -d --rm "${net[@]}" --name "$POD-server" --memory 1g "${DB[@]}" -e DB_SERVER_HOST=127.0.0.1 \
-      -e ZBX_CACHEUPDATEFREQUENCY=5 -e ZBX_VALUECACHESIZE=64M -e ZBX_CACHESIZE=64M "docker.io/zabbix/zabbix-server-pgsql:$ZBX_TAG" >/dev/null
+      -e ZBX_CACHEUPDATEFREQUENCY=5 -e ZBX_VALUECACHESIZE=64M -e ZBX_CACHESIZE=64M -e ZBX_TRENDCACHESIZE=32M "docker.io/zabbix/zabbix-server-pgsql:$ZBX_TAG" >/dev/null
     "$ENGINE" run -d --rm "${net[@]}" --name "$POD-web" --memory 512m "${DB[@]}" -e DB_SERVER_HOST=127.0.0.1 \
       -e ZBX_SERVER_HOST=127.0.0.1 -e PHP_TZ=UTC "docker.io/zabbix/zabbix-web-nginx-pgsql:$ZBX_TAG" >/dev/null
     for _ in $(seq 60); do

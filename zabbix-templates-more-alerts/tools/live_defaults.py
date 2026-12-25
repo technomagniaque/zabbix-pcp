@@ -71,8 +71,9 @@ class Host:
         self.api, self.name = api, f"defaults-{time.time_ns()}"
         self.id = api.host(self.name, [template])
         # 1 when the value cache of the server is full. Functions then answer "not enough data" although the values exist.
-        self.cache = api("item.create", {"hostid": self.id, "name": "Value cache mode", "key_": "zabbix[vcache,cache,mode]", "type": 5,
-                                         "value_type": 3, "delay": "10s"})["itemids"][0]
+        # The other one is the free part of the trend cache, in %: without room the hourly trends are not built.
+        self.cache = [api("item.create", {"hostid": self.id, "name": key, "key_": key, "type": 5, "value_type": 0, "delay": "10s"})["itemids"][0]
+                      for key in ("zabbix[vcache,cache,mode]", "zabbix[wcache,trend,pfree]")]
         time.sleep(12)  # configuration cache of the disposable server: 5s
 
     def push(self, clock: float, values: dict) -> None:
@@ -81,13 +82,15 @@ class Host:
                for i in self.api(method, {"hostids": self.id, "output": ["key_"], "filter": {"type": TRAPPER}})}
         lt.push(self.api, self.name, [(clock, k, v) for k, v in values.items() if k in fed])
 
-    def discover(self, sc) -> None:
-        for _ in range(2):  # rules that depend on a collected document, then the items they created
-            now = time.time()
-            self.push(now, dict(sc.DISCOVERY))
+    def discover(self, sc, age: int = 0) -> None:
+        """``age``: nothing may be newer than the history that follows. After a value of now, then older ones, the value cache of Zabbix
+        does not see the older ones: avg(1d:now-1h) answers "not enough data" for good. A real host sends its values in order."""
+        for step in range(2):  # rules that depend on a collected document, then the items they created
+            clock = time.time() - age + step
+            self.push(clock, dict(sc.DISCOVERY))
             time.sleep(3)
             if not sc.DISCOVERY:
-                self.push(now, ordinary(sc, int(now)))
+                self.push(clock, ordinary(sc, int(clock)))
             time.sleep(15)
 
     def problems(self) -> list[str]:
@@ -112,10 +115,10 @@ class Host:
         bad = [f"{step}: unknown state: {t['description']}: {t['error']}" for t in unknown if not self.waiting(t["error"], history)]
         waiting = len(unknown) - len(bad)
         bad += [f"{step}: unsupported: {e}" for e in lt.unsupported(self.api, self.id)]
-        cache = self.api("item.get", {"itemids": self.cache, "output": ["lastvalue", "lastclock"]})[0]
-        if cache["lastclock"] == "0" or cache["lastvalue"] != "0":
-            raise SystemExit("FAIL: the value cache of the test server is full, or its state is unknown: no result is reliable. Use a new server (ZBX_POD).")
-        print(f"  {step}: {len(triggers)} triggers, {len(items) - 1} items, {waiting} waiting for data, {len(bad)} error(s); open: {self.problems()}")
+        mode, trends = ({i["itemid"]: i for i in self.api("item.get", {"itemids": self.cache, "output": ["lastvalue", "lastclock"]})}[c] for c in self.cache)
+        if "0" in (mode["lastclock"], trends["lastclock"]) or float(mode["lastvalue"]) != 0 or float(trends["lastvalue"]) < 5:
+            raise SystemExit("FAIL: a cache of the test server is full, or its state is unknown: no result is reliable. Use a new server (ZBX_POD).")
+        print(f"  {step}: {len(triggers)} triggers, {len(items) - len(self.cache)} items, {waiting} waiting for data, {len(bad)} error(s); open: {self.problems()}")
         return bad
 
 
@@ -140,9 +143,8 @@ def run(api: lt.Api, folder: Path, path: Path) -> list[str]:
     errors += new.check("first values")
 
     host = Host(api, template)
-    host.discover(sc)
+    host.discover(sc, (HOURS + 1) * 3600)
     now = int(time.time())
-    # Values older than those of the discovery are accepted by history.push, and build the trends.
     for clock in [now - h * 3600 for h in range(HOURS, 0, -1)] + [now - m * 60 for m in range(45, 0, -5)]:
         host.push(clock, ordinary(sc, clock))
         time.sleep(1)
