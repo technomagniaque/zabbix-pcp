@@ -1,0 +1,2319 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 5b07ec0f758540bc9d49b4c85dad8cd9
+    name: Templates/Applications
+  templates:
+  - uuid: 2f1a7c12f3dc4bdd97dc914b0dd10d69
+    template: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+    name: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+    description: |-
+      Monitors Docker daemon and containers via the upstream PCP docker PMDA (/usr/lib/pcp/pmdas/docker) and zabbix-agent2-plugin-pcp (0 forks/s). Zabbix Agent 2 never accesses /var/run/docker.sock directly.
+
+      Extended alerts version: same items and same keys, more alerts. Link this version OR the standard one to a host, never both (duplicate keys).
+      Set {$DOCKER.EXPECTED} to the containers that must always run, and {$DOCKER.NAME.NOT_MATCHES} to the short-lived ones to ignore.
+      A container that ends and is removed raises no alert.
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: dc532cba46824973847ba09e26e8d1da
+      name: 'Docker PCP (1s): Fast metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[docker-fast]
+      delay: '{$DOCKER.FAST.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling docker-fast PCP profile over local libpcp Unix socket (0 forks/s).
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: c7d8fdd472544759a11a7642b735c4fd
+      name: 'Docker PCP (30s): Slow metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[docker-slow]
+      delay: '{$DOCKER.SLOW.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling docker-slow PCP profile (Docker daemon metadata and detailed memory stats).
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 4493bcfcbdb94d699444822cc76c374f
+      name: 'Docker PCP: pmcd connection OK'
+      type: DEPENDENT
+      key: pcp.docker.collector.pmcd.ok
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: 1 when zabbix-agent2-plugin-pcp fetches successfully from local pmcd, 0 otherwise.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 9e0ee6a440d546cfb002193dee981281
+        expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+        opdata: pmcd_ok={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: zabbix-agent2-plugin-pcp cannot reach local pmcd.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 5a81ac91e13a44e2baa434fb166d77ee
+        expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        name: 'Docker PCP: Collector stalled (no data from plugin)'
+        opdata: nodata({$DOCKER.NODATA.TIME})
+        priority: HIGH
+        description: Zabbix Agent 2 PCP plugin stopped delivering docker-fast samples for {$DOCKER.NODATA.TIME}.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+      - uuid: c5e2ff1d92994482ad51199938a9dff2
+        expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,10m)<{$DOCKER.GAPS.MIN.COUNT} and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,1m:now-10m)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,10m)>{$DOCKER.GAPS.MIN.COUNT}*1.2
+        name: 'Docker PCP: Data arrives with gaps (<{$DOCKER.GAPS.MIN.COUNT} samples in 10m)'
+        opdata: 'Limit: {$DOCKER.GAPS.MIN.COUNT}'
+        priority: WARNING
+        description: Many samples are missing, so short incidents are not seen. Look at the load of the host, at the log of Zabbix agent 2 and at the network. With {$DOCKER.FAST.INTERVAL} above 1s, lower {$DOCKER.GAPS.MIN.COUNT}.
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 86ddb3d951d24a14ad7cafd53be84d6f
+      name: 'Docker PCP (1s): Fetch duration'
+      type: DEPENDENT
+      key: pcp.docker.collector.fetch_ms
+      value_type: FLOAT
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Round-trip duration of the atomic PCP fetch call in milliseconds.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.fetch_ms
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      units: ms
+      triggers:
+      - uuid: a29fedc1434e437995363b1f008ba1b4
+        expression: avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.fetch_ms,10m)>{$DOCKER.FETCH.MAX} and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.fetch_ms,1m:now-10m)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.fetch_ms,10m)<{$DOCKER.FETCH.MAX}*0.8
+        name: 'Docker PCP: Collection is slow (>{$DOCKER.FETCH.MAX}ms on average for 10m)'
+        opdata: 'Last: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Reading the metrics takes nearly as long as the interval between two readings, so samples are about to be lost. The host is overloaded or pmcd is slow: look at its load and at ''pmcd'' in ''top'', or use a longer {$DOCKER.FAST.INTERVAL}.'
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 14e992a57d07444389206cd45754378f
+      name: 'Docker PCP: docker PMDA present and active'
+      type: DEPENDENT
+      key: pcp.docker.pmda.present
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: 1 when pmcd reports docker PMDA status 0 (or docker.control.timing is present), 0 when absent or failed.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              if (Number(d.pmcd_ok) !== 1) {
+                throw 'pmcd unreachable';
+              }
+              var m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              if (st && st.docker !== undefined) {
+                return Number(st.docker) === 0 ? 1 : 0;
+              }
+              return m['docker.control.timing'] !== undefined ? 1 : 0;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 30d749ab1fc44295bfa0f4508c0fb9bd
+        expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        name: 'Docker PCP: docker PMDA absent or inactive'
+        opdata: present={ITEM.LASTVALUE2}
+        priority: HIGH
+        description: The PCP docker PMDA is not installed in pmcd or exited (pmcd.agent.status['docker'] != 0).
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+      - uuid: 3527b232825f4fe183dfbaec9c120244
+        expression: changecount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,1h)>={$DOCKER.PMDA.CHANGES.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: changecount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,30m)=0
+        name: 'Docker PCP: docker PMDA stops again and again (>={$DOCKER.PMDA.CHANGES.MAX} changes in 1h)'
+        opdata: 'Present: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The part of PCP that reads Docker fails and comes back. Each time, the values of the containers are missing for a while. Read its log in /var/log/pcp/pmcd/docker.log and update PCP.
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 052db0dc065742caac50b5c7dfabadb3
+      name: 'Docker PCP: docker PMDA agent status code'
+      type: DEPENDENT
+      key: pcp.docker.pmda.status
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Raw pmcd.agent.status['docker'] code (0=active, >0=PMDA error bitmask, 255=not configured in pmcd).
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              if (Number(d.pmcd_ok) !== 1) {
+                throw 'pmcd unreachable';
+              }
+              var st = (d.metrics || {})['pmcd.agent.status'];
+              if (!st || st.docker === undefined) {
+                return 255;
+              }
+              return Number(st.docker);
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+    - uuid: 8486870d431a4a8fbeaaec191150c620
+      name: 'Docker daemon (30s): Version'
+      type: DEPENDENT
+      key: docker.version
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Installed Docker engine version reported by docker PMDA.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.version']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 7baeb7abbe3843ecb503b7ce14995712
+        expression: countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,1h)>1
+        name: 'Docker: Version has changed'
+        opdata: 'Version: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: 'The Docker engine was updated within the last hour. The update restarts the daemon, and the containers too unless ''live-restore'' is on: this explains the restarts seen at the same time.'
+        manual_close: 'YES'
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 92c1466fae314547b7ed7183c5d3bd2a
+      name: 'Docker PCP (1s): PMDA polling interval'
+      type: DEPENDENT
+      key: docker.control.timing
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Polling frequency (seconds) of the docker PMDA remote API timer.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.control.timing']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      units: s
+      triggers:
+      - uuid: 65f9d88e63c945d1ab3370425b5e4d5f
+        expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+        opdata: timing={ITEM.LASTVALUE3}s, version={ITEM.LASTVALUE4}
+        priority: HIGH
+        description: The docker PMDA stopped updating docker.control.timing or could not read Docker version from /var/run/docker.sock.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+    - uuid: 34fdb3bc260748e5a26572b5123931d8
+      name: 'Docker (1s): Total containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.total
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Total number of containers known to the docker PMDA.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              if (Number(d.pmcd_ok) !== 1) {
+                throw 'pmcd unreachable';
+              }
+              var m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+              if (!ok) {
+                throw 'docker PMDA unavailable';
+              }
+              var running = m['docker.running'] || {};
+              var paused = m['docker.paused'] || {};
+              var restarting = m['docker.restarting'] || {};
+              var ids = Object.keys(running);
+              var mode = 'total';
+              if (mode === 'total') {
+                return ids.length;
+              }
+              var n = 0;
+              ids.forEach(function (id) {
+                var r = Number(running[id]) === 1;
+                var p = Number(paused[id]) > 0;
+                var rs = Number(restarting[id]) > 0;
+                if (mode === 'running' && r) n += 1;
+                else if (mode === 'stopped' && !r) n += 1;
+                else if (mode === 'paused' && p) n += 1;
+                else if (mode === 'restarting' && rs) n += 1;
+              });
+              return n;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+    - uuid: a01e8928e0044bc683565baaef94c1e5
+      name: 'Docker (1s): Running containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.running
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Number of containers currently in running state.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              if (Number(d.pmcd_ok) !== 1) {
+                throw 'pmcd unreachable';
+              }
+              var m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+              if (!ok) {
+                throw 'docker PMDA unavailable';
+              }
+              var running = m['docker.running'] || {};
+              var paused = m['docker.paused'] || {};
+              var restarting = m['docker.restarting'] || {};
+              var ids = Object.keys(running);
+              var mode = 'running';
+              if (mode === 'total') {
+                return ids.length;
+              }
+              var n = 0;
+              ids.forEach(function (id) {
+                var r = Number(running[id]) === 1;
+                var p = Number(paused[id]) > 0;
+                var rs = Number(restarting[id]) > 0;
+                if (mode === 'running' && r) n += 1;
+                else if (mode === 'stopped' && !r) n += 1;
+                else if (mode === 'paused' && p) n += 1;
+                else if (mode === 'restarting' && rs) n += 1;
+              });
+              return n;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: e9218da56e054bcabf98037b9219ee1a
+        expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.NONE.TIME})=0 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,1m:now-{$DOCKER.NONE.TIME})>0 and trendcount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,1h:now/h-{$DOCKER.USUAL.WINDOW})>0 and trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-1h)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,2m)>0
+        name: 'Docker: No container runs any more (for {$DOCKER.NONE.TIME})'
+        opdata: 'Running: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: At least one container was always running on this host over the last {$DOCKER.USUAL.WINDOW}, and none is left. Docker was probably restarted and the containers have no restart policy, or they were all stopped. Look at 'systemctl status docker' and 'docker ps -a', then start them. A host that only runs short-lived containers does not raise this alert.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: a69b3182184141bda9e165a170d2f9c8
+        expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,10m)<trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-1h) and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,1m:now-10m)>0 and trendcount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,1h:now/h-{$DOCKER.USUAL.WINDOW})>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: trendcount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-{$DOCKER.USUAL.WINDOW})=0 or min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,5m)>=trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-{$DOCKER.USUAL.WINDOW})
+        name: 'Docker: Fewer containers run than usual (for 10m)'
+        opdata: 'Running: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Fewer containers run than at any moment of the last {$DOCKER.USUAL.WINDOW}: a permanent container is gone. Short-lived containers do not count, since they were not always there. Look at ''docker ps -a''. If it was removed on purpose, close the problem; it closes by itself after a day.'
+        manual_close: 'YES'
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        - name: 'Docker: No container runs any more (for {$DOCKER.NONE.TIME})'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.NONE.TIME})=0 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,1m:now-{$DOCKER.NONE.TIME})>0 and trendcount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,1h:now/h-{$DOCKER.USUAL.WINDOW})>0 and trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,{$DOCKER.USUAL.WINDOW}:now/h-1h)>0
+          recovery_expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.running,2m)>0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 3bd52196e19042e49d9bbd4b565eb715
+      name: 'Docker (1s): Stopped containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.stopped
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Number of containers currently stopped/exited.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              if (Number(d.pmcd_ok) !== 1) {
+                throw 'pmcd unreachable';
+              }
+              var m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+              if (!ok) {
+                throw 'docker PMDA unavailable';
+              }
+              var running = m['docker.running'] || {};
+              var paused = m['docker.paused'] || {};
+              var restarting = m['docker.restarting'] || {};
+              var ids = Object.keys(running);
+              var mode = 'stopped';
+              if (mode === 'total') {
+                return ids.length;
+              }
+              var n = 0;
+              ids.forEach(function (id) {
+                var r = Number(running[id]) === 1;
+                var p = Number(paused[id]) > 0;
+                var rs = Number(restarting[id]) > 0;
+                if (mode === 'running' && r) n += 1;
+                else if (mode === 'stopped' && !r) n += 1;
+                else if (mode === 'paused' && p) n += 1;
+                else if (mode === 'restarting' && rs) n += 1;
+              });
+              return n;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 34641e79521e4c1eae655ce5cecbf49e
+        expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.stopped,1h)>{$DOCKER.STOPPED.MAX} and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.stopped,1m:now-1h)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.stopped,10m)<={$DOCKER.STOPPED.MAX}*0.8
+        name: 'Docker: Stopped containers pile up (>{$DOCKER.STOPPED.MAX} for 1h)'
+        opdata: 'Stopped: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: Finished containers are kept with their disk space, and each of them keeps 33 items on the Zabbix server. Start the short-lived ones with 'docker run --rm'. 'docker ps -a --filter status=exited' lists them; 'docker container prune' deletes them all for good.
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: eff1f457fefa4ce5bddf86f093755109
+      name: 'Docker (1s): Paused containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.paused
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Number of containers currently paused.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              if (Number(d.pmcd_ok) !== 1) {
+                throw 'pmcd unreachable';
+              }
+              var m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+              if (!ok) {
+                throw 'docker PMDA unavailable';
+              }
+              var running = m['docker.running'] || {};
+              var paused = m['docker.paused'] || {};
+              var restarting = m['docker.restarting'] || {};
+              var ids = Object.keys(running);
+              var mode = 'paused';
+              if (mode === 'total') {
+                return ids.length;
+              }
+              var n = 0;
+              ids.forEach(function (id) {
+                var r = Number(running[id]) === 1;
+                var p = Number(paused[id]) > 0;
+                var rs = Number(restarting[id]) > 0;
+                if (mode === 'running' && r) n += 1;
+                else if (mode === 'stopped' && !r) n += 1;
+                else if (mode === 'paused' && p) n += 1;
+                else if (mode === 'restarting' && rs) n += 1;
+              });
+              return n;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+    - uuid: d916e2660a17474984979d1d60e6f879
+      name: 'Docker (1s): Restarting containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.restarting
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '{$DOCKER.TRENDS}'
+      description: Number of containers currently restarting.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              if (Number(d.pmcd_ok) !== 1) {
+                throw 'pmcd unreachable';
+              }
+              var m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+              if (!ok) {
+                throw 'docker PMDA unavailable';
+              }
+              var running = m['docker.running'] || {};
+              var paused = m['docker.paused'] || {};
+              var restarting = m['docker.restarting'] || {};
+              var ids = Object.keys(running);
+              var mode = 'restarting';
+              if (mode === 'total') {
+                return ids.length;
+              }
+              var n = 0;
+              ids.forEach(function (id) {
+                var r = Number(running[id]) === 1;
+                var p = Number(paused[id]) > 0;
+                var rs = Number(restarting[id]) > 0;
+                if (mode === 'running' && r) n += 1;
+                else if (mode === 'stopped' && !r) n += 1;
+                else if (mode === 'paused' && p) n += 1;
+                else if (mode === 'restarting' && rs) n += 1;
+              });
+              return n;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 16670b6895b642deba270a5ae62e796e
+        expression: avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.restarting,10m)>={$DOCKER.LOOP.MANY} and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.restarting,1m:now-10m)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.restarting,5m)<{$DOCKER.LOOP.MANY}
+        name: 'Docker: Several containers restart in a loop (>={$DOCKER.LOOP.MANY} for 10m)'
+        opdata: 'Restarting: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'Several containers fail and start again without end, so the cause is probably common: full disk, lost network or volume, missing image or database. Look at ''df -h'', ''docker ps -a'' and the logs of one of them (''docker logs NAME'').'
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 2097db54530741ffba8b1785d352182b
+      name: 'Docker daemon (30s): API version'
+      type: DEPENDENT
+      key: docker.api_version
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Docker Remote API version.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.api_version']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: f7c2900583104b2b98a07c05471df0a6
+      name: 'Docker daemon (30s): Operating system'
+      type: DEPENDENT
+      key: docker.os
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Operating system reported by Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.os']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: da8fdb4ce2804df5984c06b959d94606
+      name: 'Docker daemon (30s): Kernel version'
+      type: DEPENDENT
+      key: docker.kernel
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Linux kernel version reported by Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.kernel']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: 673772295eb44cdbb58bda1e4ef9d7ab
+      name: 'Docker daemon (30s): Go version'
+      type: DEPENDENT
+      key: docker.go
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Go runtime version used to build Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.go']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: 506f7f90c88d4bfbab7758417618a4e6
+      name: 'Docker daemon (30s): Git commit'
+      type: DEPENDENT
+      key: docker.commit
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Git commit of the running Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.commit']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: c33f467923844c56a0364698b0f8c8ed
+      name: 'Docker daemon (30s): Architecture'
+      type: DEPENDENT
+      key: docker.arch
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.SLOW}'
+      trends: '0'
+      description: Host CPU architecture reported by Docker daemon.
+      master_item:
+        key: pcp.fetch[docker-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['docker.arch']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: daemon
+      - tag: collector
+        value: pcp
+    - uuid: b0f595f14e304360a7ff40617a2649f1
+      name: 'Docker: Expected containers that do not run'
+      type: DEPENDENT
+      key: pcp.docker.expected.missing
+      value_type: CHAR
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '0'
+      description: Names of {$DOCKER.EXPECTED} that are absent, stopped or paused; 'none' when all of them run. Follows the name, so a container created again is the same one.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value), m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+              if (Number(d.pmcd_ok) !== 1 || !ok) throw 'docker PMDA unavailable';
+
+              var names = m['docker.name'] || {}, running = m['docker.running'] || {}, paused = m['docker.paused'] || {}, up = {};
+              Object.keys(names).forEach(function (id) {
+                  if (Number(running[id]) === 1 && !Number(paused[id])) up[String(names[id]).replace(/^\//, '')] = 1;
+              });
+              var lost = '{$DOCKER.EXPECTED}'.split(',').map(function (n) { return n.trim(); }).filter(function (n) { return n && !up[n]; });
+              return lost.length ? lost.join(', ').slice(0, 250) : 'none';
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 10s
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 529b2758db394359be9cce4c2d6073f9
+        expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.expected.missing)<>"none" and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.expected.missing,{$DOCKER.EXPECTED.TIME},"eq","none")=0 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.expected.missing,1m:now-{$DOCKER.EXPECTED.TIME})>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.expected.missing)="none" and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.expected.missing,1m,"ne","none")=0
+        name: 'Docker: Expected container does not run (for {$DOCKER.EXPECTED.TIME})'
+        opdata: 'Not running: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'A container listed in {$DOCKER.EXPECTED} is absent, stopped or paused: its service is down. Look at ''docker ps -a'' and ''docker logs NAME'', then start it again (''docker start NAME'' or ''docker compose up -d''). If it was removed on purpose, take its name out of the macro.'
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ed3b6ca70ac142af89b7cc41608ba20a
+      name: 'Docker PCP: Counters are moving'
+      type: DEPENDENT
+      key: pcp.docker.stats.fresh
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '0'
+      description: 1 when a counter moved since the previous sample, 0 when none did; no value without a running container. The PMDA reads the containers in turn, so 0 is usual between two rounds. When Docker stops, the PMDA repeats the last values for ever.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value), m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+              if (Number(d.pmcd_ok) !== 1 || !ok) throw 'docker PMDA unavailable';
+
+              var sys = m['docker.cpu_stats.system_cpu_usage'] || {}, running = m['docker.running'] || {};
+              if (Object.keys(sys).some(function (id) { return Number(sys[id]) > 0; })) return 1;
+              if (!Object.keys(running).some(function (id) { return Number(running[id]) === 1; })) throw 'no running container';
+              return 0;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: ed948255665c4a89b2c860d349f7d0f7
+        expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.stats.fresh,{$DOCKER.FROZEN.TIME})=0 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.stats.fresh,1m:now-{$DOCKER.FROZEN.TIME})>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.stats.fresh,2m)=1
+        name: 'Docker: The daemon no longer answers, values are frozen (for {$DOCKER.FROZEN.TIME})'
+        opdata: 'Counters moving: {ITEM.LASTVALUE1}'
+        priority: HIGH
+        description: 'No counter of any container has moved: the PMDA repeats the last values that Docker gave, so every graph and every other alert of this template is blind. Look at ''systemctl status docker'' and ''docker ps''. If Docker answers, restart the PMDA (''systemctl restart pmcd'').'
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 42e02820b68d4b2bb65aa276283ffa3e
+      name: 'Docker: Fingerprint of the list of containers'
+      type: DEPENDENT
+      key: pcp.docker.containers.set
+      value_type: UNSIGNED
+      history: '{$DOCKER.HISTORY.FAST}'
+      trends: '0'
+      description: A number that changes when a container is created or removed. The names ignored by {$DOCKER.NAME.NOT_MATCHES} are left out.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value), m = d.metrics || {};
+              var st = m['pmcd.agent.status'];
+              var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+              if (Number(d.pmcd_ok) !== 1 || !ok) throw 'docker PMDA unavailable';
+
+              var names = m['docker.name'] || {}, ignored = /(?:{$DOCKER.NAME.NOT_MATCHES})/, h = 5381;
+              Object.keys(names).sort().forEach(function (id) {
+                  if (ignored.test(String(names[id]).replace(/^\//, ''))) return;
+                  for (var i = 0; i < 12; i++) h = (h * 33 + id.charCodeAt(i)) % 4294967296;
+              });
+              return h;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: summary
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: a211ffeb3c1a47bc8dc2214952a74d37
+        expression: countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.set,{$DOCKER.CHURN.WINDOW})>{$DOCKER.CHURN.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.set,{$DOCKER.CHURN.WINDOW})<{$DOCKER.CHURN.MAX}*0.8
+        name: 'Docker: Many short-lived containers are monitored (>{$DOCKER.CHURN.MAX} in {$DOCKER.CHURN.WINDOW})'
+        opdata: 'Limit: {$DOCKER.CHURN.MAX}'
+        priority: WARNING
+        description: Containers come and go quickly, and each of them adds 33 items to the Zabbix server until {$DOCKER.LLD.LIFETIME} after its end. In large numbers they can fill its configuration cache and stop it. Give {$DOCKER.NAME.NOT_MATCHES} the names of the build and test containers, for example '^(build-|[a-z]+_[a-z]+[0-9]?$)'.
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: capacity
+    discovery_rules:
+    - uuid: a7b4162216cc494a9ca7a4e4fb482a18
+      name: Docker container discovery
+      type: DEPENDENT
+      key: pcp.discovery[docker.name]
+      delay: '0'
+      lifetime: '{$DOCKER.LLD.LIFETIME}'
+      enabled_lifetime_type: DISABLE_IMMEDIATELY
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#PCP.INST}'
+          value: '{$DOCKER.CONTAINER.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#PCP.INST}'
+          value: '{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+        - macro: '{#CONTAINER.NAME}'
+          value: '{$DOCKER.NAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: C
+      description: Discovers Docker containers from docker.name of the fast document, with {#CONTAINER.NAME} and the 12-char {#CONTAINER.SHORT_ID}. The items of a removed container are disabled at once and deleted after {$DOCKER.LLD.LIFETIME}.
+      master_item:
+        key: pcp.fetch[docker-fast]
+      item_prototypes:
+      - uuid: 342091bb80a24098b471b7472feb70e3
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: Name'
+        type: DEPENDENT
+        key: docker.name[{#PCP.INST}]
+        value_type: CHAR
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '0'
+        description: Human-readable container name (leading slash stripped by docker PMDA).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.name']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$DOCKER.LLD.HEARTBEAT}'
+        tags:
+        - tag: component
+          value: inventory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+      - uuid: 418e5aaeefb040d7bc10a46b898e20c6
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Initial PID'
+        type: DEPENDENT
+        key: docker.pid[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Host PID of the container's initial process (0 when stopped).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.pid']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        trigger_prototypes:
+        - uuid: a02bba703e6547208048104200a66ed3
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.restarting[{#PCP.INST}],{$DOCKER.RESTART.WINDOW})=1 or countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.pid[{#PCP.INST}],{$DOCKER.RESTART.WINDOW},"gt",0)>1
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Container restarted or restarting'
+          opdata: restarting={ITEM.LASTVALUE1}, pid={ITEM.LASTVALUE2}
+          priority: WARNING
+          description: Container entered restarting state or changed non-zero PID within {$DOCKER.RESTART.WINDOW}.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies:
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          - name: 'Docker [{#CONTAINER.SHORT_ID}]: {#CONTAINER.NAME} restarts in a loop'
+            expression: (countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.pid[{#PCP.INST}],15m,"gt",0)>={$DOCKER.LOOP.STARTS} or avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.restarting[{#PCP.INST}],10m)>=0.5) and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.restarting[{#PCP.INST}],1m:now-10m)>0
+            recovery_expression: countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.pid[{#PCP.INST}],15m,"gt",0)<=2 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.restarting[{#PCP.INST}],10m)=0
+      - uuid: ae7c134f397c4f32bda8a41c678e32c3
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Running'
+        type: DEPENDENT
+        key: docker.running[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: 1 when the container is running, 0 otherwise.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.running']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        trigger_prototypes:
+        - uuid: 01a6bc0cd5874793b01d64d58c0164fd
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.running[{#PCP.INST}],{$DOCKER.STOPPED.TIME})=0
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Container is stopped'
+          opdata: running={ITEM.LASTVALUE1}
+          priority: WARNING
+          description: Container stayed in non-running state for {$DOCKER.STOPPED.TIME}.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies:
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        - uuid: dca772238e5347868e43fe101525f1cd
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.running[{#PCP.INST}],{$DOCKER.NODATA.TIME})=1
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Container metrics disappeared'
+          opdata: nodata({$DOCKER.NODATA.TIME})
+          priority: INFO
+          description: 'The container is still listed but its state no longer arrives. A removed container does not raise this alert: its items are disabled at once.'
+          tags:
+          - tag: scope
+            value: availability
+          dependencies:
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+      - uuid: 3a2cb14afc564f0993e5a69abb7b15a4
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Paused'
+        type: DEPENDENT
+        key: docker.paused[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: 1 when the container is paused, 0 otherwise.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.paused']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: JAVASCRIPT
+          parameters:
+          - 'return Number(value) > 0 ? 1 : 0;'
+        tags:
+        - tag: component
+          value: state
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        trigger_prototypes:
+        - uuid: 7a887adbb25246e1883f4ea5eb5ce3e8
+          expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.paused[{#PCP.INST}],{$DOCKER.STOPPED.TIME})=1
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Container is paused'
+          opdata: paused={ITEM.LASTVALUE1}
+          priority: INFO
+          description: Container remained paused for {$DOCKER.STOPPED.TIME}.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies:
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          - name: 'Docker [{#CONTAINER.SHORT_ID}]: {#CONTAINER.NAME} was left paused (for {$DOCKER.PAUSED.LONG})'
+            expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.paused[{#PCP.INST}],{$DOCKER.PAUSED.LONG})=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.paused[{#PCP.INST}],1m:now-{$DOCKER.PAUSED.LONG})>0
+        - uuid: 681af161191045a6863458b4cb64aabe
+          expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.paused[{#PCP.INST}],{$DOCKER.PAUSED.LONG})=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.paused[{#PCP.INST}],1m:now-{$DOCKER.PAUSED.LONG})>0
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: {#CONTAINER.NAME} was left paused (for {$DOCKER.PAUSED.LONG})'
+          opdata: 'Paused: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The container is frozen: it keeps its memory and its connections but answers nothing. A pause is meant to be short, for a backup for example, and was probably forgotten. Resume it with ''docker unpause {#CONTAINER.NAME}''.'
+          dependencies:
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 7a45e44c931947a6a0c76f37a769ace4
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Restarting'
+        type: DEPENDENT
+        key: docker.restarting[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: 1 when the container is currently restarting, 0 otherwise.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.restarting']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: JAVASCRIPT
+          parameters:
+          - 'return Number(value) > 0 ? 1 : 0;'
+        tags:
+        - tag: component
+          value: state
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+      - uuid: 0dd641fa10294533b2d5b9781dedec30
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): CPU utilization (100% = 1 core)'
+        type: DEPENDENT
+        key: docker.cpu_stats.cpu_usage.total_pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container CPU utilization in docker stats percentage units (100% = 1 full CPU core).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.cpu_usage.total_usage']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.0000001'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+      - uuid: 10d71e35d1844e8095a1c386153c5d20
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Kernel CPU utilization'
+        type: DEPENDENT
+        key: docker.cpu_stats.cpu_usage.kernel_pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container kernel-mode CPU utilization (100% = 1 full CPU core).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.cpu_usage.usage_in_kernelmode']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.0000001'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+      - uuid: d50484eea498405f93bea883375a52e5
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): User CPU utilization'
+        type: DEPENDENT
+        key: docker.cpu_stats.cpu_usage.user_pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container user-space CPU utilization (100% = 1 full CPU core).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.cpu_usage.usage_in_usermode']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.0000001'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+      - uuid: 8eece606b6384ce08c330a91ec6e6900
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Host CPU utilization %'
+        type: DEPENDENT
+        key: docker.cpu_stats.host_pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Percentage of total host CPU time consumed by this container (total_usage / system_cpu_usage * 100; 0 when stopped, no value when the CPU metrics are absent, as for a removed container).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var d = JSON.parse(value);
+            var m = d.metrics || {};
+            var running = (m['docker.running'] || {})['{#PCP.INST}'];
+            if (running !== undefined && Number(running) === 0) {
+              return 0;
+            }
+            var tot = (m['docker.cpu_stats.cpu_usage.total_usage'] || {})['{#PCP.INST}'];
+            var sys = (m['docker.cpu_stats.system_cpu_usage'] || {})['{#PCP.INST}'];
+            if (tot === undefined || tot === null || tot === '' ||
+                sys === undefined || sys === null || sys === '') {
+              return '';
+            }
+            tot = Number(tot);
+            sys = Number(sys);
+            if (!isFinite(tot) || !isFinite(sys) || sys <= 0 || tot <= 0) {
+              return 0;
+            }
+            var pct = (tot / sys) * 100;
+            if (pct < 0) pct = 0;
+            if (pct > 100) pct = 100;
+            return Math.round(pct * 100) / 100;
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+(\.[0-9]+)?$
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+        trigger_prototypes:
+        - uuid: 3f511fd9842e417cb6938e55e87b79af
+          expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.cpu_stats.host_pct[{#PCP.INST}],3m)>{$DOCKER.CPU.WARN}
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Host CPU usage high (>{$DOCKER.CPU.WARN}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: WARNING
+          description: Container CPU usage exceeded {$DOCKER.CPU.WARN}% of total host CPU capacity for 3 minutes.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+      - uuid: 5d2c0bdabdee4fc2a716951079a9e450
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): CFS enforcement periods/s'
+        type: DEPENDENT
+        key: docker.cpu_stats.throttling_data.periods[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: CFS CPU quota enforcement periods per second (when exposed by PMDA).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.throttling_data.periods']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: 15e8697b73dc4e4ebc73845b65ee6b55
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): CFS throttled periods/s'
+        type: DEPENDENT
+        key: docker.cpu_stats.throttling_data.throttled_periods[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Throttled CFS CPU quota periods per second (when exposed by PMDA).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.throttling_data.throttled_periods']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: a12f86cf0c6e4df4aa0d5e7af5a9ff78
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): CFS throttled time/s'
+        type: DEPENDENT
+        key: docker.cpu_stats.throttling_data.throttled_time[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container CPU throttled duration in ms/s (when exposed by PMDA).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.cpu_stats.throttling_data.throttled_time']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.000001'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: ms/s
+      - uuid: 848e8be0993e4fc28ab9d067a09d7741
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory usage'
+        type: DEPENDENT
+        key: docker.memory_stats.usage[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Current cgroup memory usage in bytes (discarded when container is stopped).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.usage']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 9216e89744d14485b2dd37354f30607a
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory limit'
+        type: DEPENDENT
+        key: docker.memory_stats.limit[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Configured container cgroup memory limit in bytes (host physical RAM when unlimited).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.limit']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 46d5975a9b4e4d73b100ae3f2da4768c
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory max usage'
+        type: DEPENDENT
+        key: docker.memory_stats.max_usage[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Peak cgroup memory usage recorded by Docker in bytes (cgroup v1).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.max_usage']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 9530a28a37504ffeb1b60a1f1e776c04
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory usage % of limit'
+        type: DEPENDENT
+        key: docker.memory_stats.usage.pct[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Percentage of container cgroup memory limit currently used (0 when stopped; discarded cleanly when limit is 0, > 2^62 / unlimited, or absent).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var d = JSON.parse(value);
+            var m = d.metrics || {};
+            var running = (m['docker.running'] || {})['{#PCP.INST}'];
+            if (running !== undefined && Number(running) === 0) {
+              return 0;
+            }
+            var usage = (m['docker.memory_stats.usage'] || {})['{#PCP.INST}'];
+            var limit = (m['docker.memory_stats.limit'] || {})['{#PCP.INST}'];
+            if (usage === undefined || usage === null || usage === '' ||
+                limit === undefined || limit === null || limit === '') {
+              return '';
+            }
+            usage = Number(usage);
+            limit = Number(limit);
+            if (!isFinite(usage) || !isFinite(limit) || usage < 0 || limit <= 0 || limit > 4611686018427387904) {
+              return '';
+            }
+            return Math.round((usage / limit) * 10000) / 100;
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+(\.[0-9]+)?$
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: '%'
+        trigger_prototypes:
+        - uuid: 44215968cf8d4df7ad6b4e001e3a8226
+          expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.usage.pct[{#PCP.INST}],1m)>{$DOCKER.MEM.CRIT}
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory usage critical (>{$DOCKER.MEM.CRIT}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: HIGH
+          description: Container memory usage stayed above {$DOCKER.MEM.CRIT}% of its cgroup memory limit for 1 minute.
+          tags:
+          - tag: scope
+            value: capacity
+          dependencies:
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        - uuid: a5db83621f0e4acea9f64748a59be8ce
+          expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.usage.pct[{#PCP.INST}],1m)>{$DOCKER.MEM.WARN}
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory usage high (>{$DOCKER.MEM.WARN}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: WARNING
+          description: Container memory usage stayed above {$DOCKER.MEM.WARN}% of its cgroup memory limit for 1 minute.
+          tags:
+          - tag: scope
+            value: capacity
+          dependencies:
+          - name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory usage critical (>{$DOCKER.MEM.CRIT}%)'
+            expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.usage.pct[{#PCP.INST}],1m)>{$DOCKER.MEM.CRIT}
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+      - uuid: c01516ece22d4180909b014c518e88f7
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory limit fail count'
+        type: DEPENDENT
+        key: docker.memory_stats.failcnt[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Cumulative count of memory allocation failures at the container limit.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.failcnt']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        trigger_prototypes:
+        - uuid: c8aed92e5c3a4529ba06eb7207be4e3c
+          expression: change(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.failcnt[{#PCP.INST}])>0
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory allocation failures near cgroup limit'
+          opdata: failcnt={ITEM.LASTVALUE1}
+          priority: HIGH
+          description: Container memory_stats.failcnt increased due to hitting its memory limit.
+          tags:
+          - tag: scope
+            value: capacity
+          dependencies:
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+      - uuid: 87f7c8932b444552bd7dcb9b1eb19a44
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Memory RSS (cgroup v1)'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.rss[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Anonymous and swap cache RSS memory in bytes (cgroup v1 only; always 0 on cgroup v2, not used for calculations or triggers).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.rss']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: b0def31f99a84bda94c7f669104b963a
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Page cache (cgroup v1)'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.cache[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Page cache bytes (cgroup v1 only; always 0 on cgroup v2, not used for calculations or triggers).
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.cache']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 19fb9fd7cbed4f51bca8f45e6251d5ae
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Swap usage'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.swap[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container swap usage in bytes when exposed.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.swap']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 357a1df010c54badbb3189719fa79b9e
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Page faults/s'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.pgfault[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container page faults per second.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.pgfault']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: d09baba9296e4aa494a812b946363bdb
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Major page faults/s'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.pgmajfault[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Container major page faults per second.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.pgmajfault']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+        trigger_prototypes:
+        - uuid: c9965f0d4c0144709920bc3d1f8e72e4
+          expression: avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.pgmajfault[{#PCP.INST}],10m)>{$DOCKER.MAJFAULT.MAX:"{#CONTAINER.NAME}"} and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.pgmajfault[{#PCP.INST}],1m:now-10m)>0
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.pgmajfault[{#PCP.INST}],10m)<{$DOCKER.MAJFAULT.MAX:"{#CONTAINER.NAME}"}*0.5
+          name: 'Docker [{#CONTAINER.SHORT_ID}]: {#CONTAINER.NAME} reads its memory back from disk (>{$DOCKER.MAJFAULT.MAX:"{#CONTAINER.NAME}"}/s for 10m)'
+          opdata: 'Last: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The container lacks memory: the kernel drops parts of its programs and files, and must read them again from disk at once, which slows it down a lot. Compare its memory with its limit (''docker stats {#CONTAINER.NAME}''), then raise the limit or reduce what it does.'
+          dependencies:
+          - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+          - name: 'Docker PCP: Collector stalled (no data from plugin)'
+            expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+          - name: 'Docker PCP: docker PMDA absent or inactive'
+            expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+          - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+            expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+          - name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory usage critical (>{$DOCKER.MEM.CRIT}%)'
+            expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.usage.pct[{#PCP.INST}],1m)>{$DOCKER.MEM.CRIT}
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 057f13bc419147c6b1cf6a2adf4f46fc
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Pages paged in/s'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.pgpgin[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Memory container page-in charging events per second.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.pgpgin']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: d3ba429cefda490983453efaaab32b8c
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (1s): Pages paged out/s'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.pgpgout[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$DOCKER.HISTORY.FAST}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Memory container page-out uncharging events per second.
+        master_item:
+          key: pcp.fetch[docker-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.pgpgout']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: /s
+      - uuid: 553f3b2d32ce4dc09f9d3058e0253070
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Active anonymous memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.active_anon[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Anonymous and swap cache memory on active LRU list in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.active_anon']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: ef89cdc747d2455aaebb272a9ef681b8
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Inactive anonymous memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.inactive_anon[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Anonymous and swap cache memory on inactive LRU list in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.inactive_anon']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 14ff0e0cce1841669745a84ff9277cc3
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Active file-backed memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.active_file[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: File-backed memory on active LRU list in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.active_file']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: dcd8fbe9ecaa4510b58ec548f7e9b408
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Inactive file-backed memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.inactive_file[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: File-backed memory on inactive LRU list in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.inactive_file']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 132e3cf5a23741b09b03ac75a2c6bac5
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Mapped file memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.mapped_file[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Mapped file bytes (including tmpfs/shmem).
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.mapped_file']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: b8d3b90280744d6b966b1645814e6963
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Unevictable memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.unevictable[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Memory that cannot be reclaimed (e.g. mlocked) in bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.unevictable']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: eb0d1c054585454aa773df80abe4689b
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Dirty pages'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.dirty[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Dirty page cache converted from PMDA KiB units to bytes.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.dirty']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 7609ad7cf4c747af98309268bdebe270
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Writeback memory'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.writeback[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Cache bytes queued for writeback.
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.writeback']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      - uuid: 47e17e0fa5e0410493ac6829e5c9ced0
+        name: 'Docker [{#CONTAINER.SHORT_ID}] (30s): Hierarchical memory limit'
+        type: DEPENDENT
+        key: docker.memory_stats.stats.hierarchical_memory_limit[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$DOCKER.HISTORY.SLOW}'
+        trends: '{$DOCKER.TRENDS}'
+        description: Hierarchical cgroup memory limit in bytes (cgroup v1).
+        master_item:
+          key: pcp.fetch[docker-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['docker.memory_stats.stats.hierarchical_memory_limit']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: memory
+        - tag: collector
+          value: pcp
+        - tag: container
+          value: '{#CONTAINER.SHORT_ID}'
+        units: B
+      graph_prototypes:
+      - uuid: f4ad5fefc5d94751904c69e8b4a4f978
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: CPU Utilization'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+            key: docker.cpu_stats.cpu_usage.total_pct[{#PCP.INST}]
+        - sortorder: '1'
+          color: 2774A4
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+            key: docker.cpu_stats.cpu_usage.user_pct[{#PCP.INST}]
+        - sortorder: '2'
+          color: F63100
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+            key: docker.cpu_stats.cpu_usage.kernel_pct[{#PCP.INST}]
+      - uuid: d1edfd39ec5745268f38fccdfded6d1d
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory Usage vs Limit'
+        graph_items:
+        - color: 2774A4
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+            key: docker.memory_stats.usage[{#PCP.INST}]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+            key: docker.memory_stats.limit[{#PCP.INST}]
+        - sortorder: '2'
+          color: FFA059
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+            key: docker.memory_stats.max_usage[{#PCP.INST}]
+      - uuid: 1ecb1e0917684787a3df362760cb28db
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: Page Faults'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+            key: docker.memory_stats.stats.pgfault[{#PCP.INST}]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts
+            key: docker.memory_stats.stats.pgmajfault[{#PCP.INST}]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var d = JSON.parse(value);
+          var m = d.metrics || {};
+          var st = m['pmcd.agent.status'];
+          var ok = st && st.docker !== undefined ? Number(st.docker) === 0 : m['docker.control.timing'] !== undefined;
+          if (Number(d.pmcd_ok) !== 1 || !ok) {
+            return 'unknown: docker PMDA unavailable';
+          }
+          var names = m['docker.name'] || {};
+          return JSON.stringify(Object.keys(names).sort().filter(function (inst) {
+            return /^[0-9a-f]{12,}$/.test(inst);
+          }).map(function (inst) {
+            return {
+              '{#PCP.INST}': inst,
+              '{#CONTAINER.NAME}': String(names[inst]).replace(/^\//, ''),
+              '{#CONTAINER.SHORT_ID}': inst.slice(0, 12)
+            };
+          }));
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - ^unknown
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$DOCKER.LLD.HEARTBEAT}'
+      trigger_prototypes:
+      - uuid: 6b063a70fd524e709ee6d5b2c974c878
+        expression: (countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.pid[{#PCP.INST}],15m,"gt",0)>={$DOCKER.LOOP.STARTS} or avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.restarting[{#PCP.INST}],10m)>=0.5) and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.restarting[{#PCP.INST}],1m:now-10m)>0
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: countunique(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.pid[{#PCP.INST}],15m,"gt",0)<=2 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.restarting[{#PCP.INST}],10m)=0
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: {#CONTAINER.NAME} restarts in a loop'
+        opdata: 'PID: {ITEM.LASTVALUE1}, restarting: {ITEM.LASTVALUE2}'
+        priority: HIGH
+        description: 'The container fails and Docker starts it again without end: its service does not work, although Docker shows it as running. Read ''docker logs {#CONTAINER.NAME}'' and the exit code in ''docker ps -a'', then correct the cause; ''docker stop {#CONTAINER.NAME}'' ends the loop.'
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        - name: 'Docker: Several containers restart in a loop (>={$DOCKER.LOOP.MANY} for 10m)'
+          expression: avg(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.restarting,10m)>={$DOCKER.LOOP.MANY} and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.restarting,1m:now-10m)>0
+          recovery_expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.containers.restarting,5m)<{$DOCKER.LOOP.MANY}
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 990e72c81a0349a7a9d27802b15c4ad4
+        expression: min(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.running[{#PCP.INST}],{$DOCKER.STATS.NODATA})=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.running[{#PCP.INST}],1m:now-{$DOCKER.STATS.NODATA})>0 and nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.usage[{#PCP.INST}],{$DOCKER.STATS.NODATA})=1
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: Statistics of {#CONTAINER.NAME} no longer arrive'
+        opdata: 'Running: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: The container runs but its memory and processor values are missing, so the alerts about them are blind. Compare with 'docker stats --no-stream {#CONTAINER.NAME}'. If Docker gives values, restart the PMDA ('systemctl restart pmcd').
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 4ed4ff39056a43d7b4d04c82775e1a3a
+        expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.active_anon[{#PCP.INST}])+last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.inactive_anon[{#PCP.INST}])>{$DOCKER.MEM.GROWTH.MIN:"{#CONTAINER.NAME}"} and trendcount(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.active_anon[{#PCP.INST}],1h:now/h-23h)>0 and (trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.active_anon[{#PCP.INST}],6h:now/h)+trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.inactive_anon[{#PCP.INST}],6h:now/h))>(trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.active_anon[{#PCP.INST}],6h:now/h-6h)+trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.inactive_anon[{#PCP.INST}],6h:now/h-6h))+{$DOCKER.MEM.GROWTH.STEP:"{#CONTAINER.NAME}"} and (trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.active_anon[{#PCP.INST}],6h:now/h-6h)+trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.inactive_anon[{#PCP.INST}],6h:now/h-6h))>(trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.active_anon[{#PCP.INST}],6h:now/h-12h)+trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.inactive_anon[{#PCP.INST}],6h:now/h-12h))+{$DOCKER.MEM.GROWTH.STEP:"{#CONTAINER.NAME}"} and (trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.active_anon[{#PCP.INST}],6h:now/h-12h)+trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.inactive_anon[{#PCP.INST}],6h:now/h-12h))>(trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.active_anon[{#PCP.INST}],6h:now/h-18h)+trendmin(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.memory_stats.stats.inactive_anon[{#PCP.INST}],6h:now/h-18h))+{$DOCKER.MEM.GROWTH.STEP:"{#CONTAINER.NAME}"}
+        name: 'Docker [{#CONTAINER.SHORT_ID}]: Memory of {#CONTAINER.NAME} grows without stopping'
+        opdata: 'Active: {ITEM.LASTVALUE1}, inactive: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: For 24 hours, the memory that the programs of this container never give back has been higher in each period of 6 hours than in the one before. This is what a memory leak looks like. Restart the container at a quiet time, look for an update, and give it a memory limit so that it cannot take all the memory of the host.
+        manual_close: 'YES'
+        dependencies:
+        - name: 'Docker PCP: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,30s)=0
+        - name: 'Docker PCP: Collector stalled (no data from plugin)'
+          expression: nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,{$DOCKER.NODATA.TIME})=1
+        - name: 'Docker PCP: docker PMDA absent or inactive'
+          expression: last(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok)=1 and max(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,{$DOCKER.NODATA.TIME})=0
+        - name: 'Docker PCP: docker PMDA collector stalled or Docker daemon unreachable'
+          expression: count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.collector.pmcd.ok,#1,"eq",1)=1 and count(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/pcp.docker.pmda.present,#1,"eq",1)=1 and (nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.control.timing,{$DOCKER.NODATA.TIME})=1 or nodata(/Docker containers by PCP docker PMDA and Zabbix agent 2 extended alerts/docker.version,{$DOCKER.SLOW.NODATA.TIME})=1)
+        tags:
+        - tag: scope
+          value: capacity
+    macros:
+    - macro: '{$DOCKER.FAST.INTERVAL}'
+      value: 1s
+      description: Polling interval for fast (1s) Docker metrics.
+    - macro: '{$DOCKER.SLOW.INTERVAL}'
+      value: 30s
+      description: Polling interval for slow (30s) Docker daemon metadata and memory breakdown.
+    - macro: '{$DOCKER.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discard-unchanged heartbeat for discovery and static metadata.
+    - macro: '{$DOCKER.LLD.LIFETIME}'
+      value: 1d
+      description: Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then.
+    - macro: '{$DOCKER.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast (1s) metrics.
+    - macro: '{$DOCKER.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow (30s) metrics.
+    - macro: '{$DOCKER.TRENDS}'
+      value: 1095d
+      description: Trends retention period (3 years).
+    - macro: '{$DOCKER.NODATA.TIME}'
+      value: 30s
+      description: Window before triggering collector stalled, PMDA absent, or container missing alerts.
+    - macro: '{$DOCKER.SLOW.NODATA.TIME}'
+      value: 90s
+      description: Window before triggering Docker daemon unreachable on slow metadata.
+    - macro: '{$DOCKER.STOPPED.TIME}'
+      value: 30s
+      description: Duration before alerting that a container is stopped or paused.
+    - macro: '{$DOCKER.RESTART.WINDOW}'
+      value: 5m
+      description: Window for detecting container restarts (PID changes or restarting state).
+    - macro: '{$DOCKER.MEM.WARN}'
+      value: '80'
+      description: Warning threshold (%) for container memory usage relative to cgroup limit.
+    - macro: '{$DOCKER.MEM.CRIT}'
+      value: '90'
+      description: High threshold (%) for container memory usage relative to cgroup limit.
+    - macro: '{$DOCKER.CPU.WARN}'
+      value: '90'
+      description: Warning threshold (%) for container share of total host CPU over 3 minutes.
+    - macro: '{$DOCKER.CONTAINER.FILTER.MATCHES}'
+      value: .*
+      description: Regex of container instance IDs to discover.
+    - macro: '{$DOCKER.CONTAINER.FILTER.NOT_MATCHES}'
+      value: ^$
+      description: Regex of container instance IDs to exclude.
+    - macro: '{$DOCKER.NAME.NOT_MATCHES}'
+      value: ^$
+      description: 'Regex of container names to ignore, such as short-lived build containers. The default ignores nothing. Never leave it empty: an empty regex matches every name.'
+    - macro: '{$DOCKER.EXPECTED}'
+      description: 'Exact names of the containers that must always run, separated by commas, for example ''web,db''. Empty: none. A container created again under the same name is accepted.'
+    - macro: '{$DOCKER.EXPECTED.TIME}'
+      value: 3m
+      description: Time an expected container may be missing, for example while it is updated.
+    - macro: '{$DOCKER.NONE.TIME}'
+      value: 3m
+      description: Time without any running container before the alert, on a host where at least one always runs.
+    - macro: '{$DOCKER.USUAL.WINDOW}'
+      value: 24h
+      description: 'Period whose lowest number of running containers is the usual number, from the hourly trends. Write it in hours: Zabbix cannot evaluate days here.'
+    - macro: '{$DOCKER.FROZEN.TIME}'
+      value: 5m
+      description: 'Time during which no counter moves before Docker is said not to answer. The PMDA needs 1 to 2 seconds per container to read them all: raise it above 100 containers.'
+    - macro: '{$DOCKER.STOPPED.MAX}'
+      value: '50'
+      description: Warning threshold for the stopped containers kept for 1 hour.
+    - macro: '{$DOCKER.CHURN.WINDOW}'
+      value: 1d
+      description: Period in which the containers created are counted.
+    - macro: '{$DOCKER.CHURN.MAX}'
+      value: '50'
+      description: Warning threshold for the containers created within {$DOCKER.CHURN.WINDOW}, without the names ignored by {$DOCKER.NAME.NOT_MATCHES}.
+    - macro: '{$DOCKER.FETCH.MAX}'
+      value: '800'
+      description: Warning threshold (ms) for the average duration of a collection over 10 minutes. Keep it under {$DOCKER.FAST.INTERVAL}.
+    - macro: '{$DOCKER.GAPS.MIN.COUNT}'
+      value: '300'
+      description: Lowest number of fast samples expected in 10 minutes (600 at a 1s interval). Lower it if {$DOCKER.FAST.INTERVAL} is longer.
+    - macro: '{$DOCKER.PMDA.CHANGES.MAX}'
+      value: '6'
+      description: Warning threshold for the number of times the docker PMDA stopped or came back within 1 hour.
+    - macro: '{$DOCKER.LOOP.STARTS}'
+      value: '5'
+      description: High threshold for the number of times a container started within 15 minutes.
+    - macro: '{$DOCKER.LOOP.MANY}'
+      value: '3'
+      description: High threshold for the number of containers that restart in a loop together.
+    - macro: '{$DOCKER.PAUSED.LONG}'
+      value: 30m
+      description: Time a container may stay paused before the Warning alert.
+    - macro: '{$DOCKER.STATS.NODATA}'
+      value: 10m
+      description: Time without statistics of a running container before the alert.
+    - macro: '{$DOCKER.MAJFAULT.MAX}'
+      value: '50'
+      description: Warning threshold for the pages per second that a container reads back from disk, over 10 minutes. Accepts the container name as context.
+    - macro: '{$DOCKER.MEM.GROWTH.STEP}'
+      value: 100M
+      description: Growth of the lowest memory of a container from each period of 6 hours to the next, three times in a row, before the alert. Accepts the container name as context.
+    - macro: '{$DOCKER.MEM.GROWTH.MIN}'
+      value: 1G
+      description: Memory of a container under which its growth is not watched. Accepts the container name as context.
+    tags:
+    - tag: class
+      value: application
+    - tag: target
+      value: docker-pcp
+    - tag: collector
+      value: zabbix-agent2-plugin-pcp

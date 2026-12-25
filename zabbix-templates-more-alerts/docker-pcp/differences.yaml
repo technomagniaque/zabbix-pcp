@@ -1,0 +1,20 @@
+# Reasons for every difference with ../../zabbix-templates/docker-pcp/ (read by ../tools/compare_versions.py).
+added:
+  'item:pcp.docker.expected.missing': the items of a removed container are disabled at once, so only a value of the host can tell that an important container is gone
+  'item:pcp.docker.stats.fresh': when Docker stops, the PMDA repeats its last values for ever, and no standard item shows it
+  'item:pcp.docker.containers.set': counts the short-lived containers, which add items to the Zabbix server without anyone noticing
+changed:
+  'item:pcp.docker.pmda.present': no value instead of an unsupported item while pmcd is unreachable
+  'item:pcp.docker.pmda.status': no value instead of an unsupported item while pmcd is unreachable
+  'item:pcp.docker.containers.total': no value instead of an unsupported item while the PMDA does not work
+  'item:pcp.docker.containers.running': no value instead of an unsupported item while the PMDA does not work
+  'item:pcp.docker.containers.stopped': no value instead of an unsupported item while the PMDA does not work
+  'item:pcp.docker.containers.paused': same, and counts the containers for which the PMDA answers 2 (measured) instead of 1
+  'item:pcp.docker.containers.restarting': same, and counts the containers for which the PMDA answers 4 (measured) instead of 1
+  'prototype:docker.paused[{#PCP.INST}]': the PMDA answers 2 (measured) for a paused container; the value becomes 1, which the standard alert expects
+  'prototype:docker.restarting[{#PCP.INST}]': the PMDA answers 4 (measured) for a restarting container; the value becomes 1, which the standard alert expects
+  'trigger:Docker PCP: docker PMDA collector stalled or Docker daemon unreachable': count(#1) instead of last(), whose state was unknown on a host without any data
+  'trigger:Docker [{#CONTAINER.SHORT_ID}]: Container is paused': depends on the new "was left paused" alert, so that one pause raises one alert
+  'trigger:Docker [{#CONTAINER.SHORT_ID}]: Container restarted or restarting': depends on the new "restarts in a loop" alert, so that one failure raises one alert
+  'macro:{$DOCKER.LLD.LIFETIME}': 1 day instead of 7, because the disabled items of removed containers still use the configuration cache (measured, about 50 KiB each) until they are deleted
+removed: {}
