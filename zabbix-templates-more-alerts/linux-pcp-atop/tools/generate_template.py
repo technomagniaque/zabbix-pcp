@@ -79,6 +79,11 @@ def lasted(ref: str, window: str) -> str:
     return f"count({ref},{window})*{FAST}>=0.8*{window}"
 
 
+def present(ref: str, window: str) -> str:
+    """For an item that some computers do not have: "0 and unknown" is 0, so the trigger never stays in the unknown state."""
+    return f"count({ref},{window})>0"
+
+
 def running(ref: str, window: str) -> str:
     """Guard of the standard alerts: most of their short window, and 4 of the last 5 minutes, so that a quick restart counts as a start."""
     return f"count({ref},{window})*{FAST}>=0.6*{window} and count({ref},5m)*{FAST}>=0.8*5m"
@@ -126,6 +131,8 @@ def build(filename: str) -> dict:
         ref, window = re.search(r"(/" + re.escape(x.host) + r"/(?:[^\[,)]|\[[^\]]*\])+),(\d+m)\)", t["expression"]).groups()
         body = f"({t['expression']})" if " or " in t["expression"] else t["expression"]
         t["expression"] = f"{body} and {running(ref, window)}"
+        if "hinv.ncpu" in body:  # slow profile, one value an hour
+            t["expression"] += " and " + present(r("hinv.ncpu"), "1d")
         t["description"] += " The computer must have been running for 4 of the last 5 minutes."
     down = x.trigger_named("PCP atop: pmcd unreachable by Agent 2 plugin")
     down["description"] += (" Nothing else of this template is watched meanwhile. Look at systemctl status pmcd and at /var/log/pcp/pmcd/pmcd.log. "
@@ -196,7 +203,7 @@ def build(filename: str) -> dict:
     many = alert("", f"PCP atop: Very many processes are blocked (>{m('PROC.BLOCKED.HIGH')} for 5m)", f"min({r('proc.blocked')},5m)>{m('PROC.BLOCKED.HIGH')} and {lasted(r('proc.blocked'), '5m')}", "AVERAGE",
                  "Programs pile up behind a disk, a volume or a network share that no longer answers, and cannot even be killed. List them with ps -eo state,wchan:30,args | grep ^D, then look at dmesg. Do not restart before you know what is stuck: data not written yet would be lost.",
                  f"Blocked: {last1}", scope="availability", recovery=f"max({r('proc.blocked')},2m)<{m('PROC.BLOCKED.HIGH')}/2")
-    heavy = alert("", f"PCP atop: Load has stayed very high (>{limit} per processor for 15m)", f"min({load5},15m)>{limit}*last({ncpu}) and {lasted(load5, '15m')}", "AVERAGE",
+    heavy = alert("", f"PCP atop: Load has stayed very high (>{limit} per processor for 15m)", f"min({load5},15m)>{limit}*last({ncpu}) and {present(ncpu, '1d')} and {lasted(load5, '15m')}", "AVERAGE",
                   "Far more programs want to work, or are blocked, than there are processors. If the processors are busy, find the program with top. If they are idle, programs are blocked by storage: ps -eo state,wchan:30,args | grep ^D.",
                   f"Load: {last1}, processors: {last2}", recovery=f"last({load5})<=0.7*{limit}*last({ncpu})", depends=(starved, many, psi_io))
     sys_, limit = r(f"percpu.sys[{INST}]"), m("CORE.SYS.WARN", INST)
@@ -210,7 +217,7 @@ def build(filename: str) -> dict:
 
     # --- Memory and processes
     hog, limit, memory = r(HOG), m("HOG.MEM.PCT.WARN"), r("mem.total")
-    alert("", f"PCP atop: One process uses most of the memory (>{limit}% for 15m)", f"min({hog},15m)*100>{limit}*last({memory}) and count({hog},15m)*{m('SLOW.INTERVAL')}>=0.8*15m", "WARNING",
+    alert("", f"PCP atop: One process uses most of the memory (>{limit}% for 15m)", f"min({hog},15m)*100>{limit}*last({memory}) and {present(memory, '10m')} and count({hog},15m)*{m('SLOW.INTERVAL')}>=0.8*15m", "WARNING",
           "It may be a leak: the kernel will end up killing a program, not always this one. Its name is in the item Top 5 memory consumers. Look at the graph: memory that only goes up is a leak, restart the program. For a database or a virtual machine sized that way, raise the limit.",
           f"Largest process: {last1}, memory of the computer: {last2}", scope="capacity", recovery=f"last({hog})*100<=({limit}-5)*last({memory})", depends=(avail, psi_mem))
     d, least, time_ = r("proc.blocked"), m("PROC.STUCK.MIN"), m("PROC.STUCK.TIME")
@@ -222,19 +229,19 @@ def build(filename: str) -> dict:
                   "A program does not collect the end of its children. Once the process table is full, nothing can be started any more, not even a login. Find the parent with ps -eo state,ppid,comm | grep ^Z and restart it: killing the zombies does nothing.",
                   f"Zombies: {last1}", scope="capacity", recovery=f"max({z},2m)<0.7*{limit}")
     limit = m("PROC.GROWTH.MAX")
-    alert("", f"PCP atop: The number of processes grows quickly (>{limit} more in 1h)", f"min({procs},5m)-min({procs},1h)>{limit} and {lasted(procs, '1h')}", "WARNING",
+    alert("", f"PCP atop: The number of processes grows quickly (>{limit} more in 1h)", f"min({procs},5m)-min({procs},1h)>{limit} and {present(procs, '5m')} and {lasted(procs, '1h')}", "WARNING",
           "A program or a scheduled job starts processes that never end. New ones will be refused once the limit is reached. Count them by name: ps -eo comm | sort | uniq -c | sort -n | tail.",
           f"Processes: {last1}", scope="capacity", recovery=f"last({procs})-min({procs},1h)<=0.5*{limit}", depends=(crowd,))
 
     # --- NFS
     again, calls = r("rpc.client.retrans"), r("rpc.client.ops")
     alert("", f"PCP atop: NFS servers answer too late or not at all (>={m('NFS.CLIENT.RETRANS.PCT')}% of the requests sent again in 15m)",
-          f"sum({again},15m)*{FAST}>={m('NFS.CLIENT.RETRANS.MIN')} and sum({again},15m)*100>={m('NFS.CLIENT.RETRANS.PCT')}*sum({calls},15m) and {lasted(again, '15m')}", "AVERAGE",
+          f"sum({again},15m)*{FAST}>={m('NFS.CLIENT.RETRANS.MIN')} and sum({again},15m)*100>={m('NFS.CLIENT.RETRANS.PCT')}*sum({calls},15m) and {present(calls, '15m')} and {lasted(again, '15m')}", "AVERAGE",
           "This computer sends NFS requests again because no answer came. Programs that use the share are frozen, and a session can be too. The counter covers all the shares: find the one that does not answer with nfsstat -m and ping. It closes about 15 minutes after the return of the server.",
           f"Sent again per second: {last1}, requests per second: {{ITEM.LASTVALUE3}}", scope="availability", recovery=f"sum({again},10m)*{FAST}<1")
     errors, served = r("rpc.server.errors"), r("rpc.server.ops")
     alert("", f"PCP atop: This NFS server refuses requests (>={m('NFS.SERVER.ERRORS.PCT')}% in 10m)",
-          f"sum({errors},10m)*{FAST}>={m('NFS.SERVER.ERRORS.MIN')} and sum({errors},10m)*100>={m('NFS.SERVER.ERRORS.PCT')}*sum({served},10m) and {lasted(errors, '10m')}", "WARNING",
+          f"sum({errors},10m)*{FAST}>={m('NFS.SERVER.ERRORS.MIN')} and sum({errors},10m)*100>={m('NFS.SERVER.ERRORS.PCT')}*sum({served},10m) and {present(served, '10m')} and {lasted(errors, '10m')}", "WARNING",
           "The server throws requests away before reading them: client that is not allowed, wrong or expired identity (Kerberos), damaged or unknown request. Look at the log of the kernel and at exportfs -v; nfsstat -s gives the reason (badauth, badclnt, badfmt).",
           f"Refused per second: {last1}, requests per second: {{ITEM.LASTVALUE3}}", scope="availability", recovery=f"sum({errors},10m)*{FAST}<0.5*{m('NFS.SERVER.ERRORS.MIN')}")
 
@@ -250,7 +257,7 @@ def build(filename: str) -> dict:
     def smooth(ref: str, limit: str) -> str:
         return f'count({ref},10m,"gt","{quoted(limit)}")*{FAST}<20'
 
-    for rule, word, kind, severity, busy in ((DISK_RULE, "Disk", "disk", "HIGH", f"min({r(f'disk.inflight[{INST}]')},{{t}})>0"), (DM_RULE, "DM", "dm", "AVERAGE", f"min({r(f'dm.util[{INST}]')},{{t}})>=99")):
+    for rule, word, kind, severity, busy in ((DISK_RULE, "Disk", "disk", "HIGH", f"min({r(f'disk.inflight[{INST}]')},{{t}})>0 and {present(r(f'disk.inflight[{INST}]'), '{t}')}"), (DM_RULE, "DM", "dm", "AVERAGE", f"min({r(f'dm.util[{INST}]')},{{t}})>=99 and {present(r(f'dm.util[{INST}]'), '{t}')}")):
         reads, writes, t = r(f"{kind}.read_iops[{INST}]"), r(f"{kind}.write_iops[{INST}]"), m("DISK.STUCK.TIME", INST)
         frozen = alert(rule, f"PCP atop {word} [{INST}]: Requests are waiting and none completes (for {t})", f"{busy.replace("{t}", t)} and max({reads},{t})=0 and max({writes},{t})=0 and {lasted(reads, t)}", severity,
                        ("The disk no longer answers, and the programs that use it are frozen. Look at dmesg for timeouts and resets, then at the cable, the controller and the disk. Save what can be saved from elsewhere before you restart."
@@ -300,8 +307,8 @@ def build(filename: str) -> dict:
           f"Received: {last1}/s, sent: {last2}/s", recovery=f"(sum({lost_in},5m)+sum({lost_out},5m))*{FAST}<0.1*{m('NET.DROPS.MIN', INST)}", depends=(drop_std,))
     speed, limit, floor = r(f"net.speed[{INST}]"), m("NET.FULL.PCT", INST), m("NET.FULL.MIN")
     down_, up = r(f"net.in.bps[{INST}]"), r(f"net.out.bps[{INST}]")
-    # Without a known speed (Wi-Fi), last(speed) is unknown, but "0 and unknown" is 0: the traffic floor keeps the alert readable most of the time.
-    full = [f"(avg({b},15m)>{floor} and avg({b},15m)*100>{limit}*last({speed}) and last({speed})>0 and {lasted(b, '15m')})" for b in (down_, up)]
+    # Without any value of the speed (Wi-Fi), last(speed) is unknown: present() makes the whole expression 0.
+    full = [f"(avg({b},15m)>{floor} and avg({b},15m)*100>{limit}*last({speed}) and last({speed})>0 and {present(speed, '10m')} and {lasted(b, '15m')})" for b in (down_, up)]
     alert(NET_RULE, f"{nic}: Link is full (>{limit}% of its speed for 15m)", " or ".join(full), "WARNING",
           "Everything that uses this link slows down. Find the program with iftop or nethogs. If a copy or a backup is expected, limit its rate or move it to the night. A gigabit card that works at 100 Mbit/s is quickly full: look at ethtool and at the cable.",
           f"Received: {last1}, speed: {{ITEM.LASTVALUE3}}", scope="capacity", recovery=f"avg({down_},5m)*100<=({limit}-15)*last({speed}) and avg({up},5m)*100<=({limit}-15)*last({speed})")

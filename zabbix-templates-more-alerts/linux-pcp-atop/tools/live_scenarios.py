@@ -13,7 +13,7 @@ FAST, SLOW = "pcp.fetch[atop-fast]", "pcp.fetch[atop-slow]"
 MACROS = {"{$ATOP.FAST.INTERVAL}": "60s", "{$ATOP.SLOW.INTERVAL}": "60s", "{$ATOP.NODATA.KERNEL}": "40m", "{$ATOP.NODATA.SLOW}": "40m"}
 LIVE_MACROS = {"{$ATOP.FAST.INTERVAL}": "5s", "{$ATOP.SLOW.INTERVAL}": "5s", "{$ATOP.NODATA.KERNEL}": "1m", "{$ATOP.NODATA.SLOW}": "90s"}
 LIVE_SECONDS, MINUTES = 900, 530
-CORES, DISKS, VOLUMES, NICS, MOUNT = ["cpu0", "cpu1"], ["sda", "sdb"], ["vg-a", "vg-b"], ["eth0", "eth1"], "/mnt/share"
+CORES, DISKS, VOLUMES, NICS, MOUNT = ["cpu0", "cpu1"], ["sda", "sdb"], ["vg-a", "vg-b"], ["eth0", "eth1", "wlan0"], "/mnt/share"
 MEMORY = 16 * 1024 * 1024  # KiB
 
 
@@ -52,6 +52,8 @@ def fast(changes: dict | None = None, ms: float = 5.0, ok: int = 1, without: str
           "kernel.all.load": {"1 minute": 0.5, "5 minute": 0.5, "15 minute": 0.5}}
     d |= {f"kernel.all.pressure.{k}.avg": {"10 second": 0.1, "1 minute": 0.1, "5 minute": 0.1} for k in ("cpu.some", "memory.some", "memory.full", "io.some", "io.full")}
     d |= {f"{family}.{k}": dict.fromkeys(insts, v) for family, (insts, metrics) in USUAL.items() for k, v in metrics.items()}
+    # Wi-Fi: 20 Mbit/s all the time and no value of the speed. No alert may open or stay in the unknown state.
+    d["network.interface.in.bytes"] = d["network.interface.in.bytes"] | {"wlan0": 2.5e6}
     for where, value in (changes or {}).items():
         if isinstance(where, tuple):
             d[where[0]] = d[where[0]] | {where[1]: value}
@@ -64,7 +66,7 @@ def fast(changes: dict | None = None, ms: float = 5.0, ok: int = 1, without: str
 
 def slow(largest: float = 5, ok: int = 1, kernel: bool = True) -> str:
     """``largest``: memory of the largest process, in % of the memory."""
-    d = {"hinv.ncpu": 8, "hinv.ndisk": 2, "hinv.ninterface": 2, "kernel.all.uptime": 1e5, "network.interface.baudrate": dict.fromkeys(NICS, 125000000)}
+    d = {"hinv.ncpu": 8, "hinv.ndisk": 2, "hinv.ninterface": 2, "kernel.all.uptime": 1e5, "network.interface.baudrate": dict.fromkeys(NICS[:2], 125000000)}
     d = (d if kernel else {}) | {"proc.hog.cpu": {"000123 daemon": 1.5, "000456 editor": 0.2}, "proc.hog.mem": {"000123 daemon": int(MEMORY * largest / 100), "000456 editor": 9000}}
     return answer(d, ok=ok)
 
