@@ -1,0 +1,3113 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 54d642efd32d4e4ba127e26fa5904e20
+    name: Templates/Operating systems
+  templates:
+  - uuid: 7ec07d5a21814227a881674fbe8652cf
+    template: Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts
+    name: Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts
+    description: |-
+      atop-style Linux performance telemetry via zabbix-agent2-plugin-pcp (0 forks/s): global and per-core CPU, load, memory/swap, PSI pressure, physical/NVMe and LVM/DM disks, NICs, process state counters, top 5 CPU/RAM process consumers, and RPC/NFS.
+      Extended alerts version: link it instead of the standard template, never with it.
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: d653dbff33e74fd482d3c55288d4f067
+      name: 'PCP atop (1s): Fast metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[atop-fast]
+      delay: '{$ATOP.FAST.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling atop-fast PCP profile over local libpcp Unix socket (0 forks/s).
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 8f182a0ee0b24c47b62cc4ba0f95a14d
+      name: 'PCP atop (30s): Slow metrics JSON'
+      type: ZABBIX_PASSIVE
+      key: pcp.fetch[atop-slow]
+      delay: '{$ATOP.SLOW.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling atop-slow PCP profile (hardware inventory, NIC link speed, top process hogs).
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: 11147914fc7d49ad8de77a457d89fe23
+      name: 'PCP atop: pmcd connection OK'
+      type: DEPENDENT
+      key: pcp.atop.collector.pmcd.ok
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: 1 when zabbix-agent2-plugin-pcp fetches successfully from local pmcd, 0 otherwise.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: e6c39c0735c749f187e048e8c6ab353e
+        expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+        name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+        opdata: pmcd_ok={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: zabbix-agent2-plugin-pcp cannot fetch from local pmcd. Nothing else of this template is watched meanwhile. Look at systemctl status pmcd and at /var/log/pcp/pmcd/pmcd.log. If pmcd is running, check that the .metrics files are in /etc/zabbix/pcp-profiles/ and readable by the agent.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: e37fcbab41a245e9ae370f9fd372c7dc
+        expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,5m)*{$ATOP.FAST.INTERVAL}/3<{$ATOP.FAST.VALUES.MIN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,5m)*{$ATOP.FAST.INTERVAL}/3>={$ATOP.FAST.VALUES.OFF} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,5m:now-5m)*{$ATOP.FAST.INTERVAL}/3<{$ATOP.FAST.VALUES.MIN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,5m:now-5m)*{$ATOP.FAST.INTERVAL}/3>={$ATOP.FAST.VALUES.OFF} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,5m:now-10m)*{$ATOP.FAST.INTERVAL}/3<{$ATOP.FAST.VALUES.MIN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,5m:now-10m)*{$ATOP.FAST.INTERVAL}/3>={$ATOP.FAST.VALUES.OFF} and {$ATOP.COLLECTOR.ALERTS}=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,5m)*{$ATOP.FAST.INTERVAL}/3>={$ATOP.FAST.VALUES.MIN}+2
+        name: 'PCP atop: Fast values have holes (<{$ATOP.FAST.VALUES.MIN}% of the values for 15m)'
+        opdata: 'Last status: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The computer is running but values are lost regularly, so short events are missed. Either the network is poor (Wi-Fi, VPN), or pmcd waits for a slow module: it serves one request at a time. Find it with ps -eo time,args | grep pmda. systemctl restart pmcd often gives a normal speed back.'
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: d8e05bbde1d4442084360368b96a26eb
+        expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,1h)>={$ATOP.PMCD.LOST.MAX}*2 and {$ATOP.COLLECTOR.ALERTS}=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,30m)=0
+        name: 'PCP atop: pmcd keeps being lost (>={$ATOP.PMCD.LOST.MAX} times in 1h)'
+        opdata: 'Status: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: pmcd stops and starts again and again, too briefly for the alert about an unreachable pmcd. Each time leaves a hole and resets the rates. Look at systemctl status pmcd, /var/log/pcp/pmcd/pmcd.log and pmcd.log.prev.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 9f98d495571b4d72bf102e3cfc549591
+      name: 'PCP atop (1s): Fetch duration'
+      type: DEPENDENT
+      key: pcp.atop.collector.fetch_ms
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Round-trip duration of the atomic pmFetchHighRes call in milliseconds.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.fetch_ms
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      units: ms
+      triggers:
+      - uuid: 7c7044ff0f3d4192877150d7b334d3a6
+        expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.fetch_ms,10m,"ge","{$ATOP.FETCH.SLOW.MS}")>={$ATOP.FETCH.SLOW.COUNT} and {$ATOP.COLLECTOR.ALERTS}=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.fetch_ms,10m,"ge","{$ATOP.FETCH.SLOW.MS}")=0
+        name: 'PCP atop: pmcd is blocked again and again (>={$ATOP.FETCH.SLOW.COUNT} readings over {$ATOP.FETCH.SLOW.MS}ms in 10m)'
+        opdata: 'Last reading: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'A module of pmcd answers slowly and everybody waits for it. Values disappear once this takes longer than the timeout of Zabbix (3s by default). Find the module with the most processor time: ps -eo time,args | grep pmda. Then restart pmcd, or remove this module.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 0372d15182a145c6bc36206e77acbdf6
+      name: 'PCP atop (1s): CPU utilization total'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.total
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total non-idle CPU percentage across all cores (100 - kernel.cpu.util.idle).
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              var idle = (d.metrics || {})['kernel.cpu.util.idle'];
+              if (idle === undefined) throw 'missing cpu idle';
+              return Math.round(Math.max(0, 100 - idle) * 100) / 100;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 55560582faf64a3b83a7d922c3e9310c
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        name: 'PCP atop: CPU utilization high (>{$ATOP.CPU.WARN}%)'
+        opdata: '{ITEM.LASTVALUE1}%'
+        priority: WARNING
+        description: Total CPU utilization stayed above {$ATOP.CPU.WARN}% for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+        - name: 'PCP atop: CPU PSI pressure elevated'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
+      - uuid: 8515f4a9adc04e0ea8a8b2b13dfbb800
+        expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,1h)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,1h)*{$ATOP.FAST.INTERVAL}>=0.8*1h
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,5m)<=0.8*{$ATOP.CPU.WARN}
+        name: 'PCP atop: Processors have been busy for a long time (>{$ATOP.CPU.WARN}% on average for 1h)'
+        opdata: 'Utilization: {ITEM.LASTVALUE1}%'
+        priority: WARNING
+        description: The standard alert wants every second above the limit, and a single quiet second hides it. If no long job is expected, a program is stuck in a loop. Look at the item Top 5 CPU consumers (average since each process started) and at top.
+        dependencies:
+        - name: 'PCP atop: CPU utilization high (>{$ATOP.CPU.WARN}%)'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: CPU PSI pressure elevated'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: edfb85cde1cc4abaa7ba6c00b18552c4
+      name: 'PCP atop (1s): Memory available %'
+      type: DEPENDENT
+      key: pcp.atop.mem.available.pct
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Percentage of physical memory available without swapping.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              var m = d.metrics || {};
+              var avail = m['mem.util.available'];
+              var total = m['mem.physmem'];
+              if (avail === undefined || !total || total <= 0) throw 'missing mem';
+              return Math.round((avail / total) * 10000) / 100;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 50bdd565e9ef4a34a24bc662b675a389
+        expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
+        opdata: '{ITEM.LASTVALUE1}%'
+        priority: HIGH
+        description: Available Linux memory stayed below {$ATOP.MEM.AVAIL.PCT.CRIT}% of physical RAM for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: capacity
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+    - uuid: 4829aa98eed0416e849548f68473e01a
+      name: 'PCP atop (30s): Logical CPU count'
+      type: DEPENDENT
+      key: pcp.atop.hinv.ncpu
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '{$ATOP.TRENDS}'
+      description: Number of logical CPUs reported by PCP.
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['hinv.ncpu']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ATOP.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: inventory
+      - tag: collector
+        value: pcp
+    - uuid: 8019546af1914ef985d0670cc74ae533
+      name: 'PCP atop (30s): Block disk count'
+      type: DEPENDENT
+      key: pcp.atop.hinv.ndisk
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '{$ATOP.TRENDS}'
+      description: Number of block disk devices reported by PCP.
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['hinv.ndisk']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ATOP.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: inventory
+      - tag: collector
+        value: pcp
+    - uuid: 38291e78ca37406985b4075b7e05bb17
+      name: 'PCP atop (30s): Network interface count'
+      type: DEPENDENT
+      key: pcp.atop.hinv.ninterface
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '{$ATOP.TRENDS}'
+      description: Number of network interfaces reported by PCP.
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['hinv.ninterface']
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$ATOP.LLD.HEARTBEAT}'
+      tags:
+      - tag: component
+        value: inventory
+      - tag: collector
+        value: pcp
+    - uuid: 66cdb3ca8a594a62aa11bb768ef04d81
+      name: 'PCP atop (30s): System uptime'
+      type: DEPENDENT
+      key: pcp.atop.kernel.uptime
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '{$ATOP.TRENDS}'
+      description: Kernel uptime in seconds.
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.uptime']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: system
+      - tag: collector
+        value: pcp
+      units: uptime
+    - uuid: ea17ab0446b74efbb7915726916ecc43
+      name: 'PCP atop (30s): Top 5 CPU consumers'
+      type: DEPENDENT
+      key: pcp.atop.proc.top_cpu
+      value_type: TEXT
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '0'
+      description: Top 5 processes ranked by proc.hog.cpu (% average CPU since process start, 0 forks).
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              var m = (d.metrics || {})['proc.hog.cpu'] || {};
+              var rows = Object.keys(m).map(function (k) { return [k, Number(m[k])]; })
+                .filter(function (e) { return e[1] > 0; })
+                .sort(function (a, b) { return b[1] - a[1]; });
+              if (!rows.length) return 'none';
+              return rows.slice(0, 5).map(function (e, i) {
+                return (i + 1) + '. ' + e[1].toFixed(2) + '% ' + e[0];
+              }).join('\n');
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: 35fb0bcd373241c8be93e73f2996fa34
+      name: 'PCP atop (30s): Top 5 memory consumers'
+      type: DEPENDENT
+      key: pcp.atop.proc.top_mem
+      value_type: TEXT
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '0'
+      description: Top 5 processes ranked by proc.hog.mem (RSS + swap in MiB, 0 forks).
+      master_item:
+        key: pcp.fetch[atop-slow]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var d = JSON.parse(value);
+              var m = (d.metrics || {})['proc.hog.mem'] || {};
+              var rows = Object.keys(m).map(function (k) { return [k, Number(m[k])]; })
+                .filter(function (e) { return e[1] > 0; })
+                .sort(function (a, b) { return b[1] - a[1]; });
+              if (!rows.length) return 'none';
+              return rows.slice(0, 5).map(function (e, i) {
+                return (i + 1) + '. ' + Math.round(e[1] / 1024) + ' MiB ' + e[0];
+              }).join('\n');
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: ca1bc7670b1b453da8ba353b868fc0b0
+      name: 'PCP atop (1s): CPU user'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.user
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: User-space CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.user']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 665abfe8cb184024bf56b00443b80a38
+      name: 'PCP atop (1s): CPU nice'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.nice
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Niced user-space CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.nice']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 57bd034bd66f4de98b834461b3ae30e3
+      name: 'PCP atop (1s): CPU system'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.sys
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Kernel system CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.sys']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 2b5213b5104d4fc9a06dbcf436fe680a
+      name: 'PCP atop (1s): CPU idle'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.idle
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Idle CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.idle']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+    - uuid: 437888bb738e467883544d8c58a3aa0c
+      name: 'PCP atop (1s): CPU I/O wait'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.wait
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: I/O wait CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.wait']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 7aeaeceec046448289422dd279e4366f
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.wait,3m)>{$ATOP.IOWAIT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.wait,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.wait,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        name: 'PCP atop: CPU I/O wait high (>{$ATOP.IOWAIT.WARN}%)'
+        opdata: '{ITEM.LASTVALUE1}%'
+        priority: WARNING
+        description: CPU time spent waiting on block I/O stayed above {$ATOP.IOWAIT.WARN}% for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+        - name: 'PCP atop: I/O PSI full stall critical'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Programs wait for storage most of the time (>{$ATOP.PSI.IO.SOME.WARN}% for 30m)'
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,30m)>{$ATOP.PSI.IO.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,30m)*{$ATOP.FAST.INTERVAL}>=0.8*30m
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,5m)<=0.7*{$ATOP.PSI.IO.SOME.WARN}
+    - uuid: 0c9f347bb0624ad69b63ca98834f1bdd
+      name: 'PCP atop (1s): CPU IRQ/softirq'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.intr
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Hardware and software interrupt CPU utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.intr']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 03e6dcce46d0481690b43f4104bb572c
+        expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.intr,10m)>{$ATOP.CPU.INTR.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.intr,10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.intr,5m)<=0.7*{$ATOP.CPU.INTR.WARN}
+        name: 'PCP atop: Interrupts take a lot of processor time (>{$ATOP.CPU.INTR.WARN}% for 10m)'
+        opdata: 'Interrupts: {ITEM.LASTVALUE1}%'
+        priority: WARNING
+        description: 'A device or the network keeps the processors busy. Look at which line increases fast in /proc/interrupts and /proc/softirqs: network flood, faulty device or driver, interrupts all sent to one processor.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 9caa50775968421b848ccd6fb6dffeb9
+      name: 'PCP atop (1s): CPU steal'
+      type: DEPENDENT
+      key: pcp.atop.cpu.util.steal
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Hypervisor CPU steal utilization %.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.cpu.util.steal']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 96e5dc33158e4802880023de6336f439
+        expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.steal,15m)>{$ATOP.CPU.STEAL.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.steal,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.steal,5m)<=0.7*{$ATOP.CPU.STEAL.WARN}
+        name: 'PCP atop: The hypervisor does not give enough processor time (steal >{$ATOP.CPU.STEAL.WARN}% for 15m)'
+        opdata: 'Steal: {ITEM.LASTVALUE1}%'
+        priority: WARNING
+        description: 'This virtual machine wants to work but its processors are given to others. Nothing can be corrected inside it: look at the load of the hypervisor, at the number of virtual processors it has sold, and at a limit set on this machine.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 38c2fc1cb25a44888049ed6a4fc619d1
+      name: 'PCP atop (1s): Hardware interrupts/s'
+      type: DEPENDENT
+      key: pcp.atop.kernel.intr
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: System-wide hardware interrupts per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.intr']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 07d58a33230b4800a8f3943eee9830ba
+      name: 'PCP atop (1s): Memory total'
+      type: DEPENDENT
+      key: pcp.atop.mem.total
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total physical memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.physmem']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: ab4579e352f44d2bb95f773ef512b405
+      name: 'PCP atop (1s): Memory used'
+      type: DEPENDENT
+      key: pcp.atop.mem.used
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Used physical memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.used']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 8aff7f99ff8543afb7aac793432d2f44
+      name: 'PCP atop (1s): Memory free'
+      type: DEPENDENT
+      key: pcp.atop.mem.free
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Completely unused physical memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.free']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: edbe9306888b4e71bd3842488e2f654c
+      name: 'PCP atop (1s): Page cache'
+      type: DEPENDENT
+      key: pcp.atop.mem.cached
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Filesystem page cache memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.cached']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: ddf2e36ddd54449f995e5c3dc772e2cc
+      name: 'PCP atop (1s): Buffers'
+      type: DEPENDENT
+      key: pcp.atop.mem.buffers
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Kernel block buffer memory in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.bufmem']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 1f79ba71256b4d7ab5c795d86e8d060a
+      name: 'PCP atop (1s): Memory available'
+      type: DEPENDENT
+      key: pcp.atop.mem.available
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Estimate of memory available for starting new applications.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.available']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 6bc65ec59bf4439ba48cd146dd64d802
+      name: 'PCP atop (1s): Committed_AS'
+      type: DEPENDENT
+      key: pcp.atop.mem.committed
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total virtual memory committed by processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.committed_AS']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 23e584a7a6cb420aa5d5664f9062ed09
+      name: 'PCP atop (1s): CommitLimit'
+      type: DEPENDENT
+      key: pcp.atop.mem.commit_limit
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Kernel overcommit memory limit.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.commitLimit']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 571e977873e24897a82a52474dc98b05
+      name: 'PCP atop (1s): Pages paged in/s'
+      type: DEPENDENT
+      key: pcp.atop.mem.pgpgin
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: VM blocks paged in per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgpgin']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 6132f1eee6a64f8b9902f4c773cf966f
+      name: 'PCP atop (1s): Pages paged out/s'
+      type: DEPENDENT
+      key: pcp.atop.mem.pgpgout
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: VM blocks paged out per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgpgout']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 6f1dc393cd704551af7914f098dbd8fc
+      name: 'PCP atop (1s): Swap total'
+      type: DEPENDENT
+      key: pcp.atop.swap.total
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total swap space in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['swap.length']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 858c300a68fb470090eb0563f76b6989
+      name: 'PCP atop (1s): Swap free'
+      type: DEPENDENT
+      key: pcp.atop.swap.free
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Free swap space in bytes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['swap.free']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: B
+    - uuid: 73c5ae41d56f406681bc79a94a40eb6c
+      name: 'PCP atop (1s): Swap pages in/s'
+      type: DEPENDENT
+      key: pcp.atop.swap.pagesin
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Pages swapped in per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['swap.pagesin']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 3a1f1785da6c4c96a0898269b588c8c5
+      name: 'PCP atop (1s): Swap pages out/s'
+      type: DEPENDENT
+      key: pcp.atop.swap.pagesout
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Pages swapped out per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['swap.pagesout']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      units: /s
+      triggers:
+      - uuid: 6e15bbbeebda4fbbaaf7aad9248a2f3c
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.swap.pagesout,3m)>{$ATOP.SWAP.OUT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.swap.pagesout,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.swap.pagesout,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        name: 'PCP atop: Active swap page-out activity'
+        opdata: '{ITEM.LASTVALUE1} pages/s'
+        priority: WARNING
+        description: Sustained swap page-out rate exceeded {$ATOP.SWAP.OUT.WARN}/s for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: capacity
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+        - name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Memory PSI full stall critical'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Programs are slowed down by the lack of memory (>{$ATOP.PSI.MEM.SOME.WARN}% for 10m)'
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.some.10s,10m)>{$ATOP.PSI.MEM.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.some.10s,10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.some.10s,5m)<=0.5*{$ATOP.PSI.MEM.SOME.WARN}
+    - uuid: 0a8c149bfb11420696d2e3fac3cf4619
+      name: 'PCP atop (1s): Processes total'
+      type: DEPENDENT
+      key: pcp.atop.proc.total
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Total number of processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.nprocs']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 621c8bbda0634f7a8b43201f20e59603
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.total,5m)-min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.total,1h)>{$ATOP.PROC.GROWTH.MAX} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.total,5m)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.total,1h)*{$ATOP.FAST.INTERVAL}>=0.8*1h
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.total)-min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.total,1h)<=0.5*{$ATOP.PROC.GROWTH.MAX}
+        name: 'PCP atop: The number of processes grows quickly (>{$ATOP.PROC.GROWTH.MAX} more in 1h)'
+        opdata: 'Processes: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'A program or a scheduled job starts processes that never end. New ones will be refused once the limit is reached. Count them by name: ps -eo comm | sort | uniq -c | sort -n | tail.'
+        dependencies:
+        - name: 'PCP atop: Zombie processes fill the process table (>{$ATOP.PROC.ZOMBIE.HIGH} for 10m)'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,10m)>{$ATOP.PROC.ZOMBIE.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+          recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,2m)<0.7*{$ATOP.PROC.ZOMBIE.HIGH}
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 87708a8f347a4873a4d84dc63551b131
+      name: 'PCP atop (1s): Processes runnable (R)'
+      type: DEPENDENT
+      key: pcp.atop.proc.runnable
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Runnable processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.runnable']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: 3b16bbdff5dc442597f2fa3dab523c8a
+      name: 'PCP atop (1s): Processes uninterruptible (D)'
+      type: DEPENDENT
+      key: pcp.atop.proc.blocked
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Processes blocked in uninterruptible sleep.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.blocked']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 6f82242be36f45678baf448319905d92
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        name: 'PCP atop: Uninterruptible (D-state) processes elevated'
+        opdata: blocked={ITEM.LASTVALUE1}
+        priority: WARNING
+        description: Number of processes blocked in uninterruptible I/O wait exceeded {$ATOP.PROC.BLOCKED.WARN} for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+        - name: 'PCP atop: Very many processes are blocked (>{$ATOP.PROC.BLOCKED.HIGH} for 5m)'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)>{$ATOP.PROC.BLOCKED.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+          recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.BLOCKED.HIGH}/2
+        - name: 'PCP atop: I/O PSI full stall critical'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Programs wait for storage most of the time (>{$ATOP.PSI.IO.SOME.WARN}% for 30m)'
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,30m)>{$ATOP.PSI.IO.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,30m)*{$ATOP.FAST.INTERVAL}>=0.8*30m
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,5m)<=0.7*{$ATOP.PSI.IO.SOME.WARN}
+      - uuid: c72ebd2c44954d66aac9864d6e8ebbee
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)>{$ATOP.PROC.BLOCKED.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.BLOCKED.HIGH}/2
+        name: 'PCP atop: Very many processes are blocked (>{$ATOP.PROC.BLOCKED.HIGH} for 5m)'
+        opdata: 'Blocked: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Programs pile up behind a disk, a volume or a network share that no longer answers, and cannot even be killed. List them with ps -eo state,wchan:30,args | grep ^D, then look at dmesg. Do not restart before you know what is stuck: data not written yet would be lost.'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: d16de498d1b84da69aa2fa983598b50d
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,{$ATOP.PROC.STUCK.TIME})>={$ATOP.PROC.STUCK.MIN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,{$ATOP.PROC.STUCK.TIME})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.PROC.STUCK.TIME}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.STUCK.MIN}
+        name: 'PCP atop: Processes have been blocked without a break for {$ATOP.PROC.STUCK.TIME}'
+        opdata: 'Blocked: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'At least one program waits for a device or a share that does not answer, and cannot be killed. List them with ps -eo state,wchan:30,args | grep ^D. Usual reasons: NFS server that is gone, dying disk, driver. A server whose disks never rest can show this without any fault: raise {$ATOP.PROC.STUCK.MIN}.'
+        dependencies:
+        - name: 'PCP atop: Very many processes are blocked (>{$ATOP.PROC.BLOCKED.HIGH} for 5m)'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)>{$ATOP.PROC.BLOCKED.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+          recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.BLOCKED.HIGH}/2
+        - name: 'PCP atop: Uninterruptible (D-state) processes elevated'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: I/O PSI full stall critical'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Programs wait for storage most of the time (>{$ATOP.PSI.IO.SOME.WARN}% for 30m)'
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,30m)>{$ATOP.PSI.IO.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,30m)*{$ATOP.FAST.INTERVAL}>=0.8*30m
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,5m)<=0.7*{$ATOP.PSI.IO.SOME.WARN}
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c98ac5f15e6349b3b4a82e79da75aa08
+      name: 'PCP atop (1s): Processes sleeping (S)'
+      type: DEPENDENT
+      key: pcp.atop.proc.sleeping
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Interruptible sleeping processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.sleeping']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: 4c45624b31b44579a8c7717a3e074a3a
+      name: 'PCP atop (1s): Processes stopped (T)'
+      type: DEPENDENT
+      key: pcp.atop.proc.stopped
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Stopped/traced processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.stopped']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: 13bf133bd6154146b29f27f99ad9493b
+      name: 'PCP atop (1s): Processes idle/swapped (I)'
+      type: DEPENDENT
+      key: pcp.atop.proc.swapped
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Idle kernel threads / swapped processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.swapped']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    - uuid: 9562c1b0ae714922b9a7869118a1ff23
+      name: 'PCP atop (1s): Processes zombie (Z)'
+      type: DEPENDENT
+      key: pcp.atop.proc.defunct
+      value_type: UNSIGNED
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: Zombie (defunct) processes.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['proc.runq.defunct']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 8bc08fa680e2480b90371507bd2eb7ca
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,5m)>{$ATOP.PROC.ZOMBIE.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,5m)*{$ATOP.FAST.INTERVAL}>=0.6*5m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        name: 'PCP atop: Zombie processes accumulated'
+        opdata: zombies={ITEM.LASTVALUE1}
+        priority: INFO
+        description: Number of zombie (defunct) processes exceeded {$ATOP.PROC.ZOMBIE.WARN} for 5 minutes. The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+        - name: 'PCP atop: Zombie processes fill the process table (>{$ATOP.PROC.ZOMBIE.HIGH} for 10m)'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,10m)>{$ATOP.PROC.ZOMBIE.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+          recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,2m)<0.7*{$ATOP.PROC.ZOMBIE.HIGH}
+      - uuid: c80708013e094b89b646d6719bfe86d0
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,10m)>{$ATOP.PROC.ZOMBIE.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.defunct,2m)<0.7*{$ATOP.PROC.ZOMBIE.HIGH}
+        name: 'PCP atop: Zombie processes fill the process table (>{$ATOP.PROC.ZOMBIE.HIGH} for 10m)'
+        opdata: 'Zombies: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'A program does not collect the end of its children. Once the process table is full, nothing can be started any more, not even a login. Find the parent with ps -eo state,ppid,comm | grep ^Z and restart it: killing the zombies does nothing.'
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 599a5a0db21840b5b7253565e17db73b
+      name: 'PCP atop (1s): RPC client calls/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.client.ops
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC client calls per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.client.rpccnt']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: e7a30cc2d048421d969a0d0b699d3fd6
+      name: 'PCP atop (1s): RPC client retransmits/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.client.retrans
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC client retransmissions per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.client.rpcretrans']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 77b7c3dc01964805939cdbcfc3257fa5
+      name: 'PCP atop (1s): RPC server calls/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.server.ops
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC server calls per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpccnt']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 6bc51b99f0d14cdba2c57db996a9d9f7
+      name: 'PCP atop (1s): RPC server errors/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.server.errors
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC server errors per second.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.rpcerr']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: /s
+    - uuid: 255aa7aab23041198dc3323d7cd662c5
+      name: 'PCP atop (1s): NFS server read bytes/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.server.read
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC server read throughput.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.io_read']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: B/s
+    - uuid: 670d1804f3144db5811e6116de6f4dd8
+      name: 'PCP atop (1s): NFS server write bytes/s'
+      type: DEPENDENT
+      key: pcp.atop.rpc.server.write
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: NFS/RPC server write throughput.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['rpc.server.io_write']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: nfs
+      - tag: collector
+        value: pcp
+      units: B/s
+    - uuid: 7cd90462ab8546a8adfd1a8a086aebf1
+      name: 'PCP atop (1s): Load average 1m'
+      type: DEPENDENT
+      key: pcp.atop.load.1m
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: 1-minute system load average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.load']['1 minute']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 8c80822b638149769bba73aaa55eff46
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.load.1m,5m)>(last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu)*{$ATOP.LOAD.PER_CPU.WARN}) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.load.1m,5m)*{$ATOP.FAST.INTERVAL}>=0.6*5m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.load.1m,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu,1d)>0
+        name: 'PCP atop: Load average high per CPU'
+        opdata: load={ITEM.LASTVALUE1}, ncpu={ITEM.LASTVALUE2}
+        priority: WARNING
+        description: 1-minute load average exceeded {$ATOP.LOAD.PER_CPU.WARN} * CPU cores for 5 minutes. The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+        - name: 'PCP atop: Load has stayed very high (>{$ATOP.LOAD.PER_CPU.HIGH} per processor for 15m)'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.load.5m,15m)>{$ATOP.LOAD.PER_CPU.HIGH}*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu,1d)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.load.5m,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+          recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu,1d)=0 or last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.load.5m)<=0.7*{$ATOP.LOAD.PER_CPU.HIGH}*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu)
+        - name: 'PCP atop: CPU utilization high (>{$ATOP.CPU.WARN}%)'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,3m)>{$ATOP.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: CPU PSI pressure elevated'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
+        - name: 'PCP atop: I/O PSI full stall critical'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Very many processes are blocked (>{$ATOP.PROC.BLOCKED.HIGH} for 5m)'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)>{$ATOP.PROC.BLOCKED.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+          recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.BLOCKED.HIGH}/2
+        - name: 'PCP atop: Uninterruptible (D-state) processes elevated'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,3m)>{$ATOP.PROC.BLOCKED.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+    - uuid: 323ba364a78c4f108417fca409add6cc
+      name: 'PCP atop (1s): Load average 5m'
+      type: DEPENDENT
+      key: pcp.atop.load.5m
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: 5-minute system load average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.load']['5 minute']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: 591eb5594c52457396b9b475d021d004
+      name: 'PCP atop (1s): Load average 15m'
+      type: DEPENDENT
+      key: pcp.atop.load.15m
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: 15-minute system load average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.load']['15 minute']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: 7b700d0febee4778aebfaa340b4fa38d
+      name: 'PCP atop (1s): PSI CPU some (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.cpu.some.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI CPU some 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.cpu.some.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: d50e48e3f0cf47ce8128681903c63de9
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,3m)>{$ATOP.PSI.CPU.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        name: 'PCP atop: CPU PSI pressure elevated'
+        opdata: cpu.some.avg10={ITEM.LASTVALUE1}%
+        priority: WARNING
+        description: Linux PSI cpu some avg10 exceeded {$ATOP.PSI.CPU.WARN}% for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+        - name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
+    - uuid: 69a8ff6f10e5495f915d16e93eea9f08
+      name: 'PCP atop (1s): PSI CPU some (60s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.cpu.some.60s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI CPU some 1m average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.cpu.some.avg']['1 minute']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 6c22a346c5e24ad3b78c0c3300d6c448
+        expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
+        name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
+        opdata: 'cpu.some: {ITEM.LASTVALUE1}%'
+        priority: AVERAGE
+        description: There is much more work than the processors can do, and everything is slow. Stop or delay a heavy job, lower its priority (nice), or move it elsewhere. Look at the item Top 5 CPU consumers (average since each process started) and at top.
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: e7e5bb88c9a84d72a8d69f518022fb15
+      name: 'PCP atop (1s): PSI Memory some (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.memory.some.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI memory some 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.memory.some.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: e2a9bc9886864ccf89112f13a4ba1144
+        expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.some.10s,10m)>{$ATOP.PSI.MEM.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.some.10s,10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.some.10s,5m)<=0.5*{$ATOP.PSI.MEM.SOME.WARN}
+        name: 'PCP atop: Programs are slowed down by the lack of memory (>{$ATOP.PSI.MEM.SOME.WARN}% for 10m)'
+        opdata: 'memory.some: {ITEM.LASTVALUE1}%'
+        priority: WARNING
+        description: The kernel spends its time freeing memory, or reading again what it has just freed. It is the step before a computer that freezes. Close programs, starting with the item Top 5 memory consumers, or add memory.
+        dependencies:
+        - name: 'PCP atop: Memory PSI full stall critical'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        - name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: a0f44846682740f4ae5e3b6a369b937e
+      name: 'PCP atop (1s): PSI Memory full (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.memory.full.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI memory full 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.memory.full.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 1836e63f8a72488793a5edb34475f20f
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        name: 'PCP atop: Memory PSI full stall critical'
+        opdata: mem.full.avg10={ITEM.LASTVALUE1}%
+        priority: HIGH
+        description: Linux PSI memory full avg10 exceeded {$ATOP.PSI.MEM.CRIT}% for 1 minute (thrashing). The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: capacity
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+        - name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+    - uuid: a4762077bcbc4b0188f35f0595397006
+      name: 'PCP atop (1s): PSI I/O some (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.io.some.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI I/O some 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.io.some.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 7f33944b6ea44f0b8e7af2e2c93a2b7e
+        expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,30m)>{$ATOP.PSI.IO.SOME.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,30m)*{$ATOP.FAST.INTERVAL}>=0.8*30m
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.some.10s,5m)<=0.7*{$ATOP.PSI.IO.SOME.WARN}
+        name: 'PCP atop: Programs wait for storage most of the time (>{$ATOP.PSI.IO.SOME.WARN}% for 30m)'
+        opdata: 'io.some: {ITEM.LASTVALUE1}%'
+        priority: WARNING
+        description: Some programs are held up by a disk, a volume or a network share. The alerts about disks and volumes tell which one; iotop tells which program. A backup, a scrub or a large copy explains it.
+        dependencies:
+        - name: 'PCP atop: I/O PSI full stall critical'
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: af2ef256269e4b2a88df51a111be620d
+      name: 'PCP atop (1s): PSI I/O full (10s)'
+      type: DEPENDENT
+      key: pcp.atop.psi.io.full.10s
+      value_type: FLOAT
+      history: '{$ATOP.HISTORY.FAST}'
+      trends: '{$ATOP.TRENDS}'
+      description: PSI I/O full 10s average.
+      master_item:
+        key: pcp.fetch[atop-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pressure.io.full.avg']['10 second']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: psi
+      - tag: collector
+        value: pcp
+      units: '%'
+      triggers:
+      - uuid: 7cc08dafb51a4e8cb6cc217cb9691c6a
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        name: 'PCP atop: I/O PSI full stall critical'
+        opdata: io.full.avg10={ITEM.LASTVALUE1}%
+        priority: HIGH
+        description: Linux PSI io full avg10 exceeded {$ATOP.PSI.IO.CRIT}% for 1 minute. The computer must have been running for 4 of the last 5 minutes.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+          expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+    - uuid: c79e803be3024c18a0dd95ca567bc3af
+      name: 'PCP atop (30s): Memory of the largest process'
+      type: DEPENDENT
+      key: pcp.atop.proc.top_mem.first
+      history: '{$ATOP.HISTORY.SLOW}'
+      trends: '{$ATOP.TRENDS}'
+      units: B
+      description: Resident and swapped memory of the process that uses the most. Its name is in the item Top 5 memory consumers.
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          try {
+              var m = JSON.parse(value).metrics['proc.hog.mem'], most = 0;
+              var names = Object.keys(m);
+              if (!names.length) throw 'no process';
+              names.forEach(function (k) { most = Math.max(most, Number(m[k])); });
+              if (isNaN(most)) throw 'not a number';
+              return most * 1024;
+          } catch (error) {
+              return 'no value: ' + error;
+          }
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - '^no value: '
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: pcp.fetch[atop-slow]
+      tags:
+      - tag: component
+        value: process
+      - tag: collector
+        value: pcp
+    discovery_rules:
+    - uuid: e0b503c38f1b4a22a5192c6cf08a546c
+      name: PCP atop per-CPU core discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[kernel.percpu.cpu.user]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      description: Discovers logical CPU cores from kernel.percpu metrics.
+      item_prototypes:
+      - uuid: 94a3b21906964cfb825b7d731b6874a4
+        name: 'PCP atop CPU [{#PCP.INST}] (1s): User'
+        type: DEPENDENT
+        key: pcp.atop.percpu.user[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Per-core user CPU utilization %.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.percpu.cpu.user']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: '%'
+      - uuid: 0e5c5a8de57c419a93ce4b390a426268
+        name: 'PCP atop CPU [{#PCP.INST}] (1s): System'
+        type: DEPENDENT
+        key: pcp.atop.percpu.sys[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Per-core kernel system CPU utilization %.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.percpu.cpu.sys']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: '%'
+        trigger_prototypes:
+        - uuid: 0202f1c917374214a38290d16eb4ae89
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.percpu.sys[{#PCP.INST}],10m)>{$ATOP.CORE.SYS.WARN:"{#PCP.INST}"} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.percpu.sys[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.percpu.sys[{#PCP.INST}],5m)<=0.7*{$ATOP.CORE.SYS.WARN:"{#PCP.INST}"}
+          name: 'PCP atop CPU [{#PCP.INST}]: Processor only works for the kernel (>{$ATOP.CORE.SYS.WARN:"{#PCP.INST}"}% for 10m)'
+          opdata: 'System: {ITEM.LASTVALUE1}%'
+          priority: WARNING
+          description: 'Something keeps one processor inside the kernel: a driver in a loop, a lock that everybody wants, memory being compacted. Look at perf top -C with the number of the processor, and at dmesg for soft lockup.'
+          dependencies:
+          - name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
+            expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+            recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: afa1cd6545bc4074a75e1008c9b53e25
+        name: 'PCP atop CPU [{#PCP.INST}] (1s): I/O wait'
+        type: DEPENDENT
+        key: pcp.atop.percpu.wait[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Per-core I/O wait CPU utilization %.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.percpu.cpu.wait.total']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: '%'
+      - uuid: b9fb53aecc544917b3f61884b15b348f
+        name: 'PCP atop CPU [{#PCP.INST}] (1s): Idle'
+        type: DEPENDENT
+        key: pcp.atop.percpu.idle[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Per-core idle CPU utilization %.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.percpu.cpu.idle']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: '%'
+      trigger_prototypes:
+      - uuid: c08b14cdd85249be8d3c3bc49f70122a
+        expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.percpu.idle[{#PCP.INST}],30m)<{$ATOP.CORE.IDLE.MIN:"{#PCP.INST}"} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.percpu.idle[{#PCP.INST}],30m)*{$ATOP.FAST.INTERVAL}>=0.8*30m and avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.total,30m)<{$ATOP.CORE.TOTAL.MAX}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.percpu.idle[{#PCP.INST}],5m)>={$ATOP.CORE.IDLE.MIN:"{#PCP.INST}"}+10
+        name: 'PCP atop CPU [{#PCP.INST}]: One processor is fully busy although the others are not (for 30m)'
+        opdata: 'Idle: {ITEM.LASTVALUE1}%, total utilization: {ITEM.LASTVALUE3}%'
+        priority: WARNING
+        description: A program that uses only one processor is stuck in a loop or is too slow, and the total utilization hides it. Find it with ps -eo psr,pcpu,args --sort=-pcpu. For a processor reserved for a virtual machine, set {$ATOP.CORE.IDLE.MIN} to 0 with its name as context.
+        dependencies:
+        - name: 'PCP atop CPU [{#PCP.INST}]: Processor only works for the kernel (>{$ATOP.CORE.SYS.WARN:"{#PCP.INST}"}% for 10m)'
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.percpu.sys[{#PCP.INST}],10m)>{$ATOP.CORE.SYS.WARN:"{#PCP.INST}"} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.percpu.sys[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.percpu.sys[{#PCP.INST}],5m)<=0.7*{$ATOP.CORE.SYS.WARN:"{#PCP.INST}"}
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: deb3db5ba11744daa5934792cde3a383
+      name: PCP atop physical/NVMe disk discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[disk.dev.read]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#PCP.INST}'
+          value: '{$ATOP.DISK.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#PCP.INST}'
+          value: '{$ATOP.DISK.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      description: Discovers physical block / NVMe devices from disk.dev.read.
+      item_prototypes:
+      - uuid: 77727657443d4af58e8ae3448449691e
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Read IOPS'
+        type: DEPENDENT
+        key: pcp.atop.disk.read_iops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Read operations per second.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.read']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: dacb9a1d95904ea59f11a1109b2bee53
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Write IOPS'
+        type: DEPENDENT
+        key: pcp.atop.disk.write_iops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Write operations per second.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.write']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: 00f548b0076b48dcb5c743532ad4d8a1
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Read throughput'
+        type: DEPENDENT
+        key: pcp.atop.disk.read_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Read bytes per second.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.read_bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: ce3ace3800b84c568f61da8ce6c092c2
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Write throughput'
+        type: DEPENDENT
+        key: pcp.atop.disk.write_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Write bytes per second.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.write_bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 5fced695f3894e95b8ffdc50bfe26b62
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Average await'
+        type: DEPENDENT
+        key: pcp.atop.disk.await[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Average I/O wait+service time in ms.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.await']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: ms
+        trigger_prototypes:
+        - uuid: 74a05e97af1f47a6a6633119cfb2a0c5
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)>{$ATOP.DISK.AWAIT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.await[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+          name: 'PCP atop Disk [{#PCP.INST}]: Latency await high (>{$ATOP.DISK.AWAIT.WARN} ms)'
+          opdata: '{ITEM.LASTVALUE1} ms'
+          priority: WARNING
+          description: Average block device I/O await latency exceeded {$ATOP.DISK.AWAIT.WARN} ms for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+          - name: 'PCP atop Disk [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+            recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1m)=0
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are extremely slow (>{$ATOP.DISK.READ.MS.HIGH:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are slow (>{$ATOP.DISK.READ.MS.WARN:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Writes are slow (>{$ATOP.DISK.WRITE.MS.WARN:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+      - uuid: ecfb3a360b0c476188e60c96e6a4036e
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Read await'
+        type: DEPENDENT
+        key: pcp.atop.disk.r_await[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Average read latency in ms.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.r_await']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: ms
+        trigger_prototypes:
+        - uuid: 09f0333aa69240c199c31098853f2cd1
+          expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          name: 'PCP atop Disk [{#PCP.INST}]: Reads are extremely slow (>{$ATOP.DISK.READ.MS.HIGH:"{#PCP.INST}"}ms)'
+          opdata: 'Last read: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: 'A healthy disk never takes that long for most of its reads: it probably tries damaged sectors again and again. Check the backup, then look at dmesg and at smartctl -a. A USB stick or a shingled hard disk (SMR) can do it during a large copy.'
+          dependencies:
+          - name: 'PCP atop Disk [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+            recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1m)=0
+          tags:
+          - tag: scope
+            value: performance
+        - uuid: a4464adcab65493cbd61083dac764364
+          expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          name: 'PCP atop Disk [{#PCP.INST}]: Reads are slow (>{$ATOP.DISK.READ.MS.WARN:"{#PCP.INST}"}ms)'
+          opdata: 'Last read: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Opening files and programs is slow. Either the disk has too much to do (iotop tells for whom), or it is wearing out: look at smartctl -a and compare with the same disk elsewhere. Raise the limit for a USB disk.'
+          dependencies:
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are extremely slow (>{$ATOP.DISK.READ.MS.HIGH:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+            recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1m)=0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: b5e2f354fc904b398033b6eca67370da
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Write await'
+        type: DEPENDENT
+        key: pcp.atop.disk.w_await[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Average write latency in ms.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.w_await']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: ms
+        trigger_prototypes:
+        - uuid: 83efd3433cdb4df688636280bfaec837
+          expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          name: 'PCP atop Disk [{#PCP.INST}]: Writes are slow (>{$ATOP.DISK.WRITE.MS.WARN:"{#PCP.INST}"}ms)'
+          opdata: 'Last write: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Programs that wait for their data to be safe are held up, and what is not written yet would be lost by a power cut. Usual reasons: SSD without free blocks (run fstrim), SMR disk, disabled write cache, RAID being rebuilt.'
+          dependencies:
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are extremely slow (>{$ATOP.DISK.READ.MS.HIGH:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+            recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1m)=0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 301f368d47164804bbb9009940030a59
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Busy %'
+        type: DEPENDENT
+        key: pcp.atop.disk.util[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Percentage of time device was busy.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.util']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: '%'
+        trigger_prototypes:
+        - uuid: ee5b67ec0b1e4f0d9fb447c55d90ffe1
+          expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)>{$ATOP.DISK.UTIL.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+          name: 'PCP atop Disk [{#PCP.INST}]: Utilization high (>{$ATOP.DISK.UTIL.WARN}%)'
+          opdata: '{ITEM.LASTVALUE1}%'
+          priority: WARNING
+          description: Disk busy percentage exceeded {$ATOP.DISK.UTIL.WARN}% for 3 minutes. The computer must have been running for 4 of the last 5 minutes.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+          - name: 'PCP atop Disk [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+            recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1m)=0
+          - name: 'PCP atop Disk [{#PCP.INST}]: Latency await high (>{$ATOP.DISK.AWAIT.WARN} ms)'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)>{$ATOP.DISK.AWAIT.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.await[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.await[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are extremely slow (>{$ATOP.DISK.READ.MS.HIGH:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are slow (>{$ATOP.DISK.READ.MS.WARN:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Writes are slow (>{$ATOP.DISK.WRITE.MS.WARN:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+        - uuid: 54ae3aea0a6a48dd9ef70d51e1eddcc4
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1h)>{$ATOP.DISK.UTIL.LONG.WARN:"{#PCP.INST}"} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1h)*{$ATOP.FAST.INTERVAL}>=0.8*1h
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],5m)<=0.8*{$ATOP.DISK.UTIL.LONG.WARN:"{#PCP.INST}"}
+          name: 'PCP atop Disk [{#PCP.INST}]: Disk has been busy for a long time (>{$ATOP.DISK.UTIL.LONG.WARN:"{#PCP.INST}"}% on average for 1h)'
+          opdata: 'Busy: {ITEM.LASTVALUE1}%'
+          priority: WARNING
+          description: 'The standard alert wants every second above the limit, and a single quiet second hides it. Find the program with iotop. A scrub, a RAID check or a backup explains it. An NVMe drive can show 100% and still have room: look at its latency.'
+          dependencies:
+          - name: 'PCP atop Disk [{#PCP.INST}]: Utilization high (>{$ATOP.DISK.UTIL.WARN}%)'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)>{$ATOP.DISK.UTIL.WARN} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are slow (>{$ATOP.DISK.READ.MS.WARN:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Writes are slow (>{$ATOP.DISK.WRITE.MS.WARN:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are extremely slow (>{$ATOP.DISK.READ.MS.HIGH:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+            recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1m)=0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: a2031b02b8764ee098b85c12bd151468
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Avg queue length'
+        type: DEPENDENT
+        key: pcp.atop.disk.avg_qlen[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Average request queue depth.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.avg_qlen']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        trigger_prototypes:
+        - uuid: 3b690b296fe24fb998affe7258876a68
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.avg_qlen[{#PCP.INST}],15m)>{$ATOP.DISK.QUEUE.WARN:"{#PCP.INST}"} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.avg_qlen[{#PCP.INST}],15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.avg_qlen[{#PCP.INST}],5m)<=0.7*{$ATOP.DISK.QUEUE.WARN:"{#PCP.INST}"}
+          name: 'PCP atop Disk [{#PCP.INST}]: Requests pile up (more than {$ATOP.DISK.QUEUE.WARN:"{#PCP.INST}"} in the queue for 15m)'
+          opdata: 'Queue: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: More requests arrive than can be served, although each one is still fast enough not to be announced. Find the program with iotop, and spread or delay the work. Raise the limit for a fast drive or an array that is meant to work like this.
+          dependencies:
+          - name: 'PCP atop Disk [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+            recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1m)=0
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are extremely slow (>{$ATOP.DISK.READ.MS.HIGH:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.HIGH:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Reads are slow (>{$ATOP.DISK.READ.MS.WARN:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.r_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.READ.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          - name: 'PCP atop Disk [{#PCP.INST}]: Writes are slow (>{$ATOP.DISK.WRITE.MS.WARN:"{#PCP.INST}"}ms)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.w_await[{#PCP.INST}],10m,"gt","{$ATOP.DISK.WRITE.MS.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 40a8a63cb2414610b9a23539c6876789
+        name: 'PCP atop Disk [{#PCP.INST}] (1s): Inflight I/Os'
+        type: DEPENDENT
+        key: pcp.atop.disk.inflight[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Currently active I/O requests.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dev.inflight']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+      graph_prototypes:
+      - uuid: 536b426511cd442b88382115973dee63
+        name: 'PCP atop Disk [{#PCP.INST}]: Throughput & Utilization'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts
+            key: pcp.atop.disk.read_bps[{#PCP.INST}]
+        - sortorder: '1'
+          color: 2774A4
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts
+            key: pcp.atop.disk.write_bps[{#PCP.INST}]
+        - sortorder: '2'
+          color: F63100
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts
+            key: pcp.atop.disk.util[{#PCP.INST}]
+      trigger_prototypes:
+      - uuid: e38d13bbb1524d80837738025a9fd96a
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.inflight[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.disk.util[{#PCP.INST}],1m)=0
+        name: 'PCP atop Disk [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+        opdata: 'Waiting requests: {ITEM.LASTVALUE1}, reads per second: {ITEM.LASTVALUE2}'
+        priority: HIGH
+        description: The disk no longer answers, and the programs that use it are frozen. Look at dmesg for timeouts and resets, then at the cable, the controller and the disk. Save what can be saved from elsewhere before you restart.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 635b98d2c8f74760b178d271b3bbe6fc
+      name: PCP atop LVM / Device Mapper discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[disk.dm.read]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      description: Discovers device-mapper / LVM logical volumes when present (empty with 0 errors otherwise).
+      item_prototypes:
+      - uuid: 817260aba4364cc880bace9fd3d497eb
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Read IOPS'
+        type: DEPENDENT
+        key: pcp.atop.dm.read_iops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM read IOPS.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.read']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: 972baec4c01c489cb251b10b40486fb8
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Write IOPS'
+        type: DEPENDENT
+        key: pcp.atop.dm.write_iops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM write IOPS.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.write']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: 28a1702ed0ea45ffb2d06579b7ab843b
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Read throughput'
+        type: DEPENDENT
+        key: pcp.atop.dm.read_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM read bytes/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.read_bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 5ee70d6bff35482f84a37367e20a2caf
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Write throughput'
+        type: DEPENDENT
+        key: pcp.atop.dm.write_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM write bytes/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.write_bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1024'
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 3f73a766e22047d89a19d6859e4801d7
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Average await'
+        type: DEPENDENT
+        key: pcp.atop.dm.await[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM average await latency in ms.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.await']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: ms
+        trigger_prototypes:
+        - uuid: 7cb60eb562484977a1d7ccd6484cb70c
+          expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m,"gt","{$ATOP.DM.AWAIT.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m,"gt","{$ATOP.DM.AWAIT.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m,"gt","{$ATOP.DM.AWAIT.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          name: 'PCP atop DM [{#PCP.INST}]: Volume is slow (>{$ATOP.DM.AWAIT.WARN:"{#PCP.INST}"}ms per request)'
+          opdata: 'Last request: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Requests on this logical or encrypted volume take too long. If the disk below it is announced too, start with it. Otherwise the volume itself is the reason: snapshot that has become large, thin pool almost full (lvs), limit set on a virtual machine.'
+          dependencies:
+          - name: 'PCP atop DM [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.util[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>=99 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.util[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+            recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.util[{#PCP.INST}],1m)=0
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: ea5404d9f0504d66a01aa458c2d7214d
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Busy %'
+        type: DEPENDENT
+        key: pcp.atop.dm.util[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM busy percentage.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.util']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: '%'
+      - uuid: f4097cad1f41448794c5be33d9440926
+        name: 'PCP atop DM [{#PCP.INST}] (1s): Avg queue length'
+        type: DEPENDENT
+        key: pcp.atop.dm.avg_qlen[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: DM average queue length.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['disk.dm.avg_qlen']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        trigger_prototypes:
+        - uuid: 973a1fb856f64fb5911b3f5b61795b74
+          expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.avg_qlen[{#PCP.INST}],15m)>{$ATOP.DM.QUEUE.WARN:"{#PCP.INST}"} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.avg_qlen[{#PCP.INST}],15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.avg_qlen[{#PCP.INST}],5m)<=0.7*{$ATOP.DM.QUEUE.WARN:"{#PCP.INST}"}
+          name: 'PCP atop DM [{#PCP.INST}]: Requests pile up (more than {$ATOP.DM.QUEUE.WARN:"{#PCP.INST}"} in the queue for 15m)'
+          opdata: 'Queue: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: More requests arrive than can be served, although each one is still fast enough not to be announced. Find the program with iotop, and spread or delay the work. Raise the limit for a fast drive or an array that is meant to work like this.
+          dependencies:
+          - name: 'PCP atop DM [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+            expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.util[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>=99 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.util[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+            recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.util[{#PCP.INST}],1m)=0
+          - name: 'PCP atop DM [{#PCP.INST}]: Volume is slow (>{$ATOP.DM.AWAIT.WARN:"{#PCP.INST}"}ms per request)'
+            expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m,"gt","{$ATOP.DM.AWAIT.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}>=60 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m,"gt","{$ATOP.DM.AWAIT.WARN:\"{#PCP.INST}\"}")>=0.5*count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m,"gt","0") and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+            recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.await[{#PCP.INST}],10m,"gt","{$ATOP.DM.AWAIT.WARN:\"{#PCP.INST}\"}")*{$ATOP.FAST.INTERVAL}<20
+          tags:
+          - tag: scope
+            value: performance
+      trigger_prototypes:
+      - uuid: 4b684148977a49a7bac57e6d3c848c70
+        expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.util[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>=99 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.util[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})>0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.write_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.read_iops[{#PCP.INST}],{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})*{$ATOP.FAST.INTERVAL}>=0.8*{$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.read_iops[{#PCP.INST}],1m)+max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.write_iops[{#PCP.INST}],1m)>0 or max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.dm.util[{#PCP.INST}],1m)=0
+        name: 'PCP atop DM [{#PCP.INST}]: Requests are waiting and none completes (for {$ATOP.DISK.STUCK.TIME:"{#PCP.INST}"})'
+        opdata: 'Busy: {ITEM.LASTVALUE1}%, reads per second: {ITEM.LASTVALUE2}'
+        priority: AVERAGE
+        description: The volume no longer answers. If the disk below it is announced too, start with it. Otherwise look at lvs (a thin pool that is full keeps the writes waiting) and at dmsetup status.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: af411e5a3a3843a9b1aaa1a18d1edb3b
+      name: PCP atop network interface discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[network.interface.in.bytes]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#PCP.INST}'
+          value: '{$ATOP.NET.FILTER.MATCHES}'
+          formulaid: A
+        - macro: '{#PCP.INST}'
+          value: '{$ATOP.NET.FILTER.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+      description: Discovers network interfaces from network.interface metrics.
+      item_prototypes:
+      - uuid: 4733bb46b8584227af7fb7b4d47c2f92
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Bits received/s'
+        type: DEPENDENT
+        key: pcp.atop.net.in.bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Inbound traffic rate in bps.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.in.bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: bps
+      - uuid: c87e0b5cc0534b68a24b4139b9cf2865
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Bits sent/s'
+        type: DEPENDENT
+        key: pcp.atop.net.out.bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Outbound traffic rate in bps.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.out.bytes']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: bps
+      - uuid: 3cdf60b9342244229b92f15e10adb375
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Packets received/s'
+        type: DEPENDENT
+        key: pcp.atop.net.in.pps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Inbound packet rate.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.in.packets']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: pps
+      - uuid: faab66e6fc3a4280af677dce96e38555
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Packets sent/s'
+        type: DEPENDENT
+        key: pcp.atop.net.out.pps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Outbound packet rate.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.out.packets']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: pps
+      - uuid: 44d1656a6aa149038b58a5b2a5c5dbb3
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): RX errors/s'
+        type: DEPENDENT
+        key: pcp.atop.net.in.errors[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Inbound errors/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.in.errors']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: /s
+        trigger_prototypes:
+        - uuid: f338f3184bbd480da3ed57d89387c8a6
+          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)>0 or min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],1m)>0) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+          name: 'PCP atop NIC [{#PCP.INST}]: Interface errors detected'
+          opdata: rx={ITEM.LASTVALUE1}/s tx={ITEM.LASTVALUE2}/s
+          priority: WARNING
+          description: Network interface sustained RX or TX hardware/driver errors over 1 minute. The computer must have been running for 4 of the last 5 minutes.
+          tags:
+          - tag: scope
+            value: availability
+          dependencies:
+          - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+      - uuid: 3699af4208324c9683ee70552620bd6b
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): TX errors/s'
+        type: DEPENDENT
+        key: pcp.atop.net.out.errors[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Outbound errors/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.out.errors']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: a652e792c24145989cef7cbe0bead740
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): RX drops/s'
+        type: DEPENDENT
+        key: pcp.atop.net.in.drops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Inbound drops/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.in.drops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: /s
+        trigger_prototypes:
+        - uuid: fb6816e5251949349f9ede65ad781cd8
+          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN} or min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN}) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+          name: 'PCP atop NIC [{#PCP.INST}]: Packet drops detected'
+          opdata: rx={ITEM.LASTVALUE1}/s tx={ITEM.LASTVALUE2}/s
+          priority: WARNING
+          description: Network interface packet drops exceeded {$ATOP.NET.DROPS.WARN}/s over 1 minute. The computer must have been running for 4 of the last 5 minutes.
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'PCP atop: pmcd unreachable by Agent 2 plugin'
+            expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,2m)*{$ATOP.FAST.INTERVAL}>=60 and {$ATOP.COLLECTOR.ALERTS}=1
+      - uuid: 2b25976f48b84bb5b584fc0f0984bdf1
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): TX drops/s'
+        type: DEPENDENT
+        key: pcp.atop.net.out.drops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Outbound drops/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.out.drops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: ad36702a267140649d732331b69d5166
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Link up (IFF_UP)'
+        type: DEPENDENT
+        key: pcp.atop.net.up[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Administrative UP flag.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.up']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+      - uuid: a0d3cdf182aa464589ffa590856dac4e
+        name: 'PCP atop NIC [{#PCP.INST}] (1s): Carrier running'
+        type: DEPENDENT
+        key: pcp.atop.net.running[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: Operational carrier running flag.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.running']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        trigger_prototypes:
+        - uuid: 87620d38f274482f95c61a57af4aef38
+          expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.running[{#PCP.INST}],1h)>={$ATOP.NET.FLAPS.MAX:"{#PCP.INST}"}*2
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.running[{#PCP.INST}],30m)=0
+          name: 'PCP atop NIC [{#PCP.INST}]: Link keeps going down (>={$ATOP.NET.FLAPS.MAX:"{#PCP.INST}"} times in 1h)'
+          opdata: 'Link: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: The link is lost for a moment and comes back, and each time cuts the connections. Change the cable or the module, then try another port of the switch. For a wireless card, look at the signal and at the energy saving.
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: bd27d2472933496ba8684addad44a356
+        name: 'PCP atop NIC [{#PCP.INST}] (30s): Link speed'
+        type: DEPENDENT
+        key: pcp.atop.net.speed[{#PCP.INST}]
+        value_type: UNSIGNED
+        history: '{$ATOP.HISTORY.SLOW}'
+        trends: '{$ATOP.TRENDS}'
+        description: Interface link speed in bps.
+        master_item:
+          key: pcp.fetch[atop-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['network.interface.baudrate']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: collector
+          value: pcp
+        units: bps
+      graph_prototypes:
+      - uuid: d4561f0fa093484397c52df0d9d15892
+        name: 'PCP atop NIC [{#PCP.INST}]: Traffic'
+        graph_items:
+        - color: 1A7C11
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts
+            key: pcp.atop.net.in.bps[{#PCP.INST}]
+        - sortorder: '1'
+          color: 2774A4
+          item:
+            host: Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts
+            key: pcp.atop.net.out.bps[{#PCP.INST}]
+      trigger_prototypes:
+      - uuid: 1d434eef1f9b4792a4233313bfae0db3
+        expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1h)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],1h))*{$ATOP.FAST.INTERVAL}>={$ATOP.NET.ERRORS.MAX:"{#PCP.INST}"}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],15m))*{$ATOP.FAST.INTERVAL}<0.05*{$ATOP.NET.ERRORS.MAX:"{#PCP.INST}"}
+        name: 'PCP atop NIC [{#PCP.INST}]: Damaged frames keep coming back (>={$ATOP.NET.ERRORS.MAX:"{#PCP.INST}"} in 1h)'
+        opdata: 'Received: {ITEM.LASTVALUE1}/s, sent: {ITEM.LASTVALUE2}/s'
+        priority: WARNING
+        description: The standard alert wants errors at every second for a minute; a bad link gives them in bursts. Change the cable, then the port or the module, and look at ethtool -S.
+        dependencies:
+        - name: 'PCP atop NIC [{#PCP.INST}]: Interface errors detected'
+          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)>0 or min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],1m)>0) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: d6f263480d3a4264b6cd63bd28b1a49e
+        expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],15m))*{$ATOP.FAST.INTERVAL}>={$ATOP.NET.DROPS.MIN:"{#PCP.INST}"} and (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],15m))*100>={$ATOP.NET.DROPS.PCT:"{#PCP.INST}"}*(sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.pps[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.pps[{#PCP.INST}],15m)) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],5m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],5m))*{$ATOP.FAST.INTERVAL}<0.1*{$ATOP.NET.DROPS.MIN:"{#PCP.INST}"}
+        name: 'PCP atop NIC [{#PCP.INST}]: Packets are lost (>={$ATOP.NET.DROPS.PCT:"{#PCP.INST}"}% for 15m)'
+        opdata: 'Received: {ITEM.LASTVALUE1}/s, sent: {ITEM.LASTVALUE2}/s'
+        priority: WARNING
+        description: 'The computer throws packets away because it does not take them fast enough: transfers slow down. Look at ethtool -S and at ethtool -g (raise the size of the rings), and at the interrupts. Packets of an unknown protocol are counted too: raise the limit if a switch sends some all the time.'
+        dependencies:
+        - name: 'PCP atop NIC [{#PCP.INST}]: Packet drops detected'
+          expression: (min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN} or min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],1m)>{$ATOP.NET.DROPS.WARN}) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 4ee11aa775d8498ebb1e6b1780272be6
+        expression: (avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.bps[{#PCP.INST}],15m)>{$ATOP.NET.FULL.MIN} and avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.bps[{#PCP.INST}],15m)*100>{$ATOP.NET.FULL.PCT:"{#PCP.INST}"}*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.speed[{#PCP.INST}]) and last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.speed[{#PCP.INST}])>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.speed[{#PCP.INST}],10m)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.bps[{#PCP.INST}],15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m) or (avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.bps[{#PCP.INST}],15m)>{$ATOP.NET.FULL.MIN} and avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.bps[{#PCP.INST}],15m)*100>{$ATOP.NET.FULL.PCT:"{#PCP.INST}"}*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.speed[{#PCP.INST}]) and last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.speed[{#PCP.INST}])>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.speed[{#PCP.INST}],10m)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.bps[{#PCP.INST}],15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m)
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.speed[{#PCP.INST}],10m)=0 or (avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.bps[{#PCP.INST}],5m)*100<=({$ATOP.NET.FULL.PCT:"{#PCP.INST}"}-15)*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.speed[{#PCP.INST}]) and avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.bps[{#PCP.INST}],5m)*100<=({$ATOP.NET.FULL.PCT:"{#PCP.INST}"}-15)*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.speed[{#PCP.INST}]))
+        name: 'PCP atop NIC [{#PCP.INST}]: Link is full (>{$ATOP.NET.FULL.PCT:"{#PCP.INST}"}% of its speed for 15m)'
+        opdata: 'Received: {ITEM.LASTVALUE1}, speed: {ITEM.LASTVALUE3}'
+        priority: WARNING
+        description: 'Everything that uses this link slows down. Find the program with iftop or nethogs. If a copy or a backup is expected, limit its rate or move it to the night. A gigabit card that works at 100 Mbit/s is quickly full: look at ethtool and at the cable.'
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 327f94dafbdd4970b61e72ebb90e494d
+      name: PCP atop NFS client mount discovery
+      type: ZABBIX_PASSIVE
+      key: pcp.discovery[nfsclient.bytes.read.server]
+      delay: '{$ATOP.LLD.INTERVAL}'
+      lifetime: '{$ATOP.LLD.LIFETIME}'
+      description: Discovers active NFS client mounts when nfsclient PMDA is enabled (empty with 0 errors otherwise).
+      item_prototypes:
+      - uuid: fdcd07dfda7a43509bbb3e0a0cfdbd74
+        name: 'PCP atop NFS [{#PCP.INST}] (1s): Read throughput'
+        type: DEPENDENT
+        key: pcp.atop.nfs.read_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: NFS server read bytes/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.bytes.read.server']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 96317d7aebb8446eaaf8d606b41969c7
+        name: 'PCP atop NFS [{#PCP.INST}] (1s): Write throughput'
+        type: DEPENDENT
+        key: pcp.atop.nfs.write_bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$ATOP.HISTORY.FAST}'
+        trends: '{$ATOP.TRENDS}'
+        description: NFS server write bytes/s.
+        master_item:
+          key: pcp.fetch[atop-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.bytes.write.server']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: B/s
+    macros:
+    - macro: '{$ATOP.FAST.INTERVAL}'
+      value: 1s
+      description: Polling interval for fast atop-style telemetry.
+    - macro: '{$ATOP.SLOW.INTERVAL}'
+      value: 30s
+      description: Polling interval for slow inventory and top consumers.
+    - macro: '{$ATOP.LLD.INTERVAL}'
+      value: 1m
+      description: Low-level discovery interval for CPUs, disks, NICs, and mounts.
+    - macro: '{$ATOP.LLD.LIFETIME}'
+      value: 7d
+      description: Retention period for lost discovered resources.
+    - macro: '{$ATOP.LLD.HEARTBEAT}'
+      value: 1h
+      description: Discard-unchanged heartbeat for static hardware inventory.
+    - macro: '{$ATOP.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast (1s) metrics.
+    - macro: '{$ATOP.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow (30s) metrics.
+    - macro: '{$ATOP.TRENDS}'
+      value: 1095d
+      description: Trends retention period (3 years).
+    - macro: '{$ATOP.CPU.WARN}'
+      value: '90'
+      description: Warning threshold (%) for total CPU utilization over 3m.
+    - macro: '{$ATOP.IOWAIT.WARN}'
+      value: '25'
+      description: Warning threshold (%) for CPU I/O wait over 3m.
+    - macro: '{$ATOP.LOAD.PER_CPU.WARN}'
+      value: '1.5'
+      description: Warning load1 / logical CPU multiplier over 5m.
+    - macro: '{$ATOP.MEM.AVAIL.PCT.CRIT}'
+      value: '10'
+      description: Critical threshold (%) for minimum available physical memory.
+    - macro: '{$ATOP.SWAP.OUT.WARN}'
+      value: '50'
+      description: Warning threshold (pages/s) for swap page-out activity.
+    - macro: '{$ATOP.PSI.CPU.WARN}'
+      value: '25'
+      description: Warning threshold (%) for PSI cpu.some.avg10.
+    - macro: '{$ATOP.PSI.MEM.CRIT}'
+      value: '10'
+      description: Critical threshold (%) for PSI memory.full.avg10.
+    - macro: '{$ATOP.PSI.IO.CRIT}'
+      value: '25'
+      description: Critical threshold (%) for PSI io.full.avg10.
+    - macro: '{$ATOP.PROC.BLOCKED.WARN}'
+      value: '8'
+      description: Warning threshold for uninterruptible D-state processes.
+    - macro: '{$ATOP.PROC.ZOMBIE.WARN}'
+      value: '20'
+      description: Info threshold for zombie (defunct) processes.
+    - macro: '{$ATOP.DISK.UTIL.WARN}'
+      value: '90'
+      description: Warning threshold (%) for disk busy utilization over 3m.
+    - macro: '{$ATOP.DISK.AWAIT.WARN}'
+      value: '40'
+      description: Warning threshold (ms) for disk average await latency over 3m.
+    - macro: '{$ATOP.NET.DROPS.WARN}'
+      value: '10'
+      description: Warning threshold (pkt/s) for NIC RX/TX drops.
+    - macro: '{$ATOP.DISK.FILTER.MATCHES}'
+      value: .*
+      description: Regex of physical block devices to discover.
+    - macro: '{$ATOP.DISK.FILTER.NOT_MATCHES}'
+      value: ^(loop|ram|zram|sr)[0-9]*$
+      description: Regex of pseudo block devices to exclude.
+    - macro: '{$ATOP.NET.FILTER.MATCHES}'
+      value: .*
+      description: Regex of network interfaces to discover.
+    - macro: '{$ATOP.NET.FILTER.NOT_MATCHES}'
+      value: ^lo$
+      description: Regex of network interfaces to exclude.
+    - macro: '{$ATOP.COLLECTOR.ALERTS}'
+      value: '1'
+      description: 'Set it to 0 on a host that also has linux-workstation-pcp: that template already announces the failures of pmcd, and one failure would open two alerts.'
+    - macro: '{$ATOP.NODATA.SLOW}'
+      value: 5m
+      description: Time without slow values, while the computer is running, before the alert.
+    - macro: '{$ATOP.NODATA.KERNEL}'
+      value: 2m
+      description: Time without kernel or process values, while pmcd answers, before the alert.
+    - macro: '{$ATOP.FAST.VALUES.MIN}'
+      value: '90'
+      description: Warning threshold for the share of the expected fast values received, in %.
+    - macro: '{$ATOP.FAST.VALUES.OFF}'
+      value: '50'
+      description: Share of the expected fast values, in %, under which the computer is taken as switched off or asleep during a part of the time.
+    - macro: '{$ATOP.FETCH.SLOW.MS}'
+      value: '1000'
+      description: A fast reading that takes longer than this, in ms, means that pmcd was blocked.
+    - macro: '{$ATOP.FETCH.SLOW.COUNT}'
+      value: '5'
+      description: Warning threshold for the number of blocked readings within 10 minutes.
+    - macro: '{$ATOP.PMCD.LOST.MAX}'
+      value: '5'
+      description: Warning threshold for the number of times pmcd was lost and came back within 1 hour.
+    - macro: '{$ATOP.PSI.CPU.HIGH}'
+      value: '75'
+      description: Average threshold for the share of the time during which a task waits for a processor (PSI cpu.some), in %, over 15 minutes.
+    - macro: '{$ATOP.PSI.MEM.SOME.WARN}'
+      value: '10'
+      description: Warning threshold for the share of the time during which a task waits for memory (PSI memory.some), in %, over 10 minutes.
+    - macro: '{$ATOP.PSI.IO.SOME.WARN}'
+      value: '60'
+      description: Warning threshold for the share of the time during which a task waits for storage (PSI io.some), in %, over 30 minutes.
+    - macro: '{$ATOP.CPU.STEAL.WARN}'
+      value: '10'
+      description: Warning threshold for the processor time that the hypervisor gives to others, in %, over 15 minutes.
+    - macro: '{$ATOP.CPU.INTR.WARN}'
+      value: '30'
+      description: Warning threshold for the processor time spent on interrupts, in %, over 10 minutes.
+    - macro: '{$ATOP.CORE.IDLE.MIN}'
+      value: '5'
+      description: A processor whose idle time stays under this, in %, over 30 minutes is taken as fully busy. Accepts the processor name as context; 0 disables the alert.
+    - macro: '{$ATOP.CORE.TOTAL.MAX}'
+      value: '50'
+      description: 'Total processor utilization, in %, above which one busy processor is not announced: the whole computer is working.'
+    - macro: '{$ATOP.CORE.SYS.WARN}'
+      value: '80'
+      description: Warning threshold for the time that one processor spends in the kernel, in %, over 10 minutes. Accepts the processor name as context.
+    - macro: '{$ATOP.LOAD.PER_CPU.HIGH}'
+      value: '4'
+      description: Average threshold for the 5-minute load average per logical processor, during 15 minutes.
+    - macro: '{$ATOP.HOG.MEM.PCT.WARN}'
+      value: '75'
+      description: Warning threshold for the memory (resident and swapped) of the largest process, in % of the physical memory, over 15 minutes.
+    - macro: '{$ATOP.PROC.STUCK.MIN}'
+      value: '1'
+      description: Number of blocked processes (state D) that must be reached at every reading for {$ATOP.PROC.STUCK.TIME}. Raise it if a driver always keeps some.
+    - macro: '{$ATOP.PROC.STUCK.TIME}'
+      value: 30m
+      description: Time during which processes are blocked at every reading before the alert.
+    - macro: '{$ATOP.PROC.BLOCKED.HIGH}'
+      value: '50'
+      description: Average threshold for the number of blocked processes (state D) during 5 minutes.
+    - macro: '{$ATOP.PROC.ZOMBIE.HIGH}'
+      value: '200'
+      description: Warning threshold for the number of zombie processes during 10 minutes.
+    - macro: '{$ATOP.PROC.GROWTH.MAX}'
+      value: '1000'
+      description: Warning threshold for the number of processes gained within 1 hour.
+    - macro: '{$ATOP.NFS.CLIENT.RETRANS.MIN}'
+      value: '5'
+      description: Number of NFS requests sent again within 15 minutes under which nothing is said.
+    - macro: '{$ATOP.NFS.CLIENT.RETRANS.PCT}'
+      value: '5'
+      description: Average threshold for the share of the NFS requests sent again within 15 minutes, in %.
+    - macro: '{$ATOP.NFS.SERVER.ERRORS.MIN}'
+      value: '60'
+      description: Number of NFS requests refused by this server within 10 minutes under which nothing is said.
+    - macro: '{$ATOP.NFS.SERVER.ERRORS.PCT}'
+      value: '5'
+      description: Warning threshold for the share of the NFS requests refused by this server within 10 minutes, in %.
+    - macro: '{$ATOP.DISK.STUCK.TIME}'
+      value: 3m
+      description: Time during which requests wait and none completes before the alert. Accepts the disk or volume name as context.
+    - macro: '{$ATOP.DISK.READ.MS.WARN}'
+      value: '200'
+      description: Warning threshold for the time taken by a read, in ms. Accepts the disk name as context.
+    - macro: '{$ATOP.DISK.READ.MS.HIGH}'
+      value: '1000'
+      description: Average threshold for the time taken by a read, in ms. Accepts the disk name as context.
+    - macro: '{$ATOP.DISK.WRITE.MS.WARN}'
+      value: '1000'
+      description: Warning threshold for the time taken by a write, in ms. Many writes wait together, so it is normally longer than for the reads. Accepts the disk name as context.
+    - macro: '{$ATOP.DISK.QUEUE.WARN}'
+      value: '64'
+      description: Warning threshold for the average number of requests in the queue of a disk, over 15 minutes. Accepts the disk name as context.
+    - macro: '{$ATOP.DISK.UTIL.LONG.WARN}'
+      value: '90'
+      description: Warning threshold for the time during which a disk is busy, in %, over 1 hour. Accepts the disk name as context.
+    - macro: '{$ATOP.DM.AWAIT.WARN}'
+      value: '1000'
+      description: Warning threshold for the time taken by a request on a logical volume, in ms. Accepts the volume name as context.
+    - macro: '{$ATOP.DM.QUEUE.WARN}'
+      value: '128'
+      description: Warning threshold for the average number of requests in the queue of a logical volume, over 15 minutes. Accepts the volume name as context.
+    - macro: '{$ATOP.NET.ERRORS.MAX}'
+      value: '100'
+      description: Warning threshold for the number of damaged frames within 1 hour. Accepts the interface name as context.
+    - macro: '{$ATOP.NET.DROPS.PCT}'
+      value: '1'
+      description: Warning threshold for the share of the packets dropped within 15 minutes, in %. Accepts the interface name as context.
+    - macro: '{$ATOP.NET.DROPS.MIN}'
+      value: '1000'
+      description: Number of packets dropped within 15 minutes under which nothing is said. Accepts the interface name as context.
+    - macro: '{$ATOP.NET.FULL.PCT}'
+      value: '90'
+      description: Warning threshold for the use of the link, in % of its speed, over 15 minutes. Accepts the interface name as context.
+    - macro: '{$ATOP.NET.FULL.MIN}'
+      value: 5M
+      description: Traffic, in bit/s, under which the use of the link is not judged. Interfaces without a known speed (Wi-Fi) are never judged.
+    - macro: '{$ATOP.NET.FLAPS.MAX}'
+      value: '5'
+      description: Warning threshold for the number of times the link was lost and came back within 1 hour. Accepts the interface name as context.
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux-pcp-atop
+    - tag: collector
+      value: zabbix-agent2-plugin-pcp
+  triggers:
+  - uuid: 805eb785b0d7413090a096fcd8da3371
+    expression: nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.idle,{$ATOP.NODATA.KERNEL})=1 and nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,1m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,{$ATOP.NODATA.KERNEL},"eq","1")*{$ATOP.FAST.INTERVAL}>=0.5*{$ATOP.NODATA.KERNEL} and {$ATOP.COLLECTOR.ALERTS}=1
+    name: 'PCP atop: Kernel values are missing although pmcd answers'
+    opdata: 'Last idle time: {ITEM.LASTVALUE1}%'
+    priority: AVERAGE
+    description: 'The linux module of pmcd has stopped: processors, memory, disks and network are no longer watched. Look at its log in /var/log/pcp/pmcd/, then run systemctl restart pmcd.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 600fb7816afd474c965abba20f2ddb53
+    expression: nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.total,{$ATOP.NODATA.KERNEL})=1 and nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,1m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,{$ATOP.NODATA.KERNEL},"eq","1")*{$ATOP.FAST.INTERVAL}>=0.5*{$ATOP.NODATA.KERNEL}
+    name: 'PCP atop: Process values are missing although pmcd answers'
+    opdata: 'Last number of processes: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'The proc module of pmcd has stopped: blocked and zombie processes and the largest consumers are no longer watched. Look at its log in /var/log/pcp/pmcd/, then run systemctl restart pmcd.'
+    dependencies:
+    - name: 'PCP atop: Kernel values are missing although pmcd answers'
+      expression: nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.idle,{$ATOP.NODATA.KERNEL})=1 and nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,1m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,{$ATOP.NODATA.KERNEL},"eq","1")*{$ATOP.FAST.INTERVAL}>=0.5*{$ATOP.NODATA.KERNEL} and {$ATOP.COLLECTOR.ALERTS}=1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 3d9d0b141e084974990fb8433c2d25eb
+    expression: nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.kernel.uptime,{$ATOP.NODATA.SLOW})=1 and nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,1m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.idle,{$ATOP.NODATA.SLOW})*{$ATOP.FAST.INTERVAL}>=0.5*{$ATOP.NODATA.SLOW}
+    name: 'PCP atop: Slow values stopped arriving (nothing for {$ATOP.NODATA.SLOW})'
+    opdata: 'Last uptime: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'Fast values still arrive, but the largest consumers of processor and memory and the speed of the links are unknown. Either atop-slow.metrics is missing from /etc/zabbix/pcp-profiles/, or reading every process takes longer than the timeout of Zabbix (3s by default): raise the timeout of the item.'
+    dependencies:
+    - name: 'PCP atop: Kernel values are missing although pmcd answers'
+      expression: nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.cpu.util.idle,{$ATOP.NODATA.KERNEL})=1 and nodata(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,1m)=0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,{$ATOP.NODATA.KERNEL},"eq","1")*{$ATOP.FAST.INTERVAL}>=0.5*{$ATOP.NODATA.KERNEL} and {$ATOP.COLLECTOR.ALERTS}=1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 60cb1831d48140c5ac16265c72ebf96e
+    expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.load.5m,15m)>{$ATOP.LOAD.PER_CPU.HIGH}*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu,1d)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.load.5m,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu,1d)=0 or last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.load.5m)<=0.7*{$ATOP.LOAD.PER_CPU.HIGH}*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.hinv.ncpu)
+    name: 'PCP atop: Load has stayed very high (>{$ATOP.LOAD.PER_CPU.HIGH} per processor for 15m)'
+    opdata: 'Load: {ITEM.LASTVALUE1}, processors: {ITEM.LASTVALUE2}'
+    priority: AVERAGE
+    description: 'Far more programs want to work, or are blocked, than there are processors. If the processors are busy, find the program with top. If they are idle, programs are blocked by storage: ps -eo state,wchan:30,args | grep ^D.'
+    dependencies:
+    - name: 'PCP atop: Programs wait for a processor most of the time (>{$ATOP.PSI.CPU.HIGH}% for 15m)'
+      expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)>{$ATOP.PSI.CPU.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+      recovery_expression: avg(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.cpu.some.60s,5m)<=0.8*{$ATOP.PSI.CPU.HIGH}
+    - name: 'PCP atop: Very many processes are blocked (>{$ATOP.PROC.BLOCKED.HIGH} for 5m)'
+      expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)>{$ATOP.PROC.BLOCKED.HIGH} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+      recovery_expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.blocked,2m)<{$ATOP.PROC.BLOCKED.HIGH}/2
+    - name: 'PCP atop: I/O PSI full stall critical'
+      expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)>{$ATOP.PSI.IO.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.io.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: 1e2f9bf5a8e3458b9a4d472b4fd6faf8
+    expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.top_mem.first,15m)*100>{$ATOP.HOG.MEM.PCT.WARN}*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.total) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.total,10m)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.top_mem.first,15m)*{$ATOP.SLOW.INTERVAL}>=0.8*15m
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.total,10m)=0 or last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.proc.top_mem.first)*100<=({$ATOP.HOG.MEM.PCT.WARN}-5)*last(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.total)
+    name: 'PCP atop: One process uses most of the memory (>{$ATOP.HOG.MEM.PCT.WARN}% for 15m)'
+    opdata: 'Largest process: {ITEM.LASTVALUE1}, memory of the computer: {ITEM.LASTVALUE2}'
+    priority: WARNING
+    description: 'It may be a leak: the kernel will end up killing a program, not always this one. Its name is in the item Top 5 memory consumers. Look at the graph: memory that only goes up is a leak, restart the program. For a database or a virtual machine sized that way, raise the limit.'
+    dependencies:
+    - name: 'PCP atop: Available memory critically low (<{$ATOP.MEM.AVAIL.PCT.CRIT}%)'
+      expression: max(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)<{$ATOP.MEM.AVAIL.PCT.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,3m)*{$ATOP.FAST.INTERVAL}>=0.6*3m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.mem.available.pct,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+    - name: 'PCP atop: Memory PSI full stall critical'
+      expression: min(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,1m)>{$ATOP.PSI.MEM.CRIT} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,1m)*{$ATOP.FAST.INTERVAL}>=0.6*1m and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.psi.memory.full.10s,5m)*{$ATOP.FAST.INTERVAL}>=0.8*5m
+    tags:
+    - tag: scope
+      value: capacity
+  - uuid: dd140a96e5184274aa79ae558a031a59
+    expression: sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,15m)*{$ATOP.FAST.INTERVAL}>={$ATOP.NFS.CLIENT.RETRANS.MIN} and sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,15m)*100>={$ATOP.NFS.CLIENT.RETRANS.PCT}*sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.ops,15m) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.ops,15m)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,10m)*{$ATOP.FAST.INTERVAL}<1
+    name: 'PCP atop: NFS servers answer too late or not at all (>={$ATOP.NFS.CLIENT.RETRANS.PCT}% of the requests sent again in 15m)'
+    opdata: 'Sent again per second: {ITEM.LASTVALUE1}, requests per second: {ITEM.LASTVALUE3}'
+    priority: AVERAGE
+    description: 'This computer sends NFS requests again because no answer came. Programs that use the share are frozen, and a session can be too. The counter covers all the shares: find the one that does not answer with nfsstat -m and ping. It closes about 15 minutes after the return of the server.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 541162805c96426ea610184706031959
+    expression: sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.server.errors,10m)*{$ATOP.FAST.INTERVAL}>={$ATOP.NFS.SERVER.ERRORS.MIN} and sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.server.errors,10m)*100>={$ATOP.NFS.SERVER.ERRORS.PCT}*sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.server.ops,10m) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.server.ops,10m)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.server.errors,10m)*{$ATOP.FAST.INTERVAL}>=0.8*10m
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.server.errors,10m)*{$ATOP.FAST.INTERVAL}<0.5*{$ATOP.NFS.SERVER.ERRORS.MIN}
+    name: 'PCP atop: This NFS server refuses requests (>={$ATOP.NFS.SERVER.ERRORS.PCT}% in 10m)'
+    opdata: 'Refused per second: {ITEM.LASTVALUE1}, requests per second: {ITEM.LASTVALUE3}'
+    priority: WARNING
+    description: 'The server throws requests away before reading them: client that is not allowed, wrong or expired identity (Kerberos), damaged or unknown request. Look at the log of the kernel and at exportfs -v; nfsstat -s gives the reason (badauth, badclnt, badfmt).'
+    tags:
+    - tag: scope
+      value: availability

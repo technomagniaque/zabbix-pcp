@@ -1,0 +1,9 @@
+# Slow PCP metrics profile (30s) for atop-style system telemetry via zabbix-agent2-plugin-pcp
+# Deploy to: /etc/zabbix/pcp-profiles/atop-slow.metrics
+hinv.ncpu
+hinv.ndisk
+hinv.ninterface
+kernel.all.uptime
+network.interface.baudrate
+proc.hog.cpu
+proc.hog.mem

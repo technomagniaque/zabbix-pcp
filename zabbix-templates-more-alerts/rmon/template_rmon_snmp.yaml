@@ -1,0 +1,1958 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: 36bff6c29af64692839d077febfc7079
+    name: Templates/Network devices
+  templates:
+  - uuid: 0ca5836fd5dc4649a142c7e6919cf1ce
+    template: RMON by SNMP extended alerts
+    name: RMON by SNMP extended alerts
+    description: |
+      Extended alerts version of "RMON by SNMP": same items and same keys, more alerts.
+      Link this version OR the standard one to a host, never both (duplicate keys).
+
+      Tell it which ports always carry traffic: {$RMON.IF.CRITICAL}, set to 1 with the interface name as context.
+      Set {$RMON.INTERVAL.FAST} according to the device size (default 5s, see README).
+
+      Author: technomagniaque
+      License: MIT
+      Template version: 7.0-1
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Network devices
+    items:
+    - uuid: 2359503b08584fe18df8210f4771db40
+      name: 'RMON: Ports with traffic'
+      key: rmon.ether.active.ports
+      history: 7d
+      description: Number of ports whose last packet rate, read within 2 minutes, is above 0.
+      type: CALCULATED
+      delay: 1m
+      params: count(last_foreach(//rmon.ether.pkts.rate[*],2m),"gt",0)
+      tags:
+      - tag: component
+        value: network
+      - tag: rmon
+        value: status
+    - uuid: 14bfcd91b9f448b9a1a38a3fef959530
+      name: 'RMON: Get etherStats control data'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.16.1.1.1.2,1.3.6.1.2.1.16.1.1.1.20,1.3.6.1.2.1.16.1.1.1.21,1.3.6.1.2.1.16.1.7.1.4,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.31.1.1.1.18,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.2.1.2.2.1.5]
+      key: rmon.ether.control.get
+      delay: '{$RMON.INTERVAL.SLOW}'
+      history: '0'
+      value_type: TEXT
+      description: 'Master item: etherStats control columns (data source, owner, status), presence of HC-RMON 64-bit counters, IF-MIB names and speeds. Feeds the discovery rule.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 6d4f5efa2c154348af1620cf5c7f4868
+      name: 'RMON: etherStats entries'
+      type: DEPENDENT
+      key: rmon.ether.entries
+      delay: '0'
+      history: 7d
+      description: Number of etherStats entries returned by the statistics walk. Kept at least once a minute so that 'nodata' works.
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          // Number of etherStats entries in the walk (rows that expose etherStatsPkts).
+          var re = /^\.?1\.3\.6\.1\.2\.1\.16\.1\.1\.1\.5\.\d+\s*=/, lines = value.split('\n'), c = 0, i;
+          for (i = 0; i < lines.length; i++) {
+              if (re.test(lines[i])) {
+                  c++;
+              }
+          }
+          return c;
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1m
+      master_item:
+        key: rmon.ether.stats.get
+      tags:
+      - tag: component
+        value: network
+      - tag: rmon
+        value: status
+      triggers:
+      - uuid: 52d1f4de06da490ab4044cef01c9072f
+        expression: last(/RMON by SNMP extended alerts/rmon.ether.entries)=0
+        name: 'RMON: etherStatsTable is empty'
+        opdata: 'Entries: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: The device answers SNMP but has no etherStats entry. Many switches need RMON statistics to be enabled per port (e.g. 'rmon collection stats <n>').
+        dependencies:
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        - name: 'RMON: All etherStats entries have disappeared'
+          expression: count(/RMON by SNMP extended alerts/rmon.ether.entries,10m)>=3 and count(/RMON by SNMP extended alerts/rmon.ether.entries,10m,"gt","0")=0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,1d:now-10m,"gt","0")>0
+        tags:
+        - tag: scope
+          value: notice
+      - uuid: bcec441f6e294236a5a83909c4acda9f
+        expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        name: 'RMON: No statistics data'
+        event_name: 'RMON: No statistics data for {$RMON.NODATA.TIMEOUT}'
+        priority: WARNING
+        description: 'The etherStatsTable walk returned nothing for {$RMON.NODATA.TIMEOUT}: SNMP unreachable, wrong community/credentials, ACL, or RMON disabled. All per-interface RMON triggers depend on this one.'
+        tags:
+        - tag: scope
+          value: availability
+        dependencies:
+        - name: 'RMON: Statistics have stopped although the device answers'
+          expression: count(/RMON by SNMP extended alerts/rmon.ether.entries,10m)=0 and count(/RMON by SNMP extended alerts/rmon.system.uptime[sysUpTime.0],10m)>=8
+      - uuid: 48809317adc04d16ad3cb00310fccbe2
+        expression: count(/RMON by SNMP extended alerts/rmon.ether.entries,10m)>=3 and count(/RMON by SNMP extended alerts/rmon.ether.entries,10m,"gt","0")=0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,1d:now-10m,"gt","0")>0
+        name: 'RMON: All etherStats entries have disappeared'
+        event_name: 'RMON: etherStatsTable became empty (it had entries within the last 24h)'
+        opdata: 'Entries: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'The device had RMON entries and has none now: no storm and no error is seen any more. Most often it restarted without a saved configuration, or RMON was switched off. Enable the statistics of each port again and save the configuration. Closes by itself after 24 hours if this was wanted.'
+        manual_close: 'YES'
+        dependencies:
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: b019931f28f94706bd4367394b84b264
+        expression: count(/RMON by SNMP extended alerts/rmon.ether.entries,15m,"gt","0")>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,1d:now-15m)>0 and max(/RMON by SNMP extended alerts/rmon.ether.entries,15m)<max(/RMON by SNMP extended alerts/rmon.ether.entries,1d:now-15m)
+        name: 'RMON: Fewer etherStats entries than before'
+        event_name: 'RMON: Fewer etherStats entries than within the last 24h'
+        opdata: 'Entries: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'Some ports are no longer watched: a member of the stack or a line card is lost, or the RMON configuration of these ports was removed. Compare the ports of Latest data with the device. Closes by itself after 24 hours if this was wanted.'
+        manual_close: 'YES'
+        dependencies:
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        - name: 'RMON: All etherStats entries have disappeared'
+          expression: count(/RMON by SNMP extended alerts/rmon.ether.entries,10m)>=3 and count(/RMON by SNMP extended alerts/rmon.ether.entries,10m,"gt","0")=0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,1d:now-10m,"gt","0")>0
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: e7e5e7027cfd484aae5ba921c3731707
+        expression: '{$RMON.INTERVAL.FAST}<=30 and count(/RMON by SNMP extended alerts/rmon.ether.entries,20m)>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,20m)<12 and count(/RMON by SNMP extended alerts/rmon.ether.entries,20m:now-20m)>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,20m:now-20m)<12 and count(/RMON by SNMP extended alerts/rmon.ether.entries,20m:now-40m)>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,20m:now-40m)<12'
+        name: 'RMON: Statistics arrive with holes'
+        event_name: 'RMON: More than 40% of the statistics are missing in each part of the last hour'
+        opdata: 'Entries: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The device does not answer the walk in time, again and again: short storms and errors are missed, and the rates are averages over longer times. Time one walk with snmpbulkwalk, then raise {$RMON.INTERVAL.FAST} above three times that duration. If the walk is short, look for lost packets on the way to the device.'
+        dependencies:
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 25b140d7e0dd428590ce830d5bd1966c
+      name: 'RMON: Ports with frame errors'
+      key: rmon.ether.errors.ports
+      history: 7d
+      description: Number of ports whose frame errors, averaged over 5 minutes, are above {$RMON.CRC.WARN}.
+      type: CALCULATED
+      delay: 1m
+      params: count(avg_foreach(//rmon.ether.errors.rate[*],5m),"gt",{$RMON.CRC.WARN})
+      tags:
+      - tag: component
+        value: network
+      - tag: rmon
+        value: status
+    - uuid: 5f12ebaf356c4ce5b1a3905d7262f07f
+      name: 'RMON: Get etherStats data'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.16.1.1.1,1.3.6.1.2.1.16.1.7.1]
+      key: rmon.ether.stats.get
+      delay: '{$RMON.INTERVAL.FAST}'
+      history: '0'
+      value_type: TEXT
+      description: 'Master item: one SNMP bulk walk of etherStatsTable (RFC 2819) and etherStatsHighCapacityTable (RFC 3273; ignored when absent). Every rate item is a dependent item of this walk: one SNMP exchange per interval for the whole device.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 50dcc3dc921a413798b4638c2398784c
+      name: 'RMON: Ports with a high broadcast rate'
+      key: rmon.ether.storm.ports
+      history: 7d
+      description: Number of ports whose broadcast rate, averaged over 2 minutes, is above {$RMON.BCAST.PPS.WARN}.
+      type: CALCULATED
+      delay: 30s
+      params: count(avg_foreach(//rmon.ether.bcast.rate[*],2m),"gt",{$RMON.BCAST.PPS.WARN})
+      tags:
+      - tag: component
+        value: network
+      - tag: rmon
+        value: status
+    - uuid: fd4a11ace6e64338b5a9745ac5be451d
+      name: 'RMON: Device uptime'
+      key: rmon.system.uptime[sysUpTime.0]
+      history: 7d
+      description: |-
+        MIB: SNMPv2-MIB sysUpTime
+        Time since the SNMP agent of the device started. It proves that the device still answers when the statistics walk does not.
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      delay: 1m
+      units: uptime
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: network
+      - tag: rmon
+        value: status
+    discovery_rules:
+    - uuid: 74d789a774444417bb6746da83235e26
+      name: RMON etherStats discovery
+      type: DEPENDENT
+      key: rmon.ether.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFNAME}'
+          value: '{$RMON.LLD.FILTER.IFNAME.MATCHES}'
+          formulaid: A
+        - macro: '{#IFNAME}'
+          value: '{$RMON.LLD.FILTER.IFNAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+        - macro: '{#RMON.STATUS}'
+          value: '{$RMON.LLD.FILTER.STATUS.MATCHES}'
+          formulaid: C
+      description: Discovers the rows of etherStatsTable (RFC 2819) and maps etherStatsDataSource (ifIndex.N) to the IF-MIB interface name, alias and speed. Uses HC-RMON-MIB (RFC 3273) 64-bit counters for octets, packets and frame-size buckets when the device implements them, 32-bit RMON-MIB counters otherwise.
+      item_prototypes:
+      - uuid: 20f55846d1114f979f3cb96dcd20d343
+        name: 'RMON [{#IFNAME}]: Broadcast packets'
+        type: DEPENDENT
+        key: rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsBroadcastPkts (Counter32)
+          Good packets per second directed to the broadcast address.
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: storm
+        trigger_prototypes:
+        - uuid: 53914a9cca1e4a6689ddcb196d0493a1
+          expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}=1 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-1w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-2w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-3w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-4w)>0 and count(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],15m)>0 and trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.BCAST.MIN:"{#IFNAME}"} and trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-4w)) and avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.BCAST.MIN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-4w))'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}<>1 or count(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],15m)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-1w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-2w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-3w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-4w)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.BCAST.MIN:"{#IFNAME}"} or avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],1h:now/h-4w))'
+          name: 'RMON [{#IFNAME}]: Abnormal broadcast rate compared to previous weeks'
+          event_name: 'RMON [{#IFNAME}]: Abnormal broadcast rate (last hour >{$RMON.ANOMALY.RATIO:"{#IFNAME}"} times the highest of the same hours of the last 4 weeks)'
+          priority: WARNING
+          description: 'The average broadcast rate of the last full hour and of the last 15 minutes is far above each of the same hours of the last 4 weeks. It is not always a failure: a large copy, a first backup or a new device does it too. Find what started at that time on this port. Needs 4 weeks of history. Closes when the rate is back, by hand if it is explained, and {$RMON.ANOMALY.CONTROL} set to 0 for this port switches it off.'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: performance
+          - tag: type
+            value: anomaly
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: High broadcast rate'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PPS.WARN:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PPS.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PCT.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          - name: 'RMON [{#IFNAME}]: Broadcast rate is higher than all the last 7 days'
+            expression: trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],168h:now/h-24h)>=24 and avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],10m)>{$RMON.BCAST.PEAK.MIN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],10m)>trendmax(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],168h:now/h-24h)
+            recovery_expression: trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],168h:now/h-24h)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],10m)<=0.8*{$RMON.BCAST.PEAK.MIN:"{#IFNAME}"} or avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],10m)<=0.8*trendmax(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],168h:now/h-24h)
+        - uuid: f10211a00d1e427cadddd2eb55e9e383
+          expression: trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],168h:now/h-24h)>=24 and avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],10m)>{$RMON.BCAST.PEAK.MIN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],10m)>trendmax(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],168h:now/h-24h)
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: trendcount(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],168h:now/h-24h)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],10m)<=0.8*{$RMON.BCAST.PEAK.MIN:"{#IFNAME}"} or avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],10m)<=0.8*trendmax(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],168h:now/h-24h)
+          name: 'RMON [{#IFNAME}]: Broadcast rate is higher than all the last 7 days'
+          event_name: 'RMON [{#IFNAME}]: Broadcast rate is higher than all the last 7 days (>{$RMON.BCAST.PEAK.MIN:"{#IFNAME}"} pps for 10m)'
+          opdata: 'Broadcast: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Not a storm yet, but the average of 10 minutes is above the highest reading of the week. Look for a new or failing device that floods the network, or for the start of a loop. Capture some packets on this port to read the source address. If this is the new normal, the alert closes within a day.
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: High broadcast rate'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PPS.WARN:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PPS.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PCT.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: 6f049f2bb51c4c61a2bbd5a33dbf0bf0
+        name: 'RMON [{#IFNAME}]: Traffic'
+        type: DEPENDENT
+        key: rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: bps
+        description: |-
+          MIB: RMON-MIB etherStatsOctets / HC-RMON-MIB etherStatsHighCapacityOctets
+          Bits per second seen by the RMON probe on this segment (frame bits, FCS included, preamble excluded). Counter wraps are discarded by 'Change per second'.
+          Counter width for this entry: {#RMON.COUNTER.BITS}-bit (64 = HC-RMON-MIB etherStatsHighCapacityTable, 32 = RMON-MIB etherStatsTable).
+          etherStats entry {#SNMPINDEX}, data source {#RMON.DATASOURCE}, owner '{#RMON.OWNER}'.
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RMON.OID.OCTETS}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: traffic
+        trigger_prototypes:
+        - uuid: dae5a3e8fae24dc79971251d160e77f2
+          expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}=1 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w)>0 and count(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)>0 and trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.BITS.MIN:"{#IFNAME}"} and trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w)) and avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.BITS.MIN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w))'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}<>1 or count(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.BITS.MIN:"{#IFNAME}"} or avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w))'
+          name: 'RMON [{#IFNAME}]: Abnormal traffic compared to previous weeks'
+          event_name: 'RMON [{#IFNAME}]: Abnormal traffic (last hour >{$RMON.ANOMALY.RATIO:"{#IFNAME}"} times the highest of the same hours of the last 4 weeks)'
+          priority: INFO
+          description: 'The average traffic of the last full hour and of the last 15 minutes is far above each of the same hours of the last 4 weeks. It is not always a failure: a large copy, a first backup or a new device does it too. Find what started at that time on this port. Needs 4 weeks of history. Closes when the rate is back, by hand if it is explained, and {$RMON.ANOMALY.CONTROL} set to 0 for this port switches it off.'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: performance
+          - tag: type
+            value: anomaly
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: Broadcast/multicast storm is saturating the link'
+            expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>{$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"} and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>={$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+            recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<={$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<{$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*{#IFSPEED.LIMIT}
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          - name: 'RMON [{#IFNAME}]: Link is saturated'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)>=10 and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m))>{$RMON.UTIL.WARN:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+            recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m))<({$RMON.UTIL.WARN:"{#IFNAME}"}-10)*{#IFSPEED.LIMIT}
+        - uuid: 9731ac22b5e24ff79ec23f35370d8e3c
+          expression: '{$RMON.IF.CRITICAL:"{#IFNAME}"}=1 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w)>0 and trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w)>{$RMON.ANOMALY.BITS.MIN:"{#IFNAME}"} and trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w)>{$RMON.ANOMALY.BITS.MIN:"{#IFNAME}"} and trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h)*100<{$RMON.IF.USUAL.PCT:"{#IFNAME}"}*min(trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w)) and avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)*100<{$RMON.IF.USUAL.PCT:"{#IFNAME}"}*min(trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w))'
+          name: 'RMON [{#IFNAME}]: Important port carries far less traffic than usual'
+          event_name: 'RMON [{#IFNAME}]: Important port carries far less traffic than usual (last hour <{$RMON.IF.USUAL.PCT:"{#IFNAME}"}% of the same hour of the last two weeks)'
+          opdata: 'Traffic: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The link works, but what usually crosses it at this hour does not: a stopped service or backup, a failed route, or traffic that moved to another link. Normal on a holiday: close the problem by hand. Hours that are always quiet (below {$RMON.ANOMALY.BITS.MIN}) are ignored.'
+          manual_close: 'YES'
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: Important port carries nothing'
+            expression: '{$RMON.IF.CRITICAL:"{#IFNAME}"}=1 and count(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.IF.SILENT.TIME})>=3 and count(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.IF.SILENT.TIME},"gt","0")=0'
+            recovery_expression: '{$RMON.IF.CRITICAL:"{#IFNAME}"}<>1 or count(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.IF.SILENT.TIME},"gt","0")>0'
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: a63e0c3b911543728bd4bf27b9b586d9
+        name: 'RMON [{#IFNAME}]: Collisions'
+        type: DEPENDENT
+        key: rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsCollisions (Counter32)
+          Best estimate of collisions per second. Should be 0 on full duplex links: any value points to a duplex mismatch.
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: errors
+        trigger_prototypes:
+        - uuid: cf2b5e6a2ca74470a244acfdbe1298a9
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.COLLISIONS.WARN:"{#IFNAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.COLLISIONS.WARN:"{#IFNAME}"}
+          name: 'RMON [{#IFNAME}]: Collisions'
+          event_name: 'RMON [{#IFNAME}]: Collisions (>{$RMON.COLLISIONS.WARN:"{#IFNAME}"}/s over {$RMON.ERRORS.WINDOW})'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Collisions on the segment: on a full duplex link this is a duplex mismatch (one side auto-negotiates, the other is forced). Recovers when no second of the window exceeds the threshold (hysteresis).'
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          - name: 'RMON [{#IFNAME}]: Duplex mismatch'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.COLLISIONS.WARN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.COLLISIONS.WARN:"{#IFNAME}"}
+      - uuid: 296a10284be0447c95ca77ede34bf8b0
+        name: 'RMON [{#IFNAME}]: Counter width'
+        type: DEPENDENT
+        key: rmon.ether.counter.bits[{#SNMPINDEX}]
+        delay: '0'
+        history: 7d
+        trends: '0'
+        units: bit
+        description: '64 when the device implements HC-RMON-MIB (RFC 3273) for this entry, 32 otherwise. With 32-bit octet counters the polling interval must stay below the wrap time: 2^32 x 8 / link speed (34 s at 1 Gbit/s, 3.4 s at 10 Gbit/s).'
+        valuemap:
+          name: RMON counter width
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - return '{#RMON.COUNTER.BITS}';
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$RMON.LLD.HEARTBEAT}'
+        master_item:
+          key: rmon.ether.control.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: status
+        trigger_prototypes:
+        - uuid: c6eacfcee16a49cab9ccf1f64d56a55e
+          expression: last(/RMON by SNMP extended alerts/rmon.ether.counter.bits[{#SNMPINDEX}])=32 and {#IFSPEED}*{$RMON.INTERVAL.FAST}>=34359738368
+          name: 'RMON [{#IFNAME}]: Counters wrap between two readings'
+          event_name: 'RMON [{#IFNAME}]: Counters wrap between two readings (32-bit counters, link too fast for the polling interval)'
+          opdata: 'Counter width: {ITEM.LASTVALUE1}'
+          priority: INFO
+          description: This port only has 32-bit counters. At full speed they go around in less than {$RMON.INTERVAL.FAST}, so a busy link looks idle, and the storm and saturation alerts can miss it. Lower {$RMON.INTERVAL.FAST} if the device can stand it, or watch the traffic of this port with the 64-bit counters of IF-MIB.
+          dependencies:
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          tags:
+          - tag: scope
+            value: notice
+      - uuid: b14bb443b5d5488c8d7f0155d8f04e5f
+        name: 'RMON [{#IFNAME}]: CRC/alignment errors'
+        type: DEPENDENT
+        key: rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsCRCAlignErrors (Counter32)
+          Frames of legal length (64-1518 octets) with a bad FCS or an alignment error, per second. Usual causes: cabling, connector, transceiver, electrical noise, duplex mismatch.
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: errors
+        trigger_prototypes:
+        - uuid: 98275dd5acbc4bc782ed6b6d2888c1c0
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.HIGH:"{#IFNAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.CRC.HIGH:"{#IFNAME}"}
+          name: 'RMON [{#IFNAME}]: High CRC/alignment error rate'
+          event_name: 'RMON [{#IFNAME}]: High CRC/alignment error rate (>{$RMON.CRC.HIGH:"{#IFNAME}"}/s over {$RMON.ERRORS.WINDOW})'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: 'Sustained CRC/alignment errors: replace or reseat cable, connector or transceiver; check duplex. Recovers when no second of the window exceeds the threshold (hysteresis).'
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        - uuid: ab333adae21d4b8599f5f5a18bc0270d
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.WARN:"{#IFNAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.CRC.WARN:"{#IFNAME}"}
+          name: 'RMON [{#IFNAME}]: CRC/alignment errors'
+          event_name: 'RMON [{#IFNAME}]: CRC/alignment errors (>{$RMON.CRC.WARN:"{#IFNAME}"}/s over {$RMON.ERRORS.WINDOW})'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: CRC/alignment errors on the segment. Recovers when no second of the window exceeds the threshold (hysteresis).
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: High CRC/alignment error rate'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.HIGH:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.CRC.HIGH:"{#IFNAME}"}
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          - name: 'RMON: Frame errors on several ports'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>=8 and min(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>={$RMON.ERRORS.PORTS.MIN} and count(/RMON by SNMP extended alerts/rmon.ether.entries,5m,"gt","0")>0
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>0 and max(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)<{$RMON.ERRORS.PORTS.MIN}
+          - name: 'RMON [{#IFNAME}]: Duplex mismatch'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.COLLISIONS.WARN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.COLLISIONS.WARN:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: Many damaged frames'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>=10 and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"} and 100*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"}/2 or 200*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+      - uuid: f9532ec9e5804bc3aec11568f4fccc21
+        name: 'RMON [{#IFNAME}]: Probe drop events'
+        type: DEPENDENT
+        key: rmon.ether.drops.rate[etherStatsDropEvents.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsDropEvents (Counter32)
+          Events per second in which the RMON probe itself dropped packets for lack of resources: the statistics are then underestimated.
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: errors
+        trigger_prototypes:
+        - uuid: 4f260806433a4cf5b156df5f4ddf9216
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.drops.rate[etherStatsDropEvents.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.DROPS.WARN:"{#IFNAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.drops.rate[etherStatsDropEvents.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.DROPS.WARN:"{#IFNAME}"}
+          name: 'RMON [{#IFNAME}]: RMON probe is dropping packets'
+          event_name: 'RMON [{#IFNAME}]: RMON probe is dropping packets (>{$RMON.DROPS.WARN:"{#IFNAME}"}/s over {$RMON.ERRORS.WINDOW})'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The RMON agent lacks resources: its statistics are underestimated. Recovers when no second of the window exceeds the threshold (hysteresis).'
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+      - uuid: e558f9abcac44f35b6450c307ae36165
+        name: 'RMON [{#IFNAME}]: Frame errors (total)'
+        type: DEPENDENT
+        key: rmon.ether.errors.rate[{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: Sum of CRC/alignment errors, undersize frames, fragments and jabbers per second (oversize and collisions excluded). Used by the error anomaly trigger.
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            try {
+                // Sum of the frame-error counters of one etherStats entry:
+                // CRCAlignErrors (8) + UndersizePkts (9) + Fragments (11) + Jabbers (12).
+                // Oversize (10) is excluded: jumbo frames are counted there. Collisions (13) are separate.
+                var idx = '{#SNMPINDEX}', want = { '8': 1, '9': 1, '11': 1, '12': 1 }, sum = 0, found = 0, i, m;
+                var re = /^\.?1\.3\.6\.1\.2\.1\.16\.1\.1\.1\.(\d+)\.(\d+)\s*=\s*[A-Za-z0-9-]+:\s*(\d+)/, lines = value.split('\n');
+                for (i = 0; i < lines.length; i++) {
+                    m = re.exec(lines[i]);
+                    if (m && m[2] === idx && want[m[1]]) {
+                        sum += parseInt(m[3], 10);
+                        found++;
+                    }
+                }
+                if (found === 0) {
+                    throw 'etherStats entry ' + idx + ': no error counter in the walk';
+                }
+                return sum;
+            } catch (error) {
+                return 'no value: ' + error;
+            }
+        - type: NOT_MATCHES_REGEX
+          parameters:
+          - '^no value: '
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: errors
+        trigger_prototypes:
+        - uuid: b9197893b48e4e66862f62462e5afb9f
+          expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}=1 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w)>0 and count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>0 and trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.ERRORS.MIN:"{#IFNAME}"} and trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w)) and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ANOMALY.ERRORS.MIN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w))'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}<>1 or count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.ERRORS.MIN:"{#IFNAME}"} or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w))'
+          name: 'RMON [{#IFNAME}]: Abnormal frame error rate compared to previous weeks'
+          event_name: 'RMON [{#IFNAME}]: Abnormal frame error rate (last hour >{$RMON.ANOMALY.RATIO:"{#IFNAME}"} times the highest of the same hours of the last 4 weeks)'
+          priority: WARNING
+          description: 'The average frame error rate of the last full hour and of the last 15 minutes is far above each of the same hours of the last 4 weeks. It is not always a failure: a large copy, a first backup or a new device does it too. Find what started at that time on this port. Needs 4 weeks of history. Closes when the rate is back, by hand if it is explained, and {$RMON.ANOMALY.CONTROL} set to 0 for this port switches it off.'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: performance
+          - tag: type
+            value: anomaly
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: CRC/alignment errors'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.CRC.WARN:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: Fragments'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.FRAGMENTS.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.FRAGMENTS.WARN:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: Undersize frames (runts)'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.undersize.rate[etherStatsUndersizePkts.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.UNDERSIZE.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.undersize.rate[etherStatsUndersizePkts.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.UNDERSIZE.WARN:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: Jabbers'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.jabbers.rate[etherStatsJabbers.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.JABBERS.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.jabbers.rate[etherStatsJabbers.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.JABBERS.WARN:"{#IFNAME}"}
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        - uuid: 25bb840f2017409ea9cb398e255b62d7
+          expression: trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2h)>0 and 3600*trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h)>={$RMON.ERRORS.HOUR.MIN:"{#IFNAME}"} and 3600*trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1h)>={$RMON.ERRORS.HOUR.MIN:"{#IFNAME}"} and 3600*trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2h)>={$RMON.ERRORS.HOUR.MIN:"{#IFNAME}"} and count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h,"gt","0")>0
+          name: 'RMON [{#IFNAME}]: Frame errors come back every hour'
+          event_name: 'RMON [{#IFNAME}]: Frame errors come back every hour (>={$RMON.ERRORS.HOUR.MIN:"{#IFNAME}"} in each of the last 3 hours)'
+          opdata: 'Errors: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Few errors, but without end, and too rare for the other alerts. This is often the first sign of a cable, a connector or a module that is about to fail. Change the cable at the next occasion. Closes after one hour without any error.
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: High CRC/alignment error rate'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.HIGH:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.CRC.HIGH:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: CRC/alignment errors'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.CRC.WARN:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: Many damaged frames'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>=10 and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"} and 100*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"}/2 or 200*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+          - name: 'RMON [{#IFNAME}]: Fragments'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.FRAGMENTS.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.FRAGMENTS.WARN:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: Undersize frames (runts)'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.undersize.rate[etherStatsUndersizePkts.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.UNDERSIZE.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.undersize.rate[etherStatsUndersizePkts.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.UNDERSIZE.WARN:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: Jabbers'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.jabbers.rate[etherStatsJabbers.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.JABBERS.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.jabbers.rate[etherStatsJabbers.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.JABBERS.WARN:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: Abnormal frame error rate compared to previous weeks'
+            expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}=1 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w)>0 and count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>0 and trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.ERRORS.MIN:"{#IFNAME}"} and trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w)) and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ANOMALY.ERRORS.MIN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w))'
+            recovery_expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}<>1 or count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.ERRORS.MIN:"{#IFNAME}"} or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],1h:now/h-4w))'
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: edc72ee7383f43b5b8fbd228bc8a5f3c
+        name: 'RMON [{#IFNAME}]: Fragments'
+        type: DEPENDENT
+        key: rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsFragments (Counter32)
+          Frames shorter than 64 octets with a bad FCS, per second: usually the debris of collisions (half duplex or duplex mismatch).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.11.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: errors
+        trigger_prototypes:
+        - uuid: 4227f77b196d4012afb29e83bdc7857e
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.FRAGMENTS.WARN:"{#IFNAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.FRAGMENTS.WARN:"{#IFNAME}"}
+          name: 'RMON [{#IFNAME}]: Fragments'
+          event_name: 'RMON [{#IFNAME}]: Fragments (>{$RMON.FRAGMENTS.WARN:"{#IFNAME}"}/s over {$RMON.ERRORS.WINDOW})'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Short frames with a bad FCS, usually caused by collisions. Recovers when no second of the window exceeds the threshold (hysteresis).
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: Collisions'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.COLLISIONS.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.COLLISIONS.WARN:"{#IFNAME}"}
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          - name: 'RMON: Frame errors on several ports'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>=8 and min(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>={$RMON.ERRORS.PORTS.MIN} and count(/RMON by SNMP extended alerts/rmon.ether.entries,5m,"gt","0")>0
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>0 and max(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)<{$RMON.ERRORS.PORTS.MIN}
+          - name: 'RMON [{#IFNAME}]: Duplex mismatch'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.COLLISIONS.WARN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.WARN:"{#IFNAME}"}
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.COLLISIONS.WARN:"{#IFNAME}"}
+          - name: 'RMON [{#IFNAME}]: Many damaged frames'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>=10 and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"} and 100*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"}/2 or 200*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+      - uuid: 3ff023d27fd4411d8b36b1a72ea36beb
+        name: 'RMON [{#IFNAME}]: Frames 1024-1518 octets'
+        type: DEPENDENT
+        key: rmon.ether.frames.rate[etherStatsPkts1024to1518Octets.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsPkts1024to1518Octets / HC-RMON-MIB etherStatsHighCapacityPkts1024to1518Octets
+          Packets per second of 1024-1518 octets (FCS included, framing bits excluded), bad packets included.
+          Counter width for this entry: {#RMON.COUNTER.BITS}-bit (64 = HC-RMON-MIB etherStatsHighCapacityTable, 32 = RMON-MIB etherStatsTable).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RMON.OID.P1024}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: frame-size
+      - uuid: 9ce63e7ed0a44349944cde750e3abfad
+        name: 'RMON [{#IFNAME}]: Frames 128-255 octets'
+        type: DEPENDENT
+        key: rmon.ether.frames.rate[etherStatsPkts128to255Octets.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsPkts128to255Octets / HC-RMON-MIB etherStatsHighCapacityPkts128to255Octets
+          Packets per second of 128-255 octets (FCS included, framing bits excluded), bad packets included.
+          Counter width for this entry: {#RMON.COUNTER.BITS}-bit (64 = HC-RMON-MIB etherStatsHighCapacityTable, 32 = RMON-MIB etherStatsTable).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RMON.OID.P128}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: frame-size
+      - uuid: d9df046b47974e15a61fe57bca63be3f
+        name: 'RMON [{#IFNAME}]: Frames 256-511 octets'
+        type: DEPENDENT
+        key: rmon.ether.frames.rate[etherStatsPkts256to511Octets.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsPkts256to511Octets / HC-RMON-MIB etherStatsHighCapacityPkts256to511Octets
+          Packets per second of 256-511 octets (FCS included, framing bits excluded), bad packets included.
+          Counter width for this entry: {#RMON.COUNTER.BITS}-bit (64 = HC-RMON-MIB etherStatsHighCapacityTable, 32 = RMON-MIB etherStatsTable).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RMON.OID.P256}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: frame-size
+      - uuid: b1cd89a0a5e44c358ab4c8fa254cf18d
+        name: 'RMON [{#IFNAME}]: Frames 512-1023 octets'
+        type: DEPENDENT
+        key: rmon.ether.frames.rate[etherStatsPkts512to1023Octets.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsPkts512to1023Octets / HC-RMON-MIB etherStatsHighCapacityPkts512to1023Octets
+          Packets per second of 512-1023 octets (FCS included, framing bits excluded), bad packets included.
+          Counter width for this entry: {#RMON.COUNTER.BITS}-bit (64 = HC-RMON-MIB etherStatsHighCapacityTable, 32 = RMON-MIB etherStatsTable).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RMON.OID.P512}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: frame-size
+      - uuid: 704534f56c084a2d9ec9e03c47b36891
+        name: 'RMON [{#IFNAME}]: Frames 64 octets'
+        type: DEPENDENT
+        key: rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsPkts64Octets / HC-RMON-MIB etherStatsHighCapacityPkts64Octets
+          Packets per second of 64 octets (FCS included, framing bits excluded), bad packets included.
+          Counter width for this entry: {#RMON.COUNTER.BITS}-bit (64 = HC-RMON-MIB etherStatsHighCapacityTable, 32 = RMON-MIB etherStatsTable).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RMON.OID.P64}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: frame-size
+      - uuid: f2c013037d7449139310861ba594398e
+        name: 'RMON [{#IFNAME}]: Frames 65-127 octets'
+        type: DEPENDENT
+        key: rmon.ether.frames.rate[etherStatsPkts65to127Octets.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsPkts65to127Octets / HC-RMON-MIB etherStatsHighCapacityPkts65to127Octets
+          Packets per second of 65-127 octets (FCS included, framing bits excluded), bad packets included.
+          Counter width for this entry: {#RMON.COUNTER.BITS}-bit (64 = HC-RMON-MIB etherStatsHighCapacityTable, 32 = RMON-MIB etherStatsTable).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RMON.OID.P65}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: frame-size
+      - uuid: 9e5848aa954e4048a00028da8699e29c
+        name: 'RMON [{#IFNAME}]: Jabbers'
+        type: DEPENDENT
+        key: rmon.ether.jabbers.rate[etherStatsJabbers.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsJabbers (Counter32)
+          Frames longer than 1518 octets with a bad FCS, per second: a transmitter that does not stop (faulty NIC or transceiver).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.12.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: errors
+        trigger_prototypes:
+        - uuid: 7c3abad008ee46f3a5f91b646dbd22d9
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.jabbers.rate[etherStatsJabbers.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.JABBERS.WARN:"{#IFNAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.jabbers.rate[etherStatsJabbers.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.JABBERS.WARN:"{#IFNAME}"}
+          name: 'RMON [{#IFNAME}]: Jabbers'
+          event_name: 'RMON [{#IFNAME}]: Jabbers (>{$RMON.JABBERS.WARN:"{#IFNAME}"}/s over {$RMON.ERRORS.WINDOW})'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Over-long frames with a bad FCS: a transmitter on the segment is faulty. Recovers when no second of the window exceeds the threshold (hysteresis).'
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          - name: 'RMON: Frame errors on several ports'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>=8 and min(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>={$RMON.ERRORS.PORTS.MIN} and count(/RMON by SNMP extended alerts/rmon.ether.entries,5m,"gt","0")>0
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>0 and max(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)<{$RMON.ERRORS.PORTS.MIN}
+          - name: 'RMON [{#IFNAME}]: Many damaged frames'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>=10 and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"} and 100*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"}/2 or 200*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+      - uuid: a60ed54b31d547868e012c50afd8efff
+        name: 'RMON [{#IFNAME}]: Multicast packets'
+        type: DEPENDENT
+        key: rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsMulticastPkts (Counter32)
+          Good packets per second directed to a multicast address (broadcast excluded).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: storm
+        trigger_prototypes:
+        - uuid: ed4bf49f8549400b9d7999c2f32e7d49
+          expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}=1 and trendcount(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-1w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-2w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-3w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-4w)>0 and count(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],15m)>0 and trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.MCAST.MIN:"{#IFNAME}"} and trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-4w)) and avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.MCAST.MIN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-4w))'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}<>1 or count(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],15m)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-1w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-2w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-3w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-4w)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.MCAST.MIN:"{#IFNAME}"} or avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],1h:now/h-4w))'
+          name: 'RMON [{#IFNAME}]: Abnormal multicast rate compared to previous weeks'
+          event_name: 'RMON [{#IFNAME}]: Abnormal multicast rate (last hour >{$RMON.ANOMALY.RATIO:"{#IFNAME}"} times the highest of the same hours of the last 4 weeks)'
+          priority: WARNING
+          description: 'The average multicast rate of the last full hour and of the last 15 minutes is far above each of the same hours of the last 4 weeks. It is not always a failure: a large copy, a first backup or a new device does it too. Find what started at that time on this port. Needs 4 weeks of history. Closes when the rate is back, by hand if it is explained, and {$RMON.ANOMALY.CONTROL} set to 0 for this port switches it off.'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: performance
+          - tag: type
+            value: anomaly
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: High multicast rate'
+            expression: avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PPS.WARN:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+            recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PPS.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PCT.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+      - uuid: 2c8d56bf07b0480ca3aa2f1ab25e5ecd
+        name: 'RMON [{#IFNAME}]: Oversize frames'
+        type: DEPENDENT
+        key: rmon.ether.oversize.rate[etherStatsOversizePkts.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsOversizePkts (Counter32)
+          Well-formed frames longer than 1518 octets, per second. Normal with jumbo frames (and on some devices with VLAN/MPLS tags).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: errors
+        trigger_prototypes:
+        - uuid: d4a063157bb44df192ec59e696239249
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.oversize.rate[etherStatsOversizePkts.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.OVERSIZE.WARN:"{#IFNAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.oversize.rate[etherStatsOversizePkts.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.OVERSIZE.WARN:"{#IFNAME}"}
+          name: 'RMON [{#IFNAME}]: Oversize frames'
+          event_name: 'RMON [{#IFNAME}]: Oversize frames (>{$RMON.OVERSIZE.WARN:"{#IFNAME}"}/s over {$RMON.ERRORS.WINDOW})'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: INFO
+          description: 'Frames above 1518 octets. Expected with jumbo frames: raise the threshold with a context macro on such interfaces. Recovers when no second of the window exceeds the threshold (hysteresis).'
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+      - uuid: 9534fc4dfd2743d5a7c7f120146cf4dc
+        name: 'RMON [{#IFNAME}]: Packets'
+        type: DEPENDENT
+        key: rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsPkts / HC-RMON-MIB etherStatsHighCapacityPkts
+          Packets per second, bad packets, broadcast and multicast included.
+          Counter width for this entry: {#RMON.COUNTER.BITS}-bit (64 = HC-RMON-MIB etherStatsHighCapacityTable, 32 = RMON-MIB etherStatsTable).
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RMON.OID.PKTS}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: traffic
+        trigger_prototypes:
+        - uuid: 245b7a513fef46b6acde0a2d056bb1eb
+          expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}=1 and trendcount(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-1w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-2w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-3w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-4w)>0 and count(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)>0 and trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.PKTS.MIN:"{#IFNAME}"} and trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-4w)) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.PKTS.MIN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-4w))'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}<>1 or count(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-1w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-2w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-3w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-4w)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.PKTS.MIN:"{#IFNAME}"} or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],1h:now/h-4w))'
+          name: 'RMON [{#IFNAME}]: Abnormal packet rate compared to previous weeks'
+          event_name: 'RMON [{#IFNAME}]: Abnormal packet rate (last hour >{$RMON.ANOMALY.RATIO:"{#IFNAME}"} times the highest of the same hours of the last 4 weeks)'
+          priority: INFO
+          description: 'The average packet rate of the last full hour and of the last 15 minutes is far above each of the same hours of the last 4 weeks. It is not always a failure: a large copy, a first backup or a new device does it too. Find what started at that time on this port. Needs 4 weeks of history. Closes when the rate is back, by hand if it is explained, and {$RMON.ANOMALY.CONTROL} set to 0 for this port switches it off.'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: performance
+          - tag: type
+            value: anomaly
+          dependencies:
+          - name: 'RMON [{#IFNAME}]: Broadcast/multicast storm is saturating the link'
+            expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>{$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"} and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>={$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+            recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<={$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<{$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*{#IFSPEED.LIMIT}
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          - name: 'RMON [{#IFNAME}]: Abnormal traffic compared to previous weeks'
+            expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}=1 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w)>0 and trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w)>0 and count(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)>0 and trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.BITS.MIN:"{#IFNAME}"} and trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w)) and avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.BITS.MIN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)>{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w))'
+            recovery_expression: '{$RMON.ANOMALY.CONTROL:"{#IFNAME}"}<>1 or count(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w)=0 or trendcount(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.BITS.MIN:"{#IFNAME}"} or avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)<0.8*{$RMON.ANOMALY.RATIO:"{#IFNAME}"}*max(trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-1w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-2w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-3w),trendavg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],1h:now/h-4w))'
+          - name: 'RMON [{#IFNAME}]: Link is saturated'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)>=10 and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m))>{$RMON.UTIL.WARN:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+            recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m))<({$RMON.UTIL.WARN:"{#IFNAME}"}-10)*{#IFSPEED.LIMIT}
+          - name: 'RMON [{#IFNAME}]: Flood of small frames'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}],5m)>=3 and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],5m)>{$RMON.SMALL.PPS.MIN:"{#IFNAME}"} and 100*avg(/RMON by SNMP extended alerts/rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}],5m)>{$RMON.SMALL.PCT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],5m)
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}],5m)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],5m)<0.8*{$RMON.SMALL.PPS.MIN:"{#IFNAME}"} or 100*avg(/RMON by SNMP extended alerts/rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}],5m)<0.8*{$RMON.SMALL.PCT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],5m)
+        - uuid: 0ba31fae048e45fabb56929b226b2647
+          expression: '{$RMON.IF.CRITICAL:"{#IFNAME}"}=1 and count(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.IF.SILENT.TIME})>=3 and count(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.IF.SILENT.TIME},"gt","0")=0'
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: '{$RMON.IF.CRITICAL:"{#IFNAME}"}<>1 or count(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.IF.SILENT.TIME},"gt","0")>0'
+          name: 'RMON [{#IFNAME}]: Important port carries nothing'
+          event_name: 'RMON [{#IFNAME}]: Important port carries nothing (no packet for {$RMON.IF.SILENT.TIME})'
+          opdata: 'Packets: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: This port is declared as important with {$RMON.IF.CRITICAL}, and not one packet was counted. Even an idle link carries some broadcasts, so the link is down or the device at the other end is dead. Look at the cable, the module and the power of that device.
+          dependencies:
+          - name: 'RMON: No packet is counted on any port'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.active.ports,4m)>=3 and count(/RMON by SNMP extended alerts/rmon.ether.active.ports,4m,"gt","0")=0 and count(/RMON by SNMP extended alerts/rmon.ether.active.ports,1d:now-4m,"gt","0")>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,4m,"gt","0")>=3
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          tags:
+          - tag: scope
+            value: availability
+      - uuid: 510c025b346341f6a85214706289b9d0
+        name: 'RMON [{#IFNAME}]: Entry status'
+        type: DEPENDENT
+        key: rmon.ether.status[etherStatsStatus.{#SNMPINDEX}]
+        delay: '0'
+        history: 7d
+        trends: '0'
+        description: |-
+          MIB: RMON-MIB etherStatsStatus
+          Status of the etherStats control entry.
+          etherStats entry {#SNMPINDEX}, data source {#RMON.DATASOURCE}, owner '{#RMON.OWNER}'.
+        valuemap:
+          name: RMON-MIB::EntryStatus
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.21.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - '{$RMON.LLD.HEARTBEAT}'
+        master_item:
+          key: rmon.ether.control.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: status
+        trigger_prototypes:
+        - uuid: 9ee83b17fc7e43f78c44952240b7f611
+          expression: last(/RMON by SNMP extended alerts/rmon.ether.status[etherStatsStatus.{#SNMPINDEX}])<>1
+          name: 'RMON [{#IFNAME}]: etherStats entry is not valid'
+          opdata: 'Status: {ITEM.LASTVALUE1}'
+          priority: INFO
+          description: 'The etherStats control entry left the valid(1) state: its counters are not maintained.'
+          tags:
+          - tag: scope
+            value: notice
+          dependencies:
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+      - uuid: c14e16bb1b55468983f301abaafd93cd
+        name: 'RMON [{#IFNAME}]: Undersize frames'
+        type: DEPENDENT
+        key: rmon.ether.undersize.rate[etherStatsUndersizePkts.{#SNMPINDEX}]
+        delay: '0'
+        history: '{$RMON.HISTORY}'
+        trends: '{$RMON.TRENDS}'
+        value_type: FLOAT
+        units: pps
+        description: |-
+          MIB: RMON-MIB etherStatsUndersizePkts (Counter32)
+          Well-formed frames shorter than 64 octets (runts), per second: faulty NIC or driver.
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.16.1.1.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: rmon.ether.stats.get
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: rmon
+          value: errors
+        trigger_prototypes:
+        - uuid: 98b302caa11e442695f33ff09224d43f
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.undersize.rate[etherStatsUndersizePkts.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.UNDERSIZE.WARN:"{#IFNAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.undersize.rate[etherStatsUndersizePkts.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.UNDERSIZE.WARN:"{#IFNAME}"}
+          name: 'RMON [{#IFNAME}]: Undersize frames (runts)'
+          event_name: 'RMON [{#IFNAME}]: Undersize frames (runts) (>{$RMON.UNDERSIZE.WARN:"{#IFNAME}"}/s over {$RMON.ERRORS.WINDOW})'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Well-formed frames below 64 octets: faulty NIC or driver on the segment. Recovers when no second of the window exceeds the threshold (hysteresis).'
+          tags:
+          - tag: scope
+            value: performance
+          dependencies:
+          - name: 'RMON: No statistics data'
+            expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+          - name: 'RMON: Frame errors on several ports'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>=8 and min(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>={$RMON.ERRORS.PORTS.MIN} and count(/RMON by SNMP extended alerts/rmon.ether.entries,5m,"gt","0")>0
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>0 and max(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)<{$RMON.ERRORS.PORTS.MIN}
+          - name: 'RMON [{#IFNAME}]: Many damaged frames'
+            expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>=10 and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"} and 100*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+            recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"}/2 or 200*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+      trigger_prototypes:
+      - uuid: e80f0220a8324ba1b5f3e89853f05908
+        expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>{$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"} and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>={$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<={$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<{$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*{#IFSPEED.LIMIT}
+        name: 'RMON [{#IFNAME}]: Broadcast/multicast storm is saturating the link'
+        event_name: 'RMON [{#IFNAME}]: Storm saturating the link (>{$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}% bcast+mcast, >{$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}% of speed)'
+        opdata: 'Traffic: {ITEM.LASTVALUE4}, packets: {ITEM.LASTVALUE3}'
+        priority: DISASTER
+        description: 'Broadcast + multicast make up more than {$RMON.STORM.SHARE.CRIT}% of the packets while the link runs above {$RMON.STORM.UTIL.CRIT}% of its speed ({#IFSPEED} bit/s, preamble and gap included): typical of a switching loop. Never fires when the interface speed is unknown. The broadcast and multicast storm triggers depend on this one.'
+        tags:
+        - tag: scope
+          value: availability
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+      - uuid: bb601a7ee6fa467b9986eefe58608ba4
+        expression: avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PPS.HIGH:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PCT.HIGH:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PPS.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PCT.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        name: 'RMON [{#IFNAME}]: Broadcast storm'
+        event_name: 'RMON [{#IFNAME}]: Broadcast storm (>{$RMON.BCAST.PPS.HIGH:"{#IFNAME}"} pps or >{$RMON.BCAST.PCT.HIGH:"{#IFNAME}"}% of packets)'
+        opdata: 'Broadcast: {ITEM.LASTVALUE1}, packets: {ITEM.LASTVALUE2}'
+        priority: HIGH
+        description: 'Broadcast rate or share of packets above the HIGH thresholds over {$RMON.STORM.WINDOW}. Usual causes: switching loop, ARP flood, misbehaving host.'
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'RMON [{#IFNAME}]: Broadcast/multicast storm is saturating the link'
+          expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>{$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"} and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>={$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+          recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<={$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<{$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*{#IFSPEED.LIMIT}
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        - name: 'RMON: Broadcast storm on several ports'
+          expression: count(/RMON by SNMP extended alerts/rmon.ether.storm.ports,90s)>=2 and min(/RMON by SNMP extended alerts/rmon.ether.storm.ports,90s)>={$RMON.STORM.PORTS.MIN} and count(/RMON by SNMP extended alerts/rmon.ether.entries,5m,"gt","0")>0
+          recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.storm.ports,5m)>0 and max(/RMON by SNMP extended alerts/rmon.ether.storm.ports,5m)<{$RMON.STORM.PORTS.MIN}
+      - uuid: d4ea6a074b644aa09f9e1bb8b782cb44
+        expression: avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PPS.WARN:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PPS.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PCT.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        name: 'RMON [{#IFNAME}]: High broadcast rate'
+        event_name: 'RMON [{#IFNAME}]: High broadcast rate (>{$RMON.BCAST.PPS.WARN:"{#IFNAME}"} pps or >{$RMON.BCAST.PCT.WARN:"{#IFNAME}"}% of packets)'
+        opdata: 'Broadcast: {ITEM.LASTVALUE1}, packets: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: Broadcast rate or share of packets above the WARNING thresholds over {$RMON.STORM.WINDOW}.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'RMON [{#IFNAME}]: Broadcast storm'
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PPS.HIGH:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PCT.HIGH:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PPS.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PCT.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        - name: 'RMON: Broadcast storm on several ports'
+          expression: count(/RMON by SNMP extended alerts/rmon.ether.storm.ports,90s)>=2 and min(/RMON by SNMP extended alerts/rmon.ether.storm.ports,90s)>={$RMON.STORM.PORTS.MIN} and count(/RMON by SNMP extended alerts/rmon.ether.entries,5m,"gt","0")>0
+          recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.storm.ports,5m)>0 and max(/RMON by SNMP extended alerts/rmon.ether.storm.ports,5m)<{$RMON.STORM.PORTS.MIN}
+      - uuid: a55d43c6e5b64096817e35129bf5af03
+        expression: avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PPS.HIGH:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PCT.HIGH:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PPS.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PCT.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        name: 'RMON [{#IFNAME}]: Multicast storm'
+        event_name: 'RMON [{#IFNAME}]: Multicast storm (>{$RMON.MCAST.PPS.HIGH:"{#IFNAME}"} pps or >{$RMON.MCAST.PCT.HIGH:"{#IFNAME}"}% of packets)'
+        opdata: 'Multicast: {ITEM.LASTVALUE1}, packets: {ITEM.LASTVALUE2}'
+        priority: HIGH
+        description: 'Multicast rate or share of packets above the HIGH thresholds over {$RMON.STORM.WINDOW}. Usual causes: loop, IGMP snooping off or without querier, runaway stream.'
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'RMON [{#IFNAME}]: Broadcast/multicast storm is saturating the link'
+          expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>{$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"} and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>={$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+          recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<={$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<{$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*{#IFSPEED.LIMIT}
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+      - uuid: 344681054a84485f92952c01ff9893d5
+        expression: avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PPS.WARN:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PPS.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PCT.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        name: 'RMON [{#IFNAME}]: High multicast rate'
+        event_name: 'RMON [{#IFNAME}]: High multicast rate (>{$RMON.MCAST.PPS.WARN:"{#IFNAME}"} pps or >{$RMON.MCAST.PCT.WARN:"{#IFNAME}"}% of packets)'
+        opdata: 'Multicast: {ITEM.LASTVALUE1}, packets: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: Multicast rate or share of packets above the WARNING thresholds over {$RMON.STORM.WINDOW}.
+        tags:
+        - tag: scope
+          value: performance
+        dependencies:
+        - name: 'RMON [{#IFNAME}]: Multicast storm'
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PPS.HIGH:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PCT.HIGH:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PPS.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PCT.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+      - uuid: 526d2e5d2cdf4767b0400fc02bc10579
+        expression: count(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)>=10 and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m))>{$RMON.UTIL.WARN:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],15m)+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m))<({$RMON.UTIL.WARN:"{#IFNAME}"}-10)*{#IFSPEED.LIMIT}
+        name: 'RMON [{#IFNAME}]: Link is saturated'
+        event_name: 'RMON [{#IFNAME}]: Link is saturated (>{$RMON.UTIL.WARN:"{#IFNAME}"}% of its speed for 15m)'
+        opdata: 'Traffic: {ITEM.LASTVALUE1}, packets: {ITEM.LASTVALUE3}'
+        priority: WARNING
+        description: 'Everything that crosses this link is slow. Find who uses it (flow records, busiest ports): backup, download, infected device. If this is normal use, plan a faster link. Never opens when the device does not tell the speed of the port.'
+        dependencies:
+        - name: 'RMON [{#IFNAME}]: Broadcast/multicast storm is saturating the link'
+          expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>{$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"} and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>={$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+          recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<={$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<{$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*{#IFSPEED.LIMIT}
+        - name: 'RMON [{#IFNAME}]: Broadcast storm'
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PPS.HIGH:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PCT.HIGH:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PPS.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PCT.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        - name: 'RMON [{#IFNAME}]: Multicast storm'
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PPS.HIGH:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PCT.HIGH:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PPS.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PCT.HIGH:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: efe2e7b0003846e1a8fde84b7c5df108
+        expression: avg(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.COLLISIONS.WARN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.WARN:"{#IFNAME}"}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.COLLISIONS.WARN:"{#IFNAME}"}
+        name: 'RMON [{#IFNAME}]: Duplex mismatch'
+        event_name: 'RMON [{#IFNAME}]: Duplex mismatch (collisions together with damaged frames)'
+        opdata: 'Collisions: {ITEM.LASTVALUE1}, CRC: {ITEM.LASTVALUE2}, fragments: {ITEM.LASTVALUE3}'
+        priority: AVERAGE
+        description: 'Collisions together with damaged frames: one side of the link is full duplex and the other is half duplex. It works, at a small part of its speed. Set both sides to automatic negotiation, or both to the same fixed speed and duplex.'
+        dependencies:
+        - name: 'RMON [{#IFNAME}]: High CRC/alignment error rate'
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.HIGH:"{#IFNAME}"}
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.CRC.HIGH:"{#IFNAME}"}
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: e47435486bab4373bfe2f1c1f143ce4e
+        expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>=10 and avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"} and 100*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)>{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.MIN:"{#IFNAME}"}/2 or 200*avg(/RMON by SNMP extended alerts/rmon.ether.errors.rate[{#SNMPINDEX}],15m)<{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],15m)
+        name: 'RMON [{#IFNAME}]: Many damaged frames'
+        event_name: 'RMON [{#IFNAME}]: Many damaged frames (>{$RMON.ERRORS.PCT.WARN:"{#IFNAME}"}% of the packets for 15m)'
+        opdata: 'Errors: {ITEM.LASTVALUE1}, packets: {ITEM.LASTVALUE4}'
+        priority: AVERAGE
+        description: So many frames are lost that connections slow down or drop. Change the cable or the module, clean the optical connectors, then try another port.
+        dependencies:
+        - name: 'RMON [{#IFNAME}]: High CRC/alignment error rate'
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.HIGH:"{#IFNAME}"}
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.CRC.HIGH:"{#IFNAME}"}
+        - name: 'RMON [{#IFNAME}]: Duplex mismatch'
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.COLLISIONS.WARN:"{#IFNAME}"} and avg(/RMON by SNMP extended alerts/rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})>{$RMON.CRC.WARN:"{#IFNAME}"}
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}],{$RMON.ERRORS.WINDOW})<={$RMON.COLLISIONS.WARN:"{#IFNAME}"}
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 53fbe43aa5774986aa8d8d42717eb91d
+        expression: count(/RMON by SNMP extended alerts/rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}],5m)>=3 and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],5m)>{$RMON.SMALL.PPS.MIN:"{#IFNAME}"} and 100*avg(/RMON by SNMP extended alerts/rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}],5m)>{$RMON.SMALL.PCT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],5m)
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}],5m)=0 or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],5m)<0.8*{$RMON.SMALL.PPS.MIN:"{#IFNAME}"} or 100*avg(/RMON by SNMP extended alerts/rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}],5m)<0.8*{$RMON.SMALL.PCT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],5m)
+        name: 'RMON [{#IFNAME}]: Flood of small frames'
+        event_name: 'RMON [{#IFNAME}]: Flood of small frames (>{$RMON.SMALL.PCT:"{#IFNAME}"}% of 64 octets, >{$RMON.SMALL.PPS.MIN:"{#IFNAME}"} pps for 5m)'
+        opdata: '64 octets: {ITEM.LASTVALUE1}, packets: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'Typical of an attack (SYN flood), a scan or an infected device: such a flood exhausts firewalls and routers long before the link is full. Find the source with flow records or a capture, then block it. On a fast link, the acknowledgements of a very large download look the same: raise {$RMON.SMALL.PPS.MIN} for that port.'
+        dependencies:
+        - name: 'RMON [{#IFNAME}]: Broadcast/multicast storm is saturating the link'
+          expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>{$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"} and 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))>={$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{#IFSPEED.LIMIT}
+          recovery_expression: 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<={$RMON.STORM.SHARE.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or 100*(avg(/RMON by SNMP extended alerts/rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}],{$RMON.STORM.WINDOW})+160*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}))<{$RMON.STORM.UTIL.CRIT:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*{#IFSPEED.LIMIT}
+        - name: 'RMON [{#IFNAME}]: High broadcast rate'
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PPS.WARN:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.BCAST.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PPS.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.BCAST.PCT.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        - name: 'RMON [{#IFNAME}]: High multicast rate'
+          expression: avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PPS.WARN:"{#IFNAME}"} or (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.MCAST.PCT.WARN:"{#IFNAME}"}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) and avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})>{$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+          recovery_expression: max(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PPS.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO} and (100*avg(/RMON by SNMP extended alerts/rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.MCAST.PCT.WARN:"{#IFNAME}"}*{$RMON.STORM.RECOVERY.RATIO}*avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW}) or avg(/RMON by SNMP extended alerts/rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}],{$RMON.STORM.WINDOW})<={$RMON.STORM.PPS.MIN:"{#IFNAME}"})
+        - name: 'RMON: No statistics data'
+          expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+        tags:
+        - tag: scope
+          value: security
+      graph_prototypes:
+      - uuid: 93b788ea1ab84ff79d13a9654a288f2e
+        name: 'RMON [{#IFNAME}]: Traffic'
+        graph_items:
+        - color: 199C0D
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.bits.rate[etherStatsOctets.{#SNMPINDEX}]
+      - uuid: 3392ebe89a434ef5b2268569b4cacda2
+        name: 'RMON [{#IFNAME}]: Packets'
+        graph_items:
+        - color: 199C0D
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.pkts.rate[etherStatsPkts.{#SNMPINDEX}]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.bcast.rate[etherStatsBroadcastPkts.{#SNMPINDEX}]
+        - sortorder: '2'
+          color: 2774A4
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.mcast.rate[etherStatsMulticastPkts.{#SNMPINDEX}]
+      - uuid: 6d29da94a36c4e58a4ddde83bf09b0c6
+        name: 'RMON [{#IFNAME}]: Errors'
+        graph_items:
+        - color: 199C0D
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.crc.rate[etherStatsCRCAlignErrors.{#SNMPINDEX}]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.undersize.rate[etherStatsUndersizePkts.{#SNMPINDEX}]
+        - sortorder: '2'
+          color: 2774A4
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.oversize.rate[etherStatsOversizePkts.{#SNMPINDEX}]
+        - sortorder: '3'
+          color: F7941D
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.fragments.rate[etherStatsFragments.{#SNMPINDEX}]
+        - sortorder: '4'
+          color: FC6EA3
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.jabbers.rate[etherStatsJabbers.{#SNMPINDEX}]
+        - sortorder: '5'
+          color: 6C59DC
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.collisions.rate[etherStatsCollisions.{#SNMPINDEX}]
+        - sortorder: '6'
+          color: C7A72D
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.drops.rate[etherStatsDropEvents.{#SNMPINDEX}]
+      - uuid: 085eb703308442d48d8767aceb5fbbec
+        name: 'RMON [{#IFNAME}]: Frame size distribution'
+        type: STACKED
+        graph_items:
+        - color: 199C0D
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.frames.rate[etherStatsPkts64Octets.{#SNMPINDEX}]
+        - sortorder: '1'
+          color: F63100
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.frames.rate[etherStatsPkts65to127Octets.{#SNMPINDEX}]
+        - sortorder: '2'
+          color: 2774A4
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.frames.rate[etherStatsPkts128to255Octets.{#SNMPINDEX}]
+        - sortorder: '3'
+          color: F7941D
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.frames.rate[etherStatsPkts256to511Octets.{#SNMPINDEX}]
+        - sortorder: '4'
+          color: FC6EA3
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.frames.rate[etherStatsPkts512to1023Octets.{#SNMPINDEX}]
+        - sortorder: '5'
+          color: 6C59DC
+          item:
+            host: RMON by SNMP extended alerts
+            key: rmon.ether.frames.rate[etherStatsPkts1024to1518Octets.{#SNMPINDEX}]
+      master_item:
+        key: rmon.ether.control.get
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#RMON.DATASOURCE}'
+        - 1.3.6.1.2.1.16.1.1.1.2
+        - '0'
+        - '{#RMON.OWNER}'
+        - 1.3.6.1.2.1.16.1.1.1.20
+        - '0'
+        - '{#RMON.STATUS}'
+        - 1.3.6.1.2.1.16.1.1.1.21
+        - '0'
+        - '{#RMON.HC.OCTETS}'
+        - 1.3.6.1.2.1.16.1.7.1.4
+        - '0'
+        - '{#IF.NAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IF.DESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IF.ALIAS}'
+        - 1.3.6.1.2.1.31.1.1.1.18
+        - '0'
+        - '{#IF.HIGHSPEED}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+        - '{#IF.SPEED}'
+        - 1.3.6.1.2.1.2.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          // Input: output of "SNMP walk to JSON" over etherStats control columns, HC-RMON
+          // octets and IF-MIB names/speeds. Rows of different tables that share the same
+          // index were merged by that step, so they are separated again here.
+          var rows = JSON.parse(value), ifs = {}, out = [], i, r;
+          var IFINDEX_OID = /^\.?1\.3\.6\.1\.2\.1\.2\.2\.1\.1\.(\d+)$/;
+          var BASE = '1.3.6.1.2.1.16.1.1.1.', HC = '1.3.6.1.2.1.16.1.7.1.';
+          var COLS = { // macro suffix: [HC-RMON column, RMON column]
+              'OCTETS': [4, 4], 'PKTS': [2, 5], 'P64': [6, 14], 'P65': [8, 15], 'P128': [10, 16],
+              'P256': [12, 17], 'P512': [14, 18], 'P1024': [16, 19]
+          };
+          function s(v) { return (v === undefined || v === null) ? '' : String(v); }
+          function n(v) { var x = parseFloat(v); return isNaN(x) ? 0 : x; }
+          for (i = 0; i < rows.length; i++) {
+              r = rows[i];
+              if (r['{#IF.NAME}'] !== undefined || r['{#IF.DESCR}'] !== undefined) {
+                  ifs[s(r['{#SNMPINDEX}'])] = r;
+              }
+          }
+          for (i = 0; i < rows.length; i++) {
+              r = rows[i];
+              if (r['{#RMON.DATASOURCE}'] === undefined) {
+                  continue;
+              }
+              var idx = s(r['{#SNMPINDEX}']), ds = s(r['{#RMON.DATASOURCE}']), m = IFINDEX_OID.exec(ds);
+              var ifindex = m ? m[1] : '', it = (ifindex && ifs[ifindex]) ? ifs[ifindex] : {};
+              var hc = r['{#RMON.HC.OCTETS}'] !== undefined;
+              var name = s(it['{#IF.NAME}']) || s(it['{#IF.DESCR}']) || ('etherStats.' + idx);
+              var bps = 0;
+              if (n(it['{#IF.HIGHSPEED}']) > 0) {
+                  bps = n(it['{#IF.HIGHSPEED}']) * 1000000;
+              }
+              else if (n(it['{#IF.SPEED}']) > 0 && n(it['{#IF.SPEED}']) < 4294967295) {
+                  bps = n(it['{#IF.SPEED}']);
+              }
+              var row = {
+                  '{#SNMPINDEX}': idx,
+                  '{#RMON.DATASOURCE}': ds,
+                  '{#RMON.OWNER}': s(r['{#RMON.OWNER}']),
+                  '{#RMON.STATUS}': s(r['{#RMON.STATUS}']),
+                  '{#RMON.COUNTER.BITS}': hc ? '64' : '32',
+                  '{#IFINDEX}': ifindex,
+                  '{#IFNAME}': name,
+                  '{#IFDESCR}': s(it['{#IF.DESCR}']),
+                  '{#IFALIAS}': s(it['{#IF.ALIAS}']),
+                  '{#IFSPEED}': String(Math.round(bps)),
+                  // Saturation limit used by the DISASTER storm trigger: unknown speed => never saturated.
+                  '{#IFSPEED.LIMIT}': bps > 0 ? String(Math.round(bps)) : '999999999999999'
+              };
+              for (var k in COLS) {
+                  if (COLS.hasOwnProperty(k)) {
+                      row['{#RMON.OID.' + k + '}'] = hc ? HC + COLS[k][0] + '.' + idx : BASE + COLS[k][1] + '.' + idx;
+                  }
+              }
+              out.push(row);
+          }
+          out.sort(function (a, b) { return parseInt(a['{#SNMPINDEX}'], 10) - parseInt(b['{#SNMPINDEX}'], 10); });
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - '{$RMON.LLD.HEARTBEAT}'
+    tags:
+    - tag: class
+      value: network
+    - tag: target
+      value: rmon
+    macros:
+    - macro: '{$RMON.INTERVAL.FAST}'
+      value: 5s
+      description: Polling interval of the etherStatsTable walk (all traffic, packet and error rates). 5s keeps short storms visible and 32-bit counter wraps harmless up to ~6.8 Gbit/s, while leaving the management CPU of small switches usable (a 10-port Cisco SG300 needs ~2.4 s per walk). Use 1s only on devices that answer the walk in well under a second, 10s-60s on large or weak devices (see README, 'Load warning').
+    - macro: '{$RMON.INTERVAL.SLOW}'
+      value: 30s
+      description: Polling interval of the discovery walk (etherStats control columns + IF-MIB names and speeds).
+    - macro: '{$RMON.LLD.HEARTBEAT}'
+      value: 1h
+      description: The discovery data is processed only when it changes, or at least once per this period.
+    - macro: '{$RMON.HISTORY}'
+      value: 7d
+      description: History storage period of the per-interface rate items.
+    - macro: '{$RMON.TRENDS}'
+      value: 365d
+      description: Trend storage period of the per-interface rate items. Must cover at least {$RMON.ANOMALY.SEASONS} weeks for the anomaly triggers.
+    - macro: '{$RMON.NODATA.TIMEOUT}'
+      value: 5m
+      description: Raise 'no RMON data' when nothing was received for this period.
+    - macro: '{$RMON.LLD.FILTER.IFNAME.MATCHES}'
+      value: .*
+      description: Discover only etherStats entries whose interface name matches.
+    - macro: '{$RMON.LLD.FILTER.IFNAME.NOT_MATCHES}'
+      value: CHANGE_IF_NEEDED
+      description: Ignore etherStats entries whose interface name matches.
+    - macro: '{$RMON.LLD.FILTER.STATUS.MATCHES}'
+      value: ^1$
+      description: Discover only etherStats entries with this EntryStatus (1 = valid).
+    - macro: '{$RMON.ERRORS.WINDOW}'
+      value: 5m
+      description: Averaging window of the error-rate triggers.
+    - macro: '{$RMON.CRC.WARN}'
+      value: '0.01'
+      description: CRC/alignment errors per second (window average) for a WARNING.
+    - macro: '{$RMON.CRC.HIGH}'
+      value: '1'
+      description: CRC/alignment errors per second (window average) for a HIGH.
+    - macro: '{$RMON.UNDERSIZE.WARN}'
+      value: '0.01'
+      description: Undersize (runt) frames per second for a WARNING.
+    - macro: '{$RMON.OVERSIZE.WARN}'
+      value: '1'
+      description: 'Oversize frames per second for an INFO. Jumbo frames and some VLAN/MPLS tags are counted as oversize: raise it with a context macro on such interfaces.'
+    - macro: '{$RMON.FRAGMENTS.WARN}'
+      value: '0.01'
+      description: Fragments per second for a WARNING.
+    - macro: '{$RMON.JABBERS.WARN}'
+      value: '0.01'
+      description: Jabbers per second for a WARNING.
+    - macro: '{$RMON.COLLISIONS.WARN}'
+      value: '0.1'
+      description: Collisions per second for a WARNING (duplex mismatch on full duplex links).
+    - macro: '{$RMON.DROPS.WARN}'
+      value: '0.1'
+      description: Probe drop events per second (RMON agent out of resources) for a WARNING.
+    - macro: '{$RMON.STORM.WINDOW}'
+      value: 1m
+      description: Averaging window of the storm triggers.
+    - macro: '{$RMON.STORM.RECOVERY.RATIO}'
+      value: '0.8'
+      description: 'Hysteresis: a storm recovers only once the rate falls below threshold x ratio for a whole window.'
+    - macro: '{$RMON.STORM.PPS.MIN}'
+      value: '100'
+      description: Percentage-based storm triggers are ignored below this total packet rate (avoids alerts on idle links).
+    - macro: '{$RMON.BCAST.PPS.WARN}'
+      value: '1000'
+      description: Broadcast packets per second for a WARNING storm.
+    - macro: '{$RMON.BCAST.PPS.HIGH}'
+      value: '5000'
+      description: Broadcast packets per second for a HIGH storm.
+    - macro: '{$RMON.BCAST.PCT.WARN}'
+      value: '20'
+      description: Broadcast share of all packets (%) for a WARNING storm.
+    - macro: '{$RMON.BCAST.PCT.HIGH}'
+      value: '50'
+      description: Broadcast share of all packets (%) for a HIGH storm.
+    - macro: '{$RMON.MCAST.PPS.WARN}'
+      value: '5000'
+      description: Multicast packets per second for a WARNING storm.
+    - macro: '{$RMON.MCAST.PPS.HIGH}'
+      value: '20000'
+      description: Multicast packets per second for a HIGH storm.
+    - macro: '{$RMON.MCAST.PCT.WARN}'
+      value: '50'
+      description: Multicast share of all packets (%) for a WARNING storm. Raise it (context macro) on IPTV / audio-over-IP (AES67, Dante) / PTP segments where multicast is the normal traffic.
+    - macro: '{$RMON.MCAST.PCT.HIGH}'
+      value: '80'
+      description: Multicast share of all packets (%) for a HIGH storm.
+    - macro: '{$RMON.STORM.SHARE.CRIT}'
+      value: '50'
+      description: 'DISASTER storm: broadcast + multicast share of all packets (%) ...'
+    - macro: '{$RMON.STORM.UTIL.CRIT}'
+      value: '90'
+      description: '... while the link carries at least this % of its speed (preamble and inter-frame gap included). If the device counts both directions in etherStats (common on full duplex switch ports), up to 200% is possible: adapt it.'
+    - macro: '{$RMON.ANOMALY.SEASONS}'
+      value: '4'
+      description: Not used by the extended alerts version, which always compares with the last 4 weeks.
+    - macro: '{$RMON.ANOMALY.STDDEV.MAX}'
+      value: '3'
+      description: 'Not used by the extended alerts version: see {$RMON.ANOMALY.RATIO}.'
+    - macro: '{$RMON.ANOMALY.BITS.MIN}'
+      value: '10000000'
+      description: Traffic anomalies are ignored below this hourly average (bits per second).
+    - macro: '{$RMON.ANOMALY.PKTS.MIN}'
+      value: '1000'
+      description: Packet-rate anomalies are ignored below this hourly average (pps).
+    - macro: '{$RMON.ANOMALY.BCAST.MIN}'
+      value: '50'
+      description: Broadcast anomalies are ignored below this hourly average (pps).
+    - macro: '{$RMON.ANOMALY.MCAST.MIN}'
+      value: '100'
+      description: Multicast anomalies are ignored below this hourly average (pps).
+    - macro: '{$RMON.ANOMALY.ERRORS.MIN}'
+      value: '0.01'
+      description: Error anomalies are ignored below this hourly average (errors/s).
+    - macro: '{$RMON.IF.CRITICAL}'
+      value: '0'
+      description: Set to 1, with the interface name as context, for each port that always carries traffic (uplink, server, access point). The alerts about a silent port exist only for these ports.
+    - macro: '{$RMON.IF.SILENT.TIME}'
+      value: 5m
+      description: High threshold for the time without a single packet on an important port. Must hold at least 4 readings.
+    - macro: '{$RMON.IF.USUAL.PCT}'
+      value: '10'
+      description: Warning threshold for the traffic of an important port over the last hour, in % of the same hour of the last two weeks.
+    - macro: '{$RMON.UTIL.WARN}'
+      value: '90'
+      description: Warning threshold for the load of a link over 15 minutes, in % of its speed. Up to 200 is possible when the device counts both directions.
+    - macro: '{$RMON.ERRORS.PCT.WARN}'
+      value: '0.1'
+      description: Average threshold for the damaged frames over 15 minutes, in % of all packets.
+    - macro: '{$RMON.ERRORS.PCT.MIN}'
+      value: '0.1'
+      description: Below this number of damaged frames per second, their share of the packets is ignored (idle links).
+    - macro: '{$RMON.ERRORS.HOUR.MIN}'
+      value: '6'
+      description: Warning threshold for the number of damaged frames per hour, when it is reached in each of the last 3 hours.
+    - macro: '{$RMON.ERRORS.PORTS.MIN}'
+      value: '3'
+      description: Average threshold for the number of ports with errors at the same time. Must be at least 2.
+    - macro: '{$RMON.STORM.PORTS.MIN}'
+      value: '2'
+      description: High threshold for the number of ports above {$RMON.BCAST.PPS.WARN} broadcasts per second at the same time.
+    - macro: '{$RMON.BCAST.PEAK.MIN}'
+      value: '100'
+      description: Below this broadcast rate (pps), a rate higher than usual is ignored.
+    - macro: '{$RMON.ANOMALY.CONTROL}'
+      value: '1'
+      description: Set to 0, with the interface name as context, to switch off the comparisons with the previous weeks for a port.
+    - macro: '{$RMON.ANOMALY.RATIO}'
+      value: '3'
+      description: A rate is abnormal when it is above this number of times the highest of the same hours of the last 4 weeks.
+    - macro: '{$RMON.SMALL.PCT}'
+      value: '80'
+      description: Warning threshold for the share of 64 octet frames over 5 minutes, in % of all packets.
+    - macro: '{$RMON.SMALL.PPS.MIN}'
+      value: '100000'
+      description: Below this packet rate (pps), a flood of small frames is ignored.
+    dashboards:
+    - uuid: 3289d4bf5a7c40c5bfd142e6c9bbc9e4
+      name: RMON
+      pages:
+      - name: Interfaces
+        widgets:
+        - type: honeycomb
+          name: Traffic by interface
+          width: '36'
+          height: '5'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 97AAB3
+          - type: STRING
+            name: items.0
+            value: '*: Traffic'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("\[(.*)\]", "\1")}'
+          - type: INTEGER
+            name: primary_label_size_type
+            value: '1'
+          - type: STRING
+            name: reference
+            value: RMAAA
+        - type: problems
+          name: RMON problems
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: show
+            value: '3'
+          - type: INTEGER
+            name: show_opdata
+            value: '2'
+          - type: INTEGER
+            name: show_tags
+            value: '1'
+          - type: STRING
+            name: tag_priority
+            value: scope
+          - type: STRING
+            name: reference
+            value: RMAAB
+        - type: graphprototype
+          y: '5'
+          width: '36'
+          height: '10'
+          fields:
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: RMON by SNMP extended alerts
+              name: 'RMON [{#IFNAME}]: Traffic'
+          - type: STRING
+            name: reference
+            value: RMAAC
+        - type: graphprototype
+          x: '36'
+          y: '5'
+          width: '36'
+          height: '10'
+          fields:
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: RMON by SNMP extended alerts
+              name: 'RMON [{#IFNAME}]: Packets'
+          - type: STRING
+            name: reference
+            value: RMAAD
+        - type: graphprototype
+          y: '15'
+          width: '36'
+          height: '10'
+          fields:
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: RMON by SNMP extended alerts
+              name: 'RMON [{#IFNAME}]: Errors'
+          - type: STRING
+            name: reference
+            value: RMAAE
+        - type: graphprototype
+          x: '36'
+          y: '15'
+          width: '36'
+          height: '10'
+          fields:
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: RMON by SNMP extended alerts
+              name: 'RMON [{#IFNAME}]: Frame size distribution'
+          - type: STRING
+            name: reference
+            value: RMAAF
+    valuemaps:
+    - uuid: b60010f450b44733a4fdfda3ed128e80
+      name: RMON counter width
+      mappings:
+      - value: '32'
+        newvalue: 32-bit (RMON-MIB, RFC 2819)
+      - value: '64'
+        newvalue: 64-bit (HC-RMON-MIB, RFC 3273)
+    - uuid: 20ae46840f3147f3ab5683ab85294afe
+      name: RMON-MIB::EntryStatus
+      mappings:
+      - value: '1'
+        newvalue: valid
+      - value: '2'
+        newvalue: createRequest
+      - value: '3'
+        newvalue: underCreation
+      - value: '4'
+        newvalue: invalid
+  triggers:
+  - uuid: 8ad4f52b3eaa4d32aae480b688b1ae68
+    expression: count(/RMON by SNMP extended alerts/rmon.ether.entries,10m)=0 and count(/RMON by SNMP extended alerts/rmon.system.uptime[sysUpTime.0],10m)>=8
+    name: 'RMON: Statistics have stopped although the device answers'
+    event_name: 'RMON: No statistics for 10m although the device answers SNMP'
+    opdata: 'Device uptime: {ITEM.LASTVALUE2}'
+    priority: AVERAGE
+    description: 'The device answers a simple SNMP question but not the walk of its statistics: no storm and no error would be seen any more. Usual causes: the walk takes longer than the timeout of the SNMP agent items (raise {$RMON.INTERVAL.FAST} and that timeout), an SNMP view that hides 1.3.6.1.2.1.16, or a management processor that is overloaded.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 1bc77b3dbdbf4c6094c4443261df7760
+    expression: count(/RMON by SNMP extended alerts/rmon.ether.active.ports,4m)>=3 and count(/RMON by SNMP extended alerts/rmon.ether.active.ports,4m,"gt","0")=0 and count(/RMON by SNMP extended alerts/rmon.ether.active.ports,1d:now-4m,"gt","0")>0 and count(/RMON by SNMP extended alerts/rmon.ether.entries,4m,"gt","0")>=3
+    name: 'RMON: No packet is counted on any port'
+    event_name: 'RMON: No packet counted on any port for 4m'
+    opdata: 'Ports with traffic: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: The device answers but its counters no longer move. Either nothing crosses it any more (look at its uplink), or its statistics are frozen, and then every storm and error alert is blind. Compare with the counters on its command line; a restart of the device usually frees them. Closes by itself after 24 hours.
+    manual_close: 'YES'
+    dependencies:
+    - name: 'RMON: No statistics data'
+      expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: c58bfe15360b4ad9a42e3525ead322fb
+    expression: count(/RMON by SNMP extended alerts/rmon.ether.storm.ports,90s)>=2 and min(/RMON by SNMP extended alerts/rmon.ether.storm.ports,90s)>={$RMON.STORM.PORTS.MIN} and count(/RMON by SNMP extended alerts/rmon.ether.entries,5m,"gt","0")>0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.storm.ports,5m)>0 and max(/RMON by SNMP extended alerts/rmon.ether.storm.ports,5m)<{$RMON.STORM.PORTS.MIN}
+    name: 'RMON: Broadcast storm on several ports'
+    event_name: 'RMON: Broadcast storm on several ports at once (>={$RMON.STORM.PORTS.MIN} ports above {$RMON.BCAST.PPS.WARN} pps)'
+    opdata: 'Ports: {ITEM.LASTVALUE1}'
+    priority: HIGH
+    description: 'Almost always a loop: two ports joined by a cable, or a small switch plugged twice. The whole network slows down, then stops. Sort the broadcast rates in Latest data to find the ports, unplug the last cable that was added or these ports one by one, then check that spanning tree is enabled. The broadcast alerts of the ports wait for this one.'
+    dependencies:
+    - name: 'RMON: No statistics data'
+      expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: e76b38fa2ea74399a4c057b1dc26b724
+    expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>=8 and min(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>={$RMON.ERRORS.PORTS.MIN} and count(/RMON by SNMP extended alerts/rmon.ether.entries,5m,"gt","0")>0
+    recovery_mode: RECOVERY_EXPRESSION
+    recovery_expression: count(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)>0 and max(/RMON by SNMP extended alerts/rmon.ether.errors.ports,10m)<{$RMON.ERRORS.PORTS.MIN}
+    name: 'RMON: Frame errors on several ports'
+    event_name: 'RMON: Frame errors on several ports at once (>={$RMON.ERRORS.PORTS.MIN} ports)'
+    opdata: 'Ports: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'Several cables do not fail on the same day. Look for what these ports share: power supply or board of the device, a bundle of cables near a power line, missing earth, heat. Sort the frame errors in Latest data to find the ports.'
+    dependencies:
+    - name: 'RMON: No statistics data'
+      expression: nodata(/RMON by SNMP extended alerts/rmon.ether.entries,{$RMON.NODATA.TIMEOUT})=1
+    tags:
+    - tag: scope
+      value: performance
