@@ -34,9 +34,11 @@ Each folder has a `COMPARISON.md` that lists every added alert with its severity
 | Template | Added alerts | Comparison |
 |---|---|---|
 | [`dell-idrac6/`](dell-idrac6/) — Dell iDRAC6 by SNMP | 34 | [COMPARISON.md](dell-idrac6/COMPARISON.md) |
+| [`docker-pcp/`](docker-pcp/) — Docker containers by PCP docker PMDA and Zabbix agent 2 (passive and active) | 16 | [COMPARISON.md](docker-pcp/COMPARISON.md) |
 | [`linux-hw-gpu/`](linux-hw-gpu/) — Linux Workstation Hardware and AMD GPU by Zabbix agent | 35 | [COMPARISON.md](linux-hw-gpu/COMPARISON.md) |
 | [`linux-kernel-hw/`](linux-kernel-hw/) — Linux Kernel and Hardware Telemetry by Zabbix agent (passive and active) | 34 | [COMPARISON.md](linux-kernel-hw/COMPARISON.md) |
 | [`linux-pcp/`](linux-pcp/) — Linux PCP Telemetry by pcp2zabbix | 27 | [COMPARISON.md](linux-pcp/COMPARISON.md) |
+| [`linux-workstation-pcp/`](linux-workstation-pcp/) — Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 (passive and active) | 20 | [COMPARISON.md](linux-workstation-pcp/COMPARISON.md) |
 | [`linux-zfs-nas/`](linux-zfs-nas/) — Linux ZFS Storage and File Services by Zabbix agent | 32 | [COMPARISON.md](linux-zfs-nas/COMPARISON.md) |
 | [`linux-zfs-pcp/`](linux-zfs-pcp/) — Linux ZFS and Storage PCP Telemetry by Zabbix agent 2 | 29 | [COMPARISON.md](linux-zfs-pcp/COMPARISON.md) |
 | [`mikrotik-mib/`](mikrotik-mib/) — MikroTik RouterOS by SNMP (MIKROTIK-MIB) | 43 | [COMPARISON.md](mikrotik-mib/COMPARISON.md) |

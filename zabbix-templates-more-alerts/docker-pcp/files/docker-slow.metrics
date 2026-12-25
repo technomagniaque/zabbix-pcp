@@ -1,0 +1,18 @@
+# Slow PCP metrics profile (30s) for Docker containers via docker PMDA and zabbix-agent2-plugin-pcp
+# Deploy to: /etc/zabbix/pcp-profiles/docker-slow.metrics
+docker.version
+docker.api_version
+docker.os
+docker.kernel
+docker.go
+docker.commit
+docker.arch
+docker.memory_stats.stats.active_anon
+docker.memory_stats.stats.inactive_anon
+docker.memory_stats.stats.active_file
+docker.memory_stats.stats.inactive_file
+docker.memory_stats.stats.mapped_file
+docker.memory_stats.stats.unevictable
+docker.memory_stats.stats.dirty
+docker.memory_stats.stats.writeback
+docker.memory_stats.stats.hierarchical_memory_limit

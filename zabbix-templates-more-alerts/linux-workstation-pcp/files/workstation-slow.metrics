@@ -1,0 +1,28 @@
+# Slow PCP metrics profile (30s) for Linux workstations via zabbix-agent2-plugin-pcp
+# Deploy to: /etc/zabbix/pcp-profiles/workstation-slow.metrics
+pmcd.agent.status:raw
+hinv.physmem
+mem.util.slab
+mem.util.slabReclaimable
+mem.util.slabUnreclaimable
+mem.util.pageTables
+mem.util.anonpages
+mem.util.shmem
+mem.util.corrupthardware
+mem.vmstat.oom_kill:raw
+mem.vmstat.allocstall_normal
+mem.vmstat.pgscan_kswapd
+mem.vmstat.pgsteal_kswapd
+vfs.inodes.count
+vfs.dentry.count
+zswap.stored_pages
+zswap.pool_total_size
+zswap.pool_limit_hit
+zswap.reject_reclaim_fail
+zswap.reject_alloc_fail
+smart.attributes.temperature_celsius.raw
+smart.attributes.reallocated_sector_count.raw
+smart.attributes.current_pending_sector.raw
+smart.attributes.offline_uncorrectable.raw
+smart.attributes.power_on_hours.raw
+smart.attributes.power_cycle_count.raw
