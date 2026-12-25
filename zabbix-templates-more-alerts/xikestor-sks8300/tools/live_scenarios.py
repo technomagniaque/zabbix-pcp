@@ -113,7 +113,9 @@ def timeline(now: int) -> list[tuple]:
             boot = clock - 600
         s.name = "Switch" if 69 >= back > 50 else "renamed" if back <= 50 else "switch"
         s.serial = "SERIAL0001" if back <= 45 else "SERIAL0000"
-        s.memory = 56.0 if 40 >= back > 18 else 44.0
+        # trendavg() counts every reading. A real switch gives as many each hour; here an hour of the hourly part has one, and an hour of the minutes has 60: the faults
+        # of the minutes would weigh as much as a whole day of high memory, and open the alert about its growth again. Its reference of 4 weeks ago is high at that time.
+        s.memory = 80.0 if 685 >= back > HOURS else 56.0 if 40 >= back > 18 else 44.0
         night = 20 >= back > 10  # a computer that is switched off, then sleeps with a slow link
         s.link[COMPUTER], s.speed[COMPUTER] = (2, 0) if night and back % 5 else (1, 1000 if night else 10000)
         send(clock, reachable() | AVAILABLE | s.fast(clock - boot) | s.slow())
