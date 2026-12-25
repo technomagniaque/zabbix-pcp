@@ -140,6 +140,12 @@ def build(filename: str) -> dict:
     # Values stored only when they change: with the uptime in the expression, Zabbix evaluates the alert at each reading. Always true, it decides nothing.
     clock = f"count({uptime},5m)>=0"
 
+    def without_restarts(item: str, n: str, settled: str) -> str:
+        """Number of falls of an item within 24 hours, without those of a restart. The new uptime arrives later than the fall: one fall more
+        than the threshold is needed until things have settled. The last fall is recent, or the alert would stay open for 24 hours."""
+        falls = f'changecount({item},24h,"dec")-changecount({uptime},24h,"dec")'
+        return f'count({item},24h)>=2 and count({uptime},24h)>=2 and ({falls}>{n} or ({falls}>={n} and {settled})) and changecount({item},6h,"dec")>0'
+
     # --- The access point
     n = m("RESTART.COUNT.MAX")
     loop = alert("Device keeps restarting", f" (>={n} times in 24h)", f'count({uptime},24h)>=2 and changecount({uptime},24h,"dec")>={n} and changecount({uptime},6h,"dec")>0', "HIGH",
@@ -154,7 +160,7 @@ def build(filename: str) -> dict:
     hide(silent, "No SNMP data collection")
     n = m("CUTS.DAY")
     cuts = alert("Contact is lost and comes back again and again", f" (>={n} times in 24h, without a restart)",
-                 f'count({ping},24h)>=2 and count({uptime},24h)>=2 and changecount({ping},24h,"dec")-changecount({uptime},24h,"dec")>={n} and changecount({ping},6h,"dec")>0', "AVERAGE",
+                 without_restarts(ping, n, f'count({ping},5m,"eq","0")=0 and count({uptime},2m)>0'), "AVERAGE",
                  "The access point stays powered, but its network link comes and goes, often too briefly for the other alerts. Outdoors, the first cause is water in the cable, the connector or the PoE injector. "
                  "Open the connectors, look for rust or moisture, make a new end or change the cable, then try another switch port. If other devices have the same cuts, look at what they share. "
                  "Closes after 6 hours without a cut.", f"Ping: {last1}",
