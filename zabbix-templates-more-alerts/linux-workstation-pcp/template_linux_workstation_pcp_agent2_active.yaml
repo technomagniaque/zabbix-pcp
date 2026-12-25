@@ -1,0 +1,1400 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+  - uuid: b1a226e521ae4cceb267c77edc6028e6
+    name: Templates/Operating systems
+  templates:
+  - uuid: df0bd69d50e1455bbc1ccd49468fef4c
+    template: Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts
+    name: Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 (active) extended alerts
+    description: |-
+      Linux workstation PCP telemetry via zabbix-agent2-plugin-pcp, including on-demand NFSv4/RDMA client mount LLD, NUMA, SMART, Zswap, and PMDA health.
+      Extended alerts version: link it instead of the standard template, never with it.
+    vendor:
+      name: technomagniaque
+      version: 7.0-1
+    groups:
+    - name: Templates/Operating systems
+    items:
+    - uuid: 5736dfdd275c492493da757c4f3d4e76
+      name: 'PCP Workstation (1s): Fast metrics JSON'
+      type: ZABBIX_ACTIVE
+      key: pcp.fetch[workstation-fast]
+      delay: '{$PCPWS.FAST.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling zabbix-agent2-plugin-pcp (workstation-fast profile) over libpcp Unix socket.
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: de9a94cd1f3044469434497c12a4cdbc
+      name: 'PCP Workstation (30s): Slow metrics JSON'
+      type: ZABBIX_ACTIVE
+      key: pcp.fetch[workstation-slow]
+      delay: '{$PCPWS.SLOW.INTERVAL}'
+      value_type: TEXT
+      history: '0'
+      trends: '0'
+      description: Master item polling zabbix-agent2-plugin-pcp (workstation-slow profile) for kernel memory, zswap, SMART, and PMDA status.
+      tags:
+      - tag: component
+        value: raw
+      - tag: collector
+        value: pcp
+    - uuid: c1e13a002a0a432587378d85d450d633
+      name: 'PCP Workstation: pmcd connection OK'
+      type: DEPENDENT
+      key: pcp.ws.collector.pmcd.ok
+      value_type: UNSIGNED
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: 1 when zabbix-agent2-plugin-pcp successfully fetches from local pmcd, 0 otherwise.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.pmcd_ok
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: c3ad3fdaaacf4e0ea907fa2769f5944e
+        expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,2m)=0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,2m)*{$PCPWS.FAST.INTERVAL}>=60
+        name: 'PCP Workstation: pmcd unreachable by Agent 2 plugin'
+        opdata: pmcd_ok={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: The zabbix-agent2-plugin-pcp plugin cannot fetch from local pmcd. Nothing else of this template is watched meanwhile. Look at systemctl status pmcd and at /var/log/pcp/pmcd/pmcd.log. If pmcd is running, check that the .metrics files are in /etc/zabbix/pcp-profiles/ and readable by the agent.
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: e49822a1b0164bbeafd3c25ef241e24f
+        expression: count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,5m)*{$PCPWS.FAST.INTERVAL}/3<{$PCPWS.FAST.VALUES.MIN} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,5m)*{$PCPWS.FAST.INTERVAL}/3>={$PCPWS.FAST.VALUES.OFF} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,5m:now-5m)*{$PCPWS.FAST.INTERVAL}/3<{$PCPWS.FAST.VALUES.MIN} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,5m:now-5m)*{$PCPWS.FAST.INTERVAL}/3>={$PCPWS.FAST.VALUES.OFF} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,5m:now-10m)*{$PCPWS.FAST.INTERVAL}/3<{$PCPWS.FAST.VALUES.MIN} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,5m:now-10m)*{$PCPWS.FAST.INTERVAL}/3>={$PCPWS.FAST.VALUES.OFF}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,5m)*{$PCPWS.FAST.INTERVAL}/3>={$PCPWS.FAST.VALUES.MIN}+2
+        name: 'PCP Workstation: Fast values have holes (<{$PCPWS.FAST.VALUES.MIN}% of the values for 15m)'
+        opdata: 'Last status: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The computer is running but values are lost regularly, so short events are missed. Either the network is poor (Wi-Fi, VPN), or pmcd waits for a slow module: it serves one request at a time. Find it with ps -eo time,args | grep pmda. systemctl restart pmcd often gives a normal speed back.'
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: 741ea6c433734610856521558ab8bfd2
+        expression: changecount(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,1h)>={$PCPWS.PMCD.LOST.MAX}*2
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: changecount(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,30m)=0
+        name: 'PCP Workstation: pmcd keeps being lost (>={$PCPWS.PMCD.LOST.MAX} times in 1h)'
+        opdata: 'Status: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: pmcd stops and starts again and again, too briefly for the alert about an unreachable pmcd. Each time leaves a hole and resets the rates. Look at systemctl status pmcd, /var/log/pcp/pmcd/pmcd.log and pmcd.log.prev.
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 8b65750bdde449ff8d376984d5c57954
+      name: 'PCP Workstation (1s): Fast fetch duration'
+      type: DEPENDENT
+      key: pcp.ws.collector.fetch_ms
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: Round-trip duration of the pmFetchHighRes call in milliseconds.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.fetch_ms
+        error_handler: DISCARD_VALUE
+      units: ms
+      tags:
+      - tag: component
+        value: health
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 33e31ebbdf6b41f888ae01cdbea4db24
+        expression: count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.fetch_ms,10m,"ge","{$PCPWS.FETCH.SLOW.MS}")>={$PCPWS.FETCH.SLOW.COUNT}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.fetch_ms,10m,"ge","{$PCPWS.FETCH.SLOW.MS}")=0
+        name: 'PCP Workstation: pmcd is blocked again and again (>={$PCPWS.FETCH.SLOW.COUNT} readings over {$PCPWS.FETCH.SLOW.MS}ms in 10m)'
+        opdata: 'Last reading: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'A module of pmcd answers slowly and everybody waits for it. Values disappear once this takes longer than the timeout of Zabbix (3s by default). Find the module with the most processor time: ps -eo time,args | grep pmda. Then restart pmcd, or remove this module.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 6fcf993769cc4baebb60c20bb3c5dd6e
+      name: 'PCP (1s): Runnable threads'
+      type: DEPENDENT
+      key: pcp.ws.kernel.runnable
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric kernel.all.runnable.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.runnable']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: fc6c6a1ca37943a593183701328063aa
+      name: 'PCP (1s): Blocked threads'
+      type: DEPENDENT
+      key: pcp.ws.kernel.blocked
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric kernel.all.blocked.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.blocked']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: c753901215ff44b8956ca0d3b7d3ec77
+      name: 'PCP (1s): Context switches/s'
+      type: DEPENDENT
+      key: pcp.ws.kernel.pswitch
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric kernel.all.pswitch rate.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.pswitch']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 207be2f18de042cdb57091f9e96f621f
+        expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.kernel.pswitch,5m)=0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.kernel.pswitch,5m)*{$PCPWS.FAST.INTERVAL}>=150
+        name: 'PCP Workstation: Kernel counters are frozen (no context switch for 5m)'
+        opdata: 'Context switches: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'A running system always switches tasks. pmcd answers, but its linux module gives the same values again and again: no alert of this template can be trusted. Run systemctl restart pmcd.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: c4023d7826e644e7a4e8d6c80ccef401
+      name: 'PCP (1s): Process forks/s'
+      type: DEPENDENT
+      key: pcp.ws.kernel.sysfork
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric kernel.all.sysfork rate.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['kernel.all.sysfork']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: cpu
+      - tag: collector
+        value: pcp
+    - uuid: 483564a6548e40d89cd25e4c67e3f5fa
+      name: 'PCP (1s): Dirty memory'
+      type: DEPENDENT
+      key: pcp.ws.mem.dirty_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.dirty converted from KiB to bytes.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.dirty']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 076d98c05c724026be836312ef1bd9dc
+      name: 'PCP (1s): Writeback memory'
+      type: DEPENDENT
+      key: pcp.ws.mem.writeback_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.writeback converted from KiB to bytes.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.writeback']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 1b209f1fd71a4663afe8a1020c7f0aa5
+      name: 'PCP (1s): TCP listen overflows/s'
+      type: DEPENDENT
+      key: pcp.ws.tcp.listenoverflows
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcp.listenoverflows rate.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcp.listenoverflows']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 9088ad630d514658988f88011ffb18d4
+      name: 'PCP (1s): TCP listen drops/s'
+      type: DEPENDENT
+      key: pcp.ws.tcp.listendrops
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcp.listendrops rate.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcp.listendrops']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 765313b54cc7459690431054cc87aef4
+      name: 'PCP (1s): TCP ESTABLISHED'
+      type: DEPENDENT
+      key: pcp.ws.tcp.established
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcpconn.established.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcpconn.established']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 10734b14e1094f8ab113c21057b3eb7b
+      name: 'PCP (1s): TCP TIME_WAIT'
+      type: DEPENDENT
+      key: pcp.ws.tcp.time_wait
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcpconn.time_wait.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcpconn.time_wait']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 69a036e1f3df424f9596dba7e481c18b
+      name: 'PCP (1s): TCP CLOSE_WAIT'
+      type: DEPENDENT
+      key: pcp.ws.tcp.close_wait
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.FAST}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric network.tcpconn.close_wait.
+      master_item:
+        key: pcp.fetch[workstation-fast]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['network.tcpconn.close_wait']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: network
+      - tag: collector
+        value: pcp
+    - uuid: 3f11cfdcc28846799178c0438d96543d
+      name: 'PCP (30s): Kernel slab'
+      type: DEPENDENT
+      key: pcp.ws.mem.slab_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.slab converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.slab']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 66b898be8eef4029a3649d5bac7b6e57
+      name: 'PCP (30s): Kernel slab reclaimable'
+      type: DEPENDENT
+      key: pcp.ws.mem.slab_reclaimable_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.slabReclaimable converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.slabReclaimable']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 6e7a8833c30c4cd78119ad5784ff94a8
+      name: 'PCP (30s): Kernel slab unreclaimable'
+      type: DEPENDENT
+      key: pcp.ws.mem.slab_unreclaimable_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.slabUnreclaimable converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.slabUnreclaimable']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 4999768e670b4e68bb0a40e92a563497
+      name: 'PCP (30s): Kernel PageTables'
+      type: DEPENDENT
+      key: pcp.ws.mem.pagetables_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.pageTables converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.pageTables']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 9c738b24bda54f8695746cf729a97cfe
+      name: 'PCP (30s): Anonymous memory'
+      type: DEPENDENT
+      key: pcp.ws.mem.anon_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.anonpages converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.anonpages']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 74b2f532758c47cf8a0a67b051f6022b
+      name: 'PCP (30s): Shared memory'
+      type: DEPENDENT
+      key: pcp.ws.mem.shmem_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.shmem converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.shmem']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 02a9f767e4b64b059f5524ec33215255
+      name: 'PCP (30s): Hardware corrupted RAM'
+      type: DEPENDENT
+      key: pcp.ws.mem.corrupthardware_bytes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.util.corrupthardware converted to bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.util.corrupthardware']
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '1024'
+      units: B
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 904bcf0ec7b64c49bd6e10943de574f3
+        expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.mem.corrupthardware_bytes)>0
+        name: 'PCP Workstation: ECC uncorrectable RAM error'
+        opdata: corrupt={ITEM.LASTVALUE1}
+        priority: DISASTER
+        description: HardwareCorrupted > 0 indicates uncorrectable memory pages reported by Linux.
+        tags:
+        - tag: scope
+          value: availability
+        manual_close: 'YES'
+    - uuid: a238988cbddf4040b49037ccafeaec26
+      name: 'PCP (30s): Kernel OOM kills (total)'
+      type: DEPENDENT
+      key: pcp.ws.oom_kill_total
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: Cumulative Linux OOM killer invocations from mem.vmstat.oom_kill.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.oom_kill']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+      triggers:
+      - uuid: 22411febde2d45b5ba415a4542b10a62
+        expression: change(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.oom_kill_total)>0
+        name: 'PCP Workstation: OOM killer triggered'
+        opdata: oom_total={ITEM.LASTVALUE1}
+        priority: HIGH
+        description: Linux OOM killer terminated a process due to memory exhaustion.
+        tags:
+        - tag: scope
+          value: capacity
+        manual_close: 'YES'
+    - uuid: d6063e505a7e486bbd5fa1d8c51ef6ad
+      name: 'PCP (30s): Direct alloc stalls/s'
+      type: DEPENDENT
+      key: pcp.ws.mem.allocstall_normal
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.vmstat.allocstall_normal rate.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.allocstall_normal']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 49bae22fdb2d4d1aa5187f7f84836508
+      name: 'PCP (30s): kswapd pgscan/s'
+      type: DEPENDENT
+      key: pcp.ws.mem.pgscan_kswapd
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.vmstat.pgscan_kswapd rate.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgscan_kswapd']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: 89b7d3e7bbda4876be2710ca1958ce7c
+      name: 'PCP (30s): kswapd pgsteal/s'
+      type: DEPENDENT
+      key: pcp.ws.mem.pgsteal_kswapd
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric mem.vmstat.pgsteal_kswapd rate.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['mem.vmstat.pgsteal_kswapd']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: memory
+      - tag: collector
+        value: pcp
+    - uuid: fe8af1bd9278494da29eeafdea0b95d0
+      name: 'PCP (30s): VFS open inodes'
+      type: DEPENDENT
+      key: pcp.ws.vfs.inodes
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric vfs.inodes.count.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['vfs.inodes.count']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: vfs
+      - tag: collector
+        value: pcp
+    - uuid: 6e259b58314242759a4c75027f4ba7e1
+      name: 'PCP (30s): VFS dentry cache'
+      type: DEPENDENT
+      key: pcp.ws.vfs.dentry
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric vfs.dentry.count.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['vfs.dentry.count']
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: vfs
+      - tag: collector
+        value: pcp
+    - uuid: edef5351c6d04d60b53ca327dd39ef17
+      name: 'PCP Zswap (30s): Stored pages/s'
+      type: DEPENDENT
+      key: pcp.ws.zswap.stored_pages
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric zswap.stored_pages.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.stored_pages']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: 88c0b3d139194a9bb917bc72c8707686
+      name: 'PCP Zswap (30s): Pool total size'
+      type: DEPENDENT
+      key: pcp.ws.zswap.pool_total_size
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric zswap.pool_total_size in bytes.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.pool_total_size']
+        error_handler: DISCARD_VALUE
+      units: B
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    - uuid: 85f2c9d12cc5406d80271bf316001892
+      name: 'PCP Zswap (30s): Pool limit hits/s'
+      type: DEPENDENT
+      key: pcp.ws.zswap.pool_limit_hit
+      value_type: FLOAT
+      history: '{$PCPWS.HISTORY.SLOW}'
+      trends: '{$PCPWS.TRENDS}'
+      description: PCP metric zswap.pool_limit_hit.
+      master_item:
+        key: pcp.fetch[workstation-slow]
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.metrics['zswap.pool_limit_hit']
+        error_handler: DISCARD_VALUE
+      units: /s
+      tags:
+      - tag: component
+        value: zswap
+      - tag: collector
+        value: pcp
+    discovery_rules:
+    - uuid: a06bc2f753ed4d4e88cccb6f5e5889cb
+      name: PCP NUMA node discovery
+      type: ZABBIX_ACTIVE
+      key: pcp.discovery[kernel.pernode.cpu.user]
+      delay: '{$PCPWS.LLD.INTERVAL}'
+      lifetime: '{$PCPWS.LLD.LIFETIME}'
+      description: Discovers NUMA nodes exposed by pmdalinux kernel.pernode metrics.
+      item_prototypes:
+      - uuid: 35ad1b67fab642bca1513bce6c1b9842
+        name: 'PCP NUMA {#PCP.INST} (1s): CPU user'
+        type: DEPENDENT
+        key: pcp.ws.numa.cpu.user[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NUMA node user CPU time rate.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.pernode.cpu.user']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: ms/s
+      - uuid: 0bf2e751faf14ba0b5c8201ee56e9a58
+        name: 'PCP NUMA {#PCP.INST} (1s): CPU sys'
+        type: DEPENDENT
+        key: pcp.ws.numa.cpu.sys[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NUMA node system CPU time rate.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['kernel.pernode.cpu.sys']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: cpu
+        - tag: collector
+          value: pcp
+        units: ms/s
+    - uuid: 5fb4119688cc492a91cc30fb03590996
+      name: PCP NFS client on-demand mount discovery
+      type: ZABBIX_ACTIVE
+      key: pcp.discovery[nfsclient.ops.read.ops]
+      delay: '{$PCPWS.LLD.INTERVAL}'
+      lifetime: '{$PCPWS.LLD.LIFETIME}'
+      description: Discovers mounted NFSv4/RDMA filesystems automatically when mounted; empty with 0 errors when unmounted.
+      item_prototypes:
+      - uuid: 59c7ac1bb9e0424db44330725b641a74
+        name: 'PCP NFS [{#PCP.INST}] (1s): Read throughput'
+        type: DEPENDENT
+        key: pcp.ws.nfs.read.bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client read bytes/s for mount {#PCP.INST}.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.bytes.read.server']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: 20ddf986166644aea74862b3bdc15132
+        name: 'PCP NFS [{#PCP.INST}] (1s): Write throughput'
+        type: DEPENDENT
+        key: pcp.ws.nfs.write.bps[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client write bytes/s for mount {#PCP.INST}.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.bytes.write.server']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: B/s
+      - uuid: bc83bb05019e463badb34bf990044d3c
+        name: 'PCP NFS [{#PCP.INST}] (1s): Read ops/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.read.ops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client READ RPC operations/s for mount {#PCP.INST}.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.read.ops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: a4069e3100a7493a9f204f4e06c9a350
+        name: 'PCP NFS [{#PCP.INST}] (1s): Write ops/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.write.ops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client WRITE RPC operations/s for mount {#PCP.INST}.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.write.ops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: b8c09b1d83b64f0f9fe8ce5b1af21679
+        name: 'PCP NFS [{#PCP.INST}] (1s): Read RTT'
+        type: DEPENDENT
+        key: pcp.ws.nfs.read.rtt[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client READ RPC round-trip latency in ms.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.read.rtt']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: ms
+      - uuid: 82e9e981e4ea4508b69d1b358a87490f
+        name: 'PCP NFS [{#PCP.INST}] (1s): Write RTT'
+        type: DEPENDENT
+        key: pcp.ws.nfs.write.rtt[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client WRITE RPC round-trip latency in ms.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.write.rtt']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: ms
+      - uuid: 6bb582e03c00403a82addcd6b1954d89
+        name: 'PCP NFS [{#PCP.INST}] (1s): Read errors/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.read.errors[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client READ RPC error rate.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.read.errors']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: e488f7a3e9274446905e19d1e2841769
+        name: 'PCP NFS [{#PCP.INST}] (1s): Write errors/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.write.errors[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client WRITE RPC error rate.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.write.errors']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: ebae6e7f51b7459fbc113a3f0220f816
+        name: 'PCP NFS [{#PCP.INST}] (1s): GETATTR ops/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.getattr.ops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client GETATTR RPC operations/s.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.getattr.ops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      - uuid: 013cdfc5e3de42bfab3bb2ec3ef1d42b
+        name: 'PCP NFS [{#PCP.INST}] (1s): COMMIT ops/s'
+        type: DEPENDENT
+        key: pcp.ws.nfs.commit.ops[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.FAST}'
+        trends: '{$PCPWS.TRENDS}'
+        description: NFS client COMMIT RPC operations/s.
+        master_item:
+          key: pcp.fetch[workstation-fast]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['nfsclient.ops.commit.ops']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: nfs
+        - tag: collector
+          value: pcp
+        units: /s
+      trigger_prototypes:
+      - uuid: d36a7958bd02405ab79bfef741167e74
+        expression: sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.errors[{#PCP.INST}],10m)*{$PCPWS.FAST.INTERVAL}>={$PCPWS.NFS.ERRORS.MIN:"{#PCP.INST}"} and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.errors[{#PCP.INST}],10m)*100>={$PCPWS.NFS.ERRORS.PCT:"{#PCP.INST}"}*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.ops[{#PCP.INST}],10m)
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.errors[{#PCP.INST}],10m)*{$PCPWS.FAST.INTERVAL}<{$PCPWS.NFS.ERRORS.MIN:"{#PCP.INST}"}/2
+        name: 'NFS [{#PCP.INST}]: Writes fail (>={$PCPWS.NFS.ERRORS.PCT:"{#PCP.INST}"}% of the requests in 10m)'
+        opdata: 'Errors per second: {ITEM.LASTVALUE1}, requests per second: {ITEM.LASTVALUE3}'
+        priority: HIGH
+        description: 'Programs believe that their files are saved, and they may not be. Copy what is open to a local disk. Usual reasons: share full or quota reached, share that became read-only, wrong user, expired Kerberos ticket. Look at dmesg, at df -h on the mount and at the server. A server that has just restarted also refuses requests for a minute or two; they are sent again by themselves.'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 6609bce5965d4f6e9b652a5fee06acdf
+        expression: sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.errors[{#PCP.INST}],10m)*{$PCPWS.FAST.INTERVAL}>={$PCPWS.NFS.ERRORS.MIN:"{#PCP.INST}"} and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.errors[{#PCP.INST}],10m)*100>={$PCPWS.NFS.ERRORS.PCT:"{#PCP.INST}"}*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.ops[{#PCP.INST}],10m)
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.errors[{#PCP.INST}],10m)*{$PCPWS.FAST.INTERVAL}<{$PCPWS.NFS.ERRORS.MIN:"{#PCP.INST}"}/2
+        name: 'NFS [{#PCP.INST}]: Reads fail (>={$PCPWS.NFS.ERRORS.PCT:"{#PCP.INST}"}% of the requests in 10m)'
+        opdata: 'Errors per second: {ITEM.LASTVALUE1}, requests per second: {ITEM.LASTVALUE3}'
+        priority: AVERAGE
+        description: 'Files of this share cannot be read. Usual reasons: file or folder removed on the server while it was in use (stale file handle), access right, disk error on the server. Look at dmesg and at the server. If only this computer is concerned, unmount the share and mount it again. A server that has just restarted also refuses requests for a minute or two; they are sent again by themselves.'
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: e3fee14753b3465bb7ed8c2402a422bd
+        expression: sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.rtt[{#PCP.INST}],5m)>{$PCPWS.NFS.READ.MS.MAX:"{#PCP.INST}"}*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.ops[{#PCP.INST}],5m) and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.ops[{#PCP.INST}],5m)*{$PCPWS.FAST.INTERVAL}>=300*{$PCPWS.NFS.OPS.MIN} and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.rtt[{#PCP.INST}],5m:now-5m)>{$PCPWS.NFS.READ.MS.MAX:"{#PCP.INST}"}*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.ops[{#PCP.INST}],5m:now-5m) and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.ops[{#PCP.INST}],5m:now-5m)*{$PCPWS.FAST.INTERVAL}>=300*{$PCPWS.NFS.OPS.MIN} and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.rtt[{#PCP.INST}],5m:now-10m)>{$PCPWS.NFS.READ.MS.MAX:"{#PCP.INST}"}*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.ops[{#PCP.INST}],5m:now-10m) and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.ops[{#PCP.INST}],5m:now-10m)*{$PCPWS.FAST.INTERVAL}>=300*{$PCPWS.NFS.OPS.MIN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.rtt[{#PCP.INST}],5m)<={$PCPWS.NFS.READ.MS.MAX:"{#PCP.INST}"}*0.7*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.read.ops[{#PCP.INST}],5m)
+        name: 'NFS [{#PCP.INST}]: The server answers slowly to reads (>{$PCPWS.NFS.READ.MS.MAX:"{#PCP.INST}"}ms for 15m)'
+        opdata: 'Milliseconds waited per second by all requests: {ITEM.LASTVALUE1}, requests per second: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'Opening files and folders of this share is slow. Compare with another computer: if it is slow too, look at the disks and the load of the server (iostat -x 1). Otherwise look at the network of this one: Wi-Fi signal, cable, VPN. nfsiostat 1 gives the detail. Raise the limit for a share behind a slow link.'
+        tags:
+        - tag: scope
+          value: performance
+      - uuid: f73d2175bff54e0ab65e24d91a3079cc
+        expression: sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.rtt[{#PCP.INST}],5m)>{$PCPWS.NFS.WRITE.MS.MAX:"{#PCP.INST}"}*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.ops[{#PCP.INST}],5m) and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.ops[{#PCP.INST}],5m)*{$PCPWS.FAST.INTERVAL}>=300*{$PCPWS.NFS.OPS.MIN} and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.rtt[{#PCP.INST}],5m:now-5m)>{$PCPWS.NFS.WRITE.MS.MAX:"{#PCP.INST}"}*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.ops[{#PCP.INST}],5m:now-5m) and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.ops[{#PCP.INST}],5m:now-5m)*{$PCPWS.FAST.INTERVAL}>=300*{$PCPWS.NFS.OPS.MIN} and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.rtt[{#PCP.INST}],5m:now-10m)>{$PCPWS.NFS.WRITE.MS.MAX:"{#PCP.INST}"}*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.ops[{#PCP.INST}],5m:now-10m) and sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.ops[{#PCP.INST}],5m:now-10m)*{$PCPWS.FAST.INTERVAL}>=300*{$PCPWS.NFS.OPS.MIN}
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.rtt[{#PCP.INST}],5m)<={$PCPWS.NFS.WRITE.MS.MAX:"{#PCP.INST}"}*0.7*sum(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.nfs.write.ops[{#PCP.INST}],5m)
+        name: 'NFS [{#PCP.INST}]: The server answers slowly to writes (>{$PCPWS.NFS.WRITE.MS.MAX:"{#PCP.INST}"}ms for 15m)'
+        opdata: 'Milliseconds waited per second by all requests: {ITEM.LASTVALUE1}, requests per second: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'Saving to this share is slow, and what is not written yet would be lost by a power cut. Compare with another computer: if it is slow too, look at the disks and the load of the server (iostat -x 1). Otherwise look at the network of this one: Wi-Fi signal, cable, VPN. nfsiostat 1 gives the detail. Raise the limit for a share behind a slow link.'
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 80fd42995deb41d785da605c1f4cf984
+      name: PCP SMART disk discovery
+      type: ZABBIX_ACTIVE
+      key: pcp.discovery[smart.attributes.temperature_celsius.raw]
+      delay: '{$PCPWS.LLD.INTERVAL}'
+      lifetime: '{$PCPWS.LLD.LIFETIME}'
+      description: Discovers SATA/SAS disks monitored by pmdasmart.
+      item_prototypes:
+      - uuid: c29c1e8209164a38b946d7a3570912d5
+        name: 'PCP SMART [{#PCP.INST}] (30s): Temperature'
+        type: DEPENDENT
+        key: pcp.ws.smart.temp[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.SLOW}'
+        trends: '{$PCPWS.TRENDS}'
+        description: SMART drive temperature in Celsius.
+        master_item:
+          key: pcp.fetch[workstation-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.temperature_celsius.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        units: °C
+        trigger_prototypes:
+        - uuid: 340ee55e930c4c96ae9abadaf0f0d2b2
+          expression: min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],5m)>{$PCPWS.SMART.TEMP.HIGH:"{#PCP.INST}"} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],5m)*{$PCPWS.SLOW.INTERVAL}>=240
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],5m)<={$PCPWS.SMART.TEMP.HIGH:"{#PCP.INST}"}-3
+          name: 'SMART [{#PCP.INST}]: Disk is dangerously hot (>{$PCPWS.SMART.TEMP.HIGH:"{#PCP.INST}"}°C for 5m)'
+          opdata: 'Temperature: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: The disk can stop or lose data. Stop what is using it, and shut the computer down if the temperature keeps rising. Then check the fans, the dust and the space around the disk.
+          tags:
+          - tag: scope
+            value: performance
+        - uuid: 3c5599c61b764825b3771ef083c2dc10
+          expression: min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],10m)>{$PCPWS.SMART.TEMP.WARN:"{#PCP.INST}"} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],10m)*{$PCPWS.SLOW.INTERVAL}>=480
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],5m)<={$PCPWS.SMART.TEMP.WARN:"{#PCP.INST}"}-3
+          name: 'SMART [{#PCP.INST}]: Disk is hot (>{$PCPWS.SMART.TEMP.WARN:"{#PCP.INST}"}°C for 10m)'
+          opdata: 'Temperature: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'Heat shortens the life of a disk. Check the fans, the dust and the space around the disk. Many SSDs accept 70°C: raise the limit for them, with the disk name as context.'
+          dependencies:
+          - name: 'SMART [{#PCP.INST}]: Disk is dangerously hot (>{$PCPWS.SMART.TEMP.HIGH:"{#PCP.INST}"}°C for 5m)'
+            expression: min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],5m)>{$PCPWS.SMART.TEMP.HIGH:"{#PCP.INST}"} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],5m)*{$PCPWS.SLOW.INTERVAL}>=240
+            recovery_expression: max(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],5m)<={$PCPWS.SMART.TEMP.HIGH:"{#PCP.INST}"}-3
+          tags:
+          - tag: scope
+            value: performance
+      - uuid: e65553c430994cf085b13d7df61cb8e4
+        name: 'PCP SMART [{#PCP.INST}] (30s): Reallocated sectors'
+        type: DEPENDENT
+        key: pcp.ws.smart.reallocated[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.SLOW}'
+        trends: '{$PCPWS.TRENDS}'
+        description: SMART reallocated sector count.
+        master_item:
+          key: pcp.fetch[workstation-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.reallocated_sector_count.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        trigger_prototypes:
+        - uuid: 5ec80dec03bd4be2a063e14aabe5daa0
+          expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}])-min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})>={$PCPWS.SMART.REALLOC.NEW.HIGH} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})*{$PCPWS.SLOW.INTERVAL}>=0.97*{$PCPWS.SMART.REALLOC.WINDOW}
+          name: 'SMART [{#PCP.INST}]: Disk is losing sectors quickly (>={$PCPWS.SMART.REALLOC.NEW.HIGH} in {$PCPWS.SMART.REALLOC.WINDOW})'
+          opdata: 'Replaced since the disk is new: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: 'The disk replaces damaged sectors one after the other: it is failing. Copy the important files now, then replace it.'
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: 87aa718011694e3cb5b80bfdc4090cc4
+          expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}])-min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})>={$PCPWS.SMART.REALLOC.NEW.AVG} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})*{$PCPWS.SLOW.INTERVAL}>=0.97*{$PCPWS.SMART.REALLOC.WINDOW}
+          name: 'SMART [{#PCP.INST}]: Disk has just replaced damaged sectors (>={$PCPWS.SMART.REALLOC.NEW.AVG} in {$PCPWS.SMART.REALLOC.WINDOW})'
+          opdata: 'Replaced since the disk is new: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: The surface or the memory of the disk is wearing out now. Check the backup today, and plan a replacement if it happens again.
+          dependencies:
+          - name: 'SMART [{#PCP.INST}]: Disk is losing sectors quickly (>={$PCPWS.SMART.REALLOC.NEW.HIGH} in {$PCPWS.SMART.REALLOC.WINDOW})'
+            expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}])-min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})>={$PCPWS.SMART.REALLOC.NEW.HIGH} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})*{$PCPWS.SLOW.INTERVAL}>=0.97*{$PCPWS.SMART.REALLOC.WINDOW}
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: f1968c99e7b244928f7ed92cee530272
+          expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}])>={$PCPWS.SMART.REALLOC.WARN:"{#PCP.INST}"}
+          name: 'SMART [{#PCP.INST}]: Disk has replaced sectors (>={$PCPWS.SMART.REALLOC.WARN:"{#PCP.INST}"})'
+          opdata: 'Replaced since the disk is new: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'The disk has had damaged sectors and still works. The risk of a failure is higher than for a disk without any: keep a backup. If the number does not change, set the limit just above it for this disk.'
+          dependencies:
+          - name: 'SMART [{#PCP.INST}]: Disk has just replaced damaged sectors (>={$PCPWS.SMART.REALLOC.NEW.AVG} in {$PCPWS.SMART.REALLOC.WINDOW})'
+            expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}])-min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})>={$PCPWS.SMART.REALLOC.NEW.AVG} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})*{$PCPWS.SLOW.INTERVAL}>=0.97*{$PCPWS.SMART.REALLOC.WINDOW}
+          - name: 'SMART [{#PCP.INST}]: Disk is losing sectors quickly (>={$PCPWS.SMART.REALLOC.NEW.HIGH} in {$PCPWS.SMART.REALLOC.WINDOW})'
+            expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}])-min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})>={$PCPWS.SMART.REALLOC.NEW.HIGH} and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.reallocated[{#PCP.INST}],{$PCPWS.SMART.REALLOC.WINDOW})*{$PCPWS.SLOW.INTERVAL}>=0.97*{$PCPWS.SMART.REALLOC.WINDOW}
+          tags:
+          - tag: scope
+            value: notice
+      - uuid: d68dd205a3864e9bb7a1d8cc118da951
+        name: 'PCP SMART [{#PCP.INST}] (30s): Current pending sectors'
+        type: DEPENDENT
+        key: pcp.ws.smart.pending[{#PCP.INST}]
+        value_type: FLOAT
+        history: '{$PCPWS.HISTORY.SLOW}'
+        trends: '{$PCPWS.TRENDS}'
+        description: SMART current pending sector count.
+        master_item:
+          key: pcp.fetch[workstation-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['smart.attributes.current_pending_sector.raw']['{#PCP.INST}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: storage
+        - tag: collector
+          value: pcp
+        trigger_prototypes:
+        - uuid: 386274cc37344179934b7ca34517f88e
+          expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.pending[{#PCP.INST}])>={$PCPWS.SMART.PENDING.HIGH:"{#PCP.INST}"}
+          name: 'SMART [{#PCP.INST}]: Many sectors cannot be read (>={$PCPWS.SMART.PENDING.HIGH:"{#PCP.INST}"})'
+          opdata: 'Unreadable sectors: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: 'The disk is failing and files are already damaged. Copy the important files now, then replace the disk. Do not run a repair or a full check before the copy: it can finish the disk off.'
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: 3c739634f38940ee930967de2cc129ea
+          expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.pending[{#PCP.INST}])>={$PCPWS.SMART.PENDING.AVG:"{#PCP.INST}"}
+          name: 'SMART [{#PCP.INST}]: Some sectors cannot be read (>={$PCPWS.SMART.PENDING.AVG:"{#PCP.INST}"})'
+          opdata: 'Unreadable sectors: {ITEM.LASTVALUE1}'
+          priority: AVERAGE
+          description: The files on these sectors are damaged or about to be. Check the backup today, then run smartctl -t long on the disk. The number goes back to 0 once the sectors have been written again; if it comes back, replace the disk. After a power cut, it can be harmless.
+          dependencies:
+          - name: 'SMART [{#PCP.INST}]: Many sectors cannot be read (>={$PCPWS.SMART.PENDING.HIGH:"{#PCP.INST}"})'
+            expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.pending[{#PCP.INST}])>={$PCPWS.SMART.PENDING.HIGH:"{#PCP.INST}"}
+          tags:
+          - tag: scope
+            value: availability
+      enabled_lifetime_type: DISABLE_NEVER
+      trigger_prototypes:
+      - uuid: 436bb3e8f7e84fc18635ca87f1cd36fd
+        expression: nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],{$PCPWS.SMART.NODATA:"{#PCP.INST}"})=1 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.smart.temp[{#PCP.INST}],1d)>0 and nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.vfs.inodes,{$PCPWS.NODATA.SLOW})=0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.vfs.inodes,{$PCPWS.SMART.NODATA:"{#PCP.INST}"})*{$PCPWS.SLOW.INTERVAL}>={$PCPWS.SMART.NODATA:"{#PCP.INST}"}/2
+        name: 'SMART [{#PCP.INST}]: Disk no longer gives any value (for {$PCPWS.SMART.NODATA:"{#PCP.INST}"})'
+        opdata: 'Last temperature: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'This disk was read within the last day and is not any more, although the computer is running: dead or unplugged disk, or smart module of pmcd that has stopped. Look at lsblk and dmesg. If you removed it, close the problem by hand; it also closes after 24 hours.'
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: ff5388b9eaef42f486eb29cd81e4a421
+      name: PCP active PMDA discovery
+      type: ZABBIX_ACTIVE
+      key: pcp.pmda.list
+      delay: '{$PCPWS.LLD.INTERVAL}'
+      lifetime: '{$PCPWS.LLD.LIFETIME}'
+      description: Discovers active PCP PMDAs from pmcd.agent.status.
+      item_prototypes:
+      - uuid: c2959d40fd3941a2b1d7af0620dbae77
+        name: 'PCP PMDA [{#PMDA.NAME}] (30s): Agent status (0=OK)'
+        type: DEPENDENT
+        key: pcp.ws.pmda.status[{#PMDA.NAME}]
+        value_type: UNSIGNED
+        history: '{$PCPWS.HISTORY.SLOW}'
+        trends: '{$PCPWS.TRENDS}'
+        description: PMDA exit/status code (0 indicates healthy).
+        master_item:
+          key: pcp.fetch[workstation-slow]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.metrics['pmcd.agent.status']['{#PMDA.NAME}']
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: health
+        - tag: collector
+          value: pcp
+        trigger_prototypes:
+        - uuid: 302079b9f28a4e8f9a7d630318fd91be
+          expression: min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],5m)>0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],5m)*{$PCPWS.SLOW.INTERVAL}>=150
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}])=0
+          name: 'PCP PMDA [{#PMDA.NAME}]: Module is stopped'
+          opdata: 'Status: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: What this module measures is no longer watched, and pmcd, which starts a stopped module again after about a minute, does not manage to. Look at its log in /var/log/pcp/pmcd/, then run its Install script again in /var/lib/pcp/pmdas/, or its Remove script if you do not need it. The status is the sum of 1 (not ready), 2 (ended by itself), 4 (could not start), 8 (too slow or protocol error), then 256 times its exit code and 65536 times the signal that ended it.
+          tags:
+          - tag: scope
+            value: availability
+        - uuid: ab6921d49c32460eaf23667e48315298
+          expression: count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],1h,"gt","0")>={$PCPWS.PMDA.FAILS.MAX:"{#PMDA.NAME}"} and changecount(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],1h)>=2*{$PCPWS.PMDA.FAILS.MAX:"{#PMDA.NAME}"}-1
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],30m,"gt","0")=0
+          name: 'PCP PMDA [{#PMDA.NAME}]: Module keeps stopping (seen >={$PCPWS.PMDA.FAILS.MAX:"{#PMDA.NAME}"} times in 1h)'
+          opdata: 'Status: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: 'pmcd starts this module again each time, but it does not last: it crashes, or takes more than 5 seconds to answer. It is only seen when a reading falls on a stop, so there are probably more. Look for its name in /var/log/pcp/pmcd/pmcd.log.'
+          dependencies:
+          - name: 'PCP PMDA [{#PMDA.NAME}]: Module is stopped'
+            expression: min(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],5m)>0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}],5m)*{$PCPWS.SLOW.INTERVAL}>=150
+            recovery_expression: last(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.pmda.status[{#PMDA.NAME}])=0
+          tags:
+          - tag: scope
+            value: availability
+    macros:
+    - macro: '{$PCPWS.FAST.INTERVAL}'
+      value: 1s
+      description: Polling interval for fast PCP workstation metrics.
+    - macro: '{$PCPWS.SLOW.INTERVAL}'
+      value: 30s
+      description: Polling interval for slow PCP workstation metrics.
+    - macro: '{$PCPWS.LLD.INTERVAL}'
+      value: 1m
+      description: Low-level discovery interval for NUMA, NFS mounts, SMART disks, and PMDAs.
+    - macro: '{$PCPWS.LLD.LIFETIME}'
+      value: 7d
+      description: Retention period for lost discovered resources.
+    - macro: '{$PCPWS.HISTORY.FAST}'
+      value: 60d
+      description: History retention for fast (1s) metrics.
+    - macro: '{$PCPWS.HISTORY.SLOW}'
+      value: 60d
+      description: History retention for slow (30s) metrics.
+    - macro: '{$PCPWS.TRENDS}'
+      value: 1095d
+      description: Trends retention period (3 years).
+    - macro: '{$PCPWS.NODATA.SLOW}'
+      value: 5m
+      description: Time without slow values, while the computer is running, before the alert.
+    - macro: '{$PCPWS.NODATA.KERNEL}'
+      value: 2m
+      description: Time without kernel values, while pmcd answers, before the alert.
+    - macro: '{$PCPWS.FAST.VALUES.MIN}'
+      value: '90'
+      description: Warning threshold for the share of the expected fast values received, in %.
+    - macro: '{$PCPWS.FAST.VALUES.OFF}'
+      value: '50'
+      description: Share of the expected fast values, in %, under which the computer is taken as switched off or asleep during a part of the time.
+    - macro: '{$PCPWS.FETCH.SLOW.MS}'
+      value: '1000'
+      description: A fast reading that takes longer than this, in ms, means that pmcd was blocked.
+    - macro: '{$PCPWS.FETCH.SLOW.COUNT}'
+      value: '5'
+      description: Warning threshold for the number of blocked readings within 10 minutes.
+    - macro: '{$PCPWS.PMCD.LOST.MAX}'
+      value: '5'
+      description: Warning threshold for the number of times pmcd was lost and came back within 1 hour.
+    - macro: '{$PCPWS.PMDA.FAILS.MAX}'
+      value: '3'
+      description: Warning threshold for the number of times a module of pmcd was seen stopped within 1 hour. Accepts the module name as context.
+    - macro: '{$PCPWS.NFS.ERRORS.MIN}'
+      value: '10'
+      description: Number of failed NFS requests within 10 minutes under which nothing is said. Accepts the mount point as context.
+    - macro: '{$PCPWS.NFS.ERRORS.PCT}'
+      value: '10'
+      description: Threshold for the share of failed NFS requests within 10 minutes, in %. Accepts the mount point as context.
+    - macro: '{$PCPWS.NFS.OPS.MIN}'
+      value: '1'
+      description: NFS requests per second, averaged over 5 minutes, under which the response time is not judged.
+    - macro: '{$PCPWS.NFS.READ.MS.MAX}'
+      value: '500'
+      description: Warning threshold for the average response time of the NFS reads, in ms. Accepts the mount point as context.
+    - macro: '{$PCPWS.NFS.WRITE.MS.MAX}'
+      value: '3000'
+      description: Warning threshold for the average response time of the NFS writes, in ms. Many writes wait together, so it is normally longer than for the reads. Accepts the mount point as context.
+    - macro: '{$PCPWS.SMART.TEMP.WARN}'
+      value: '55'
+      description: Warning threshold for the temperature of a disk, in °C. Accepts the disk name as context.
+    - macro: '{$PCPWS.SMART.TEMP.HIGH}'
+      value: '65'
+      description: High threshold for the temperature of a disk, in °C. Accepts the disk name as context.
+    - macro: '{$PCPWS.SMART.PENDING.AVG}'
+      value: '1'
+      description: Average threshold for the number of sectors that a disk cannot read. Accepts the disk name as context.
+    - macro: '{$PCPWS.SMART.PENDING.HIGH}'
+      value: '10'
+      description: High threshold for the number of sectors that a disk cannot read. Accepts the disk name as context.
+    - macro: '{$PCPWS.SMART.REALLOC.WARN}'
+      value: '1'
+      description: Warning threshold for the total number of replaced sectors. Once the disk is accepted as it is, set a higher value with the disk name as context.
+    - macro: '{$PCPWS.SMART.REALLOC.NEW.AVG}'
+      value: '1'
+      description: Average threshold for the number of sectors replaced within {$PCPWS.SMART.REALLOC.WINDOW}.
+    - macro: '{$PCPWS.SMART.REALLOC.NEW.HIGH}'
+      value: '10'
+      description: High threshold for the number of sectors replaced within {$PCPWS.SMART.REALLOC.WINDOW}.
+    - macro: '{$PCPWS.SMART.REALLOC.WINDOW}'
+      value: 1h
+      description: Period in which newly replaced sectors are looked for. The computer must have been running during the whole period.
+    - macro: '{$PCPWS.SMART.NODATA}'
+      value: 15m
+      description: Time without values of a disk, while the computer is running, before the alert. Accepts the disk name as context.
+    tags:
+    - tag: class
+      value: os
+    - tag: target
+      value: linux-workstation-pcp
+    - tag: collector
+      value: zabbix-agent2-plugin-pcp
+  triggers:
+  - uuid: c29f331dce1a426f8cba200294b63c91
+    expression: nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.kernel.pswitch,{$PCPWS.NODATA.KERNEL})=1 and nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,1m)=0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,{$PCPWS.NODATA.KERNEL},"eq","1")*{$PCPWS.FAST.INTERVAL}>={$PCPWS.NODATA.KERNEL}/2
+    name: 'PCP Workstation: Kernel values are missing although pmcd answers'
+    opdata: 'Last context switches: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'The linux module of pmcd has stopped: memory, processes killed for lack of memory, TCP and processors are no longer watched. Look at /var/log/pcp/pmcd/linux.log, then run systemctl restart pmcd.'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: fe08466678214dccbe8194f20814adf2
+    expression: nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.vfs.inodes,{$PCPWS.NODATA.SLOW})=1 and nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,1m)=0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.kernel.pswitch,{$PCPWS.NODATA.SLOW})*{$PCPWS.FAST.INTERVAL}>={$PCPWS.NODATA.SLOW}/2
+    name: 'PCP Workstation: Slow values stopped arriving (nothing for {$PCPWS.NODATA.SLOW})'
+    opdata: 'Last value: {ITEM.LASTVALUE1}'
+    priority: AVERAGE
+    description: 'Fast values still arrive, but memory, processes killed for lack of memory, SMART and the modules are no longer watched. Either workstation-slow.metrics is missing from /etc/zabbix/pcp-profiles/, or a module answers too late and Zabbix gives up (3s by default). Find the module with the most processor time: ps -eo time,args | grep pmda.'
+    dependencies:
+    - name: 'PCP Workstation: Kernel values are missing although pmcd answers'
+      expression: nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.kernel.pswitch,{$PCPWS.NODATA.KERNEL})=1 and nodata(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,1m)=0 and count(/Linux Workstation PCP and NFS Client Telemetry by Zabbix agent 2 active extended alerts/pcp.ws.collector.pmcd.ok,{$PCPWS.NODATA.KERNEL},"eq","1")*{$PCPWS.FAST.INTERVAL}>={$PCPWS.NODATA.KERNEL}/2
+    tags:
+    - tag: scope
+      value: availability
