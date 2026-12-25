@@ -49,6 +49,7 @@ Each folder has a `COMPARISON.md` that lists every added alert with its severity
 | [`nvidia-gpu-pcp/`](nvidia-gpu-pcp/) — NVIDIA GPU by PCP nvidia-smi PMDA and Zabbix agent 2 (passive and active) | 13 | [COMPARISON.md](nvidia-gpu-pcp/COMPARISON.md) |
 | [`qnap-qts/`](qnap-qts/) — QNAP QTS by SNMP (QTS-MIB) | 37 | [COMPARISON.md](qnap-qts/COMPARISON.md) |
 | [`rmon/`](rmon/) — RMON by SNMP (RMON-MIB statistics group) | 16 | [COMPARISON.md](rmon/COMPARISON.md) |
+| [`tplink-eap225-outdoor/`](tplink-eap225-outdoor/) — TP-Link EAP225-Outdoor by SNMP | 16 | [COMPARISON.md](tplink-eap225-outdoor/COMPARISON.md) |
 | [`zabbix-server-pg-web/`](zabbix-server-pg-web/) — Zabbix Server PostgreSQL and Web by Zabbix agent | 44 | [COMPARISON.md](zabbix-server-pg-web/COMPARISON.md) |
 
 ## Move from one version to the other
