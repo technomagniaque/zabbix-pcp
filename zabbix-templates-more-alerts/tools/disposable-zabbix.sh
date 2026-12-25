@@ -16,7 +16,7 @@ ZBX_TAG="${ZBX_TAG:-alpine-8.0-latest}"
 ENGINE="${ENGINE:-podman}"
 RUN_IMAGE="${RUN_IMAGE:-zbx-live-tools}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-POD=zbx-live
+POD="${ZBX_POD:-zbx-live}"  # another name starts a second server
 case "$ENGINE" in podman | docker) ;; *) echo "ENGINE must be podman or docker" >&2; exit 2 ;; esac
 DB=(-e POSTGRES_USER=zabbix -e POSTGRES_PASSWORD=disposable -e POSTGRES_DB=zabbix)
 inside() {

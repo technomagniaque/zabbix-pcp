@@ -70,6 +70,9 @@ class Host:
     def __init__(self, api: lt.Api, template: str) -> None:
         self.api, self.name = api, f"defaults-{time.time_ns()}"
         self.id = api.host(self.name, [template])
+        # 1 when the value cache of the server is full. Functions then answer "not enough data" although the values exist.
+        self.cache = api("item.create", {"hostid": self.id, "name": "Value cache mode", "key_": "zabbix[vcache,cache,mode]", "type": 5,
+                                         "value_type": 3, "delay": "10s"})["itemids"][0]
         time.sleep(12)  # configuration cache of the disposable server: 5s
 
     def push(self, clock: float, values: dict) -> None:
@@ -109,7 +112,10 @@ class Host:
         bad = [f"{step}: unknown state: {t['description']}: {t['error']}" for t in unknown if not self.waiting(t["error"], history)]
         waiting = len(unknown) - len(bad)
         bad += [f"{step}: unsupported: {e}" for e in lt.unsupported(self.api, self.id)]
-        print(f"  {step}: {len(triggers)} triggers, {len(items)} items, {waiting} waiting for data, {len(bad)} error(s); open: {self.problems()}")
+        cache = self.api("item.get", {"itemids": self.cache, "output": ["lastvalue", "lastclock"]})[0]
+        if cache["lastclock"] == "0" or cache["lastvalue"] != "0":
+            raise SystemExit("FAIL: the value cache of the test server is full, or its state is unknown: no result is reliable. Use a new server (ZBX_POD).")
+        print(f"  {step}: {len(triggers)} triggers, {len(items) - 1} items, {waiting} waiting for data, {len(bad)} error(s); open: {self.problems()}")
         return bad
 
 
