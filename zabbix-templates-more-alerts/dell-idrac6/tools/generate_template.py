@@ -183,8 +183,9 @@ def build(filename: str) -> dict:
         f"count({status},1d)>=2 and changecount({status},1d)>={{$IDRAC6.STATUS.CHANGES.MAX}} and {tick}", "WARNING",
         "Each problem closes on its own, so nobody sees the series: loose power cable, failing fan, value at the edge of a limit. The system event log has one line for each change.",
         opdata="Current state: {ITEM.LASTVALUE1}"))
+    # Two readings: after a restart, the status can be read just before the uptime, whose last value is then the one from before the restart.
     top.append(x.trigger(
-        P + "Health status is unknown", f"(last({status})<3 or last({status})>6) and last({uptime})>=10m", "WARNING",
+        P + "Health status is unknown", f'count({status},#2,"lt","3")+count({status},#2,"gt","6")=2 and last({uptime})>=10m', "WARNING",
         "The iDRAC6 answers \"other\", \"unknown\" or a value outside its MIB, more than 10 minutes after its start: a hardware fault would not be seen. Open its web page, then restart the iDRAC6 if its sensors are empty.",
         opdata="Current state: {ITEM.LASTVALUE1}"))
     top.append(x.trigger(

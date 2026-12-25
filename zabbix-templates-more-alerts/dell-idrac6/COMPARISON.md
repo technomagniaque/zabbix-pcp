@@ -28,7 +28,7 @@ the second group of alerts uses.
 | Dell iDRAC6: No SNMP answer for {$IDRAC6.SILENT.TIME}, remote management is lost | AVERAGE | 30m | The standard alert is a *Warning* after 5 minutes, and says nothing when the availability is unknown | **Seen in production**: silent for 26 hours, and for 1 hour |
 | Dell iDRAC6: Controller keeps restarting (>={$IDRAC6.RESTART.COUNT.MAX} times in 24h) | AVERAGE | 3 in 24h. Measured: 2 at most, during maintenance | Each restart is only an *Information* | Hung or failing iDRAC6 |
 | Dell iDRAC6: Health status is no longer reported | AVERAGE | 13h, while SNMP answers | The last state, often "ok", stays displayed | Internal service of the iDRAC6 stopped |
-| Dell iDRAC6: Health status is unknown | WARNING | "other", "unknown" or a value outside the MIB, more than 10 minutes after a start | No standard alert looks at these values | Sensors not read by the iDRAC6 |
+| Dell iDRAC6: Health status is unknown | WARNING | "other", "unknown" or a value outside the MIB, at two readings in a row, more than 10 minutes after a start | No standard alert looks at these values | Sensors not read by the iDRAC6 |
 | Dell iDRAC6: Health status changes again and again (>={$IDRAC6.STATUS.CHANGES.MAX} times in 24h) | WARNING | 4 in 24h. Measured: 0 in 16 days | Each problem closes on its own | Loose cable, fan at the edge of its limit |
 | Dell iDRAC6: Management address has changed | WARNING | immediately, closes within 12h | After a reset to default settings, the password is the default one | Reset, wrong change, intrusion |
 | Dell iDRAC6: SNMP requests are refused (wrong community) | WARNING | 10 in 1h. Measured: 0 | The iDRAC6 keeps a counter that nobody reads | Scan of the network, tool with old settings |

@@ -72,14 +72,15 @@ def timeline(now: int) -> list[tuple]:
     put(g.BADCOMM, 2, 5 * MIN)
     expect("SNMP requests are refused (wrong community)", 0)
 
-    # Unknown health: not while the iDRAC6 starts
+    # Unknown health: not while the iDRAC6 starts, even when the status is read before the new uptime
     t += DAY
     boot = t
-    health(2)
+    put(g.STATUS, 2, MIN)
+    t += 1
+    alive()
     expect("Health status is unknown", 0)
     expect("Controller has been restarted", 1)
-    t += 15 * MIN
-    alive()
+    health(2, 15 * MIN)
     expect("Health status is unknown", 1)
     expect("Controller has been restarted", 0)
     health(3)

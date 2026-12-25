@@ -921,7 +921,7 @@ zabbix_export:
     - tag: scope
       value: availability
   - uuid: dc89dd59ca0648e89eba208a216d2179
-    expression: (last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])<3 or last(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus])>6) and last(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime])>=10m
+    expression: count(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus],#2,"lt","3")+count(/Dell iDRAC6 by SNMP extended alerts/dell.server.status[globalSystemStatus],#2,"gt","6")=2 and last(/Dell iDRAC6 by SNMP extended alerts/dell.server.net.uptime[snmpEngineTime])>=10m
     name: 'Dell iDRAC6: Health status is unknown'
     opdata: 'Current state: {ITEM.LASTVALUE1}'
     priority: WARNING
