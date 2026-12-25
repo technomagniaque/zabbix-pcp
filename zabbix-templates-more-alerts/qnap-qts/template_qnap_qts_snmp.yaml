@@ -597,7 +597,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: bf0b893016cb495f867b3a5c8e9f3665
-        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)>=10
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.enc.temp[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
         name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Has disappeared'
         event_name: 'Enclosure #{#SNMPINDEX} ({#ENC.MODEL}): Has disappeared (15m)'
         opdata: 'Last temperature: {ITEM.LASTVALUE1}'
@@ -741,7 +741,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: 9862d3498eb9404d86e3595bafa54031
-        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)>=10
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.fan.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
         name: 'FAN #{#FAN.IDX}: Has disappeared'
         event_name: 'FAN #{#FAN.IDX}: Has disappeared (15m)'
         opdata: 'Last state: {ITEM.LASTVALUE1}'
@@ -890,7 +890,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: 29397165e0bf44728fb107f44892c74f
-        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.psu.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.psu.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)>=10
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.psu.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.psu.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
         name: 'PSU #{#PSU.IDX}: Has disappeared'
         event_name: 'PSU #{#PSU.IDX}: Has disappeared (15m)'
         opdata: 'Last state: {ITEM.LASTVALUE1}'
@@ -1173,7 +1173,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: 10ff137d54c54fe3800ede5eefd86845
-        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)>=10
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.disk.status.str[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
         name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Has disappeared'
         event_name: 'Disk #{#DISK.ID} ({#DISK.MODEL}): Has disappeared (15m)'
         opdata: 'Last status: {ITEM.LASTVALUE1}'
@@ -1624,7 +1624,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: dedcf809996b4fc989e8c5884188da36
-        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)>=10
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.raid.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
         name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Has disappeared'
         event_name: 'RAID #{#RAID.ID} ({#RAID.DEV}): Has disappeared (15m)'
         opdata: 'Last status: {ITEM.LASTVALUE1}'
@@ -1757,7 +1757,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: 6eb6146db1e545babded3d2588aaa327
-        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)>=10
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.status[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.pool.status[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
         name: 'Pool #{#POOL.ID}: Has disappeared'
         event_name: 'Pool #{#POOL.ID}: Has disappeared (15m)'
         opdata: 'Last status: {ITEM.LASTVALUE1}'
@@ -1961,7 +1961,7 @@ zabbix_export:
       enabled_lifetime_type: DISABLE_NEVER
       trigger_prototypes:
       - uuid: 030af00bef8e4842a44502848055e6b8
-        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.system.uptime,15m)>=10
+        expression: count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],15m)=0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.volume.state[{#SNMPINDEX}],#1:now-15m)>0 and count(/QNAP QTS-MIB by SNMP extended alerts/qnap.storage.rows,15m,"gt","0")>=10
         name: 'Volume {#VOL.NAME}: Has disappeared'
         event_name: 'Volume {#VOL.NAME}: Has disappeared (15m)'
         opdata: 'Last state: {ITEM.LASTVALUE1}'

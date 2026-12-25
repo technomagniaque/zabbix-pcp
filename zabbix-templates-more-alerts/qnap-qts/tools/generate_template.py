@@ -180,9 +180,10 @@ def build(filename: str) -> dict:
           "QTS was updated, or another NAS answers at this address. If nobody did it on purpose, look at the automatic update settings and at QuLog Center. "
           "After an update, check that the backup jobs still run. Closes within a day.", f"System: {last1}", scope="notice", manual_close=True)
 
-    # --- A part that leaves its table. The same walk brings the uptime, so the NAS did answer.
+    # --- A part that leaves its table, while the same walk still brings storage tables. The uptime is not a proof: when the tables come back after a silence,
+    #     it can be evaluated just before the disks, and the alert opened and closed within the same second.
     def gone(rule: str, what: str, item: str, priority: str, text: str, last: str) -> dict:
-        return alert(rule, f"{what}: Has disappeared", " (15m)", f"count({item},15m)=0 and count({item},#1:now-15m)>0 and count({uptime},15m)>=10", priority,
+        return alert(rule, f"{what}: Has disappeared", " (15m)", f"count({item},15m)=0 and count({item},#1:now-15m)>0 and count({rows},15m,\"gt\",\"0\")>=10", priority,
                      text + " If it was removed on purpose, close the alert by hand; it is forgotten after 7 days.", f"{last}: {last1}", manual_close=True, depends=(empty,))
 
     enc, fan, psu, disk, raid, pool, vol, port = (
