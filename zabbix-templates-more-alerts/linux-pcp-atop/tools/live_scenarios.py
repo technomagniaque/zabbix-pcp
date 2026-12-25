@@ -11,6 +11,8 @@ import generate_template as g  # noqa: E402
 FAST, SLOW = "pcp.fetch[atop-fast]", "pcp.fetch[atop-slow]"
 # One value a minute stands for both collectors, then one every 5 seconds during the live phase.
 MACROS = {"{$ATOP.FAST.INTERVAL}": "60s", "{$ATOP.SLOW.INTERVAL}": "60s", "{$ATOP.NODATA.KERNEL}": "40m", "{$ATOP.NODATA.SLOW}": "40m"}
+# Five losses of pmcd around minute 60, then one more at minute 110: more than five within the hour again, after the 30 quiet minutes that closed the alert
+MAX_PROBLEMS = {"PCP atop: pmcd keeps being lost (>={$ATOP.PMCD.LOST.MAX} times in 1h)": 2}
 LIVE_MACROS = {"{$ATOP.FAST.INTERVAL}": "5s", "{$ATOP.SLOW.INTERVAL}": "5s", "{$ATOP.NODATA.KERNEL}": "1m", "{$ATOP.NODATA.SLOW}": "90s"}
 LIVE_SECONDS, MINUTES = 900, 530
 CORES, DISKS, VOLUMES, NICS, MOUNT = ["cpu0", "cpu1"], ["sda", "sdb"], ["vg-a", "vg-b"], ["eth0", "eth1", "wlan0"], "/mnt/share"
