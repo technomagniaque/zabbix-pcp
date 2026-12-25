@@ -63,12 +63,12 @@ python3 -B tools/generate_template.py && bash tools/run_checks.sh --static-only
 bash tools/run_checks.sh --versions "7.0 7.4 8.0"   # import checks, needs php-cli and network access
 ```
 
-To fire every alert on a disposable server, see the [guide](../README.md#for-maintainers), with `tools/run_live.py` (and `tools/live_defaults.py`
-for the default macros) instead of `tools/live_test.py`. Use a new server for each of them:
+To fire every alert on a disposable server, see the [guide](../README.md#for-maintainers), with `tools/run_live.py` instead of the common
+`live_test.py`. `tools/live_quiet.py` plays the ordinary life of a computer, which must raise nothing. Use a new server for each of them:
 
 ```bash
 ../tools/disposable-zabbix.sh run python3 -u -B tools/run_live.py .      # about 45 minutes for the two templates
-../tools/disposable-zabbix.sh run python3 -u -B tools/live_defaults.py   # about 1 hour
+../tools/disposable-zabbix.sh run python3 -u -B tools/live_quiet.py      # about 1 hour
 ```
 
 ## License

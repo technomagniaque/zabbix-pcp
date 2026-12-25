@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Evaluate every alert with the DEFAULT macros on a disposable Zabbix server.
+"""Check that ordinary life raises nothing, with the DEFAULT macros and the real pace of the agent, on a disposable Zabbix server.
 
-    ../tools/disposable-zabbix.sh run python3 -u -B tools/live_defaults.py
+    ../tools/disposable-zabbix.sh run python3 -u -B tools/live_quiet.py [TEMPLATE.yaml]
 
-run_live.py changes some macros, so it cannot see a default value that Zabbix refuses to evaluate. Here the host has no macro of its own.
-No trigger may be in the unknown state, no item unsupported and no problem may ever open: on a new host without any value, with cards that
-have no value yet, with normal values, with busy cards (one of them without the optional sensors), while the computer is switched off, at its
-next start, and with a card that is cut to save energy. SPDX-License-Identifier: MIT
+No problem may ever open and no item may become unsupported: on a new host without any value, with cards that have no value yet, with normal
+values, with busy cards (one of them without the optional sensors), while the computer is switched off, at its next start, with a card that is
+cut to save energy, and when the card comes back. Unknown states are the subject of ../../tools/live_defaults.py. About 30 minutes per template.
+SPDX-License-Identifier: MIT
 """
 import sys
 import time
@@ -24,10 +24,9 @@ TIMER = 75  # the server evaluates the triggers with a time function every 30 se
 
 
 def check(api: lt.Api, hostid: str, step: str) -> list[str]:
-    triggers = api("trigger.get", {"hostids": hostid, "output": ["description", "state", "error"]})
-    bad = [f"{step}: unknown state: {t['description']}: {t['error']}" for t in triggers if t["state"] == "1"]
+    triggers = api("trigger.get", {"hostids": hostid, "output": ["triggerid"]})
     events = api("event.get", {"hostids": hostid, "source": 0, "object": 0, "value": 1, "output": ["name"]})
-    bad += [f"{step}: problem since the beginning: {n}" for n in sorted({e["name"] for e in events})]
+    bad = [f"{step}: problem since the beginning: {n}" for n in sorted({e["name"] for e in events})]
     bad += [f"{step}: unsupported {e}" for e in lt.unsupported(api, hostid)]
     print(f"  {step}: {len(triggers)} triggers, {len(bad)} error(s)")
     return bad
@@ -35,7 +34,7 @@ def check(api: lt.Api, hostid: str, step: str) -> list[str]:
 
 def main() -> int:
     api, errors = lt.Api(), []
-    for path in sorted(ROOT.glob("template_*.yaml")):
+    for path in sorted(ROOT.glob(sys.argv[1] if len(sys.argv) > 1 else "template_*.yaml")):
         print(f"== {path.name}")
         doc = yaml.safe_load(path.read_text(encoding="utf-8"))
         prototypes = sum(len(r["item_prototypes"]) for r in doc["zabbix_export"]["templates"][0]["discovery_rules"])

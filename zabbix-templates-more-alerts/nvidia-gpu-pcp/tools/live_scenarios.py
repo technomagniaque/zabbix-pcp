@@ -65,7 +65,8 @@ def cut(restarts: int = 0) -> list[tuple]:
     return [(FAST, fast(up=0, lack=tuple(CARDS))), (SLOW, slow(restarts=restarts, error=NO_DRIVER, lack=tuple(CARDS)))]
 
 
-DISCOVERY = {FAST: fast()}
+# up=0: this document is newer than the timeline, and must not prove that the collector is running meanwhile.
+DISCOVERY = {FAST: fast(up=0)}
 
 
 def timeline(now: int) -> list[tuple]:
@@ -96,10 +97,10 @@ def timeline(now: int) -> list[tuple]:
             "vram": during(10, 15, {"memory.used": int(7.5 * GIB)}) | during(15, 20, {"memory.used": int(7.95 * GIB)}),
             "laptop": during(0, 60, busy | {"temperature.gpu": 75, "clocks.graphics": 900}),
         }
-        age = 60 * (t - 179) if hung else 20 if 230 <= t < 233 else 4 if 250 <= t < 262 else 0.5
+        age = 60 * (t - 180) + 10 if hung else 20 if 230 <= t < 233 else 4 if 250 <= t < 262 else 0.5
         out.append((clock, FAST, fast(changes, up=int(not stalled), age=age, ok=int(not 130 <= t < 135))))
         out.append((clock, SLOW, slow({"ecc": {"ecc.corrected_volatile": 10 if t >= 10 else 0} | during(100, 120, {"ecc.mode": "Disabled"})},
-                                      restarts=min(max(t - 19, 0), 6) if t < 200 else 18,
+                                      restarts=min(max(t - 19, 0), 6) if t < 200 else 17,
                                       error=LOST if lost else MISMATCH if mismatch else "", ok=int(not 130 <= t < 135))))
     return out
 
@@ -119,7 +120,7 @@ def live(second: int) -> list[tuple]:
     lack = ("gone",) if failing else ()
     out = [(FAST, fast({"sensor": {"temperature.gpu": None}} if failing else None, lack=lack))]
     if not 340 <= second < 460:
-        out.append((SLOW, slow(ecc, restarts=18 if second < 490 else 0, lack=lack)))
+        out.append((SLOW, slow(ecc, restarts=17 if second < 490 else 0, lack=lack)))
     return out
 
 
