@@ -85,7 +85,7 @@ zabbix_export:
         - tag: scope
           value: performance
       - uuid: d8e05bbde1d4442084360368b96a26eb
-        expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,1h)>={$ATOP.PMCD.LOST.MAX}*2 and {$ATOP.COLLECTOR.ALERTS}=1
+        expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,1h)>={$ATOP.PMCD.LOST.MAX}*2 and changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,30m)>0 and {$ATOP.COLLECTOR.ALERTS}=1
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.collector.pmcd.ok,30m)=0
         name: 'PCP atop: pmcd keeps being lost (>={$ATOP.PMCD.LOST.MAX} times in 1h)'
@@ -2676,7 +2676,7 @@ zabbix_export:
           value: pcp
         trigger_prototypes:
         - uuid: 87620d38f274482f95c61a57af4aef38
-          expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.running[{#PCP.INST}],1h)>={$ATOP.NET.FLAPS.MAX:"{#PCP.INST}"}*2
+          expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.running[{#PCP.INST}],1h)>={$ATOP.NET.FLAPS.MAX:"{#PCP.INST}"}*2 and changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.running[{#PCP.INST}],30m)>0
           recovery_mode: RECOVERY_EXPRESSION
           recovery_expression: changecount(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.running[{#PCP.INST}],30m)=0
           name: 'PCP atop NIC [{#PCP.INST}]: Link keeps going down (>={$ATOP.NET.FLAPS.MAX:"{#PCP.INST}"} times in 1h)'
@@ -2725,7 +2725,7 @@ zabbix_export:
             key: pcp.atop.net.out.bps[{#PCP.INST}]
       trigger_prototypes:
       - uuid: 1d434eef1f9b4792a4233313bfae0db3
-        expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1h)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],1h))*{$ATOP.FAST.INTERVAL}>={$ATOP.NET.ERRORS.MAX:"{#PCP.INST}"}
+        expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],1h)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],1h))*{$ATOP.FAST.INTERVAL}>={$ATOP.NET.ERRORS.MAX:"{#PCP.INST}"} and (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],15m))*{$ATOP.FAST.INTERVAL}>=0.05*{$ATOP.NET.ERRORS.MAX:"{#PCP.INST}"}
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.errors[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.errors[{#PCP.INST}],15m))*{$ATOP.FAST.INTERVAL}<0.05*{$ATOP.NET.ERRORS.MAX:"{#PCP.INST}"}
         name: 'PCP atop NIC [{#PCP.INST}]: Damaged frames keep coming back (>={$ATOP.NET.ERRORS.MAX:"{#PCP.INST}"} in 1h)'
@@ -2739,7 +2739,7 @@ zabbix_export:
         - tag: scope
           value: performance
       - uuid: d6f263480d3a4264b6cd63bd28b1a49e
-        expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],15m))*{$ATOP.FAST.INTERVAL}>={$ATOP.NET.DROPS.MIN:"{#PCP.INST}"} and (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],15m))*100>={$ATOP.NET.DROPS.PCT:"{#PCP.INST}"}*(sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.pps[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.pps[{#PCP.INST}],15m)) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+        expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],15m))*{$ATOP.FAST.INTERVAL}>={$ATOP.NET.DROPS.MIN:"{#PCP.INST}"} and (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],15m))*100>={$ATOP.NET.DROPS.PCT:"{#PCP.INST}"}*(sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.pps[{#PCP.INST}],15m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.pps[{#PCP.INST}],15m)) and (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],5m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],5m))*{$ATOP.FAST.INTERVAL}>=0.1*{$ATOP.NET.DROPS.MIN:"{#PCP.INST}"} and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
         recovery_mode: RECOVERY_EXPRESSION
         recovery_expression: (sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.in.drops[{#PCP.INST}],5m)+sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.net.out.drops[{#PCP.INST}],5m))*{$ATOP.FAST.INTERVAL}<0.1*{$ATOP.NET.DROPS.MIN:"{#PCP.INST}"}
         name: 'PCP atop NIC [{#PCP.INST}]: Packets are lost (>={$ATOP.NET.DROPS.PCT:"{#PCP.INST}"}% for 15m)'
@@ -3090,13 +3090,13 @@ zabbix_export:
     - tag: scope
       value: capacity
   - uuid: dd140a96e5184274aa79ae558a031a59
-    expression: sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,15m)*{$ATOP.FAST.INTERVAL}>={$ATOP.NFS.CLIENT.RETRANS.MIN} and sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,15m)*100>={$ATOP.NFS.CLIENT.RETRANS.PCT}*sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.ops,15m) and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.ops,15m)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
+    expression: sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,15m)*{$ATOP.FAST.INTERVAL}>={$ATOP.NFS.CLIENT.RETRANS.MIN} and sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,15m)*100>={$ATOP.NFS.CLIENT.RETRANS.PCT}*sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.ops,15m) and sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,10m)*{$ATOP.FAST.INTERVAL}>=1 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.ops,15m)>0 and count(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,15m)*{$ATOP.FAST.INTERVAL}>=0.8*15m
     recovery_mode: RECOVERY_EXPRESSION
     recovery_expression: sum(/Linux atop-style Performance by PCP and Zabbix agent 2 extended alerts/pcp.atop.rpc.client.retrans,10m)*{$ATOP.FAST.INTERVAL}<1
     name: 'PCP atop: NFS servers answer too late or not at all (>={$ATOP.NFS.CLIENT.RETRANS.PCT}% of the requests sent again in 15m)'
     opdata: 'Sent again per second: {ITEM.LASTVALUE1}, requests per second: {ITEM.LASTVALUE3}'
     priority: AVERAGE
-    description: 'This computer sends NFS requests again because no answer came. Programs that use the share are frozen, and a session can be too. The counter covers all the shares: find the one that does not answer with nfsstat -m and ping. It closes about 15 minutes after the return of the server.'
+    description: 'This computer sends NFS requests again because no answer came. Programs that use the share are frozen, and a session can be too. The counter covers all the shares: find the one that does not answer with nfsstat -m and ping. It closes about 10 minutes after the return of the server.'
     tags:
     - tag: scope
       value: availability

@@ -3,7 +3,7 @@
 | | [Standard version](../../zabbix-templates/cisco-sg300/) | Extended alerts version (this folder) |
 |---|---|---|
 | Items and keys of the standard version | yes | **the same**, checked by `tools/run_checks.sh` |
-| Alerts of the standard version | yes, 19 | the same; "Link down" becomes an *Information*, and 9 stay silent when a more precise alert applies |
+| Alerts of the standard version | yes, 19 | the same; "Link down" becomes an *Information*, "In half-duplex mode" is corrected, and 9 stay silent when a more precise alert applies |
 | Added alerts | — | 34 |
 | Added items | — | for the switch: the state of its configuration, the number of ports with a link, two more SNMP walks; for each port: the time of the last link change and four PoE event counters |
 | To configure | nothing | tell which ports matter: see the [README](README.md#tell-it-which-ports-matter) |
@@ -67,13 +67,14 @@ Adapt them with the macros after some normal days.
 | Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Important port is unstable | AVERAGE | 6 link changes in 24h, ports that you declare | Each cut closes on its own, or is too short to be seen | Bad cable of an uplink |
 | Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Link keeps going down and up | WARNING | 10 link changes in 1h | Same | Damaged cable, device that restarts in a loop |
 | Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Link is slower than before | WARNING | below the best speed of 7 days, for 15m, ports that you declare | A slow link still looks up | One damaged pair: 100 Mbit/s instead of 1 Gbit/s |
-| Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Port has been disabled | INFO | enabled before, disabled now, closes within 6h | Explains a port that no longer works | Mistake on the page of the ports |
+| Cisco SG300: Interface {#IFNAME}({#IFALIAS}): Port has been disabled | INFO | enabled before, disabled now, on a port that is not declared as important; closes within 6h | Explains a port that no longer works | Mistake on the page of the ports |
 
 ## Changed behaviour
 
 | Object | Change | Why |
 |---|---|---|
 | "Link down" | *Information* instead of *Average* | It opens for any port, so every computer that is switched off in the evening opened an *Average* alert. The ports that you declare have a *High* one instead |
+| "In half-duplex mode" | Needs 5 minutes of link and half duplex, instead of the last values. The duplex is stored at each reading | A port without link answers "half duplex". When the link comes back, its state is stored just before its duplex, and the alert opened for a second at each return of a link |
 | A value that is missing from an answer | Left out. In the standard version the item becomes unsupported | Zabbix does not evaluate an alert that reads an unsupported item: one missing column muted alerts about something else |
 | A fan or power supply that leaves the table | Counts as "notPresent", and its items stay for 7 days | Otherwise the loss switches off its own alert |
 | Models without PoE | The PoE discovery rules find nothing, without an error | In the standard version they must be disabled by hand |

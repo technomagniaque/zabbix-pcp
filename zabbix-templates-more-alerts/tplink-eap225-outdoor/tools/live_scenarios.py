@@ -145,12 +145,17 @@ def bare_discovery() -> dict[str, str]:
 BARE_MACROS: dict[str, str] = {}
 BARE_OPEN = {"TP-Link EAP225: Wired link eth0: Flood of broadcast frames", "TP-Link EAP225: Wi-Fi is off, no radio is in service", "TP-Link EAP225: Packets are lost again and again"}
 
+BARE_CLOSED = {"Contact is lost"}  # three cuts, then a restart, which is a fourth one for the ping only
+
 
 def bare_timeline(now: int) -> list[tuple]:
     out, total, restart = [], 100, 50
     for i in range(total):
         clock = now - (total - i) * MIN
         since = i + 1000 if i < restart else i - restart
+        if i in (10, 20, 30, 48, 49):
+            out += [(clock, k, v) for k, v in reachable(100).items()]
+            continue
         out += [(clock, k, v) for k, v in (reachable(33.3 if i % 2 else 0) | AVAILABLE | {
             g.UPTIME: (since * MIN + 60) * 100, g.CONFIG: bare_config(1 if i < total - 10 else 2), g.CHANGE_GET: _columns(bare_config(1), 2),
             g.STATS: text([(f"{IF}.{c}.{n}", f"Counter32: {since * 300_000}") for c in (10, 12, 16) for n in (ETH, 5, 7)]), g.PROTO: "",
