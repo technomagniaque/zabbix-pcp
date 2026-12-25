@@ -247,7 +247,7 @@ def build(filename: str) -> dict:
           f"Active: {last1}, inactive: {last2}", proto=True, scope="capacity", manual_close=True)
 
     x.tpl["macros"] += [{"macro": m(n), **({"value": v} if v else {}), "description": d} for n, v, d in MACROS]
-    # Disabled items still use the configuration cache (measured: 46 KiB for each removed container); only their deletion frees it.
+    # Disabled items still use the configuration cache (measured: about 50 KiB for each removed container); only their deletion frees it.
     lifetime = next(i for i in x.tpl["macros"] if i["macro"] == m("LLD.LIFETIME"))
     lifetime |= {"value": "1d", "description": "Time before the items of a removed container are deleted with their history. They are disabled at once, but use the configuration cache of the server until then."}
     x.tpl["vendor"]["version"] = VERSION

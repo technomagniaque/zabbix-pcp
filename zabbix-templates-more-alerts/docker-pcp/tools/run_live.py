@@ -28,7 +28,7 @@ def push(api, host, values):
         for before, part in zip([None, *clocks], clocks):
             send(api, host, part)
             time.sleep(1 if before and part[0][0] - before[0][0] < 3600 else 0.25)
-        state["timeline"] = True
+        state.update(timeline=True, live=False)  # the next file has its own host, whose macros are to be shortened too
         return
     if state["timeline"] and not state["live"]:
         state["live"] = True

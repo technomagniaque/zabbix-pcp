@@ -21,8 +21,8 @@ values of the **host**: the list of the names you expect, and the usual number o
 
 `tools/live_ephemeral.py` starts and removes 240 containers with the default macros: no alert, no item left enabled.
 
-Disabling is not enough for the server: in that test, the disabled items of the 240 removed containers still used 11 MiB of the configuration
-cache (46 KiB each, 38 KiB with the standard version), and only their deletion gave it back. This version therefore deletes them after **1 day** instead of 7
+Disabling is not enough for the server: in that test, the disabled items of the 240 removed containers still used 11 to 14 MiB of the
+configuration cache in two runs (46 and 58 KiB each; 38 and 50 KiB with the standard version), and only their deletion gave it back. This version therefore deletes them after **1 day** instead of 7
 (`{$DOCKER.LLD.LIFETIME}`). The history of a removed container goes with its items: raise the macro to keep it longer. The best protection
 is to ignore the short-lived containers with `{$DOCKER.NAME.NOT_MATCHES}`: they then use nothing.
 
