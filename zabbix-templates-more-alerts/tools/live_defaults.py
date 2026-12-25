@@ -38,15 +38,25 @@ def load_scenarios(folder: Path):
     return module
 
 
+SPAN: dict[str, float] = {}
+SLOW: dict[str, dict] = {}
+
+
 def ordinary(sc, clock: int) -> dict[str, object]:
     """One value for each key, as if collected at ``clock`` (some documents contain their own time)."""
-    now = int(time.time())
-    start = min(c for c, _, _ in sc.timeline(now))
+    if sc.__file__ in SLOW:
+        return SLOW[sc.__file__]
+    now = started = int(time.time())
+    if sc.__file__ not in SPAN:
+        SPAN[sc.__file__] = now - min(c for c, _, _ in sc.timeline(now))
+        started = time.time()
     values: dict[str, object] = {}
-    for _, key, value in sorted(sc.timeline(int(clock + now - start)), key=lambda v: v[0]):
+    for _, key, value in sorted(sc.timeline(int(clock + SPAN[sc.__file__])), key=lambda v: v[0]):
         values.setdefault(key, value)
     for key, value in sc.live(0):
         values.setdefault(key, value)
+    if time.time() - started > 5:  # a very long scenario: its first values serve for every clock
+        SLOW[sc.__file__] = values
     return values
 
 
