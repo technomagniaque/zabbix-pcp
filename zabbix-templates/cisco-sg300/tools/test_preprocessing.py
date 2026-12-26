@@ -286,6 +286,15 @@ def main() -> int:
     if [r["{#PSU.DESCR}"] for r in psus] != ["ps1_unit1"]:
         err(f"power supply discovery: {psus}")
 
+    # A model without PoE only answers with ifName: Zabbix makes "SNMP walk to JSON" fail when no row is found.
+    step = rules[gen.C.k("poe.pse.discovery")]["preprocessing"][0]
+    if (step.get("error_handler"), step.get("error_handler_params")) != ("CUSTOM_VALUE", "[]"):
+        err("PoE PSE discovery is unsupported on a model without PoE")
+    if run_js:
+        no_poe = "\n".join(x for x in SAMPLE[gen.C.k("poe.get")].splitlines() if ".105.1." not in x)
+        if lld_rows(port_rule, no_poe, run_js, defaults):
+            err("PoE port discovery on a model without PoE is not empty")
+
     # 4. Interfaces: Ethernet ports only by default (LAGs have ifType 161).
     if_rows = lld_rows(rules[gen.C.k("if.discovery")], SAMPLE[gen.C.k("if.walk")], run_js, defaults)
     if [r["{#IFNAME}"] for r in if_rows] != [f"gi{i}" for i in range(1, 11)]:
