@@ -2,6 +2,15 @@
 
 All notable changes to this template. Versions are `<Zabbix export version>-<revision>`.
 
+## 7.0-2 — 2026-12-26
+
+### Fixed
+- *In half-duplex mode* no longer opens for a second when a link goes down or comes back: a port without link answers half
+  duplex, and its new state and its new duplex are not stored at the same instant. The alert now needs 5 minutes of link and
+  half duplex, and the duplex is stored at each reading.
+- *Memory utilization* is computed from the walk itself. The calculated item was "not supported" until the first values, and
+  went on with the last ones when the walk stopped, as if the memory were still read. Same key, same item, history kept.
+
 ## 7.0-1 — 2026-12-07
 
 First public version.

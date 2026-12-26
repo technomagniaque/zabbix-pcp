@@ -4,7 +4,7 @@
 The template is generated, then each dependent item's preprocessing steps are replayed on a walk
 built from three synchronized SNMP/CLI captures of an SKS8300-8X family switch (firmware
 V300SP10250312): SNMP walk value, regular expression, multiplier, and the calculated memory
-utilization formula. Python's re module stands in for PCRE (the patterns only use \\s, [0-9],
+utilization script (played by node, when it is installed). Python's re module stands in for PCRE (the patterns only use \\s, [0-9],
 groups and literals, which behave the same in both).
 
 Run: python3 -m unittest discover -s tests  (from the template directory)
@@ -15,6 +15,8 @@ SPDX-License-Identifier: MIT
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -76,6 +78,12 @@ def zbx_regex(value: str, pattern: str, output: str) -> str:
     return re.sub(r"\\([0-9])", lambda g: m.group(int(g.group(1))) or "", output)
 
 
+def run_js(code: str, value: str) -> str:
+    """Same contract as Zabbix: the script is the body of function(value). A script that throws raises CalledProcessError."""
+    program = f"process.stdout.write(String((function (value) {{{code}\n}})(require('fs').readFileSync(0, 'utf8'))))"
+    return subprocess.run(["node", "-e", program], input=value, capture_output=True, text=True, check=True).stdout
+
+
 def run_steps(item: dict, walk: str) -> float | str:
     value: float | str = walk
     for step in item["preprocessing"]:
@@ -86,6 +94,8 @@ def run_steps(item: dict, walk: str) -> float | str:
             value = zbx_regex(str(value), p[0], p[1])
         elif t == "MULTIPLIER":
             value = float(value) * float(p[0])
+        elif t == "JAVASCRIPT":
+            value = run_js(p[0], str(value))
         elif t == "DISCARD_UNCHANGED_HEARTBEAT":
             continue
         else:
@@ -97,13 +107,6 @@ def run_steps(item: dict, walk: str) -> float | str:
     return value
 
 
-def eval_calculated(formula: str, last: dict[str, float]) -> float:
-    expr = re.sub(r"last\(//([^)]+)\)", lambda m: repr(float(last[m.group(1)])), formula)
-    if not re.fullmatch(r"[0-9.eE+\-*/() ]+", expr):
-        raise ValueError(expr)
-    return eval(expr)  # noqa: S307 - only numbers and arithmetic operators remain
-
-
 class TemplatePreprocessingTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -113,7 +116,8 @@ class TemplatePreprocessingTest(unittest.TestCase):
     def values(self, cap: dict) -> dict:
         walk = build_walk(cap)
         return {k: run_steps(it, walk) for k, it in self.items.items()
-                if it.get("master_item", {}).get("key") == gen.PERF_WALK_KEY}
+                if it.get("master_item", {}).get("key") == gen.PERF_WALK_KEY
+                and k != gen.MEM_UTIL_KEY}   # has its own test, which needs node
 
     def test_cpu_busy_matches_cli_idle(self):
         for cap in CAPTURES:
@@ -127,10 +131,16 @@ class TemplatePreprocessingTest(unittest.TestCase):
         v = self.values(CAPTURES[0])
         self.assertEqual(v["sks8300.memory.total"], MEM_TOTAL)
         self.assertEqual(v["sks8300.memory.used"], MEM_TOTAL - MEM_FREE_CLI)
-        util = eval_calculated(self.items["sks8300.memory.util"]["params"],
-                               {"sks8300.memory.used": v["sks8300.memory.used"],
-                                "sks8300.memory.total": v["sks8300.memory.total"]})
-        self.assertAlmostEqual(util, 43.67, places=2)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_memory_utilization(self):
+        item = self.items["sks8300.memory.util"]
+        walk = build_walk(CAPTURES[0])
+        self.assertAlmostEqual(run_steps(item, walk), 43.67, places=2)
+        without_used = "\n".join(x for x in walk.splitlines() if not x.startswith(f".{BASE}.7.0"))
+        for bad in ("", without_used, walk.replace(f"INTEGER: {MEM_TOTAL}", "INTEGER: 0")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                run_steps(item, bad)
 
     def test_flash(self):
         v = self.values(CAPTURES[0])
@@ -148,6 +158,14 @@ class TemplatePreprocessingTest(unittest.TestCase):
 
     def test_chip_string(self):
         self.assertEqual(self.values(CAPTURES[0])["sks8300.chip.name"], "RTL8390")
+
+
+class HalfDuplexTest(unittest.TestCase):
+    def test_alert_counts_several_readings(self):
+        rule = next(r for r in yaml.safe_load(gen.render())["zabbix_export"]["templates"][0]["discovery_rules"] if r["key"] == "sks8300.if.discovery")
+        duplex = next(i for i in rule["item_prototypes"] if i["key"].startswith("sks8300.if.duplex["))
+        self.assertNotIn("DISCARD_UNCHANGED_HEARTBEAT", [s["type"] for s in duplex["preprocessing"]])
+        self.assertIn('5m,"eq","2")>=3', duplex["trigger_prototypes"][0]["expression"])
 
 
 class ComplementRuleTest(unittest.TestCase):
