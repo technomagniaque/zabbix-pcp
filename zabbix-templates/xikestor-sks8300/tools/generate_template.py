@@ -31,7 +31,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import switch_common as sc  # noqa: E402
 
-TEMPLATE_VERSION = "7.0-1"          # <zabbix export version>-<template revision>
+TEMPLATE_VERSION = "7.0-2"          # <zabbix export version>-<template revision>
 EXPORT_VERSION = "7.0"
 TEMPLATE = "XikeStor SKS8300 by SNMP"
 T = TEMPLATE
@@ -107,6 +107,20 @@ MEM_UTIL_KEY = C.k("memory.util")
 FLASH_KEYS = {n: C.k(f"flash.{n}") for n in ("total", "used", "free", "util")}
 CHIP_KEY = C.k("chip.name")
 
+JS_MEM_UTIL = rf"""// Used memory in %. Both values come from the same walk.
+function read(oid) {{
+    var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(\\d+)').exec(value);
+    if (!m) {{
+        throw 'missing from the walk: ' + oid;
+    }}
+    return Number(m[1]);
+}}
+var total = read('{PRIVATE_OIDS["unipoeMemTotal"]}');
+if (total <= 0) {{
+    throw 'the total memory is 0';
+}}
+return read('{PRIVATE_OIDS["unipoeMemUsed"]}') * 100 / total;"""
+
 PRIVATE_NOTE = "Private UNIPOE OID {oid} (no public MIB, identified against the CLI)."
 
 
@@ -164,11 +178,13 @@ def memory_items() -> list[dict]:
                  "Used RAM, in bytes (total minus the free bytes reported by the CLI).",
                  "memory", value_type="UNSIGNED", units="B"),
         {
-            "uuid": C.u4(f"item:{MEM_UTIL_KEY}"), "name": "Memory utilization", "type": "CALCULATED",
-            "key": MEM_UTIL_KEY, "delay": C.m("INTERVAL.PERF"), "history": C.m("HISTORY"),
+            "uuid": C.u4(f"item:{MEM_UTIL_KEY}"), "name": "Memory utilization", "type": "DEPENDENT",
+            "key": MEM_UTIL_KEY, "delay": "0", "history": C.m("HISTORY"),
             "trends": C.m("TRENDS"), "value_type": "FLOAT", "units": "%",
-            "params": f"last(//{MEM_USED_KEY})*100/last(//{MEM_TOTAL_KEY})",
-            "description": "Used memory as a percentage of the total memory (same value as the memory usage of the CLI).",
+            "description": "Used memory as a percentage of the total memory (same value as the memory usage of the CLI). "
+                           "Computed from the walk itself: no value when the walk fails.",
+            "preprocessing": [{"type": "JAVASCRIPT", "parameters": [JS_MEM_UTIL]}],
+            "master_item": {"key": PERF_WALK_KEY},
             "tags": sc.tags("memory"),
             "triggers": [{
                 "uuid": C.u4("trigger:memory.util"),

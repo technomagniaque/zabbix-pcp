@@ -10,7 +10,7 @@ packet or error counter**. Link both templates to the switch.
 
 - Author: technomagniaque
 - License: MIT
-- Template version: `7.0-1` (export format 7.0)
+- Template version: `7.0-2` (export format 7.0)
 - Version française : [README.fr.md](README.fr.md)
 
 ## Use it together with "RMON by SNMP"
@@ -96,8 +96,8 @@ snmpwalk -v2c -c "$COMMUNITY" -On <switch> 1.3.6.1.4.1.52208.100.1.11  # UNIPOE 
   0 when there is no link).
 - **CPU.** The firmware computes busy percentages over 5 s, 30 s, 1 min and 5 min; the template
   stores them as is. The trigger uses the 1-minute value held for 5 minutes.
-- **Memory.** Total and used memory are read in bytes; *Memory utilization* is a calculated item
-  (`used × 100 / total`) and gives the same percentage as the CLI.
+- **Memory.** Total and used memory are read in bytes; *Memory utilization* is computed from
+  the same walk (`used × 100 / total`), has no value when the walk fails, and gives the same percentage as the CLI.
 - **Flash.** The firmware exposes the output of its flash directory listing as one multi-line
   string, for example `Size:30.0M  Used:14.9M  Available:15.1M  Use:50%`. Regular-expression
   preprocessing extracts the percentage and the three sizes (printed in M with one decimal,
@@ -172,7 +172,7 @@ replays the template preprocessing on these captures.
 | Get UNIPOE system data (master) | `sks8300.unipoe.walk` | `{$SKS8300.INTERVAL.PERF}` |
 | CPU utilization (5 s, 30 s, 1 min, 5 min average) | `sks8300.cpu.util[5s\|30s\|1m\|5m]` | UNIPOE walk |
 | Total memory, Used memory | `sks8300.memory.total`, `sks8300.memory.used` | UNIPOE walk |
-| Memory utilization (calculated) | `sks8300.memory.util` | `{$SKS8300.INTERVAL.PERF}` |
+| Memory utilization (used × 100 / total) | `sks8300.memory.util` | UNIPOE walk |
 | Flash total size, used space, free space, utilization | `sks8300.flash.total\|used\|free\|util` | UNIPOE walk |
 | Switch chip (reported by the firmware) | `sks8300.chip.name` | UNIPOE walk |
 | Get ENTITY-MIB data (master) | `sks8300.entity.walk` | `{$SKS8300.INTERVAL.INVENTORY}` |
@@ -199,7 +199,7 @@ replays the template preprocessing on these captures.
 | High flash utilization | Warning | flash > `{$SKS8300.FLASH.UTIL.WARN}` % |
 | Chassis {#ENT.NAME}: Software version has changed | Info | new firmware build (manual close) |
 | Interface {#IFNAME}: Link down | Average | the port went down (fires on the change, so unused ports stay quiet); muted with `{$SKS8300.IFCONTROL:"<port>"}` = 0 |
-| Interface {#IFNAME}: In half-duplex mode | Warning | duplex = halfDuplex **and** link up |
+| Interface {#IFNAME}: In half-duplex mode | Warning | half duplex for 5 min while the link is up all that time. Needs `{$SKS8300.INTERVAL.SLOW}` at 90 s or less. Closed by hand, it opens again at the next reading: disable it on the host if half duplex is normal there |
 
 Every trigger name starts with `XikeStor SKS8300: `. The availability triggers keep the usual Zabbix
 wording (*Unavailable by ICMP ping*, *No SNMP data collection*) so that maps and actions written for
@@ -217,7 +217,12 @@ the official templates match them.
   therefore not monitored.
 - **Duplex of ports without link.** `dot3StatsDuplexStatus` reads `halfDuplex` on ports without
   link (and `unknown` on `Vlan1`). The *Duplex status* item shows it as is; the half-duplex trigger
-  only fires when the link is up.
+  only fires after 5 minutes with a link.
+- **Half duplex on SFP+ ports.** Fiber, DAC and 10G links are always full duplex: only a copper module at 10 or 100 Mbit/s could
+  negotiate half duplex. The alert stays for that case; it was never seen for real on this switch.
+- **What is not covered by an alert**: a link that is slower than before (10 Gbit/s down to 1 Gbit/s), and one SNMP walk that stops
+  while the switch still answers. The [extended alerts version](https://github.com/technomagniaque/zabbix-pcp/tree/feat/more-alerts/zabbix-templates-more-alerts/xikestor-sks8300)
+  has alerts for both. Nothing about the optical modules (type, temperature, optical power) was found in SNMP.
 - **Flash sizes** are parsed from text with a 0.1 M resolution. If a firmware prints another unit
   (K or G), the size items become *not supported* (the utilization item still works).
 - The chip string `RTL8390` is what the firmware reports; the hardware is an RTL9303.

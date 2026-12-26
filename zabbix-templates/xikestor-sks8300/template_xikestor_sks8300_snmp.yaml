@@ -14,10 +14,10 @@ zabbix_export:
 
       Author: technomagniaque
       License: MIT
-      Template version: 7.0-1
+      Template version: 7.0-2
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Network devices
     items:
@@ -391,15 +391,33 @@ zabbix_export:
       units: B
     - uuid: f0d8f20d3a4e4facb01d2d8ce56cb592
       name: Memory utilization
-      type: CALCULATED
+      type: DEPENDENT
       key: sks8300.memory.util
-      delay: '{$SKS8300.INTERVAL.PERF}'
+      delay: '0'
       history: '{$SKS8300.HISTORY}'
       trends: '{$SKS8300.TRENDS}'
       value_type: FLOAT
       units: '%'
-      params: last(//sks8300.memory.used)*100/last(//sks8300.memory.total)
-      description: Used memory as a percentage of the total memory (same value as the memory usage of the CLI).
+      description: 'Used memory as a percentage of the total memory (same value as the memory usage of the CLI). Computed from the walk itself: no value when the walk fails.'
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          // Used memory in %. Both values come from the same walk.
+          function read(oid) {
+              var m = new RegExp('(?:^|\\n)\\.?' + oid.replace(/\./g, '\\.') + ' = (?:[A-Za-z0-9-]+: )?(\\d+)').exec(value);
+              if (!m) {
+                  throw 'missing from the walk: ' + oid;
+              }
+              return Number(m[1]);
+          }
+          var total = read('1.3.6.1.4.1.52208.100.1.11.6.0');
+          if (total <= 0) {
+              throw 'the total memory is 0';
+          }
+          return read('1.3.6.1.4.1.52208.100.1.11.7.0') * 100 / total;
+      master_item:
+        key: sks8300.unipoe.walk
       tags:
       - tag: component
         value: memory
@@ -869,9 +887,6 @@ zabbix_export:
           - '0'
           error_handler: CUSTOM_VALUE
           error_handler_params: '1'
-        - type: DISCARD_UNCHANGED_HEARTBEAT
-          parameters:
-          - 6h
         master_item:
           key: sks8300.if.walk
         tags:
@@ -883,12 +898,12 @@ zabbix_export:
           name: EtherLike-MIB::dot3StatsDuplexStatus
         trigger_prototypes:
         - uuid: 518e24ef672a4a85932d5886c09d02bb
-          expression: last(/XikeStor SKS8300 by SNMP/sks8300.if.duplex[{#IFNAME}])=2 and last(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}])=1
+          expression: count(/XikeStor SKS8300 by SNMP/sks8300.if.duplex[{#IFNAME}],5m,"eq","2")>=3 and count(/XikeStor SKS8300 by SNMP/sks8300.if.duplex[{#IFNAME}],5m,"ne","2")=0 and last(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}])=1 and count(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}],13h:now-5m)>0 and last(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}],#1:now-5m)=1 and count(/XikeStor SKS8300 by SNMP/sks8300.if.status[{#IFNAME}],5m,"ne","1")=0
           name: 'XikeStor SKS8300: Interface {#IFNAME}({#IFALIAS}): In half-duplex mode'
           opdata: 'Duplex: {ITEM.LASTVALUE1}'
           priority: WARNING
           manual_close: 'YES'
-          description: 'The port negotiated half duplex while the link is up: usually an auto-negotiation mismatch or a faulty cable. Down ports are ignored (some firmwares report half duplex for ports without link).'
+          description: 'The port has been in half duplex for 5 minutes while the link is up: usually an auto-negotiation mismatch or a faulty cable. Down ports are ignored (some firmwares report half duplex for ports without link).'
           tags:
           - tag: scope
             value: performance

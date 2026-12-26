@@ -11,7 +11,7 @@ compteur de trafic, de paquets ni d'erreurs**. Liez les deux templates au commut
 
 - Auteur : technomagniaque
 - Licence : MIT
-- Version du template : `7.0-1` (format d'export 7.0)
+- Version du template : `7.0-2` (format d'export 7.0)
 - English version: [README.md](README.md)
 
 ## À utiliser avec « RMON by SNMP »
@@ -97,8 +97,8 @@ snmpwalk -v2c -c "$COMMUNITY" -On <switch> 1.3.6.1.4.1.52208.100.1.11  # scalair
   0 sans lien).
 - **CPU.** Le firmware calcule le pourcentage d'occupation sur 5 s, 30 s, 1 min et 5 min ; le template
   les stocke tels quels. Le déclencheur utilise la valeur 1 min maintenue pendant 5 minutes.
-- **Mémoire.** La mémoire totale et utilisée sont lues en octets ; *Memory utilization* est un élément
-  calculé (`utilisée × 100 / totale`) qui donne le même pourcentage que la CLI.
+- **Mémoire.** La mémoire totale et utilisée sont lues en octets ; *Memory utilization* est tirée du
+  même walk (`utilisée × 100 / totale`), n'a pas de valeur quand le walk échoue, et donne le même pourcentage que la CLI.
 - **Flash.** Le firmware expose la sortie de son listage du répertoire flash sous forme d'une chaîne
   multiligne, par exemple `Size:30.0M  Used:14.9M  Available:15.1M  Use:50%`. Des prétraitements par
   expression régulière en extraient le pourcentage et les trois tailles (affichées en M avec une
@@ -174,7 +174,7 @@ Les colonnes occupé et libre sont cohérentes dans les trois relevés (par exem
 | Get UNIPOE system data (maître) | `sks8300.unipoe.walk` | `{$SKS8300.INTERVAL.PERF}` |
 | CPU utilization (moyennes 5 s, 30 s, 1 min, 5 min) | `sks8300.cpu.util[5s\|30s\|1m\|5m]` | walk UNIPOE |
 | Total memory, Used memory | `sks8300.memory.total`, `sks8300.memory.used` | walk UNIPOE |
-| Memory utilization (calculé) | `sks8300.memory.util` | `{$SKS8300.INTERVAL.PERF}` |
+| Memory utilization (utilisée × 100 / totale) | `sks8300.memory.util` | walk UNIPOE |
 | Flash total size, used space, free space, utilization | `sks8300.flash.total\|used\|free\|util` | walk UNIPOE |
 | Switch chip (reported by the firmware) | `sks8300.chip.name` | walk UNIPOE |
 | Get ENTITY-MIB data (maître) | `sks8300.entity.walk` | `{$SKS8300.INTERVAL.INVENTORY}` |
@@ -201,7 +201,7 @@ Les colonnes occupé et libre sont cohérentes dans les trois relevés (par exem
 | High flash utilization | Avertissement | flash > `{$SKS8300.FLASH.UTIL.WARN}` % |
 | Chassis {#ENT.NAME}: Software version has changed | Info | nouveau build du firmware (fermeture manuelle) |
 | Interface {#IFNAME}: Link down | Moyenne | le port est tombé (sur changement d'état, les ports inutilisés restent silencieux) ; muet avec `{$SKS8300.IFCONTROL:"<port>"}` = 0 |
-| Interface {#IFNAME}: In half-duplex mode | Avertissement | duplex = halfDuplex **et** lien actif |
+| Interface {#IFNAME}: In half-duplex mode | Avertissement | half duplex pendant 5 min, avec un lien actif tout ce temps. Demande `{$SKS8300.INTERVAL.SLOW}` à 90 s ou moins. Fermée à la main, elle se rouvre à la lecture suivante : la désactiver sur l'hôte si le half duplex y est normal |
 
 Chaque nom de déclencheur commence par `XikeStor SKS8300: `. Les déclencheurs de disponibilité gardent
 le libellé habituel de Zabbix (*Unavailable by ICMP ping*, *No SNMP data collection*) pour que les
@@ -219,7 +219,12 @@ cartes et actions écrites pour les templates officiels les reconnaissent.
   ventilateurs, alimentation et PoE ne sont donc pas surveillés.
 - **Duplex des ports sans lien.** `dot3StatsDuplexStatus` vaut `halfDuplex` sur les ports sans lien
   (et `unknown` sur `Vlan1`). L'élément *Duplex status* l'affiche tel quel ; le déclencheur
-  half-duplex ne se déclenche que si le lien est actif.
+  half-duplex ne se déclenche qu'après 5 minutes avec un lien.
+- **Half duplex sur des ports SFP+.** Une fibre, un DAC et un lien 10G sont toujours en full duplex : seul un module cuivre à 10 ou
+  100 Mbit/s pourrait négocier le half duplex. L'alerte reste pour ce cas ; il n'a jamais été vu en vrai sur ce commutateur.
+- **Ce qui n'est pas couvert par une alerte** : un lien plus lent qu'avant (10 Gbit/s retombé à 1 Gbit/s), et un walk SNMP qui s'arrête
+  alors que le commutateur répond encore. La [version « plus d'alertes »](https://github.com/technomagniaque/zabbix-pcp/tree/feat/more-alerts/zabbix-templates-more-alerts/xikestor-sks8300)
+  a une alerte pour chacun. Rien sur les modules optiques (type, température, puissance optique) n'a été trouvé dans SNMP.
 - **Tailles de la flash** extraites d'un texte avec une résolution de 0,1 M. Si un firmware affiche une
   autre unité (K ou G), les éléments de taille passent en *non supporté* (le pourcentage fonctionne
   toujours).
