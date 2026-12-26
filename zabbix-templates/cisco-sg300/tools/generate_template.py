@@ -28,7 +28,7 @@ sys.path.insert(0, str(HERE))
 import switch_common as sc  # noqa: E402
 
 EXPORT_VERSION = "7.0"
-TEMPLATE_VERSION = "7.0-1"
+TEMPLATE_VERSION = "7.0-2"
 TEMPLATE = "Cisco SG300 by SNMP"
 T = TEMPLATE
 LABEL = "Cisco SG300"
@@ -372,7 +372,7 @@ def poe() -> tuple[list[dict], list[dict]]:
                 oid("pethMainPseConsumptionPower"), oid("pethMainPseUsageThreshold"), oid("ifName")],
                C.m("INTERVAL.SLOW"),
                "Master walk of POWER-ETHERNET-MIB (RFC 3621) PSE and PSE port columns, plus IF-MIB ifName to "
-               "name the PoE ports. Not supported on models without PoE: disable it there."),
+               "name the PoE ports. On models without PoE, nothing is discovered: disable it there to save a request."),
         master("item:poe.port.get", "Get PoE port measurements", POE_RL_MASTER,
                [oid("rlPethPsePortOutputVoltage"), oid("rlPethPsePortOutputCurrent"),
                 oid("rlPethPsePortOutputPower")], C.m("INTERVAL.SLOW"),
@@ -396,7 +396,9 @@ def poe() -> tuple[list[dict], list[dict]]:
                        "or stack unit with PoE.",
         "master_item": {"key": POE_MASTER},
         "preprocessing": [
-            {"type": "SNMP_WALK_TO_JSON", "parameters": ["{#PSE.POWER}", oid("pethMainPsePower"), "0"]},
+            {"type": "SNMP_WALK_TO_JSON", "parameters": ["{#PSE.POWER}", oid("pethMainPsePower"), "0"],
+             # Model without PoE: empty discovery, not unsupported.
+             "error_handler": "CUSTOM_VALUE", "error_handler_params": "[]"},
             sc.heartbeat(C.m("LLD.HEARTBEAT")),
         ],
         "item_prototypes": [

@@ -15,10 +15,10 @@ zabbix_export:
       Author: technomagniaque
       Source: https://github.com/technomagniaque/zabbix-template-cisco-sg300
       License: MIT
-      Template version: 7.0-1
+      Template version: 7.0-2
     vendor:
       name: technomagniaque
-      version: 7.0-1
+      version: 7.0-2
     groups:
     - name: Templates/Network devices
     items:
@@ -275,7 +275,7 @@ zabbix_export:
       history: '0'
       trends: '0'
       value_type: TEXT
-      description: 'Master walk of POWER-ETHERNET-MIB (RFC 3621) PSE and PSE port columns, plus IF-MIB ifName to name the PoE ports. Not supported on models without PoE: disable it there.'
+      description: 'Master walk of POWER-ETHERNET-MIB (RFC 3621) PSE and PSE port columns, plus IF-MIB ifName to name the PoE ports. On models without PoE, nothing is discovered: disable it there to save a request.'
       tags:
       - tag: component
         value: raw
@@ -810,9 +810,6 @@ zabbix_export:
           - '0'
           error_handler: CUSTOM_VALUE
           error_handler_params: '1'
-        - type: DISCARD_UNCHANGED_HEARTBEAT
-          parameters:
-          - 6h
         master_item:
           key: sg300.if.walk
         tags:
@@ -824,12 +821,12 @@ zabbix_export:
           name: EtherLike-MIB::dot3StatsDuplexStatus
         trigger_prototypes:
         - uuid: 452ca94262bd41fdb9dc66f95fe54614
-          expression: last(/Cisco SG300 by SNMP/sg300.if.duplex[{#IFNAME}])=2 and last(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}])=1
+          expression: count(/Cisco SG300 by SNMP/sg300.if.duplex[{#IFNAME}],5m,"eq","2")>=3 and count(/Cisco SG300 by SNMP/sg300.if.duplex[{#IFNAME}],5m,"ne","2")=0 and last(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}])=1 and count(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}],13h:now-5m)>0 and last(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}],#1:now-5m)=1 and count(/Cisco SG300 by SNMP/sg300.if.status[{#IFNAME}],5m,"ne","1")=0
           name: 'Cisco SG300: Interface {#IFNAME}({#IFALIAS}): In half-duplex mode'
           opdata: 'Duplex: {ITEM.LASTVALUE1}'
           priority: WARNING
           manual_close: 'YES'
-          description: 'The port negotiated half duplex while the link is up: usually an auto-negotiation mismatch or a faulty cable. Down ports are ignored (some firmwares report half duplex for ports without link).'
+          description: 'The port has been in half duplex for 5 minutes while the link is up: usually an auto-negotiation mismatch or a faulty cable. Down ports are ignored (some firmwares report half duplex for ports without link).'
           tags:
           - tag: scope
             value: performance
@@ -1093,6 +1090,8 @@ zabbix_export:
         - '{#PSE.POWER}'
         - 1.3.6.1.2.1.105.1.3.1.1.2
         - '0'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: '[]'
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - '{$SG300.LLD.HEARTBEAT}'

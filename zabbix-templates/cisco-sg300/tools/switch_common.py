@@ -305,7 +305,8 @@ def interface_lld(c: Ctx) -> tuple[dict, dict]:
         steps = [walk]
         if multiplier:
             steps.append({"type": "MULTIPLIER", "parameters": [multiplier]})
-        steps.append(heartbeat(hb))
+        if hb:
+            steps.append(heartbeat(hb))
         p = {
             "uuid": c.u4(f"proto:{key}"), "name": f"Interface {{#IFNAME}}({{#IFALIAS}}): {name}",
             "type": "DEPENDENT", "key": c.k(f"{key}[{{#IFNAME}}]"), "delay": "0", "history": c.m("HISTORY"), "trends": "0",
@@ -323,6 +324,12 @@ def interface_lld(c: Ctx) -> tuple[dict, dict]:
         if triggers:
             p["trigger_prototypes"] = triggers
         return p
+
+    # Half duplex: a port without link answers halfDuplex(2). When the link goes down or comes back, its new state and its new
+    # duplex are not stored at the same instant, so an alert on the last values opened and closed within the same second. The duplex is stored at each
+    # reading, so that several readings can be counted. The state is stored when it changes and every 6 hours, hence 13h.
+    half = (f'count(/{t}/{duplex},5m,"eq","2")>=3 and count(/{t}/{duplex},5m,"ne","2")=0 and last(/{t}/{oper})=1'
+            f' and count(/{t}/{oper},13h:now-5m)>0 and last(/{t}/{oper},#1:now-5m)=1 and count(/{t}/{oper},5m,"ne","1")=0')
 
     protos = [
         proto("if.status", "Operational status", "ifOperStatus", "MIB: IF-MIB::ifOperStatus.",
@@ -344,12 +351,12 @@ def interface_lld(c: Ctx) -> tuple[dict, dict]:
         proto("if.duplex", "Duplex status", "dot3StatsDuplexStatus",
               "MIB: EtherLike-MIB::dot3StatsDuplexStatus. Reported as unknown(1) when the agent has no "
               "dot3StatsTable entry for the port.",
-              valuemap="EtherLike-MIB::dot3StatsDuplexStatus", missing_value="1", triggers=[{
+              valuemap="EtherLike-MIB::dot3StatsDuplexStatus", missing_value="1", hb=None, triggers=[{
                   "uuid": c.u4("trigproto:halfduplex"),
-                  "expression": f"last(/{t}/{duplex})=2 and last(/{t}/{oper})=1",
+                  "expression": half,
                   "name": f"{c.label}: Interface {{#IFNAME}}({{#IFALIAS}}): In half-duplex mode",
                   "opdata": "Duplex: {ITEM.LASTVALUE1}", "priority": "WARNING", "manual_close": "YES",
-                  "description": "The port negotiated half duplex while the link is up: usually an "
+                  "description": "The port has been in half duplex for 5 minutes while the link is up: usually an "
                                  "auto-negotiation mismatch or a faulty cable. Down ports are ignored "
                                  "(some firmwares report half duplex for ports without link).",
                   "tags": [{"tag": "scope", "value": "performance"}],

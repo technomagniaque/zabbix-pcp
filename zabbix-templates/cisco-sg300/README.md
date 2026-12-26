@@ -7,7 +7,7 @@ duplex — **everything except traffic and errors**, which come from the compani
 
 - Author: technomagniaque — <https://github.com/technomagniaque/zabbix-template-cisco-sg300>
 - License: MIT
-- Template version: `7.0-1` (export format 7.0)
+- Template version: `7.0-2` (export format 7.0)
 - Version française : [README.fr.md](https://github.com/technomagniaque/zabbix-template-cisco-sg300/blob/main/README.fr.md)
 
 ## A complement of "RMON by SNMP" — link both templates
@@ -67,8 +67,8 @@ snmpwalk -v2c -c "$COMMUNITY" -On <switch> 1.3.6.1.2.1.105.1.3.1.1      # pethMa
 1. *Data collection → Templates → Import*, choose `template_cisco_sg300_snmp.yaml`.
 2. On the switch host: unlink **Cisco IOS by SNMP** if it is linked, then link **Cisco SG300 by SNMP**
    **and** **RMON by SNMP**.
-3. On models without PoE, disable the items *Get PoE data* and *Get PoE port measurements* (they
-   become "not supported"; nothing else depends on them).
+3. On models without PoE, the PoE discovery rules find nothing. You can disable the items *Get PoE data* and
+   *Get PoE port measurements* to save two requests per minute (the second one may show as "not supported").
 4. Adjust macros if needed (see *Macros*), for example `{$SG300.IF.TYPE.MATCHES}` to include LAGs.
 
 ## How it works
@@ -89,7 +89,8 @@ snmpwalk -v2c -c "$COMMUNITY" -On <switch> 1.3.6.1.2.1.105.1.3.1.1      # pethMa
   6 ms per OID: the whole template costs a handful of small requests per minute. There is no 1 s
   polling: the management CPU of these switches is weak (see *CPU utilization*).
 - **Rarely changing values** (states, classes, inventory) use *Discard unchanged with heartbeat*, and
-  discovery data is processed only when it changes (at least every `{$SG300.LLD.HEARTBEAT}`).
+  discovery data is processed only when it changes (at least every `{$SG300.LLD.HEARTBEAT}`). The duplex is
+  stored at each reading: the half duplex alert counts several of them.
 - **CPU utilization**: the MIB returns the dummy value 101 when the measurement is disabled; an *In
   range 0–100* step discards it, and the item *CPU utilization measurement* raises an INFO problem
   (enable it with the CLI command `service cpu-utilization`).
@@ -176,7 +177,7 @@ official templates find them.
 | CPU utilization measurement is disabled | Info | `rlCpuUtilEnable` = false | — |
 | Chassis *N*: Software version has changed | Info | new software version (manual close) | — |
 | Interface *X*: Link down | Average | link went down (change), `{$SG300.IFCONTROL}` = 1 | — |
-| Interface *X*: In half-duplex mode | Warning | half duplex while the link is up | — |
+| Interface *X*: In half-duplex mode | Warning | half duplex for 5 min while the link is up all that time. Closed by hand, it opens again at the next reading: disable it on the host for an old half-duplex device | — |
 | Fan / Power supply *X*: State is critical | Average | state critical(3) or shutdown(4) | — |
 | Fan / Power supply *X*: State is warning | Warning | state warning(2) or notFunctioning(6) | — |
 | PoE PSE *N*: PSE is faulty | Average | `pethMainPseOperStatus` = faulty(3) | — |
@@ -203,6 +204,7 @@ not every second. Raise `{$SG300.CPU.UTIL.CRIT}` (for example 95) if your switch
 | Temperature | The SG300-10P exposes no reliable sensor. `rlPhdUnitEnvParamTable` (CISCOSB-Physicaldescription-MIB) does not match the published MIB on firmware 1.4.11.5 (column 11 returns a TimeTicks value where the MIB places the uptime in column 14, other columns return 0 or 2), so it is not used. |
 | Memory utilization | No memory object of the CISCOSB MIBs could be checked against a real device; nothing is collected rather than a guess. |
 | Fans / power supplies on the SG300-10P | The model is fanless (all fan slots notPresent) and has no power supply table: both discoveries are empty by design. |
+| Fan or power supply that is removed | Zabbix disables its items at once, and its alerts with them. The [extended alerts version](https://github.com/technomagniaque/zabbix-pcp/tree/feat/more-alerts/zabbix-templates-more-alerts/cisco-sg300) has an alert for it. |
 | Stacking (SG500) | Supported in principle (one chassis, PSE and fan row per unit), not tested. |
 | `pethPsePortDetectionStatus` = otherFault(6) | SG300 firmwares report otherFault for most ports without a powered device: alarming it would raise a problem on almost every port. Only fault(4) and the loss of deliveringPower are alarmed. |
 | `sysUpTime` beyond 497 days | `sysUpTime` is a 32-bit TimeTicks counter: it wraps after 497 days and *Device has been restarted* then fires once (close it manually). |

@@ -7,7 +7,7 @@ template compagnon **RMON by SNMP**.
 
 - Auteur : technomagniaque — <https://github.com/technomagniaque/zabbix-template-cisco-sg300>
 - Licence : MIT
-- Version du template : `7.0-1` (format d'export 7.0)
+- Version du template : `7.0-2` (format d'export 7.0)
 - English version: [README.md](https://github.com/technomagniaque/zabbix-template-cisco-sg300/blob/main/README.md)
 
 ## Un complément de « RMON by SNMP » : liez les deux templates
@@ -67,8 +67,8 @@ snmpwalk -v2c -c "$COMMUNITY" -On <switch> 1.3.6.1.2.1.105.1.3.1.1      # pethMa
 1. *Collecte de données → Templates → Importer*, choisir `template_cisco_sg300_snmp.yaml`.
 2. Sur l'hôte : délier **Cisco IOS by SNMP** s'il est lié, puis lier **Cisco SG300 by SNMP** **et**
    **RMON by SNMP**.
-3. Sur les modèles sans PoE, désactiver les éléments *Get PoE data* et *Get PoE port measurements*
-   (ils passent « non pris en charge » ; rien d'autre n'en dépend).
+3. Sur les modèles sans PoE, les découvertes du PoE ne trouvent rien. On peut désactiver les éléments *Get PoE data* et
+   *Get PoE port measurements* pour économiser deux requêtes par minute (le second peut passer « non pris en charge »).
 4. Ajuster les macros si besoin (voir *Macros*), par exemple `{$SG300.IF.TYPE.MATCHES}` pour inclure
    les agrégats de liens.
 
@@ -91,7 +91,7 @@ snmpwalk -v2c -c "$COMMUNITY" -On <switch> 1.3.6.1.2.1.105.1.3.1.1      # pethMa
   minute. Aucune scrutation à la seconde : le processeur de gestion de ces commutateurs est faible.
 - **Valeurs qui changent rarement** (états, classes, inventaire) : *Discard unchanged with
   heartbeat* ; les données de découverte ne sont traitées qu'en cas de changement (au moins toutes
-  les `{$SG300.LLD.HEARTBEAT}`).
+  les `{$SG300.LLD.HEARTBEAT}`). Le duplex est stocké à chaque lecture : l'alerte half duplex en compte plusieurs.
 - **Processeur** : la MIB renvoie la valeur fictive 101 quand la mesure est désactivée ; une étape
   *In range 0–100* l'écarte, et l'élément *CPU utilization measurement* lève un problème INFO
   (activer la mesure avec la commande CLI `service cpu-utilization`).
@@ -167,7 +167,7 @@ actions écrites pour les templates officiels les retrouvent.
 | CPU utilization measurement is disabled | Information | `rlCpuUtilEnable` = false | — |
 | Chassis *N*: Software version has changed | Information | nouvelle version logicielle (fermeture manuelle) | — |
 | Interface *X*: Link down | Moyenne | passage du lien à down, `{$SG300.IFCONTROL}` = 1 | — |
-| Interface *X*: In half-duplex mode | Avertissement | half duplex avec lien actif | — |
+| Interface *X*: In half-duplex mode | Avertissement | half duplex pendant 5 min, avec un lien actif tout ce temps. Fermée à la main, elle se rouvre à la lecture suivante : la désactiver sur l'hôte pour un vieil appareil half duplex | — |
 | Fan / Power supply *X*: State is critical | Moyenne | critical(3) ou shutdown(4) | — |
 | Fan / Power supply *X*: State is warning | Avertissement | warning(2) ou notFunctioning(6) | — |
 | PoE PSE *N*: PSE is faulty | Moyenne | faulty(3) | — |
@@ -193,6 +193,7 @@ d'`etherStatsTable` prend environ 2,4 s sur ce modèle, d'où l'intervalle de 5 
 | Température | Le SG300-10P n'expose pas de sonde fiable. `rlPhdUnitEnvParamTable` ne correspond pas à la MIB publiée sur le micrologiciel 1.4.11.5 (la colonne 11 renvoie un TimeTicks alors que la MIB place la durée de fonctionnement en colonne 14, d'autres colonnes renvoient 0 ou 2) : elle n'est pas utilisée. |
 | Utilisation mémoire | Aucun objet mémoire des MIB CISCOSB n'a pu être vérifié sur un équipement réel : rien n'est collecté plutôt qu'une approximation. |
 | Ventilateurs / alimentations du SG300-10P | Modèle sans ventilateur et sans table d'alimentations : les deux découvertes sont vides, c'est voulu. |
+| Ventilateur ou alimentation retiré | Zabbix désactive aussitôt ses éléments, et ses alertes avec eux. La [version « plus d'alertes »](https://github.com/technomagniaque/zabbix-pcp/tree/feat/more-alerts/zabbix-templates-more-alerts/cisco-sg300) a une alerte pour cela. |
 | Empilement (SG500) | Prévu (une ligne par unité), non testé. |
 | `pethPsePortDetectionStatus` = otherFault(6) | Les SG300 renvoient otherFault pour la plupart des ports sans appareil alimenté : seuls fault(4) et la perte de deliveringPower sont alarmés. |
 | `sysUpTime` au-delà de 497 jours | Compteur TimeTicks 32 bits : il reboucle après 497 jours et *Device has been restarted* se déclenche une fois (à fermer à la main). |
